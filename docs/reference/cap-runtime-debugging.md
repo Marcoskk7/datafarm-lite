@@ -26,3 +26,12 @@ not just the driven master.
 Software regression tests: `tests/test_cap_speed_mode.py`. Real rollout evidence
 is separate and belongs in the run workspace. Diagnostic media are not generated
 by this feature; retain failed media only when the current user scope permits it.
+
+## Blocked closure and measured noise
+
+The host may explicitly set positive `gripper_stall_width_m` (default 10um).
+This is a cycle-to-cycle width noise floor, not the target tolerance or a grasp
+success predicate. A `blocked` result still requires the reference to have reached
+the requested target, unreached measured width, low measured master speed, and
+consecutive stalled samples. A new floor needs recorded measured-noise evidence
+and fresh rollout. Bilateral contact or blocked closure alone never proves pickup.

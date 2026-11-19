@@ -87,6 +87,15 @@ class SpeedModeTests(unittest.TestCase):
     def test_actor_cannot_select_report_mode(self):
         s=service();arg={'schema_version':'tcp-motion-request/1','target_pose':s.host.observe()['tcp'],'measured_speed_policy':'report'}
         with self.assertRaisesRegex(ControlFault,'INVALID_ARGUMENT'):s._request(arg)
+    def test_stall_noise_floor_is_explicit_positive_and_does_not_change_goal(self):
+        values=profile().to_dict();values['gripper_stall_width_m']=.0001
+        p=ControlProfile.from_dict(values)
+        self.assertEqual(p.gripper_stall_width_m,.0001)
+        self.assertEqual(p.position_tolerance_m,.001)
+        for invalid in (0.,-1.,float('nan')):
+            values['gripper_stall_width_m']=invalid
+            with self.assertRaises(BindingError):ControlProfile.from_dict(values)
+
     def test_rate_limiter_identical_between_modes(self):
         results=[]
         for mode in ('reject','report'):

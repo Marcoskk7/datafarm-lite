@@ -105,6 +105,7 @@ class ControlProfile:
     joint_limit_avoidance_gain: float = 0.0
     joint_limit_margin: float = 0.0
     measured_speed_policy: str = "reject"
+    gripper_stall_width_m: float = 1e-5
 
     def __post_init__(self):
         for field in ("dt_s", "bandwidth_s_inv", "damping", "max_linear_speed_m_s",
@@ -121,6 +122,7 @@ class ControlProfile:
         number(self.joint_limit_avoidance_gain); number(self.joint_limit_margin)
         if self.measured_speed_policy not in ("reject", "report"):
             raise BindingError("Measured speed policy must be reject or explicit diagnostic report")
+        number(self.gripper_stall_width_m, positive=True)
         speeds = self.joint_speed_limits
         if not isinstance(speeds, dict) or not speeds or not all(isinstance(n, str) and n for n in speeds):
             raise BindingError("Expected named joint speed limits")
@@ -420,7 +422,7 @@ class TCPMotionService:
         stable = stuck = 0
         width = None
         # 夹爪被物体挡住：实测开度不在容差内，且开度与关节速度都已停止变化。
-        stall_width_m = max(1e-5, 0.05*speed*cfg.dt_s)
+        stall_width_m = max(cfg.gripper_stall_width_m, 0.05*speed*cfg.dt_s)
         stall_joint_speed = 0.05*max_joint_speed
         status, reason = "timeout", "GRIPPER_NONCONVERGENCE"
         try:
