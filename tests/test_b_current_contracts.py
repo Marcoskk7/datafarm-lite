@@ -496,9 +496,10 @@ def test_gripper_loop_distinguishes_blocked_from_reached_without_early_stall(
 
         def observe(self):
             return {
-                "joint_names": ["master_joint"],
-                "q": [self.width],
-                "dq": [0.0],
+                "joint_names": ["finger_joint", "master_joint", "arm_joint"],
+                "q": [0.0, self.width, 0.0],
+                "dq": [0.0, 0.0, 0.0],
+                "tcp": {"frame_id": "world", "position_m": [0,0,0], "quaternion_xyzw": [0,0,0,1]},
                 "gripper": {"width_m": self.width},
             }
 
@@ -534,8 +535,10 @@ def test_gripper_loop_distinguishes_blocked_from_reached_without_early_stall(
         max_wall_time_s=5,
         max_calls=3,
         joint_speed_limits={"master_joint": 0.2},
+        measured_speed_policy="reject",
     )
     service.calls = service.total_steps = 0
+    service._joint_speeds = {"arm_joint": 0.2}
     service.capabilities = lambda: {"set_gripper": True}
     request = {
         "schema_version": "gripper-motion-request/1",

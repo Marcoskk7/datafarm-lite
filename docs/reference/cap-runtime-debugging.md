@@ -1,0 +1,28 @@
+# CaP measured-speed diagnostics
+
+CaP commands target TCP poses and gripper openings. Host IK and interpolation
+produce joint position references; the native drive and physics solver generate
+forces. CaP cannot set this diagnostic policy, drive gains, forces, or measured
+states through its action interface.
+
+`ControlProfile.measured_speed_policy` defaults to `reject`. A trusted host may
+explicitly select `report` for diagnosis. All measured speed violations emit
+`measured_speed_limit` with component, measured speed, limit, control step and
+policy. Strict mode then rejects; report mode continues and leaves speed safety
+unverified. The host must persist these events. Sink errors remain errors.
+
+Reference velocity limits, position bounds (including passive mimic joints),
+finite-state checks, call/step/wall budgets, and task success predicates remain
+active in both modes. A completed motion in report mode is not safe-data admission
+and is not a successful task. Requalify with strict speed checking before final
+acceptance. Do not turn timeout or blocked closure into success.
+
+`capabilities().execution_limits` publishes a copy of the actual host profile.
+Native per-joint velocity limits are included in the robot binding. Gripper
+results preserve the latest measured width even when speed rejection occurs,
+not a null or idealized width. Gripper movement checks all bound joint positions,
+not just the driven master.
+
+Software regression tests: `tests/test_cap_speed_mode.py`. Real rollout evidence
+is separate and belongs in the run workspace. Diagnostic media are not generated
+by this feature; retain failed media only when the current user scope permits it.

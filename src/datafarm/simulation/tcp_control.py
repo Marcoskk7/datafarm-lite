@@ -104,6 +104,7 @@ class ControlProfile:
     reference_speed_fraction: float = 1.0
     joint_limit_avoidance_gain: float = 0.0
     joint_limit_margin: float = 0.0
+    measured_speed_policy: str = "reject"
 
     def __post_init__(self):
         for field in ("dt_s", "bandwidth_s_inv", "damping", "max_linear_speed_m_s",
@@ -118,6 +119,8 @@ class ControlProfile:
         if fraction > 1:
             raise BindingError("Reference speed fraction must be in (0, 1]")
         number(self.joint_limit_avoidance_gain); number(self.joint_limit_margin)
+        if self.measured_speed_policy not in ("reject", "report"):
+            raise BindingError("Measured speed policy must be reject or explicit diagnostic report")
         speeds = self.joint_speed_limits
         if not isinstance(speeds, dict) or not speeds or not all(isinstance(n, str) and n for n in speeds):
             raise BindingError("Expected named joint speed limits")
@@ -163,7 +166,9 @@ class TCPMotionService:
         return dict(move_tcp=getattr(self.host, "healthy", True), modes=["position", "pose"], collision_checked_motion=False,
                     backend="isaaclab_newton_differential_ik", control_binding=deepcopy(self.backend.manifest),
                     remaining_calls=max(0, self.profile.max_calls-self.calls),
-                    remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps))
+                    remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps),
+                    execution_limits=self.profile.to_dict(),
+                    speed_acceptance="unverified" if self.profile.measured_speed_policy == "report" else "not_evaluated")
 
     def _request(self, value):
         if not isinstance(value, dict):
@@ -221,14 +226,26 @@ class TCPMotionService:
             raise ControlFault("NONFINITE_STATE") from None
         if p["frame_id"] != "world":
             raise ControlFault("ASSET_MISMATCH")
-        for name in self.joint_names:
+        runtime_speeds = self.binding.get("runtime_parameters", {}).get("joint_velocity_limits")
+        for name in self.binding["joint_names"]:
             i = self.binding["joint_index"][name]
             limits = self.binding["effective_position_limits"][name]
             if limits is not None and not limits[0] <= value["q"][i] <= limits[1]:
                 raise ControlFault("JOINT_LIMIT")
-            if abs(value["dq"][i]) > speeds[name]+1e-6:
-                raise ControlFault("SPEED_LIMIT")
+            maximum = speeds.get(name)
+            if maximum is None and runtime_speeds is not None:
+                maximum = runtime_speeds[i]
+            if maximum is not None and abs(value["dq"][i]) > maximum+1e-6:
+                self._speed_fault("joint_velocity", joint=name, measured=abs(value["dq"][i]), limit=maximum)
         return value
+
+    def _speed_fault(self, component, **evidence):
+        """Report-only is a host diagnostic choice, never a target/state mutation."""
+        self.host.emit(dict(kind="measured_speed_limit", control_step=self.host.control_step,
+                            component=component, measured_speed_policy=self.profile.measured_speed_policy,
+                            speed_acceptance="unverified", **evidence))
+        if self.profile.measured_speed_policy == "reject":
+            raise ControlFault("SPEED_LIMIT")
 
     def _targets(self, proposed, state, previous, speeds):
         if not isinstance(proposed, dict) or set(proposed) != set(self.joint_names):
@@ -328,7 +345,9 @@ class TCPMotionService:
                 dp, dr = pose_error(state["tcp"], after["tcp"])
                 if (dp/self.profile.dt_s > r["linear_speed_m_s"]+1e-6
                         or dr/self.profile.dt_s > r["angular_speed_rad_s"]+1e-6):
-                    raise ControlFault("SPEED_LIMIT")
+                    self._speed_fault("tcp_displacement", linear_speed_m_s=dp/self.profile.dt_s,
+                                      angular_speed_rad_s=dr/self.profile.dt_s, linear_limit_m_s=r["linear_speed_m_s"],
+                                      angular_limit_rad_s=r["angular_speed_rad_s"])
                 dp, dr = pose_error(after["tcp"], resolved)
                 reached = dp <= r["position_tolerance_m"] and (r["mode"] == "position" or dr <= r["orientation_tolerance_rad"])
                 stable = stable+1 if reached else 0
@@ -408,7 +427,8 @@ class TCPMotionService:
             if self.calls > cfg.max_calls:
                 status, reason = "rejected", "CALL_BUDGET"
             else:
-                previous = self.host.observe()
+                previous = self._state(self.host.observe(), self._joint_speeds)
+                width = previous["gripper"]["width_m"]
                 reference = self.host.begin([name])[name]
                 for _ in range(limit):
                     if self.host.cancelled():
@@ -425,12 +445,13 @@ class TCPMotionService:
                     finally:
                         self.total_steps += self.host.step_attempts-before
                     i = current["joint_names"].index(name)
+                    width = current["gripper"]["width_m"]
+                    self._state(current, self._joint_speeds)
                     validate_targets(self.binding, {name: current["q"][i]})
                     if abs(current["dq"][i]) > max_joint_speed+1e-6:
-                        raise ControlFault("SPEED_LIMIT")
-                    if abs(current["gripper"]["width_m"]-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:
-                        raise ControlFault("SPEED_LIMIT")
-                    width = current["gripper"]["width_m"]
+                        self._speed_fault("gripper_master_velocity", measured=abs(current["dq"][i]), limit=max_joint_speed)
+                    if abs(width-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:
+                        self._speed_fault("gripper_width_velocity", measured=abs(width-previous["gripper"]["width_m"])/cfg.dt_s, limit=speed)
                     reached = abs(width-request["width_m"]) <= tolerance
                     stable = stable+1 if reached else 0
                     # 只在指令参考已到达目标后判定，避免加速起步阶段误判为 blocked。
@@ -460,4 +481,6 @@ class TCPMotionService:
         return {"schema_version": "gripper-motion-result/1", "status": status, "reason_code": reason,
                 "settled_steps": stable, "stalled_steps": stuck, "width_m": width,
                 "control_step": self.host.control_step,
-                "step_outcome_unknown": self.host.step_outcome_unknown}
+                "step_outcome_unknown": self.host.step_outcome_unknown,
+                "measured_speed_policy": cfg.measured_speed_policy,
+                "speed_acceptance": "unverified" if cfg.measured_speed_policy == "report" else "not_evaluated"}

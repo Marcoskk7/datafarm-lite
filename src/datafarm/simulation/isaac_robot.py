@@ -40,9 +40,9 @@ class IsaacRobotAPI:
                                                     for a, b in zip(actual, expected)))):
                 raise BindingError('Runtime/source position limits differ: ' + name)
         parameters = {'position_limits': limits}
-        for key in ('joint_stiffness', 'joint_damping', 'joint_effort_limits'):
+        for key in ('joint_stiffness', 'joint_damping', 'joint_effort_limits', 'joint_vel_limits'):
             value = getattr(articulation.data, key, None)
-            parameters[key] = tensor(value).detach().cpu().tolist()[0] if value is not None else None
+            parameters["joint_velocity_limits" if key == "joint_vel_limits" else key] = tensor(value).detach().cpu().tolist()[0] if value is not None else None
         # 当前采用位置控制。独立关节仍须具有正 stiffness，才能开放位置目标接口。
         # 这里只读取既有配置，不为获得能力而自动调高增益或改变 effort 限制。
         stiffness = parameters['joint_stiffness']

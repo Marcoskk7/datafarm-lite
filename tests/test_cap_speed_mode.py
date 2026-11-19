@@ -1,0 +1,96 @@
+"""Software-only regression tests; these do not establish physical success."""
+from copy import deepcopy
+from types import SimpleNamespace
+import unittest
+from datafarm.simulation.robot_binding import bind_robot, discover_urdf, digest, BindingError
+from datafarm.simulation.tcp_control import ControlProfile, TCPMotionService, ControlFault
+
+SOURCE=b'''<robot name="fixture"><link name="base"/><link name="arm"/><link name="master"/><link name="finger"/>
+<joint name="arm_joint" type="revolute"><parent link="base"/><child link="arm"/><limit lower="-1" upper="1" velocity="2" effort="5"/></joint>
+<joint name="master_joint" type="prismatic"><parent link="arm"/><child link="master"/><limit lower="0" upper="0.1" velocity="0.2" effort="5"/></joint>
+<joint name="finger_joint" type="prismatic"><parent link="master"/><child link="finger"/><limit lower="0" upper="0.05" velocity="0.1" effort="5"/><mimic joint="master_joint" multiplier="0.5"/></joint></robot>'''
+
+def profile(policy='reject'):
+    return ControlProfile(dt_s=.1,bandwidth_s_inv=8,damping=.04,max_linear_speed_m_s=.2,
+        max_angular_speed_rad_s=1,joint_speed_limits={'arm_joint':.2},position_tolerance_m=.001,
+        orientation_tolerance_rad=.03,settle_steps=2,max_control_steps=30,max_total_control_steps=50,
+        max_calls=3,max_wall_time_s=5,measured_speed_policy=policy)
+
+class Host:
+    def __init__(self):
+        self.control_step=self.step_attempts=0
+        self.step_outcome_unknown=self.command_pending=False
+        self.latest_observation=None
+        self.healthy=True
+        self.width=0.
+        self.events=[];self.targets=[];self.held=self.released=False
+    def acquire(self):return True
+    def release(self):self.released=True
+    def cancelled(self):return False
+    def joint_speed_limit(self,name):return .2
+    def emit(self,event):self.events.append(deepcopy(event))
+    def hold(self,names):self.held=True
+    def begin(self,names):return {'master_joint':self.width}
+    def observe(self):
+        return {'joint_names':['finger_joint','master_joint','arm_joint'],
+            'q':[self.width*.5,self.width,0.], 'dq':[0.,0.,0.],
+            'tcp':{'frame_id':'world','position_m':[0.,0.,0.],'quaternion_xyzw':[0.,0.,0.,1.]},
+            'gripper':{'width_m':self.width}}
+    def step(self,targets,event):
+        self.step_attempts+=1;self.control_step+=1;self.targets.append(dict(targets))
+        self.width=min(.02,targets['master_joint']*2)
+        return self.observe()
+
+def service(policy='reject'):
+    b=bind_robot(discover_urdf(SOURCE),{'schema_version':'robot-profile/2','groups':{'arm':['arm_joint']},
+        'gripper':{'master_joint':'master_joint','width_range_m':[0,.1],'joint_per_m':1,'joint_offset':0,
+                   'calibration_ref':{'kind':'fixture','sha256':'a'*64,'media_type':'application/json'}}},
+        ['finger_joint','master_joint','arm_joint'],['base','arm','master','finger'])
+    b['position_driven_joints']=['master_joint','arm_joint']
+    b['runtime_parameters']={'joint_velocity_limits':[.1,.2,2.]}
+    b.pop('binding_sha256');b['binding_sha256']=digest(b)
+    return TCPMotionService(b,SimpleNamespace(joint_names=['arm_joint'],joint_speed_limits={'arm_joint':.2},manifest={'sha256':'b'*64}),Host(),profile(policy))
+
+class SpeedModeTests(unittest.TestCase):
+    def test_default_and_roundtrip(self):
+        values=profile().to_dict();values.pop('measured_speed_policy')
+        self.assertEqual(ControlProfile.from_dict(values).measured_speed_policy,'reject')
+        self.assertEqual(ControlProfile.from_dict(profile('report').to_dict()).measured_speed_policy,'report')
+        with self.assertRaises(BindingError):profile('ignore')
+    def test_capabilities_publish_copy_not_mutable_profile(self):
+        s=service('report');caps=s.capabilities()
+        self.assertEqual(caps['speed_acceptance'],'unverified')
+        caps['execution_limits']['joint_speed_limits']['arm_joint']=999
+        self.assertEqual(s.profile.joint_speed_limits['arm_joint'],.2)
+    def test_strict_preserves_readback_and_records_error(self):
+        s=service();r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':30})
+        self.assertEqual(r['reason_code'],'SPEED_LIMIT')
+        self.assertEqual(r['width_m'],s.host.width)
+        self.assertTrue(s.host.held and s.host.released)
+        self.assertEqual(s.host.events[-1]['component'],'gripper_width_velocity')
+    def test_report_continues_but_reference_stays_limited(self):
+        s=service('report');r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':30})
+        self.assertEqual(r['status'],'completed');self.assertEqual(r['speed_acceptance'],'unverified')
+        self.assertTrue(s.host.events);self.assertFalse(s.host.held)
+        targets=[x['master_joint'] for x in s.host.targets]
+        for a,b in zip([0.]+targets,targets):self.assertLessEqual(abs(b-a),.002+1e-12)
+    def test_report_does_not_bypass_passive_position_or_nonfinite(self):
+        s=service('report');obs=s.host.observe();obs['q'][0]=-.001
+        with self.assertRaisesRegex(ControlFault,'JOINT_LIMIT'):s._state(obs,s._joint_speeds)
+        obs=s.host.observe();obs['dq'][0]=float('nan')
+        with self.assertRaisesRegex(ControlFault,'NONFINITE_STATE'):s._state(obs,s._joint_speeds)
+    def test_passive_speed_is_checked(self):
+        s=service();obs=s.host.observe();obs['dq'][0]=.11
+        with self.assertRaisesRegex(ControlFault,'SPEED_LIMIT'):s._state(obs,s._joint_speeds)
+        s=service('report');s._state(obs,s._joint_speeds)
+        self.assertEqual(s.host.events[-1]['joint'],'finger_joint')
+    def test_actor_cannot_select_report_mode(self):
+        s=service();arg={'schema_version':'tcp-motion-request/1','target_pose':s.host.observe()['tcp'],'measured_speed_policy':'report'}
+        with self.assertRaisesRegex(ControlFault,'INVALID_ARGUMENT'):s._request(arg)
+    def test_rate_limiter_identical_between_modes(self):
+        results=[]
+        for mode in ('reject','report'):
+            s=service(mode);results.append(s._targets({'arm_joint':.5},s.host.observe(),{'arm_joint':0.},s._joint_speeds))
+        self.assertEqual(results[0],results[1]);self.assertAlmostEqual(results[0][0]['arm_joint'],.02)
+
+if __name__=='__main__':unittest.main()
