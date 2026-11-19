@@ -96,6 +96,26 @@ class SpeedModeTests(unittest.TestCase):
             values['gripper_stall_width_m']=invalid
             with self.assertRaises(BindingError):ControlProfile.from_dict(values)
 
+    def test_noise_floor_only_changes_blocked_detection_not_success(self):
+        outcomes=[]
+        for floor in (1e-5, .0001):
+            s=service('report');values=s.profile.to_dict();values['gripper_stall_width_m']=floor
+            values.update(dt_s=.01,max_control_steps=100,max_total_control_steps=200)
+            s.profile=ControlProfile.from_dict(values);s._profile_hash=digest(s.profile.to_dict())
+            s.host.width=.03
+            def noisy_step(targets,event):
+                s.host.step_attempts+=1;s.host.control_step+=1
+                s.host.targets.append(dict(targets))
+                s.host.width=.03 + (.00002 if s.host.control_step%2 else -.00002)
+                return s.host.observe()
+            s.host.step=noisy_step
+            r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,
+                'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':100})
+            outcomes.append(r['status'])
+            self.assertGreater(abs(r['width_m']-.02),.001)
+            if floor==.0001:self.assertEqual(r['reason_code'],'GRIPPER_BLOCKED')
+        self.assertEqual(outcomes,['timeout','blocked'])
+
     def test_rate_limiter_identical_between_modes(self):
         results=[]
         for mode in ('reject','report'):
@@ -103,3 +123,5 @@ class SpeedModeTests(unittest.TestCase):
         self.assertEqual(results[0],results[1]);self.assertAlmostEqual(results[0][0]['arm_joint'],.02)
 
 if __name__=='__main__':unittest.main()
+
+
