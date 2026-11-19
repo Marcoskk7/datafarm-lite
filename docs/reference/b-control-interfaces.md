@@ -205,7 +205,8 @@ adds `move_tcp=true` only after controller/host validation. It always reports
 - `position_tolerance_m`, `orientation_tolerance_rad`, `settle_steps`, `max_control_steps`,
   `max_total_control_steps`, `max_calls`, and `max_wall_time_s`.
 - Optional `reference_speed_fraction` in `(0, 1]` reserves reference-speed headroom for physical tracking;
-  its default is 1. Measured speed checks still enforce the full declared limit, never a looser threshold.
+  its default is 1. Measured speed checks default to strict rejection at the full declared limit.
+- Optional `measured_speed_policy="reject" | "report"`, selected only by the trusted host, not by CaP. `reject` is the default; explicit diagnostic `report` persists `measured_speed_limit` events and leaves speed safety unverified. Neither mode changes targets, measured states, hard position bounds or task success predicates. See [CaP runtime diagnostics](cap-runtime-debugging.md).
 - Optional `joint_limit_avoidance_gain` and `joint_limit_margin`; avoidance is a soft native objective,
   not a substitute for independent hard-bound checking. Finite authored bounds are required to enable it.
 
