@@ -43,3 +43,15 @@ The host profile may explicitly set `measured_joint_position_slop` in the joint'
 native position unit (metres or radians). It defaults to zero and is capped at
 (10^{-6}). This covers signed round-off in measured positions. Measured values
 remain unchanged in evidence, and commanded targets still use exact bounds.
+
+
+## Adjacent vertical lift references
+
+Set `continue_vertical_reference` on the trusted host profile to test reference
+continuity between consecutive world-frame pose moves. It defaults to false.
+The next target must be above the preceding target with identical XY and
+orientation. The previous upward move must have completed at the current control
+step with unchanged actuator targets and acceptable measured tracking error.
+A gripper call clears retained reference state. Rate limits, measured-state
+checks and action budgets continue to apply. The motion-start event records
+whether the previous reference was reused.

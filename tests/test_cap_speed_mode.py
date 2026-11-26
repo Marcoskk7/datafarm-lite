@@ -107,6 +107,28 @@ class SpeedModeTests(unittest.TestCase):
         with self.assertRaises(BindingError):
             replace(s.profile, measured_joint_position_slop=1e-4)
 
+    def test_vertical_reference_is_reused_only_for_adjacent_compatible_lift(self):
+        from dataclasses import replace
+
+        s = service()
+        base = s.host.observe()["tcp"]
+        previous_target = {**base, "position_m": [0, 0, .008]}
+        target = {**base, "position_m": [0, 0, .020]}
+        measured = {**base, "position_m": [0, 0, .0075]}
+        previous = {"end_step": 0, "target": previous_target, "reference": previous_target,
+                    "applied": {"arm_joint": .012}, "started_upward": True}
+        request = {"mode": "pose", "target_pose": target,
+                   "position_tolerance_m": .002, "orientation_tolerance_rad": .03}
+        self.assertIsNone(s._vertical_reference_seed(previous, request, target, measured, previous["applied"]))
+        s.profile = replace(s.profile, continue_vertical_reference=True)
+        seed = s._vertical_reference_seed(previous, request, target, measured, previous["applied"])
+        self.assertEqual(seed, previous_target)
+        shifted = {**target, "position_m": [.01, 0, .020]}
+        self.assertIsNone(s._vertical_reference_seed(previous, request, shifted, measured, previous["applied"]))
+        self.assertIsNone(s._vertical_reference_seed(previous, request, target, measured, {"arm_joint": 0.}))
+        s.host.control_step = 1
+        self.assertIsNone(s._vertical_reference_seed(previous, request, target, measured, previous["applied"]))
+
     def test_actor_cannot_select_report_mode(self):
         s=service();arg={'schema_version':'tcp-motion-request/1','target_pose':s.host.observe()['tcp'],'measured_speed_policy':'report'}
         with self.assertRaisesRegex(ControlFault,'INVALID_ARGUMENT'):s._request(arg)
