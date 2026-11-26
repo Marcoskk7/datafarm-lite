@@ -50,8 +50,11 @@ res = actions.move_gripper(request)           # gripper-motion-request/1 -> grip
 
 {{ verifier.criteria_md }}
 
-For development, `xh result <attempt>` reports execution facts. CaP uses its frozen
-self-check over the public trace. The independent Judge evaluates the final submission
+For development, run one controller through `xh rollout` and review its measured
+checkpoints in order. For pick-and-place, check seating after closure, load
+retention on a short lift before transit, and release and settle at the goal.
+Use the first failed checkpoint to scope a correction. A frozen self-check can
+summarize the attempt. The independent Judge evaluates the final submission
 on the hidden holdout after submission.
 
 ## Runtime limits
@@ -81,7 +84,7 @@ You run things only through `xh` (on your PATH); you have no ssh or scheduler cr
   snapshot your expert and run it on development seed N ({{ dev_seeds }}). Returns an attempt id at once.
 - `xh wait [A-0001 ...] --timeout {{ budget.wait_cap_s }}`: wait for attempts, at most {{ budget.wait_cap_s }} s
   per call; call it again if they are still running.
-- `xh result A-0001`: outcome class, family, verdict fields, run directory.
+- `xh result A-0001`: outcome class, family, execution evidence and run directory.
 - `xh status` and `xh budget`: budget, running and recent attempts, submissions, harness messages.
 - `xh submit "<note>" [--final]` and `xh flag-for-human "<reason>"`: see the two sections below.
 - Trace analysis: use `{{ facts.analysis_python }}` (numpy, scipy).

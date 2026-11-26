@@ -1,5 +1,9 @@
 # ASPIRE-inspired CaP search
 
+> This describes the existing ASPIRE-style entry point. The B-line manipulation
+> workflow uses [staged execution and measured checkpoints](staged-manipulation.md).
+
+
 Optional author-side program repair, selected by the orchestrator for a prepared
 expert-harness round. Code: `src/datafarm/cap/`; entry point:
 `python tools/cap_search.py --help`.

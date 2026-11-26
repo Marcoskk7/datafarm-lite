@@ -19,7 +19,78 @@ def relative_pose(tcp, entity):
     return rotate(inverse, offset), multiply(inverse, entity["quaternion_xyzw"])
 
 
-def summarize(states, *, target, support, start, end, finger_joints):
+def contact_evidence(contact, target, support, robot_id, fingers):
+    rows = contact["rows"] or []
+    distances = [row["dist_m"] for row in rows if {row["a"], row["b"]} == {target, support}]
+    nearest = min(distances, default=None)
+    complete = contact["availability"] == "available" and contact["coverage"] == "complete"
+    touching = True if nearest is not None and nearest <= 0 else (False if complete else None)
+    finger_distances = dict.fromkeys(fingers)
+    for row in rows:
+        if {row["a"], row["b"]} != {target, robot_id}:
+            continue
+        body = row["body_a"] if row["a"] == robot_id else row["body_b"]
+        name = body.rsplit("/", 1)[-1]
+        if name in finger_distances:
+            previous = finger_distances[name]
+            finger_distances[name] = row["dist_m"] if previous is None else min(previous, row["dist_m"])
+    bilateral = None
+    if fingers:
+        bilateral = all(d is not None and d <= 0 for d in finger_distances.values())
+        if not bilateral and not complete:
+            bilateral = None
+    return nearest, touching, finger_distances, bilateral
+
+
+def classify_lift(samples, *, min_lift_m, max_drift_m, min_clear_steps):
+    """Identify sustained geometric separation, relative motion, and recontact."""
+    first, last = samples[0], samples[-1]
+    streak = 0
+    clear_start = confirmed = recontact = drift_exceeded = None
+    for row in samples:
+        step = row["control_step"]
+        touching = row["support_geometric_touch"]
+        drift = math.dist(first["object_in_tcp_m"], row["object_in_tcp_m"])
+        if drift_exceeded is None and drift > max_drift_m:
+            drift_exceeded = step
+        if touching is False:
+            streak += 1
+            if confirmed is None and streak >= min_clear_steps:
+                clear_start, confirmed = step - streak + 1, step
+                recontact = None
+        else:
+            streak = 0
+            if touching is True and confirmed is not None and recontact is None:
+                recontact = step
+    rise = last["object_z_m"] - first["object_z_m"]
+    if any(row["support_geometric_touch"] is None for row in samples):
+        outcome = "support_evidence_incomplete"
+    elif first["support_geometric_touch"] is not True:
+        outcome = "initial_support_not_observed"
+    elif confirmed is None:
+        outcome = "sustained_liftoff_not_observed"
+    elif recontact is not None:
+        outcome = "recontact_after_liftoff"
+    elif rise < min_lift_m:
+        outcome = "lift_height_below_target"
+    elif drift_exceeded is not None:
+        outcome = "retention_drift_exceeded"
+    else:
+        outcome = "lift_window_passed"
+    return {
+        "outcome": outcome,
+        "lift_height_below_target": rise < min_lift_m,
+        "clearance_start_step": clear_start,
+        "clearance_confirmed_step": confirmed,
+        "first_recontact_step": recontact,
+        "first_drift_over_limit_step": drift_exceeded,
+        "min_lift_m": min_lift_m, "max_relative_drift_m": max_drift_m,
+        "min_consecutive_clear_steps": min_clear_steps,
+    }
+
+
+def summarize(states, *, target, support, start, end, finger_joints,
+              robot_id=None, fingers=(), min_lift_m=None, max_drift_m=None, min_clear_steps=None):
     rows = []
     for state in states:
         step = state["control_step"]
@@ -31,15 +102,9 @@ def summarize(states, *, target, support, start, end, finger_joints):
         if support not in state["entities"]:
             raise ValueError(f"Unknown support entity: {support}")
         relative, rotation = relative_pose(tcp, entity)
-        contact = state["contacts"]
-        distances = [row["dist_m"] for row in (contact["rows"] or [])
-                     if {row["a"], row["b"]} == {target, support}]
-        nearest = min(distances, default=None)
-        touching = None
-        if nearest is not None and nearest <= 0:
-            touching = True
-        elif contact["availability"] == "available" and contact["coverage"] == "complete":
-            touching = False
+        nearest, touching, finger_distances, bilateral = contact_evidence(
+            state["contacts"], target, support, robot_id, fingers
+        )
         joints = dict(zip(robot["joint_names"], robot["q"]))
         rows.append({
             "control_step": step, "time_s": state["time_s"],
@@ -49,13 +114,15 @@ def summarize(states, *, target, support, start, end, finger_joints):
             "finger_joint_q": {name: joints[name] for name in finger_joints},
             "support_contact_distance_m": nearest,
             "support_geometric_touch": touching,
+            "finger_contact_distances_m": finger_distances,
+            "bilateral_geometric_contact": bilateral,
         })
     if len(rows) != end - start + 1:
         raise ValueError("Lift window lacks contiguous measurements")
     first, last = rows[0], rows[-1]
     tcp_rise = last["tcp_z_m"] - first["tcp_z_m"]
     object_rise = last["object_z_m"] - first["object_z_m"]
-    return {
+    report = {
         "schema_version": "measured-lift-diagnostics/1",
         "target": target, "support": support, "start_step": start, "end_step": end,
         "tcp_rise_m": tcp_rise, "object_rise_m": object_rise,
@@ -66,6 +133,25 @@ def summarize(states, *, target, support, start, end, finger_joints):
         "support_sampling": "cycle_end_snapshot; geometric touch at distance <= 0 m",
         "samples": rows,
     }
+    if min_lift_m is not None:
+        report["lift_checkpoint"] = classify_lift(
+            rows, min_lift_m=min_lift_m, max_drift_m=max_drift_m, min_clear_steps=min_clear_steps
+        )
+    if fingers:
+        report["post_close_checkpoint"] = {
+            "control_step": first["control_step"],
+            "bilateral_geometric_contact": first["bilateral_geometric_contact"],
+            "first_bilateral_loss_step": next(
+                (row["control_step"] for row in rows
+                 if first["bilateral_geometric_contact"] is True and row["bilateral_geometric_contact"] is False),
+                None,
+            ),
+            "jaw_width_range_m": (
+                [min(widths), max(widths)] if (widths := [r["jaw_width_m"] for r in rows
+                                                          if r["jaw_width_m"] is not None]) else None
+            ),
+        }
+    return report
 
 
 def main():
@@ -76,7 +162,20 @@ def main():
     parser.add_argument("--start", type=int, required=True)
     parser.add_argument("--end", type=int, required=True)
     parser.add_argument("--finger-joint", action="append", default=[])
+    parser.add_argument("--robot-id")
+    parser.add_argument("--finger-body", action="append", default=[])
+    parser.add_argument("--min-lift-m", type=float)
+    parser.add_argument("--max-drift-m", type=float)
+    parser.add_argument("--min-clear-steps", type=int)
     args = parser.parse_args()
+    if args.finger_body and (not args.robot_id or len(set(args.finger_body)) != 2
+                             or len(args.finger_body) != 2):
+        parser.error("Finger diagnostics require --robot-id and two distinct --finger-body labels")
+    limits = (args.min_lift_m, args.max_drift_m, args.min_clear_steps)
+    if any(value is not None for value in limits) and not all(
+        value is not None and math.isfinite(value) and value > 0 for value in limits
+    ):
+        parser.error("Provide all three positive lift checkpoint limits")
     if args.start < 0 or args.end <= args.start:
         parser.error("Require 0 <= start < end")
     with args.source.open(encoding="utf-8") as source:
@@ -86,7 +185,9 @@ def main():
             document = json.load(source)
             states = document.get("payload", document)["state_trace"]
         report = summarize(states, target=args.target, support=args.support,
-                           start=args.start, end=args.end, finger_joints=args.finger_joint)
+                           start=args.start, end=args.end, finger_joints=args.finger_joint,
+                           robot_id=args.robot_id, fingers=args.finger_body, min_lift_m=args.min_lift_m,
+                           max_drift_m=args.max_drift_m, min_clear_steps=args.min_clear_steps)
     report["source_sha256"] = sha256_file(args.source)
     print(json.dumps(report, allow_nan=False, indent=2))
 

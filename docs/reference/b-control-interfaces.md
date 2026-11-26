@@ -1,5 +1,7 @@
 # B-line interface design: Isaac Lab 3.0 control, judging and Episode
 
+For controller development, see [staged execution and measured checkpoints](staged-manipulation.md).
+
 Version: `b-control/0.1.0-draft`. Date: 2026-11-14 (Asia/Shanghai). Status: design draft ready for review; the A/B handoff fields keep their existing definitions, with notes on the current implementation added.
 
 Implementation progress: URDF structure/kinematic chain, model TCP and gripper geometric mapping, profile overrides, Isaac Lab instance binding, state reading and position-target staging are implemented; see [auto-binding](robot-auto-binding.md). An explicitly bound native differential IK host supplies bounded TCP tracking (section 4.4); collision-aware planning and scene judging remain unconnected; other modules in this design are not considered accepted just because this document was updated.
