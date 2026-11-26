@@ -6,6 +6,12 @@ state, TCP position targets and gripper opening targets. Keep stage-specific
 targets and tolerances with the task specification. The independent Judge runs
 on the final submission.
 
+The expert broker exposes `observe_with_budget()` as an alternative to
+`observe()`. It returns the same scene state under `state` and the broker's
+remaining wall time under `remaining_wall_s`. Both observations count as one
+call and share the same recorded state. Use the wall-time reading to reserve
+time for recovery. Primitive time limits and host cancellation still apply.
+
 | Checkpoint | Evidence | When the checkpoint fails |
 |---|---|---|
 | Approach and seat | Commanded vs. measured TCP, support height, jaw closing axis, finger-pad clearance | Re-observe and correct pose before closure |

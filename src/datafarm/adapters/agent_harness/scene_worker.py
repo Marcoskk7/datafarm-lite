@@ -121,6 +121,9 @@ def execute(source, class_name=None):
         def observe(self):
             return self.request('observe', None)
 
+        def observe_with_budget(self):
+            return self.request('observe_with_budget', None)
+
         def move_tcp(self, argument):
             return self.request('move_tcp', argument)
 

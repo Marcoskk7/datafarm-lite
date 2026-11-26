@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from datafarm.ir.episode_state import validate_state  # noqa: E402
 from datafarm.kernel.io import sha256_file  # noqa: E402
+from datafarm.simulation.grasp_monitor import VerticalFollowMonitor  # noqa: E402
 from datafarm.simulation.robot_semantics import multiply, rotate  # noqa: E402
 
 
@@ -99,14 +100,14 @@ def classify_lift(samples, *, min_lift_m, max_drift_m, min_clear_steps):
 def vertical_follow_threshold(rows, max_deficit_m, *, center_of_mass=False):
     """Report when cumulative world-Z follow deficit exceeds a specified limit."""
     first = rows[0]
-    initial_gap = first["tcp_z_m"] - (
-        first["object_com_world_m"][2] if center_of_mass else first["object_z_m"]
-    )
+    initial_object_z = first["object_com_world_m"][2] if center_of_mass else first["object_z_m"]
+    monitor = VerticalFollowMonitor(max_deficit_m=max_deficit_m, initial_tcp_z_m=first["tcp_z_m"],
+                                    initial_object_z_m=initial_object_z)
     peak, peak_step = 0.0, first["control_step"]
     first_over_limit = None
     for row in rows:
         object_z = row["object_com_world_m"][2] if center_of_mass else row["object_z_m"]
-        deficit = row["tcp_z_m"] - object_z - initial_gap
+        deficit = monitor.measure(tcp_z_m=row["tcp_z_m"], object_z_m=object_z)
         if deficit > peak:
             peak, peak_step = deficit, row["control_step"]
         if first_over_limit is None and deficit > max_deficit_m:

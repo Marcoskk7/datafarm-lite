@@ -1,6 +1,7 @@
 """Real worker subprocess IPC with mocked OS wrapper, not containment."""
 
 import json
+import time
 from pathlib import Path
 from copy import deepcopy
 from types import SimpleNamespace
@@ -53,6 +54,25 @@ def test_actual_worker_ipc(tmp_path, fixture_wrapper, class_name):
         ("tcp", {"x": 0.25}),
         ("gripper", {"width_m": 0.1}),
     ]
+
+
+def test_budget_observation_uses_broker_clock(tmp_path, fixture_wrapper):
+    path = tmp_path / "expert.py"
+    path.write_text(
+        "def run(actions):\n"
+        "    first=actions.observe_with_budget()\n"
+        "    old=actions.observe()\n"
+        "    last=actions.observe_with_budget()\n"
+        "    if first['state'] != old or last['state'] != old:\n"
+        "        raise ValueError('unexpected state')\n"
+        "    if not 0 < last['remaining_wall_s'] < first['remaining_wall_s'] < 4:\n"
+        "        raise ValueError('unexpected wall budget')\n"
+    )
+    actions = Actions()
+    scene_execution.run_expert(
+        path, actions, timeout_s=5, max_calls=3, execution_deadline=time.monotonic()+4
+    )
+    assert actions.calls == ["observe", "observe", "observe"]
 
 
 @pytest.mark.parametrize(

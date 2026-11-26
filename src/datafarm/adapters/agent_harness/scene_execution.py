@@ -39,7 +39,8 @@ def precheck_expert(source, class_name=None):
         raise ExpertAuditRejected('expert source audit rejected: ' + str(exc)[:300]) from None
 
 
-def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576, class_name=None, runtime=None, expected_source=None):
+def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576, class_name=None, runtime=None,
+               expected_source=None, execution_deadline=None):
     """Explicit PRoot or legacy bwrap; no automatic isolation fallback."""
     if runtime is None and (os.name != 'posix' or not probe_available('bwrap')[0]):
         raise RuntimeError('SCENE_EXPERT_ISOLATION_UNAVAILABLE')
@@ -47,6 +48,10 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
             type(timeout_s) not in (int,float) or not math.isfinite(timeout_s) or not 0 < timeout_s <= 3600 or
             type(max_bytes) is not int or not 1 <= max_bytes <= 1048576):
         raise ValueError('explicit expert budgets required')
+    if execution_deadline is not None and (
+        type(execution_deadline) not in (float, int) or not math.isfinite(execution_deadline)
+    ):
+        raise ValueError('execution deadline must be a finite monotonic time')
     expert_file = Path(expert_file).resolve(strict=True)
     source = expert_file.read_bytes()
     if expected_source is not None and source != expected_source:
@@ -64,6 +69,8 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
         command = wrap(spec, [sys.executable,'-I','-S','-B',str(worker),str(expert_file)] + ([class_name] if class_name else []))
         launch = nullcontext(command)
     deadline = time.monotonic()+timeout_s
+    if execution_deadline is not None:
+        deadline = min(deadline, execution_deadline)
     with launch as command:
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'}, start_new_session=True)
@@ -115,12 +122,14 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
                         raise RuntimeError('SCENE_EXPERT_EXIT_ERROR')
                     return
                 count += 1
-                if count > max_calls or not isinstance(method,str) or method not in ('observe','move_tcp','move_gripper'):
+                if count > max_calls or not isinstance(method,str) or method not in ('observe','observe_with_budget','move_tcp','move_gripper'):
                     raise RuntimeError('SCENE_EXPERT_REQUEST_REJECTED')
-                if method == 'observe':
+                if method in ('observe', 'observe_with_budget'):
                     if request['argument'] is not None:
-                        raise ValueError('observe takes no argument')
+                        raise ValueError('observation takes no argument')
                     value = actions.observe()
+                    if method == 'observe_with_budget':
+                        value = {'state': value, 'remaining_wall_s': max(0.0, deadline-time.monotonic())}
                 else:
                     value = getattr(actions, method)(request['argument'])
                 if time.monotonic() >= deadline:
