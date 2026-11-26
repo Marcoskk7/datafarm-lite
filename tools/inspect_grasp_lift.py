@@ -96,13 +96,40 @@ def classify_lift(samples, *, min_lift_m, max_drift_m, min_clear_steps):
     }
 
 
+def vertical_follow_threshold(rows, max_deficit_m, *, center_of_mass=False):
+    """Report when cumulative world-Z follow deficit exceeds a specified limit."""
+    first = rows[0]
+    initial_gap = first["tcp_z_m"] - (
+        first["object_com_world_m"][2] if center_of_mass else first["object_z_m"]
+    )
+    peak, peak_step = 0.0, first["control_step"]
+    first_over_limit = None
+    for row in rows:
+        object_z = row["object_com_world_m"][2] if center_of_mass else row["object_z_m"]
+        deficit = row["tcp_z_m"] - object_z - initial_gap
+        if deficit > peak:
+            peak, peak_step = deficit, row["control_step"]
+        if first_over_limit is None and deficit > max_deficit_m:
+            first_over_limit = {
+                "control_step": row["control_step"], "deficit_m": deficit,
+                "support_geometric_touch": row["support_geometric_touch"],
+                "bilateral_geometric_contact": row["bilateral_geometric_contact"],
+            }
+    return {"limit_m": max_deficit_m, "first_over_limit": first_over_limit,
+            "peak_deficit_m": peak, "peak_step": peak_step}
+
+
 def summarize(states, *, target, support, start, end, finger_joints,
               robot_id=None, fingers=(), min_lift_m=None, max_drift_m=None, min_clear_steps=None,
-              max_tilt_deg=None, object_com_local_m=None):
+              max_tilt_deg=None, object_com_local_m=None, max_vertical_follow_deficit_m=None):
     if object_com_local_m is not None and (
         len(object_com_local_m) != 3 or not all(math.isfinite(v) for v in object_com_local_m)
     ):
         raise ValueError("Center-of-mass offset must contain three finite values")
+    if max_vertical_follow_deficit_m is not None and (
+        not math.isfinite(max_vertical_follow_deficit_m) or max_vertical_follow_deficit_m <= 0
+    ):
+        raise ValueError("Vertical follow deficit limit must be finite and positive")
     rows = []
     for state in states:
         step = state["control_step"]
@@ -175,6 +202,13 @@ def summarize(states, *, target, support, start, end, finger_joints,
                 math.dist(first["object_com_in_tcp_m"], row["object_com_in_tcp_m"]) for row in rows
             ),
         }
+    if max_vertical_follow_deficit_m is not None:
+        follow = {"object_origin": vertical_follow_threshold(rows, max_vertical_follow_deficit_m)}
+        if object_com_local_m is not None:
+            follow["center_of_mass"] = vertical_follow_threshold(
+                rows, max_vertical_follow_deficit_m, center_of_mass=True
+            )
+        report["vertical_follow_threshold"] = follow
     tilt_peak = max(rows, key=lambda row: row["object_world_tilt_deg"])
     report["object_tilt"] = {
         "initial_deg": first["object_world_tilt_deg"], "final_deg": last["object_world_tilt_deg"],
@@ -243,7 +277,13 @@ def main():
     parser.add_argument("--max-tilt-deg", type=float, help="Report the first world-tilt violation")
     parser.add_argument("--object-com-local-m", nargs=3, type=float, metavar=("X", "Y", "Z"),
                         help="Model-derived center-of-mass offset from the entity origin in its local frame")
+    parser.add_argument("--max-vertical-follow-deficit-m", type=float,
+                        help="Report the first cumulative world-Z follow deficit over this limit")
     args = parser.parse_args()
+    if args.max_vertical_follow_deficit_m is not None and (
+        not math.isfinite(args.max_vertical_follow_deficit_m) or args.max_vertical_follow_deficit_m <= 0
+    ):
+        parser.error("Vertical follow deficit limit must be finite and positive")
     if args.object_com_local_m is not None and not all(math.isfinite(v) for v in args.object_com_local_m):
         parser.error("Center-of-mass offset must contain three finite values")
     if args.max_tilt_deg is not None and not 0 < args.max_tilt_deg <= 180:
@@ -268,7 +308,8 @@ def main():
                            start=args.start, end=args.end, finger_joints=args.finger_joint,
                            robot_id=args.robot_id, fingers=args.finger_body, min_lift_m=args.min_lift_m,
                            max_drift_m=args.max_drift_m, min_clear_steps=args.min_clear_steps,
-                           max_tilt_deg=args.max_tilt_deg, object_com_local_m=args.object_com_local_m)
+                           max_tilt_deg=args.max_tilt_deg, object_com_local_m=args.object_com_local_m,
+                           max_vertical_follow_deficit_m=args.max_vertical_follow_deficit_m)
     report["source_sha256"] = sha256_file(args.source)
     print(json.dumps(report, allow_nan=False, indent=2))
 

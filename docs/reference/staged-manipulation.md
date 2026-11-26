@@ -52,6 +52,10 @@ provides a center-of-mass offset in the entity frame, pass
 translation alongside origin-based measurements. For a block whose origin lies
 on its bottom face, rotation alone changes the origin-to-center vector in world
 coordinates. The optional diagnostics retain the existing checkpoint criteria.
+Use `--max-vertical-follow-deficit-m` to locate the first control step at which
+cumulative TCP rise exceeds object rise by the specified distance. The report
+also gives the peak deficit and the observed support and bilateral contact state
+at the first crossing. The selected window defines the displacement reference.
 
 ## Interpreting the first-lift cases
 
