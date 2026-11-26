@@ -37,7 +37,9 @@ python tools/inspect_grasp_lift.py TRACE --target object.block.0 \
 Distances are in metres. At 120 Hz, twelve cycles represent a 0.1 s
 confirmation window. These are diagnostic parameters for this stack example.
 A non-positive signed contact distance means geometric touch in the sampled
-cycle. Missing coverage yields unknown. The report retains the first sustained
+cycle. Missing coverage yields unknown. The report also compares object motion in each recorded finger body frame.
+It reports sample coverage alongside endpoint and maximum drift.
+The report retains the first sustained
 separation, first recontact, first relative drift excess and jaw width range.
 The evidence has cycle-end sampling and geometric touch alone gives no
 constraint force measurement.
@@ -49,7 +51,11 @@ constraint force measurement.
   is 3.82 mm. It fails the 3 mm lift checkpoint.
 - 010 confirms geometric separation at step 4539 and recontacts the table at
   step 4557. Final lift is 0.47 mm and relative translation reaches 6.24 mm.
-- Both windows retain bilateral geometric contact. The 010 speed-only change
+- Both windows retain bilateral geometric contact. Each finger rises about
+  6.55 mm in both windows. The object's displacement along the finger-local X
+  axis is about 3.76 mm in 009 and 6.06 mm in 010. This locates the lost motion
+  relative to both fingers even while their reported contacts remain active.
+- The 010 speed-only change
   worsened the result. Prioritize testing the initial seating geometry. Use
   the same scene and baseline speed and vary one supported grasp-height
   offset after checking pad clearance. Compare recontact, attained lift

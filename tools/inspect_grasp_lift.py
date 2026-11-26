@@ -106,6 +106,16 @@ def summarize(states, *, target, support, start, end, finger_joints,
             state["contacts"], target, support, robot_id, fingers
         )
         joints = dict(zip(robot["joint_names"], robot["q"]))
+        links = state["entities"].get(robot_id, {}).get("links", {})
+        finger_frames = {}
+        for name in fingers:
+            link = links.get(name)
+            if link is not None:
+                offset, _ = relative_pose(link, entity)
+                finger_frames[name] = {
+                    "world_z_m": link["position_m"][2],
+                    "object_origin_in_finger_m": offset,
+                }
         rows.append({
             "control_step": step, "time_s": state["time_s"],
             "tcp_z_m": tcp["position_m"][2], "object_z_m": entity["position_m"][2],
@@ -116,6 +126,7 @@ def summarize(states, *, target, support, start, end, finger_joints,
             "support_geometric_touch": touching,
             "finger_contact_distances_m": finger_distances,
             "bilateral_geometric_contact": bilateral,
+            "finger_frames": finger_frames,
         })
     if len(rows) != end - start + 1:
         raise ValueError("Lift window lacks contiguous measurements")
@@ -138,6 +149,25 @@ def summarize(states, *, target, support, start, end, finger_joints,
             rows, min_lift_m=min_lift_m, max_drift_m=max_drift_m, min_clear_steps=min_clear_steps
         )
     if fingers:
+        report["finger_frame_motion"] = {}
+        for name in fingers:
+            frames = [row["finger_frames"].get(name) for row in rows]
+            available = [frame for frame in frames if frame is not None]
+            motion = {"sample_count": len(available), "expected_samples": len(rows)}
+            if len(available) == len(rows):
+                first_finger, last_finger = frames[0], frames[-1]
+                first_offset = first_finger["object_origin_in_finger_m"]
+                last_offset = last_finger["object_origin_in_finger_m"]
+                finger_rise = last_finger["world_z_m"] - first_finger["world_z_m"]
+                motion.update(
+                    finger_world_rise_m=finger_rise,
+                    finger_minus_object_world_rise_m=finger_rise - object_rise,
+                    object_origin_delta_in_finger_m=[b - a for a, b in zip(first_offset, last_offset)],
+                    max_object_origin_drift_in_finger_m=max(
+                        math.dist(first_offset, frame["object_origin_in_finger_m"]) for frame in frames
+                    ),
+                )
+            report["finger_frame_motion"][name] = motion
         report["post_close_checkpoint"] = {
             "control_step": first["control_step"],
             "bilateral_geometric_contact": first["bilateral_geometric_contact"],
