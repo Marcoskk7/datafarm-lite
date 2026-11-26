@@ -38,7 +38,9 @@ Distances are in metres. At 120 Hz, twelve cycles represent a 0.1 s
 confirmation window. These are diagnostic parameters for this stack example.
 A non-positive signed contact distance means geometric touch in the sampled
 cycle. Missing coverage yields unknown. The report also compares object motion in each recorded finger body frame.
-It reports sample coverage alongside endpoint and maximum drift.
+It reports sample coverage alongside endpoint and maximum drift. Use
+`--max-tilt-deg` with the task's upright criterion to locate when the object's
+up axis first exceeds the allowed angle from world +Z.
 The report retains the first sustained
 separation, first recontact, first relative drift excess and jaw width range.
 The evidence has cycle-end sampling and geometric touch alone gives no

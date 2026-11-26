@@ -19,6 +19,13 @@ def relative_pose(tcp, entity):
     return rotate(inverse, offset), multiply(inverse, entity["quaternion_xyzw"])
 
 
+def world_tilt_deg(quaternion_xyzw):
+    x, y, z, w = quaternion_xyzw
+    norm_sq = x*x + y*y + z*z + w*w
+    dot = 1.0 - 2.0*(x*x + y*y)/norm_sq
+    return math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+
+
 def contact_evidence(contact, target, support, robot_id, fingers):
     rows = contact["rows"] or []
     distances = [row["dist_m"] for row in rows if {row["a"], row["b"]} == {target, support}]
@@ -90,7 +97,8 @@ def classify_lift(samples, *, min_lift_m, max_drift_m, min_clear_steps):
 
 
 def summarize(states, *, target, support, start, end, finger_joints,
-              robot_id=None, fingers=(), min_lift_m=None, max_drift_m=None, min_clear_steps=None):
+              robot_id=None, fingers=(), min_lift_m=None, max_drift_m=None, min_clear_steps=None,
+              max_tilt_deg=None):
     rows = []
     for state in states:
         step = state["control_step"]
@@ -120,6 +128,7 @@ def summarize(states, *, target, support, start, end, finger_joints,
             "control_step": step, "time_s": state["time_s"],
             "tcp_z_m": tcp["position_m"][2], "object_z_m": entity["position_m"][2],
             "object_in_tcp_m": relative, "object_in_tcp_xyzw": rotation,
+            "object_world_tilt_deg": world_tilt_deg(entity["quaternion_xyzw"]),
             "jaw_width_m": robot.get("gripper", {}).get("width_m"),
             "finger_joint_q": {name: joints[name] for name in finger_joints},
             "support_contact_distance_m": nearest,
@@ -144,6 +153,18 @@ def summarize(states, *, target, support, start, end, finger_joints,
         "support_sampling": "cycle_end_snapshot; geometric touch at distance <= 0 m",
         "samples": rows,
     }
+    tilt_peak = max(rows, key=lambda row: row["object_world_tilt_deg"])
+    report["object_tilt"] = {
+        "initial_deg": first["object_world_tilt_deg"], "final_deg": last["object_world_tilt_deg"],
+        "max_deg": tilt_peak["object_world_tilt_deg"], "max_step": tilt_peak["control_step"],
+    }
+    if max_tilt_deg is not None:
+        report["object_tilt"].update(
+            limit_deg=max_tilt_deg,
+            first_over_limit_step=next(
+                (r["control_step"] for r in rows if r["object_world_tilt_deg"] > max_tilt_deg), None
+            ),
+        )
     if min_lift_m is not None:
         report["lift_checkpoint"] = classify_lift(
             rows, min_lift_m=min_lift_m, max_drift_m=max_drift_m, min_clear_steps=min_clear_steps
@@ -197,7 +218,10 @@ def main():
     parser.add_argument("--min-lift-m", type=float)
     parser.add_argument("--max-drift-m", type=float)
     parser.add_argument("--min-clear-steps", type=int)
+    parser.add_argument("--max-tilt-deg", type=float, help="Report the first world-tilt violation")
     args = parser.parse_args()
+    if args.max_tilt_deg is not None and not 0 < args.max_tilt_deg <= 180:
+        parser.error("Tilt limit must be in (0, 180] degrees")
     if args.finger_body and (not args.robot_id or len(set(args.finger_body)) != 2
                              or len(args.finger_body) != 2):
         parser.error("Finger diagnostics require --robot-id and two distinct --finger-body labels")
@@ -217,7 +241,8 @@ def main():
         report = summarize(states, target=args.target, support=args.support,
                            start=args.start, end=args.end, finger_joints=args.finger_joint,
                            robot_id=args.robot_id, fingers=args.finger_body, min_lift_m=args.min_lift_m,
-                           max_drift_m=args.max_drift_m, min_clear_steps=args.min_clear_steps)
+                           max_drift_m=args.max_drift_m, min_clear_steps=args.min_clear_steps,
+                           max_tilt_deg=args.max_tilt_deg)
     report["source_sha256"] = sha256_file(args.source)
     print(json.dumps(report, allow_nan=False, indent=2))
 
