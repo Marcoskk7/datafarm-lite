@@ -81,6 +81,11 @@ class SpeedModeTests(unittest.TestCase):
     def test_report_does_not_bypass_passive_position_or_nonfinite(self):
         s=service('report');obs=s.host.observe();obs['q'][0]=-.001
         with self.assertRaisesRegex(ControlFault,'JOINT_LIMIT'):s._state(obs,s._joint_speeds)
+        self.assertEqual(s.host.events[-1], {
+            "kind": "measured_joint_position_limit", "control_step": 0,
+            "joint": "finger_joint", "measured": -.001, "lower_limit": 0,
+            "upper_limit": .05, "measured_slop": 0,
+        })
         obs=s.host.observe();obs['dq'][0]=float('nan')
         with self.assertRaisesRegex(ControlFault,'NONFINITE_STATE'):s._state(obs,s._joint_speeds)
     def test_passive_speed_is_checked(self):

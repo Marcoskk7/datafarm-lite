@@ -240,7 +240,11 @@ class TCPMotionService:
             i = self.binding["joint_index"][name]
             limits = self.binding["effective_position_limits"][name]
             slop = self.profile.measured_joint_position_slop
-            if limits is not None and not limits[0] - slop <= value["q"][i] <= limits[1] + slop:
+            measured_position = value["q"][i]
+            if limits is not None and not limits[0] - slop <= measured_position <= limits[1] + slop:
+                self.host.emit(dict(kind="measured_joint_position_limit", control_step=self.host.control_step,
+                                    joint=name, measured=measured_position, lower_limit=limits[0],
+                                    upper_limit=limits[1], measured_slop=slop))
                 raise ControlFault("JOINT_LIMIT")
             maximum = speeds.get(name)
             if maximum is None and runtime_speeds is not None:
