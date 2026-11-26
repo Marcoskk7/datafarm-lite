@@ -88,6 +88,25 @@ class SpeedModeTests(unittest.TestCase):
         with self.assertRaisesRegex(ControlFault,'SPEED_LIMIT'):s._state(obs,s._joint_speeds)
         s=service('report');s._state(obs,s._joint_speeds)
         self.assertEqual(s.host.events[-1]['joint'],'finger_joint')
+    def test_measured_position_slop_never_expands_command_bounds(self):
+        from dataclasses import replace
+        from datafarm.simulation.robot_binding import validate_targets
+
+        s = service("report")
+        observed = s.host.observe()
+        observed["q"][1] = -2.3e-8
+        with self.assertRaisesRegex(ControlFault, "JOINT_LIMIT"):
+            s._state(observed, s._joint_speeds)
+        s.profile = replace(s.profile, measured_joint_position_slop=1e-7)
+        self.assertEqual(s._state(observed, s._joint_speeds)["q"][1], -2.3e-8)
+        with self.assertRaises(BindingError):
+            validate_targets(s.binding, {"master_joint": -2.3e-8})
+        observed["q"][0] = -.0227
+        with self.assertRaisesRegex(ControlFault, "JOINT_LIMIT"):
+            s._state(observed, s._joint_speeds)
+        with self.assertRaises(BindingError):
+            replace(s.profile, measured_joint_position_slop=1e-4)
+
     def test_actor_cannot_select_report_mode(self):
         s=service();arg={'schema_version':'tcp-motion-request/1','target_pose':s.host.observe()['tcp'],'measured_speed_policy':'report'}
         with self.assertRaisesRegex(ControlFault,'INVALID_ARGUMENT'):s._request(arg)

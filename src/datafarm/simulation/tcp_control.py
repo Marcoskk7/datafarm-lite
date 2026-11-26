@@ -106,6 +106,7 @@ class ControlProfile:
     joint_limit_margin: float = 0.0
     measured_speed_policy: str = "reject"
     gripper_stall_width_m: float = 1e-5
+    measured_joint_position_slop: float = 0.0
 
     def __post_init__(self):
         for field in ("dt_s", "bandwidth_s_inv", "damping", "max_linear_speed_m_s",
@@ -123,6 +124,8 @@ class ControlProfile:
         if self.measured_speed_policy not in ("reject", "report"):
             raise BindingError("Measured speed policy must be reject or explicit diagnostic report")
         number(self.gripper_stall_width_m, positive=True)
+        if number(self.measured_joint_position_slop) > 1e-6:
+            raise BindingError("Measured joint position slop exceeds the numerical tolerance cap")
         speeds = self.joint_speed_limits
         if not isinstance(speeds, dict) or not speeds or not all(isinstance(n, str) and n for n in speeds):
             raise BindingError("Expected named joint speed limits")
@@ -232,7 +235,8 @@ class TCPMotionService:
         for name in self.binding["joint_names"]:
             i = self.binding["joint_index"][name]
             limits = self.binding["effective_position_limits"][name]
-            if limits is not None and not limits[0] <= value["q"][i] <= limits[1]:
+            slop = self.profile.measured_joint_position_slop
+            if limits is not None and not limits[0] - slop <= value["q"][i] <= limits[1] + slop:
                 raise ControlFault("JOINT_LIMIT")
             maximum = speeds.get(name)
             if maximum is None and runtime_speeds is not None:
@@ -451,7 +455,6 @@ class TCPMotionService:
                     i = current["joint_names"].index(name)
                     width = current["gripper"]["width_m"]
                     self._state(current, self._joint_speeds)
-                    validate_targets(self.binding, {name: current["q"][i]})
                     if abs(current["dq"][i]) > max_joint_speed+1e-6:
                         self._speed_fault("gripper_master_velocity", measured=abs(current["dq"][i]), limit=max_joint_speed)
                     if abs(width-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:

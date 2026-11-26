@@ -35,3 +35,11 @@ success predicate. A `blocked` result still requires the reference to have reach
 the requested target, unreached measured width, low measured master speed, and
 consecutive stalled samples. A new floor needs recorded measured-noise evidence
 and fresh rollout. Bilateral contact or blocked closure alone never proves pickup.
+
+
+## Numerical joint readback at a hard bound
+
+The host profile may explicitly set `measured_joint_position_slop` in the joint's
+native position unit (metres or radians). It defaults to zero and is capped at
+(10^{-6}). This covers signed round-off in measured positions. Measured values
+remain unchanged in evidence, and commanded targets still use exact bounds.
