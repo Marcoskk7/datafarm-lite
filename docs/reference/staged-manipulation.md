@@ -46,6 +46,13 @@ separation, first recontact, first relative drift excess and jaw width range.
 The evidence has cycle-end sampling and geometric touch alone gives no
 constraint force measurement.
 
+The object displacement fields use the recorded entity origin. When the model
+provides a center-of-mass offset in the entity frame, pass
+`--object-com-local-m X Y Z` to compare center-of-mass rise and TCP-relative
+translation alongside origin-based measurements. For a block whose origin lies
+on its bottom face, rotation alone changes the origin-to-center vector in world
+coordinates. The optional diagnostics retain the existing checkpoint criteria.
+
 ## Interpreting the first-lift cases
 
 - 009 confirms geometric separation at step 4477 and shows no recontact

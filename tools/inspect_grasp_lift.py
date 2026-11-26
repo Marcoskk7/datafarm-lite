@@ -98,7 +98,11 @@ def classify_lift(samples, *, min_lift_m, max_drift_m, min_clear_steps):
 
 def summarize(states, *, target, support, start, end, finger_joints,
               robot_id=None, fingers=(), min_lift_m=None, max_drift_m=None, min_clear_steps=None,
-              max_tilt_deg=None):
+              max_tilt_deg=None, object_com_local_m=None):
+    if object_com_local_m is not None and (
+        len(object_com_local_m) != 3 or not all(math.isfinite(v) for v in object_com_local_m)
+    ):
+        raise ValueError("Center-of-mass offset must contain three finite values")
     rows = []
     for state in states:
         step = state["control_step"]
@@ -137,6 +141,13 @@ def summarize(states, *, target, support, start, end, finger_joints,
             "bilateral_geometric_contact": bilateral,
             "finger_frames": finger_frames,
         })
+        if object_com_local_m is not None:
+            world_offset = rotate(entity["quaternion_xyzw"], object_com_local_m)
+            tcp_offset = rotate(rotation, object_com_local_m)
+            rows[-1].update(
+                object_com_world_m=[p + v for p, v in zip(entity["position_m"], world_offset)],
+                object_com_in_tcp_m=[p + v for p, v in zip(relative, tcp_offset)],
+            )
     if len(rows) != end - start + 1:
         raise ValueError("Lift window lacks contiguous measurements")
     first, last = rows[0], rows[-1]
@@ -153,6 +164,17 @@ def summarize(states, *, target, support, start, end, finger_joints,
         "support_sampling": "cycle_end_snapshot; geometric touch at distance <= 0 m",
         "samples": rows,
     }
+    if object_com_local_m is not None:
+        com_delta = [b - a for a, b in zip(first["object_com_world_m"], last["object_com_world_m"])]
+        report["object_center_of_mass"] = {
+            "offset_in_object_frame_m": list(object_com_local_m),
+            "offset_source": "caller_supplied",
+            "world_delta_m": com_delta,
+            "vertical_follow_deficit_m": tcp_rise - com_delta[2],
+            "max_translation_in_tcp_m": max(
+                math.dist(first["object_com_in_tcp_m"], row["object_com_in_tcp_m"]) for row in rows
+            ),
+        }
     tilt_peak = max(rows, key=lambda row: row["object_world_tilt_deg"])
     report["object_tilt"] = {
         "initial_deg": first["object_world_tilt_deg"], "final_deg": last["object_world_tilt_deg"],
@@ -219,7 +241,11 @@ def main():
     parser.add_argument("--max-drift-m", type=float)
     parser.add_argument("--min-clear-steps", type=int)
     parser.add_argument("--max-tilt-deg", type=float, help="Report the first world-tilt violation")
+    parser.add_argument("--object-com-local-m", nargs=3, type=float, metavar=("X", "Y", "Z"),
+                        help="Model-derived center-of-mass offset from the entity origin in its local frame")
     args = parser.parse_args()
+    if args.object_com_local_m is not None and not all(math.isfinite(v) for v in args.object_com_local_m):
+        parser.error("Center-of-mass offset must contain three finite values")
     if args.max_tilt_deg is not None and not 0 < args.max_tilt_deg <= 180:
         parser.error("Tilt limit must be in (0, 180] degrees")
     if args.finger_body and (not args.robot_id or len(set(args.finger_body)) != 2
@@ -242,7 +268,7 @@ def main():
                            start=args.start, end=args.end, finger_joints=args.finger_joint,
                            robot_id=args.robot_id, fingers=args.finger_body, min_lift_m=args.min_lift_m,
                            max_drift_m=args.max_drift_m, min_clear_steps=args.min_clear_steps,
-                           max_tilt_deg=args.max_tilt_deg)
+                           max_tilt_deg=args.max_tilt_deg, object_com_local_m=args.object_com_local_m)
     report["source_sha256"] = sha256_file(args.source)
     print(json.dumps(report, allow_nan=False, indent=2))
 
