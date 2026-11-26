@@ -118,23 +118,59 @@ def test_job_binds_source_and_output(tmp_path, monkeypatch):
         }
 
     def record(**kw):
-        kw["expert_executor"](Actions(), p.read_bytes())
+        from b_contract_fixtures import state
+        from datafarm.entry.scene_rollout import SceneActions
+
+        host = SimpleNamespace(control_step=0, step_outcome_unknown=False, healthy=True, dt_s=0.1)
+
+        def move_gripper(_):
+            host.control_step = 1
+            return {"status": "blocked", "reason_code": "GRIPPER_BLOCKED", "call_id": "grasp"}
+
+        actions = SceneActions(SimpleNamespace(move_gripper=move_gripper),
+                               SimpleNamespace(snapshot=lambda step, dt: state(step)), host)
+        kw["expert_executor"](actions, p.read_bytes())
+        actions.observe()
+        actions.move_gripper({})
+        kw["primitive_trace"].extend(actions.trace([state(0), state(1)]))
         return {"episode_ref": {"sha256": "b" * 64}, "execution_status": "completed"}
 
     monkeypatch.setattr(scene_job, "record_scene_episode", record)
     monkeypatch.setattr(scene_job, "run_expert", lambda *a, **kw: seen.append("expert"))
-    value = scene_job.execute_job(
-        {"family": "family.a"}, factory, p, 3, "attempt.a", tmp_path / "result"
-    )
+    output = tmp_path / "rollouts/A-0001/native-parent/native"
+    value = scene_job.execute_job({"family": "family.a"}, factory, p, 3, "attempt.a", output)
     assert seen == [3, "expert"] and value["episode_ref"]
-    assert json.loads((tmp_path / "result" / "initial-state.json").read_text()) == {
+    assert json.loads((output / "initial-state.json").read_text()) == {
         "valid": True,
         "family": "family.a",
     }
     with pytest.raises(ValueError):
         scene_job.execute_job(
-            {"family": "family.a"}, factory, p, 3, "attempt.a", tmp_path / "result"
+            {"family": "family.a"}, factory, p, 3, "attempt.a", output
         )
+
+
+    from datafarm.cap.io import source_digest
+    from datafarm.cap.search import SearchConfig, SearchRunner
+    from datafarm.cap.xh import XHEngine
+
+    for name in ("requests", "responses", "results"):
+        (tmp_path / "broker" / name).mkdir(parents=True)
+    engine = XHEngine(tmp_path, "Expert", "primitive.jsonl", observation_mode="privileged_state")
+    code = p.read_text()
+    monkeypatch.setattr(engine, "_request", lambda *args: {"attempt_id": "A-0001"})
+    monkeypatch.setattr(engine, "_result", lambda _: {
+        "attempt_id": "A-0001", "seed": 3, "expert_sha256": source_digest(code),
+        "counted": True, "outcome_class": "executed", "run_dir": str(output.parent.parent),
+    })
+    runner = SearchRunner(None, engine, None, SearchConfig(observation_mode="privileged_state"))
+    runner.self_check = (
+        "def check(episode):\n"
+        "    motion = episode['trace'][1]\n"
+        "    return motion['call_id'] == 'grasp' and motion['after']['control_step'] == 1\n"
+    )
+    assert runner.execute(code, [3], "debug")["success_rate"] == 1
+    assert engine.inspect("A-0001", [1])[0]["before"]["control_step"] == 0
 
 
 def test_job_source_mismatch_no_execution(tmp_path, monkeypatch):

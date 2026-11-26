@@ -23,7 +23,7 @@ class Host:
         self.latest_observation=None
         self.healthy=True
         self.width=0.
-        self.events=[];self.targets=[];self.held=self.released=False
+        self.events=[];self.targets=[];self.step_events=[];self.held=self.released=False
     def acquire(self):return True
     def release(self):self.released=True
     def cancelled(self):return False
@@ -38,6 +38,7 @@ class Host:
             'gripper':{'width_m':self.width}}
     def step(self,targets,event):
         self.step_attempts+=1;self.control_step+=1;self.targets.append(dict(targets))
+        self.step_events.append(dict(event))
         self.width=min(.02,targets['master_joint']*2)
         return self.observe()
 
@@ -72,6 +73,9 @@ class SpeedModeTests(unittest.TestCase):
         s=service('report');r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':30})
         self.assertEqual(r['status'],'completed');self.assertEqual(r['speed_acceptance'],'unverified')
         self.assertTrue(s.host.events);self.assertFalse(s.host.held)
+        self.assertTrue(r['call_id'])
+        self.assertEqual((r['start_step'], r['end_step']), (0, len(s.host.step_events)))
+        self.assertTrue(all(event['call_id'] == r['call_id'] for event in s.host.step_events))
         targets=[x['master_joint'] for x in s.host.targets]
         for a,b in zip([0.]+targets,targets):self.assertLessEqual(abs(b-a),.002+1e-12)
     def test_report_does_not_bypass_passive_position_or_nonfinite(self):

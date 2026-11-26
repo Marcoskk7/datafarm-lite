@@ -28,9 +28,17 @@ def feedback(trace, expert_error=False):
         if expert_error:
             return dict(UNAVAILABLE)
         raise ValueError('Privileged state requested but no measured primitive states recorded')
+    measured = []
     for row in trace:
-        validate_state(row.get('before')); validate_state(row.get('after'))
-        if row['after']['control_step'] < row['before']['control_step']:
-            raise ValueError('Primitive state clock moved backwards')
+        for endpoint in ("before", "after"):
+            state = row.get(endpoint)
+            if state is None and expert_error:
+                continue
+            validate_state(state)
+            if measured and state["control_step"] < measured[-1]["control_step"]:
+                raise ValueError("Primitive state clock moved backwards")
+            measured.append(state)
+    if not measured:
+        return dict(UNAVAILABLE)
     return {'schema_version': SCHEMA_VERSION, 'availability': 'available',
-            'initial': trace[0]['before'], 'final': trace[-1]['after']}
+            'initial': measured[0], 'final': measured[-1]}

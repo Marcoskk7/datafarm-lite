@@ -418,6 +418,7 @@ class TCPMotionService:
         max_joint_speed = min(descriptor["limits"]["velocity"], self.host.joint_speed_limit(name), cfg.joint_speed_limits.get(name, descriptor["limits"]["velocity"]))
         if not self.host.acquire():
             raise ControlFault("CONTROL_BUSY")
+        call_id, start_step = uuid4().hex, self.host.control_step
         self.calls += 1
         stable = stuck = 0
         width = None
@@ -443,7 +444,8 @@ class TCPMotionService:
                     reference += max(-step, min(step, target[name]-reference))
                     before = self.host.step_attempts
                     try:
-                        current = self.host.step({name: reference}, {"primitive": "gripper", "width_m": request["width_m"]})
+                        current = self.host.step({name: reference}, {"primitive": "gripper", "width_m": request["width_m"],
+                                                                    "call_id": call_id})
                     finally:
                         self.total_steps += self.host.step_attempts-before
                     i = current["joint_names"].index(name)
@@ -485,4 +487,5 @@ class TCPMotionService:
                 "control_step": self.host.control_step,
                 "step_outcome_unknown": self.host.step_outcome_unknown,
                 "measured_speed_policy": cfg.measured_speed_policy,
-                "speed_acceptance": "unverified" if cfg.measured_speed_policy == "report" else "not_evaluated"}
+                "speed_acceptance": "unverified" if cfg.measured_speed_policy == "report" else "not_evaluated",
+                "call_id": call_id, "start_step": start_step, "end_step": self.host.control_step}

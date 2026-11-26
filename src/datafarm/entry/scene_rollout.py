@@ -18,25 +18,61 @@ class SceneActions:
     def __init__(self, api, measurements, host):
         self._api, self._measurements, self._host = api, measurements, host
         self._results = []
+        self._calls = []
 
     @property
     def results(self):
         return deepcopy(self._results)
 
-    def observe(self):
+    def _observe(self):
         if not self._host.healthy or self._host.step_outcome_unknown:
             raise ValueError("host requires requalification")
         return self._measurements.snapshot(self._host.control_step, self._host.dt_s)
 
+    def _call(self, api, execute, *, motion):
+        start = self._host.control_step if self._host is not None else 0
+        result = error = None
+        try:
+            value = execute()
+            if motion:
+                result = deepcopy(value)
+                self._results.append(result)
+            return value
+        except Exception as exc:
+            error = _expert_failure_reason(exc)
+            raise
+        finally:
+            end = self._host.control_step if self._host is not None else start
+            # An uncertain physical step must not be represented by an old sample.
+            if self._host is not None and self._host.step_outcome_unknown:
+                end = None
+            self._calls.append({
+                "event": "primitive", "event_id": len(self._calls), "api": api,
+                "start_step": start, "end_step": end,
+                "call_id": result.get("call_id") if result is not None else None,
+                "result": result, "error": error,
+            })
+
+    def observe(self):
+        return self._call("observe", self._observe, motion=False)
+
     def move_tcp(self, request):
-        value = self._api.move_tcp(request)
-        self._results.append(deepcopy(value))
-        return value
+        return self._call("move_tcp", lambda: self._api.move_tcp(request), motion=True)
 
     def move_gripper(self, request):
-        value = self._api.move_gripper(request)
-        self._results.append(deepcopy(value))
-        return value
+        return self._call("move_gripper", lambda: self._api.move_gripper(request), motion=True)
+
+    def trace(self, states):
+        """Join the call intervals to the sealed Episode state clock."""
+        rows = []
+        for call in self._calls:
+            start, end = call["start_step"], call["end_step"]
+            rows.append({
+                **deepcopy(call),
+                "before": states[start] if start < len(states) else None,
+                "after": states[end] if end is not None and end < len(states) else None,
+            })
+        return rows
 
 
 def _expert_failure_reason(exc):
@@ -59,7 +95,7 @@ def _expert_failure_reason(exc):
 def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
                          api, simulation, scene, control_profile, runtime_ref, expert_ref,
                          attempt_id, reset, settle_steps, expert, max_bytes,
-                         task_contract_ref=None, randomization=None, cancelled=None, contact_query=None, expert_executor=None, execution_runtime=None):
+                         task_contract_ref=None, randomization=None, cancelled=None, contact_query=None, expert_executor=None, execution_runtime=None, primitive_trace=None):
     """Use already initialized host resources and an explicitly supplied expert callable.
 
     Host must qualify reset/resources; Python attribute visibility is NOT an expert
@@ -165,7 +201,8 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
                 media_type="application/vnd.datafarm.raw-measurements+json").to_dict()
         reference = store.put_json("episode.initialization-failure", failure)
         return {"episode_ref": None, "failure_ref": reference.to_dict(), "episode_id": setup["episode_id"],
-                "execution_status": "error", "trace_complete": False, "task_success": None,
+                "execution_status": "error", "reason_code": failure["reason_code"],
+                "trace_complete": False, "task_success": None,
                 "judgement": "unverified", "action_replay": "unverified"}
     frame_ids = {f["frame_id"] for f in resolved["graph"]["frames"]} | set(setup["node_ids"])
     if any(role["frame_id"] not in frame_ids for role in payload["roles"]):
@@ -181,7 +218,7 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         actions = SceneActions(api, measurements, service.host)
         status, reason = "completed", "EXPERT_RETURNED"
         expert_executor(actions, expert_bytes) if expert_executor is not None else expert(actions)
-        # blocked（夹爪被物体挡住）不是执行失败，交给 Judge 依据证据判定。
+        # blocked 仅表示夹爪停滞。开发阶段由 CaP 自检判断任务结果。
         unsuccessful = next((v for v in actions.results if v["status"] not in ("completed", "blocked")), None)
         if unsuccessful is not None:
             status = unsuccessful["status"] if unsuccessful["status"] in ("error", "aborted", "timeout") else "failed"
@@ -209,6 +246,12 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         result["raw_failure_ref"] = store.put_bytes("episode.rejected-measurements", raw,
             media_type="application/vnd.datafarm.raw-measurements+json").to_dict()
     reference = store.put_document(recorder.document(result, created_at=utc_now()))
+    if primitive_trace is not None:
+        states = result["state_trace"]
+        primitive_trace.extend(actions.trace(states) if actions is not None else [])
+        if not primitive_trace:
+            primitive_trace.append({"event": "episode_boundary", "before": states[0], "after": states[-1]})
     return {"episode_ref": reference.to_dict(), "episode_id": setup["episode_id"],
-            "execution_status": status, "trace_complete": result["termination"]["trace_complete"],
+            "execution_status": status, "reason_code": reason,
+            "trace_complete": result["termination"]["trace_complete"],
             "task_success": None, "judgement": "unverified", "action_replay": "unverified"}

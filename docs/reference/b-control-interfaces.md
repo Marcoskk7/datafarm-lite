@@ -130,7 +130,7 @@ The default control mode is fixed to `position`: B sends joint position targets,
 > surface (`entry/scene_rollout.py::SceneActions`, `simulation/tcp_control.py`) is:
 >
 > - `observe()` – public observation dictionary.
-> - `move_tcp(request)` – `tcp-motion-request/1` (`target_frame`, pose, limits and completion live inside the request).
+> - `move_tcp(request)` – `tcp-motion-request/1` (`target_pose.frame_id`, pose, limits and completion live inside the request).
 > - `move_gripper(request)` – `gripper-motion-request/1` with exactly `schema_version`, `width_m`, `speed_m_s`,
 >   `tolerance_m`, `settle_steps`, `max_control_steps`.
 >
@@ -163,7 +163,11 @@ is produced only by `move_gripper` (`GRIPPER_BLOCKED`: width outside tolerance w
 reached the target and both width change and joint speed have stalled for `settle_steps` consecutive steps). The
 result then also carries `width_m` and `stalled_steps`; the gripper keeps its target (no hold) and the recorder does
 not treat `blocked` as an execution failure. The implemented result fields are those of `tcp-motion-result/1` and
-`gripper-motion-result/1`, not the generic `PrimitiveResult` listed above. When rejected before advancing, start=end; a failure mid-way keeps all states already advanced.
+`gripper-motion-result/1`, not the generic `PrimitiveResult` listed above. The gripper result includes additive `call_id`, `start_step`, and `end_step` fields,
+and the applied gripper steps carry that same `call_id`. Pre-validation errors
+may still raise and are recorded at the scene port. The scene job's public trace
+contains full measured before/after states when available. A failure mid-way keeps
+all states already recorded.
 
 | Error code | Category | Handling |
 |---|---|---|
