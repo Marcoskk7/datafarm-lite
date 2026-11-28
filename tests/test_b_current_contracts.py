@@ -537,6 +537,7 @@ def test_gripper_loop_distinguishes_blocked_from_reached_without_early_stall(
         joint_speed_limits={"master_joint": 0.2},
         measured_speed_policy="reject",
         gripper_stall_width_m=1e-5,
+        measured_joint_position_slop=0.0,
     )
     service.calls = service.total_steps = 0
     service._joint_speeds = {"arm_joint": 0.2}

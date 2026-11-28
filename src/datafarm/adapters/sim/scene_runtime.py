@@ -55,8 +55,8 @@ def load_scene(store, scene_ref, prepared, *, asset_roots):
     bundle_ids = {i["asset_id"] for i in bundle["files"]}
     if not bundle["files"] or bundle_ids != {e["asset_id"] for e in entries}:
         raise ValueError("bundle coverage incomplete")
-    for key in ("runtime_profile", "physics_parameter_ledger"):
-        store.load(ArtifactRef.from_dict(graph[key]))
+    runtime_profile = store.load(ArtifactRef.from_dict(graph["runtime_profile"]))
+    store.load(ArtifactRef.from_dict(graph["physics_parameter_ledger"]))
     if set(prepared["assets"]) != {e["asset_id"] for e in entries}:
         raise ValueError("prepared assets differ from scene")
     records, specs, wrappers = {}, {}, {}
@@ -111,7 +111,37 @@ def load_scene(store, scene_ref, prepared, *, asset_roots):
                 if report.get("wrapper_sha256") != matches[0]["sha256"]:
                     raise ValueError("collision wrapper not bound to AssetRecord")
     return {"graph": graph, "records": records, "specs": specs, "wrappers": wrappers,
-            "scene_ref": deepcopy(scene_ref), "asset_refs": [deepcopy(e["record"]) for e in entries]}
+            "scene_ref": deepcopy(scene_ref), "asset_refs": [deepcopy(e["record"]) for e in entries],
+            "runtime_profile": runtime_profile}
+
+
+def _solver_substeps(runtime_profile):
+    solver = runtime_profile.get("solver", {})
+    if not isinstance(solver, dict):
+        raise ValueError("runtime solver must be an object")
+    if "num_substeps" not in solver:
+        return None
+    count = solver["num_substeps"]
+    if type(count) is not int or count <= 0:
+        raise ValueError("solver.num_substeps must be a positive integer")
+    return count
+
+
+def configure_solver_substeps(sim_cfg, runtime_profile):
+    """Apply a qualified scene's solver substeps before constructing its simulation."""
+    count = _solver_substeps(runtime_profile)
+    if count is not None:
+        sim_cfg.physics.num_substeps = count
+
+
+def verify_solver_substeps(simulation, runtime_profile):
+    count = _solver_substeps(runtime_profile)
+    if count is None:
+        return
+    manager = getattr(simulation, "physics_manager", None)
+    actual = getattr(manager, "_num_substeps", None)
+    if actual != count:
+        raise ValueError(f"active Newton solver substeps differ from runtime profile: expected {count}, got {actual}")
 
 
 def scene_config(resolved, robot_cfg, *, drawer_damping):
@@ -128,6 +158,7 @@ def initialize(simulation, scene, resolved, *, reset, settle_steps):
     if not callable(reset) or type(settle_steps) is not int or settle_steps < 0:
         raise ValueError("explicit owned reset and settle count required")
     reset()
+    verify_solver_substeps(simulation, resolved.get("runtime_profile", {}))
     nodes = [n for n in resolved["graph"]["nodes"] if n["semantic_tag"] != "robot"]
     isaac_scene.apply_initial_state(simulation, scene, nodes=nodes, assets=resolved["specs"])
     for _ in range(settle_steps):

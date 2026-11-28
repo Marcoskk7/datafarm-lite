@@ -4,7 +4,9 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 from datafarm.adapters.sim import scene_runtime
 from datafarm.kernel.artifacts import ArtifactRef
@@ -134,6 +136,31 @@ class SceneLoadTests(unittest.TestCase):
         texture.write_bytes(b"edited in the cache")
         with self.assertRaisesRegex(ValueError, "asset bundle bytes changed"):
             self.load()
+
+    def test_pinned_solver_substeps_configure_and_verify_the_scene(self):
+        graph = self.store.load(ArtifactRef.from_dict(self.graph_ref))
+        profile = {"schema": "datafarm.sim-runtime-profile/1", "solver": {"num_substeps": 8},
+                   "physics_dt_s": 1 / 120, "robot_profile": "toy"}
+        graph["runtime_profile"] = self.store.put_json("sim.runtime-profile", profile).to_dict()
+        self.graph_ref = self.store.put_json("ir.scene-graph", graph).to_dict()
+        resolved = self.load()
+        cfg = SimpleNamespace(physics=SimpleNamespace(num_substeps=4), dt=1 / 120)
+        scene_runtime.configure_solver_substeps(cfg, resolved["runtime_profile"])
+        self.assertEqual(cfg.physics.num_substeps, 8)
+        self.assertEqual(cfg.dt, 1 / 120)
+
+        manager = SimpleNamespace(_num_substeps=4)
+        simulation = SimpleNamespace(physics_manager=manager)
+        with patch.object(scene_runtime.isaac_scene, "apply_initial_state") as apply_initial_state:
+            with self.assertRaisesRegex(ValueError, "active Newton solver substeps differ"):
+                scene_runtime.initialize(simulation, object(), resolved, reset=Mock(), settle_steps=0)
+            apply_initial_state.assert_not_called()
+
+            def reset():
+                manager._num_substeps = cfg.physics.num_substeps
+
+            scene_runtime.initialize(simulation, object(), resolved, reset=reset, settle_steps=0)
+            apply_initial_state.assert_called_once()
 
     def test_changed_collision_wrapper_is_rejected(self):
         Path(self.prepared["assets"]["object.cabinet_a"]["wrapper"]).write_bytes(b"#usda 1.0 rebuilt")

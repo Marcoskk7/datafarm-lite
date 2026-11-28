@@ -308,7 +308,7 @@ class TCPMotionService:
         old_target, seed = completed["target"], completed["reference"]
         old_x, old_y, old_z = old_target["position_m"]
         x, y, z = target["position_m"]
-        if (math.hypot(x-old_x, y-old_y) > 1e-7 or z <= old_z
+        if (math.hypot(x-old_x, y-old_y) > 1e-7 or z < old_z
                 or not completed["started_upward"]
                 or seed["position_m"][2] < measured["position_m"][2]):
             return None
@@ -387,8 +387,12 @@ class TCPMotionService:
                                       angular_speed_rad_s=dr/self.profile.dt_s, linear_limit_m_s=r["linear_speed_m_s"],
                                       angular_limit_rad_s=r["angular_speed_rad_s"])
                 dp, dr = pose_error(after["tcp"], resolved)
-                reached = dp <= r["position_tolerance_m"] and (r["mode"] == "position" or dr <= r["orientation_tolerance_rad"])
-                stable = stable+1 if reached else 0
+                ref_dp, ref_dr = pose_error(reference, resolved)
+                reference_reached = ref_dp <= 1e-9 and (r["mode"] == "position" or ref_dr <= 1e-7)
+                measured_reached = dp <= r["position_tolerance_m"] and (
+                    r["mode"] == "position" or dr <= r["orientation_tolerance_rad"]
+                )
+                stable = stable+1 if reference_reached and measured_reached else 0
                 if self.host.cancelled():
                     status, reason = "aborted", "CANCELLED"
                     break
@@ -461,8 +465,8 @@ class TCPMotionService:
         max_joint_speed = min(descriptor["limits"]["velocity"], self.host.joint_speed_limit(name), cfg.joint_speed_limits.get(name, descriptor["limits"]["velocity"]))
         if not self.host.acquire():
             raise ControlFault("CONTROL_BUSY")
-        self._completed_tcp = None
         call_id, start_step = uuid4().hex, self.host.control_step
+        start_attempts = self.host.step_attempts
         self.calls += 1
         stable = stuck = 0
         width = None
@@ -487,6 +491,7 @@ class TCPMotionService:
                     step = min(speed*abs(self.binding["semantics"]["gripper"]["joint_per_m"]), max_joint_speed)*cfg.dt_s
                     reference += max(-step, min(step, target[name]-reference))
                     before = self.host.step_attempts
+                    self._completed_tcp = None
                     try:
                         current = self.host.step({name: reference}, {"primitive": "gripper", "width_m": request["width_m"],
                                                                     "call_id": call_id})
@@ -500,9 +505,10 @@ class TCPMotionService:
                     if abs(width-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:
                         self._speed_fault("gripper_width_velocity", measured=abs(width-previous["gripper"]["width_m"])/cfg.dt_s, limit=speed)
                     reached = abs(width-request["width_m"]) <= tolerance
-                    stable = stable+1 if reached else 0
+                    reference_reached = abs(reference-target[name]) <= 1e-9
+                    stable = stable+1 if reference_reached and reached else 0
                     # 只在指令参考已到达目标后判定，避免加速起步阶段误判为 blocked。
-                    stalled = (not reached and abs(reference-target[name]) <= 1e-9
+                    stalled = (reference_reached and not reached
                                and abs(width-previous["gripper"]["width_m"]) <= stall_width_m
                                and abs(current["dq"][i]) <= stall_joint_speed)
                     stuck = stuck+1 if stalled else 0
@@ -522,7 +528,8 @@ class TCPMotionService:
         except Exception:
             status, reason = "error", "GRIPPER_CONTROL_ERROR"
         finally:
-            if status not in ("completed", "blocked"):
+            if status not in ("completed", "blocked") and self.host.step_attempts != start_attempts:
+                # 零步退出时保留原目标，避免将预紧目标覆盖为实测开度。
                 self.host.hold([name])
             self.host.release()
         return {"schema_version": "gripper-motion-result/1", "status": status, "reason_code": reason,

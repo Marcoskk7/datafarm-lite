@@ -165,7 +165,7 @@ class IsaacControlHost:
             self.healthy = False
             raise ControlFault("STATE_REFRESH_ERROR") from None
         self.emit(dict(kind="control_applied", control_step=self.control_step,
-                       applied=targets, measured=measured, **event))
+                       applied={name: applied[name] for name in targets}, measured=measured, **event))
         return measured
 
     def hold(self, names):

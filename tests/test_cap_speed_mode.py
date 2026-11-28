@@ -1,6 +1,7 @@
 """Software-only regression tests; these do not establish physical success."""
 from copy import deepcopy
 from types import SimpleNamespace
+from threading import Lock
 import unittest
 from datafarm.simulation.robot_binding import bind_robot, discover_urdf, digest, BindingError
 from datafarm.simulation.tcp_control import ControlProfile, TCPMotionService, ControlFault
@@ -78,6 +79,95 @@ class SpeedModeTests(unittest.TestCase):
         self.assertTrue(all(event['call_id'] == r['call_id'] for event in s.host.step_events))
         targets=[x['master_joint'] for x in s.host.targets]
         for a,b in zip([0.]+targets,targets):self.assertLessEqual(abs(b-a),.002+1e-12)
+    def test_gripper_waits_for_command_even_when_readback_is_in_tolerance(self):
+        s = service("report")
+        s.host.width = .02
+        s.host.begin = lambda names: {"master_joint": 0.0}
+        result = s.move_gripper({
+            "schema_version": "gripper-motion-request/1", "width_m": .02,
+            "speed_m_s": .02, "tolerance_m": .001, "settle_steps": 2, "max_control_steps": 30,
+        })
+        self.assertEqual(result["status"], "completed")
+        self.assertAlmostEqual(s.host.targets[-1]["master_joint"], .02)
+        self.assertGreaterEqual(s.host.step_attempts, 11)
+
+    def test_gripper_zero_step_exit_preserves_preload_and_tcp_reference(self):
+        request = {
+            "schema_version": "gripper-motion-request/1", "width_m": .03,
+            "speed_m_s": .02, "tolerance_m": .001, "settle_steps": 2, "max_control_steps": 30,
+        }
+        for reason in ("CANCELLED", "CALL_BUDGET", "CONTROL_BUDGET"):
+            with self.subTest(reason=reason):
+                s = service("report")
+                s.host.width = .045
+                s.host.begin = lambda names: {"master_joint": .04}
+                completed = {"end_step": 0}
+                s._completed_tcp = completed
+                if reason == "CANCELLED":
+                    s.host.cancelled = lambda: True
+                elif reason == "CALL_BUDGET":
+                    s.calls = s.profile.max_calls
+                else:
+                    s.total_steps = s.profile.max_total_control_steps
+                result = s.move_gripper(request)
+                self.assertEqual(result["reason_code"], reason)
+                self.assertFalse(s.host.held)
+                self.assertEqual(s.host.targets, [])
+                self.assertIs(s._completed_tcp, completed)
+
+    def test_tcp_waits_for_command_when_measured_pose_reaches_target_early(self):
+        s = service("report")
+        target = {"frame_id": "world", "position_m": [0, 0, .01],
+                  "quaternion_xyzw": [0, 0, 0, 1]}
+        s.host.resolve_pose = lambda value: value
+        s.host.begin = lambda names: {"arm_joint": 0.0}
+        s.backend.compute = lambda reference, mode: {"arm_joint": 0.0}
+        initial_observe = s.host.observe
+
+        def observe():
+            state = initial_observe()
+            if s.host.control_step:
+                state["tcp"] = target
+            return state
+
+        def step(targets, event):
+            s.host.step_attempts += 1
+            s.host.control_step += 1
+            s.host.step_events.append(deepcopy(event))
+            return observe()
+
+        s.host.observe = observe
+        s.host.step = step
+        result = s.move_tcp({
+            "schema_version": "tcp-motion-request/1", "target_pose": target,
+            "linear_speed_m_s": .01, "settle_steps": 2, "max_control_steps": 30,
+        })
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(s.host.step_attempts, 11)
+        self.assertEqual(s.host.step_events[-2]["reference"], target)
+
+    def test_control_applied_event_reports_target_readback(self):
+        from datafarm.adapters.sim.isaac_control import IsaacControlHost
+
+        requested = {"arm_joint": .02}
+        readback = {"arm_joint": .019999999552965164, "master_joint": .04}
+        events, staged = [], []
+        robot = SimpleNamespace(write_data_to_sim=lambda: None, update=lambda dt: None)
+        api = SimpleNamespace(robot=robot, _stage_joint_targets=staged.append,
+                              binding={"joint_names": list(readback)}, observe=lambda: {"q": [0, .045]},
+                              _motion_lock=Lock())
+        sim = SimpleNamespace(get_physics_dt=lambda: .1, step=lambda render: None)
+        host = IsaacControlHost(api, sim, event_sink=events.append)
+        host.begin = lambda names: {name: readback[name] for name in names}
+        self.assertTrue(host.acquire())
+        try:
+            host.step(requested, {})
+        finally:
+            host.release()
+        self.assertEqual(staged, [requested])
+        self.assertEqual(events[0]["applied"], requested)
+        self.assertEqual(events[-1]["applied"], {"arm_joint": readback["arm_joint"]})
+
     def test_report_does_not_bypass_passive_position_or_nonfinite(self):
         s=service('report');obs=s.host.observe();obs['q'][0]=-.001
         with self.assertRaisesRegex(ControlFault,'JOINT_LIMIT'):s._state(obs,s._joint_speeds)
@@ -128,6 +218,13 @@ class SpeedModeTests(unittest.TestCase):
         s.profile = replace(s.profile, continue_vertical_reference=True)
         seed = s._vertical_reference_seed(previous, request, target, measured, previous["applied"])
         self.assertEqual(seed, previous_target)
+        dwell = {**request, "target_pose": previous_target}
+        self.assertEqual(
+            s._vertical_reference_seed(previous, dwell, previous_target, measured, previous["applied"]),
+            previous_target,
+        )
+        lower = {**target, "position_m": [0, 0, .0075]}
+        self.assertIsNone(s._vertical_reference_seed(previous, request, lower, measured, previous["applied"]))
         shifted = {**target, "position_m": [.01, 0, .020]}
         self.assertIsNone(s._vertical_reference_seed(previous, request, shifted, measured, previous["applied"]))
         self.assertIsNone(s._vertical_reference_seed(previous, request, target, measured, {"arm_joint": 0.}))

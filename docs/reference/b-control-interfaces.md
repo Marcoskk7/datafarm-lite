@@ -61,6 +61,8 @@ By default `robot_profiles.py` is reused: control at 120 Hz, one Newton simulati
 - Every stream records `episode_id` and `control_step`; when needed it also records a simulation call counter. Time is derived from integer steps and dt to avoid accumulated error.
 - `observe()`, Judge reads, logging and camera export do not advance physics. Only the host `step()` advances it; high-level primitives advance it indirectly through the host execution loop.
 
+To qualify a scene at 8 internal substeps, run `scene_assemble.py check --solver-substeps 8` with its usual scene inputs. The resulting runtime profile records `solver.num_substeps = 8`, which corresponds to a solver interval of `1/960` s at 120 Hz. A trusted deployment factory calls `scene_runtime.configure_solver_substeps(sim_cfg, resolved["runtime_profile"])` before creating `SimulationContext`. B checks the active substep count after reset and before it applies the scene's initial state.
+
 ## 3. A → B: SceneBinding handoff
 
 The SceneGraph is the scene authority; SceneBinding is B's name mapping and runtime adaptation for the loaded scene and must not change asset physics parameters on its own.
@@ -166,7 +168,9 @@ reached the target and both width change and joint speed have stalled for `settl
 result then also carries `width_m` and `stalled_steps`; the gripper keeps its target (no hold) and the recorder does
 not treat `blocked` as an execution failure. The implemented result fields are those of `tcp-motion-result/1` and
 `gripper-motion-result/1`, not the generic `PrimitiveResult` listed above. The gripper result includes additive `call_id`, `start_step`, and `end_step` fields,
-and the applied gripper steps carry that same `call_id`. Pre-validation errors
+and the applied gripper steps carry that same `call_id`. Completion counts
+settled samples after the command ramp reaches the target. A cancellation or
+budget exit before any gripper step preserves the previous target. Pre-validation errors
 may still raise and are recorded at the scene port. The scene job's public trace
 contains full measured before/after states when available. A failure mid-way keeps
 all states already recorded.
@@ -225,7 +229,7 @@ the resolved world target stays fixed for the call. Position-only completion mak
 
 For every period, the service reads measured state, bounds the Cartesian reference increment, calls the
 native controller, validates its complete named output, rate-limits the joint reference, stages actuator
-targets, writes them, advances one physics period and refreshes measured state. Joint reference velocity
+targets, writes them, advances one physics period and refreshes measured state. The applied event reports target-buffer readback for the commanded joints. Joint reference velocity
 is bounded by the minimum of source URDF, runtime drive and requested limits. Measured joint velocity
 and per-period TCP displacement/rotation are checked separately; commanded rates are not measured rates.
 Hard-limit violations and non-finite outputs are rejected, not silently clamped into valid solver results.
@@ -240,7 +244,10 @@ dual-arm/whole-body or closed-chain control. No state teleport is used to reach 
 `tcp-motion-result/1` reports `completed | rejected | failed | timeout | aborted | error`, public
 `reason_code`, call ID, control-binding hash, local host start/end steps, attempted step count,
 resolved target, measured before/after and settled count. `completed` requires consecutive measured
-samples inside tolerance. A step exception can leave `step_outcome_unknown=true`: no automatic retry
+samples inside tolerance after the command ramp reaches the resolved target. With
+`continue_vertical_reference` enabled, an adjacent compatible vertical lift or
+a dwell at the exact same target can reuse the preceding reference. For a dwell,
+repeat the previous accepted target to preserve its position under tracking lag. A step exception can leave `step_outcome_unknown=true`: no automatic retry
 or fabricated after-state is allowed; the host requires requalification. Native solve/refresh/logging
 errors use the error channel, not task failure. Cancellation/budget exhaustion preserve partial events.
 A failure hold only **stages** current measured positions without an extra physical step; it is not
