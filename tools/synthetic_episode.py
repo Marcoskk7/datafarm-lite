@@ -79,7 +79,9 @@ def build(graph: dict, graph_ref: dict, *, steps: int, drawer: dict[str, float],
                 'applied': trace[k + 1]['robot']['q']}
                for k in range(steps)]
     return {
-        'setup': {'synthetic': True, 'scene_graph': graph_ref, 'backend': dict(graph['backend']),
+        'setup': {'synthetic': True, 'scene_graph': graph_ref, 'scene_ref': dict(graph_ref),
+                  'asset_refs': [dict(a['record']) for a in graph.get('assets', [])],
+                  'node_ids': [n['node_id'] for n in graph['nodes']], 'backend': dict(graph['backend']),
                   'control_dt_s': 1 / CONTROL_HZ, 'joint_names': joints, 'control_names': joints, 'seed': 0,
                   'judge_result': {'outcome': 'aborted', 'success': None, 'terminated': False, 'truncated': False,
                                    'reason_code': 'SYNTHETIC_STATE_TRACE'}},
@@ -107,7 +109,7 @@ def main() -> int:
                                 producer='a.synthetic-episode', predecessors=(ArtifactRef.from_dict(graph_ref),),
                                 evidence=(), payload=payload)
     ref = store.put_document(document)
-    atomic_write_json(args.out, {'episode': ref.to_dict()})
+    atomic_write_json(args.out, {'episode_ref': ref.to_dict()})
     print(json.dumps({'episode': ref.to_dict(), 'steps': args.steps}))
     return 0
 

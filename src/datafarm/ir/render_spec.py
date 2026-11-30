@@ -73,7 +73,6 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
             if cameras is not None:
                 check(camera_id in cameras and cameras[camera_id]["kind"] == "physical",
                       f"{where}.camera_id {camera_id!r} is not a physical camera of the scene graph")
-                check(cameras[camera_id]["fps"] == view["fps"], f"{where}.fps must equal the camera's fps")
         else:
             check("camera_id" not in view, f"{where}: virtual views have no camera_id")
             pose(view.get("pose"), f"{where}.pose")

@@ -26,7 +26,7 @@
 | `kind` | 是 | `physical`：SceneGraph 里声明的物理相机，内外参全部取自该相机；`virtual`：渲染时新建 |
 | `camera_id` | 视情况 | `physical` 必填，对应 SceneGraph `cameras[].camera_id`；`physical` 不得再给 `pose` / `intrinsics` |
 | `pose` / `intrinsics` | 视情况 | `virtual` 必填：世界系 Pose（OpenCV 光学系：z 前、x 右、y 下）与 `{fx, fy, cx, cy, width, height}` |
-| `fps` | 是 | 必须整除 120；`physical` 必须等于相机的 `fps`。MVP 10，即每 12 个控制步一帧 |
+| `fps` | 是 | 必须整除 120。默认取相机的 `fps`；`render_episode.py spec --fps N` 让所有视角按 N 渲染（A/B 联调首版 30，即每 4 个控制步一帧） |
 
 分辨率由 `intrinsics.width/height` 决定，不另设字段。
 
@@ -71,7 +71,7 @@
 | `engine` | `{name: "isaac_rtx", isaac_sim, isaac_lab}`：实际运行的版本 |
 | `streams[]` | 每个变体一条：`{variant_id, view_id, camera_id, video, intrinsics, extrinsics, frame_count}`；`video` 是 `video/mp4`，`extrinsics` 是逐帧 `T_world_camera`（OpenCV 光学系）JSON |
 | `frame_map[]` | `{camera_id, variant_id, frame_index, control_step, status, intrinsics, extrinsics, image}`，`status` 为 `ok` / `missing` / `error`，后两者带 `reason`。三个 ref 指向该条 stream 的文件 |
-| `state_playback` | `{status: verified/failed/unverified, max_position_error_m, max_joint_error, tolerance_m, notes}`：回放后从仿真读回的位姿、关节与 `state_trace` 的最大偏差 |
+| `state_playback` | `{status: verified/failed/unverified, max_position_error_m, max_joint_error, tolerance_m, notes}`：回放后从仿真读回的位姿、关节与 `state_trace` 的最大偏差。Isaac 渲染另记 `max_rotation_error_rad`（实体根姿态）、`camera_placement`（每路相机读回位姿对目标位姿的最大位置/旋转偏差，腕部相机即逐帧朝向核对）及对应容差 |
 
 虚拟视角的 `camera_id` 是 `view.<view_id>`。校验会检查每个变体都有对应的 stream，`frame_index` 从 0 起连续，`control_step` 依次为 0、120/fps、2·120/fps……
 
@@ -106,6 +106,12 @@
   "output": {"format": "mp4", "codec": "h264", "crf": 18}
 }
 ```
+
+## 与 B 线录制的绑定
+
+`tools/render_episode.py spec --episode` 直接读 B 线录制输出的 `episode-ref.json`：顶层 `episode_ref`（兼容旧的 `episode`）；引用为 null 时带上 B 线的 `reason_code` 报错。场景只按 Episode 的 `setup.scene_ref` 加载，工作目录的 `check.json`（若有）和 RenderSpec 的 `scene_graph` 都必须等于它；`prepared.json` 解析出的资产记录和节点表必须与 `setup.asset_refs`、`setup.node_ids` 一致。`spec` 和 `render` 两步都做这项核对，不一致时在加载 Isaac 之前报错。原始 Episode 不改，`frame_map` 只留在 RenderManifest。
+
+120 Hz 控制、30 fps 渲染时，第 i 帧对应 `state_trace[4i]`，第 i 帧到第 i+1 帧之间的动作是 `actions[4i:4i+4]`；按帧号切片动作由 B 线导出完成。
 
 ## 约定
 
