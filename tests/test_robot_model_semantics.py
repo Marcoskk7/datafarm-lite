@@ -37,6 +37,15 @@ SOURCE = b'''<robot name="model">
 
 
 class ModelSemanticsTests(unittest.TestCase):
+    def test_xarm_flange_name_keeps_its_fixed_transform(self):
+        descriptor = discover_urdf(SOURCE.replace(b'tool0', b'left_link_eef'))
+        binding = bind_robot(descriptor, body_names=['base', 'arm', 'virtual', 'left', 'right'])
+        tcp = binding['semantics']['tcp']
+        self.assertEqual(tcp['model_frame'], 'left_link_eef')
+        self.assertEqual(tcp['link'], 'arm')
+        for actual, expected in zip(tcp['position_m'], [.01, .12, .23]):
+            self.assertAlmostEqual(actual, expected)
+
     def test_model_tcp_fixed_chain_survives_import_merging(self):
         d = discover_urdf(SOURCE)
         b = bind_robot(d, body_names=['base', 'arm', 'virtual', 'left', 'right'])

@@ -63,6 +63,8 @@ By default `robot_profiles.py` is reused: control at 120 Hz, one Newton simulati
 
 To qualify a scene at 8 internal substeps, run `scene_assemble.py check --solver-substeps 8` with its usual scene inputs. The resulting runtime profile records `solver.num_substeps = 8`, which corresponds to a solver interval of `1/960` s at 120 Hz. A trusted deployment factory calls `scene_runtime.configure_solver_substeps(sim_cfg, resolved["runtime_profile"])` before creating `SimulationContext`. B checks the active substep count after reset and before it applies the scene's initial state.
 
+The CaP scene port exposes a read-only `actions.capabilities()` call for the active tool, bounded motion primitives and remaining control steps. See [B-line robot skills](b-robot-skills.md) for robot-specific profiles and operating procedures.
+
 ## 3. A → B: SceneBinding handoff
 
 The SceneGraph is the scene authority; SceneBinding is B's name mapping and runtime adaptation for the loaded scene and must not change asset physics parameters on its own.
@@ -135,8 +137,11 @@ The default control mode is fixed to `position`: B sends joint position targets,
 >
 > - `observe()` – public observation dictionary.
 > - `move_tcp(request)` – `tcp-motion-request/1` (`target_pose.frame_id`, pose, limits and completion live inside the request).
-> - `move_gripper(request)` – `gripper-motion-request/1` with exactly `schema_version`, `width_m`, `speed_m_s`,
->   `tolerance_m`, `settle_steps`, `max_control_steps`.
+> - `move_gripper(0)` closes to the active tool's calibrated minimum width and `move_gripper(1)` opens to its
+>   calibrated maximum width. For explicit widths and timing, pass `gripper-motion-request/1` with
+>   `schema_version`, `width_m`, `speed_m_s`, `tolerance_m`, `settle_steps`, `max_control_steps`.
+> - `project_target({camera_id, target_id})` – check the target against the current calibrated view without
+>   stepping physics. See [camera projection](b-robot-skills.md#腕部相机视野检查).
 >
 > There is no `robot_id` argument (single robot), `set_gripper` is named `move_gripper`, and `wait` is **not
 > implemented**. The worker brief that experts actually see is `configs/expert-harness/template-scene-brief.md`.

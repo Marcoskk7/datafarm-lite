@@ -1,0 +1,6 @@
+{
+  "schema_version": "robot-profile/2",
+  "source_sha256": "d6aa3c4b194211adf9f2334c35c9ff928efca2ba270322b89e8b8af9510da17e",
+  "model_tcp": "left_end_link",
+  "model_gripper": "left_g2_joint"
+}

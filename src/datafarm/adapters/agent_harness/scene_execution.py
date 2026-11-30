@@ -122,12 +122,15 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
                         raise RuntimeError('SCENE_EXPERT_EXIT_ERROR')
                     return
                 count += 1
-                if count > max_calls or not isinstance(method,str) or method not in ('observe','observe_with_budget','move_tcp','move_gripper'):
+                if count > max_calls or not isinstance(method,str) or method not in (
+                    'observe', 'observe_with_budget', 'capabilities', 'move_tcp', 'move_gripper',
+                    'report_budget_rejection', 'project_target',
+                ):
                     raise RuntimeError('SCENE_EXPERT_REQUEST_REJECTED')
-                if method in ('observe', 'observe_with_budget'):
+                if method in ('observe', 'observe_with_budget', 'capabilities'):
                     if request['argument'] is not None:
-                        raise ValueError('observation takes no argument')
-                    value = actions.observe()
+                        raise ValueError('read-only call takes no argument')
+                    value = actions.capabilities() if method == 'capabilities' else actions.observe()
                     if method == 'observe_with_budget':
                         value = {'state': value, 'remaining_wall_s': max(0.0, deadline-time.monotonic())}
                 else:

@@ -16,6 +16,7 @@ from .proot import _host_path
 from .model import setpriv_prefix
 
 KEYS = frozenset({"mode", "acknowledge_weak_isolation", "executable", "python", "stdlib", "run_as"})
+MAX_SCENE_EXPERT_TIMEOUT_S = 1800
 
 
 def validate_runtime(value):
@@ -64,8 +65,9 @@ def runtime_record(value):
 def expert_command(runtime, expert_source, worker, *, timeout_s, class_name=None):
     value = validate_runtime(runtime)
     initial_runtime = runtime_record(runtime)
-    if type(timeout_s) not in (int, float) or not math.isfinite(timeout_s) or not 0 < timeout_s <= 900:
-        raise ValueError("PRoot expert wall budget must be in (0, 900]")
+    if (type(timeout_s) not in (int, float) or not math.isfinite(timeout_s)
+            or not 0 < timeout_s <= MAX_SCENE_EXPERT_TIMEOUT_S):
+        raise ValueError(f"PRoot expert wall budget must be in (0, {MAX_SCENE_EXPERT_TIMEOUT_S}]")
     if not isinstance(expert_source, bytes) or len(expert_source) > 64000:
         raise ValueError("bounded snapshotted expert source required")
     worker = Path(worker).resolve(strict=True)

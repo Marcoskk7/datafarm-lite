@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 import importlib
 from pathlib import Path
+import re
 
 from datafarm.adapters.sim.scene_runtime import load_scene, initialize
 from datafarm.adapters.sim.scene_measurements import SceneMeasurements
@@ -29,13 +30,14 @@ class SceneActions:
             raise ValueError("host requires requalification")
         return self._measurements.snapshot(self._host.control_step, self._host.dt_s)
 
-    def _call(self, api, execute, *, motion):
+    def _call(self, api, execute, *, motion, diagnostic=False):
         start = self._host.control_step if self._host is not None else 0
         result = error = None
         try:
             value = execute()
-            if motion:
+            if motion or diagnostic:
                 result = deepcopy(value)
+            if motion:
                 self._results.append(result)
             return value
         except Exception as exc:
@@ -56,11 +58,61 @@ class SceneActions:
     def observe(self):
         return self._call("observe", self._observe, motion=False)
 
+    def capabilities(self):
+        """Public capabilities of the tool bound for this rollout."""
+        caps = self._api.capabilities()
+        control = caps.get("tcp_control", {})
+        tool = self._api.binding["semantics"]
+        tcp, gripper = tool.get("tcp"), tool.get("gripper")
+        healthy = bool(self._host.healthy and not self._host.step_outcome_unknown)
+        return {
+            "move_tcp": healthy and bool(caps["move_tcp"]),
+            "move_gripper": healthy and bool(control) and caps["set_gripper"],
+            "collision_checked_motion": False,
+            "tcp_model_frame": tcp.get("model_frame") if tcp else None,
+            "gripper_width_range_m": list(gripper["width_range_m"]) if gripper else None,
+            "gripper_binary_commands": control.get("gripper_binary_commands") if healthy else None,
+            "projection_camera_ids": self._measurements.projection_camera_ids()
+            if healthy and self._measurements is not None else [],
+            "control_dt_s": self._host.dt_s,
+            "remaining_control_steps": control.get("remaining_control_steps"),
+            "measured_speed_policy": control.get("execution_limits", {}).get("measured_speed_policy"),
+            "speed_acceptance": control.get("speed_acceptance"),
+        }
+
     def move_tcp(self, request):
         return self._call("move_tcp", lambda: self._api.move_tcp(request), motion=True)
 
     def move_gripper(self, request):
         return self._call("move_gripper", lambda: self._api.move_gripper(request), motion=True)
+
+    def project_target(self, request):
+        """Return image bounds at the current control step without advancing it."""
+        return self._call("project_target", lambda: self._project_target(request), motion=False, diagnostic=True)
+
+    def _project_target(self, request):
+        if not self._host.healthy or self._host.step_outcome_unknown or self._measurements is None:
+            from datafarm.simulation.tcp_control import ControlFault
+            raise ControlFault("CAPABILITY_UNAVAILABLE")
+        return self._measurements.project_target(request, self._host.control_step, self._host.dt_s)
+
+    def report_budget_rejection(self, report):
+        """Record an expert-reported decision about a motion it did not send."""
+        if (
+            not isinstance(report, dict) or set(report) != {"phase", "reason_code", "required", "available"}
+            or not isinstance(report["phase"], str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", report["phase"])
+            or report["reason_code"] not in ("WALL_BUDGET", "STEP_BUDGET", "CALL_BUDGET")
+            or any(type(report[key]) not in (int, float) or not 0 <= report[key] <= 1e9
+                   for key in ("required", "available"))
+            or report["required"] <= report["available"]
+        ):
+            from datafarm.simulation.tcp_control import ControlFault
+            raise ControlFault("INVALID_ARGUMENT")
+        return self._call(
+            "report_budget_rejection",
+            lambda: {**report, "status": "rejected", "source": "expert"},
+            motion=False, diagnostic=True,
+        )
 
     def trace(self, states):
         """Join the call intervals to the sealed Episode state clock."""
@@ -87,6 +139,8 @@ def _expert_failure_reason(exc):
         # move_gripper 对非法请求直接抛出，而不是返回 rejected 结果；仍归 expert 责任。
         return exc.code
     text = str(exc)
+    if isinstance(exc, TimeoutError) and text == "SCENE_EXPERT_TIMEOUT":
+        return "EXPERT_WALL_BUDGET"
     if text.startswith("SCENE_EXPERT_") and text != "SCENE_EXPERT_ISOLATION_UNAVAILABLE":
         return "EXPERT_PROTOCOL_ERROR"
     return "RUNTIME_ERROR"
@@ -164,7 +218,7 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
              "control_dt_s": simulation.get_physics_dt(), "node_ids": [n["node_id"] for n in resolved["graph"]["nodes"]],
              "initialization": {"reset": "host_owned", "settle_steps": settle_steps, "state_restore": "unverified"}, "control_profile": control_profile.to_dict() if hasattr(control_profile, "to_dict") else deepcopy(control_profile),
              "source_sha256": {n: sha256_file(importlib.import_module(n).__file__) for n in
-                  ("datafarm.entry.scene_rollout", "datafarm.adapters.sim.scene_runtime",
+                  ("datafarm.entry.scene_rollout", "datafarm.adapters.sim.scene_runtime", "datafarm.render.plan",
                    "datafarm.adapters.sim.scene_measurements", "datafarm.adapters.sim.isaac_control",
                    "datafarm.adapters.sim.isaac_ik", "datafarm.entry.robot_control", "datafarm.simulation.isaac_robot",
                    "datafarm.adapters.sim.isaac_scene", "datafarm.adapters.sim.usd_assets",
