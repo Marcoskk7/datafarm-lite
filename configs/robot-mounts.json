@@ -20,6 +20,11 @@
       },
       "hardware_collider_prims": [
         "Geometry/left_base_link/mount_plate_link"
+      ],
+      "tabletop_hardware_prims": [
+        "Geometry/left_base_link/mount_plate_link",
+        "Geometry/left_base_link/mount_plate_link_black",
+        "Geometry/left_base_link/mount_plate_link_screw_black"
       ]
     },
     "airbot_dual": {
@@ -39,8 +44,16 @@
         "edge_plane_m": -0.121
       },
       "hardware_collider_prims": [
-        "Geometry/left_base_link/mount_plate_link",
-        "Geometry/right_base_link/mount_plate_link"
+        "Geometry/world/mount_plate_link",
+        "Geometry/world/mount_plate_link_1"
+      ],
+      "tabletop_hardware_prims": [
+        "Geometry/world/mount_plate_link",
+        "Geometry/world/mount_plate_link_1",
+        "Geometry/world/mount_plate_link_black",
+        "Geometry/world/mount_plate_link_black_1",
+        "Geometry/world/mount_plate_link_screw_black",
+        "Geometry/world/mount_plate_link_screw_black_1"
       ]
     },
     "dualxarm": {

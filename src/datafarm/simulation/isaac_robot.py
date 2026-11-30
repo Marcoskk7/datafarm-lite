@@ -174,7 +174,7 @@ class IsaacRobotAPI:
         return self._tcp_motion_service.move_tcp(request)
 
     def move_gripper(self, request):
-        """Bounded measured gripper motion through the same owned physics clock."""
+        """Run bounded measured gripper motion for 0 (close), 1 (open), or a width request."""
         if self._tcp_motion_service is None:
             raise BindingError('CAPABILITY_UNAVAILABLE: motion host not bound')
         return self._tcp_motion_service.move_gripper(request)

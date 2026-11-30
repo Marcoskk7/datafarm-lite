@@ -38,6 +38,12 @@ python tools/scene_assemble.py check --spec ... --work WORK --headless  # Isaac 
 
 退出码为 0 当且仅当静置稳定（含主动/被动关节规则）、穿透、探针、可达性、占地全部通过。`WORK/store/` 是内容寻址的证据；主机路径只出现在 `prepared.json`，不会进入 IR。
 
+### AIRBOT 无夹具桌面安装
+
+将场景 `robot` 的安装字段设为 `"on": "object.table"`、`"mount_style": "tabletop"`、`"xy_m": [-0.16, 0.07]` 和可选的 `"yaw_deg": 0`，然后重新运行 `prepare → plan → check`。桌面方式使用 `xy_m` 和偏航，桌沿方式使用 `mount.edge` 和 `mount.along_m`。
+
+`prepare` 生成一份本地 USD 包装层，在该层停用桌边夹具的视觉、螺丝和碰撞网格，再按剩余底座碰撞体计算支撑高度和占地。源资产、抓取夹爪和仿真固定基座沿用部署模型。
+
 ## 加载已组装的场景
 
 `check` 之后，任何要在 Isaac 里重建这个场景的地方（B 录 episode、A 渲染回放）都走同一个函数 `datafarm.adapters.sim.scene_runtime.load_scene(store, scene_ref, prepared, *, asset_roots)`，不各自拼 `build_scene_cfg` 的参数。需要的输入只有：

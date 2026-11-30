@@ -22,7 +22,8 @@ def main(argv=None):
         spec = ProotSpec(executable=Path(config["executable"]), rootfs=Path(config["rootfs"]),
             binds=tuple(ProotBind(Path(a), b) for a, b in config["binds"]),
             cwd="/work", acknowledge_weak_isolation=True,
-            timeout_s=config["timeout_s"], max_output_bytes=16384)
+            # This spec qualifies the launch only. The scene broker times the stream.
+            timeout_s=min(10., config["timeout_s"]), max_output_bytes=16384)
         environment = _environment({"PROOT_NO_SECCOMP": "1"})
         preflight(spec, env=environment)
         print(json.dumps({"argv":runner_argv(spec, config["command"]), "env":environment}, allow_nan=False))

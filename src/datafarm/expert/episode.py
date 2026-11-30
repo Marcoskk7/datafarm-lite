@@ -84,17 +84,32 @@ class EpisodeRecorder:
         self.setup = deepcopy(setup)
         self.max_steps, self.max_bytes = max_steps, max_bytes
         self.states, self.actions, self.events = [], [], []
+        self._list_content_bytes = 0
         self.closed = False
         self.rejected_measurements = []
 
     def _size(self, value):
         _require(len(canonical_json_bytes(value)) <= self.max_bytes, "episode capture byte budget exhausted")
 
+    def _check_capture(self, *, extra_bytes=0, **fields):
+        # Empty arrays include the JSON delimiters. Account for their contents
+        # incrementally so a long recording never re-encodes its full history.
+        overhead = len(canonical_json_bytes({"actions": [], "states": [], "events": [], **fields}))
+        _require(overhead + self._list_content_bytes + extra_bytes <= self.max_bytes,
+                 "episode capture byte budget exhausted")
+
+    def _append(self, destination, value, **fields):
+        extra = len(canonical_json_bytes(value)) + bool(destination)
+        self._check_capture(extra_bytes=extra, **fields)
+        destination.append(value)
+        self._list_content_bytes += extra
+
     def initial(self, state):
         _require(not self.closed and not self.states, "initial state already captured")
         value = validate_state(state, node_ids=self.setup["node_ids"], step=0, dt=self.setup["control_dt_s"])
         self._size(value)
         self.states.append(value)
+        self._list_content_bytes = len(canonical_json_bytes(value))
 
     def rejected_measurement(self, value):
         """Retain noncanonical raw readings separately; never round/repair them."""
@@ -102,27 +117,23 @@ class EpisodeRecorder:
 
     def event(self, value):
         _require(not self.closed, "episode closed")
-        self._size({"setup": self.setup, "actions": self.actions, "states": self.states, "events": [*self.events, value]})
-        self.events.append(deepcopy(value))
+        self._append(self.events, deepcopy(value), setup=self.setup)
 
     def ensure_capacity(self, requested, metadata):
         """Refuse a known step/byte budget exhaustion before target application."""
         _require(not self.closed and len(self.states) == len(self.actions)+1 and len(self.actions) < self.max_steps, "recording step unavailable")
-        self._size({"setup": self.setup, "actions": self.actions, "states": self.states,
-                    "events": self.events, "next_input": {"requested": requested, "command": metadata}})
+        self._check_capture(setup=self.setup, next_input={"requested": requested, "command": metadata})
 
     def input(self, requested, applied, metadata):
         _require(not self.closed and len(self.states) == len(self.actions)+1 and len(self.actions) < self.max_steps, "recording step unavailable")
         row = {"control_step": len(self.actions), "requested_joint_targets": deepcopy(requested),
                "applied_joint_targets": deepcopy(applied), "application": "actuator_readback", "command": deepcopy(metadata)}
-        self._size({"actions": [*self.actions, row], "states": self.states, "events": self.events})
-        self.actions.append(row)
+        self._append(self.actions, row)
 
     def measured(self, state):
         _require(not self.closed and len(self.actions) == len(self.states), "no corresponding applied input")
         value = validate_state(state, node_ids=self.setup["node_ids"], step=len(self.states), dt=self.setup["control_dt_s"])
-        self._size({"actions": self.actions, "states": [*self.states, value], "events": self.events})
-        self.states.append(value)
+        self._append(self.states, value)
 
     def finish(self, status, reason_code):
         _require(not self.closed, "episode already closed")

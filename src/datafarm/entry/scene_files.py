@@ -23,9 +23,12 @@ def robot_layer_files(package: Path, asset: str) -> dict[str, str]:
 
 def robot_descriptor(package: Path, asset: str) -> tuple[dict, Path]:
     """机器人包 `delivery_manifest.json` 中 `asset` 的 URDF 描述符（robot-descriptor/2）与 URDF 路径。"""
+    package = Path(package).resolve(strict=True)
     delivery = robot_delivery(package, asset)
-    urdf = Path(package) / delivery["urdf"]
-    return discover_urdf(urdf.read_bytes(), mesh_resolver=file_mesh_resolver(urdf)), urdf
+    urdf = (package / delivery["urdf"]).resolve(strict=True)
+    if not urdf.is_relative_to(package):
+        raise ValueError("Robot URDF escapes its asset package")
+    return discover_urdf(urdf.read_bytes(), mesh_resolver=file_mesh_resolver(urdf, package)), urdf
 
 
 def load_prepared(work: Path) -> tuple[ArtifactStore, dict, dict]:

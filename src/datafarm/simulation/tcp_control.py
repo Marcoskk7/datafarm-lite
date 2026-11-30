@@ -172,7 +172,15 @@ class TCPMotionService:
         if (digest(self.profile.to_dict()) != self._profile_hash
                 or digest(self.backend.manifest) != self._backend_hash):
             raise BindingError("Control profile/backend identity was modified")
-        return dict(move_tcp=getattr(self.host, "healthy", True), modes=["position", "pose"], collision_checked_motion=False,
+        healthy = getattr(self.host, "healthy", True)
+        gripper = self.binding["semantics"].get("gripper")
+        binary_commands = (
+            {"0": "close", "1": "open"}
+            if healthy and gripper and gripper["master_joint"] in self.binding.get("position_driven_joints", ())
+            else None
+        )
+        return dict(move_tcp=healthy, modes=["position", "pose"], collision_checked_motion=False,
+                    gripper_binary_commands=binary_commands,
                     backend="isaaclab_newton_differential_ik", control_binding=deepcopy(self.backend.manifest),
                     remaining_calls=max(0, self.profile.max_calls-self.calls),
                     remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps),
@@ -446,12 +454,25 @@ class TCPMotionService:
         return result
 
     def move_gripper(self, request):
-        """Width convergence with explicit safety limits; staging alone is not completion."""
+        """Move to a calibrated endpoint (0/1) or execute an explicit width request."""
         from .robot_binding import gripper_target
         start = time.monotonic()
-        if not isinstance(request, dict) or set(request) != {"schema_version", "width_m", "speed_m_s", "tolerance_m", "settle_steps", "max_control_steps"} or request["schema_version"] != "gripper-motion-request/1":
+        if type(request) is int and request in (0, 1):
+            if self.capabilities()["gripper_binary_commands"] is None:
+                raise ControlFault("CAPABILITY_UNAVAILABLE")
+            cfg = self.profile
+            request = {
+                "schema_version": "gripper-motion-request/1",
+                "width_m": self.binding["semantics"]["gripper"]["width_range_m"][request],
+                "speed_m_s": min(0.02, cfg.max_linear_speed_m_s),
+                "tolerance_m": min(0.001, cfg.position_tolerance_m),
+                "settle_steps": cfg.settle_steps,
+                "max_control_steps": cfg.max_control_steps,
+            }
+        elif not isinstance(request, dict) or set(request) != {"schema_version", "width_m", "speed_m_s", "tolerance_m", "settle_steps", "max_control_steps"} or request["schema_version"] != "gripper-motion-request/1":
             raise ControlFault("INVALID_ARGUMENT")
-        self.capabilities()
+        else:
+            self.capabilities()
         cfg = self.profile
         speed, tolerance = number(request["speed_m_s"], positive=True), number(request["tolerance_m"], positive=True)
         settle, limit = integer(request["settle_steps"]), integer(request["max_control_steps"])

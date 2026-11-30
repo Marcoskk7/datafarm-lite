@@ -298,6 +298,10 @@ def robot_base_pose(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
     显式 `base_pose` 仍然原样使用（验证/回放等手写场景）。
     """
     robot = spec["robot"]
+    if robot.get("mount_style") == "tabletop":
+        collision = records[robot["asset_id"]]["collision"]
+        check(collision.get("base_mount", {}).get("kind") == "surface",
+              f"{robot['node_id']}: rerun prepare with mount_style=tabletop before planning")
     if "base_pose" in robot:
         return dict(robot["base_pose"])
     check("on" in robot, f"{robot['node_id']}: give `on` (support node) or an explicit `base_pose`")

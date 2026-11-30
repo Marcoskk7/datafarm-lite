@@ -124,11 +124,20 @@ def execute(source, class_name=None):
         def observe_with_budget(self):
             return self.request('observe_with_budget', None)
 
+        def capabilities(self):
+            return self.request('capabilities', None)
+
+        def report_budget_rejection(self, argument):
+            return self.request('report_budget_rejection', argument)
+
         def move_tcp(self, argument):
             return self.request('move_tcp', argument)
 
         def move_gripper(self, argument):
             return self.request('move_gripper', argument)
+
+        def project_target(self, argument):
+            return self.request('project_target', argument)
     scope['run'](Actions()) if class_name is None else scope[class_name]().run(Actions())
     sys.stdout.write('{"method":"complete","argument":null}\n')
     sys.stdout.flush()

@@ -1,5 +1,6 @@
 """Software-only regression tests; these do not establish physical success."""
 from copy import deepcopy
+from dataclasses import replace
 from types import SimpleNamespace
 from threading import Lock
 import unittest
@@ -70,6 +71,28 @@ class SpeedModeTests(unittest.TestCase):
         self.assertEqual(r['width_m'],s.host.width)
         self.assertTrue(s.host.held and s.host.released)
         self.assertEqual(s.host.events[-1]['component'],'gripper_width_velocity')
+    def test_binary_commands_use_calibrated_endpoints_and_bounded_motion(self):
+        fixture = service()
+        limits = replace(fixture.profile, max_control_steps=60, max_total_control_steps=120)
+        motion = TCPMotionService(fixture.binding, fixture.backend, fixture.host, limits)
+        host = motion.host
+        apply = host.step
+
+        def track_width(targets, event):
+            apply(targets, event)
+            host.width = targets["master_joint"]
+            return host.observe()
+
+        host.step = track_width
+        self.assertEqual(motion.capabilities()["gripper_binary_commands"], {"0": "close", "1": "open"})
+        for command, width in ((1, .1), (0, 0.)):
+            result = motion.move_gripper(command)
+            self.assertEqual(result["status"], "completed")
+            self.assertAlmostEqual(result["width_m"], width)
+            self.assertEqual(host.step_events[-1]["width_m"], width)
+        for invalid in (True, 0.0, 2, "1"):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ControlFault, "INVALID_ARGUMENT"):
+                motion.move_gripper(invalid)
     def test_report_continues_but_reference_stays_limited(self):
         s=service('report');r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':30})
         self.assertEqual(r['status'],'completed');self.assertEqual(r['speed_acceptance'],'unverified')

@@ -154,7 +154,7 @@ def model_semantics(root, joints, source_sha256, mesh_resolver=None):
         name = link.get('name')
         # 名称只用于发现模型声明的末端 frame，不证明它就是实际接触中心。
         # 左右臂都匹配时保留全部候选，不按出现顺序挑选其中一个。
-        if re.search(r'(^|_)(tcp|tcp_link|tool0|tool_frame|end_link)$', name):
+        if re.search(r'(^|_)(tcp|tcp_link|tool0|tool_frame|end_link|link_eef)$', name):
             tcp.append(dict(link=name, position_m=[0, 0, 0], quaternion_xyzw=[0, 0, 0, 1],
                             source_ref=source_ref, verification='named_model_frame'))
     by_name = {j['name']: j for j in joints}
