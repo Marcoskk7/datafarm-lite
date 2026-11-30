@@ -87,17 +87,27 @@ class XHEngine:
         if not directory.is_relative_to(public_rollouts):
             raise ValueError('Broker result did not identify a public rollout directory')
         trace=(directory/self.trace_relative).resolve()
+        if not trace.is_relative_to(directory):
+            raise ValueError('Public trace is outside the rollout')
+        if not trace.exists() and self.trace_relative == Path('primitive.jsonl'):
+            # Preserve existing configs when the standard scene entry owns the file.
+            trace = (directory/'native-parent/native/primitive.jsonl').resolve()
+        if not trace.is_relative_to(directory):
+            raise ValueError('Public trace is outside the rollout')
         if not trace.exists() and raw.get('outcome_class')=='expert_error':
             return []  # A counted import/runtime failure can precede the first primitive.
-        if not trace.is_relative_to(directory) or trace.stat().st_size>8*1024*1024:
-            raise ValueError('Public trace is outside the rollout or exceeds the evidence budget')
+        if trace.stat().st_size>8*1024*1024:
+            raise ValueError('Public trace exceeds the evidence budget')
         records=[json.loads(s) for s in trace.read_text(encoding='utf-8').splitlines() if s.strip()]
-        records=[r for r in records if r.get('event')=='primitive']
-        ids=[r.get('event_id') for r in records]
+        primitives = [row for row in records if row.get('event') == 'primitive']
+        boundaries = [row for row in records if row.get('event') == 'episode_boundary']
+        if boundaries and (len(boundaries) != 1 or primitives):
+            raise ValueError('Invalid episode boundary record')
+        ids=[r.get('event_id') for r in primitives]
         if (any(type(i) is not int or i<0 for i in ids) or len(set(ids)) != len(ids)
-                or any(not isinstance(r.get('api'),str) for r in records)):
+                or any(not isinstance(r.get('api'),str) for r in primitives)):
             raise ValueError('Primitive trace has invalid or duplicate event IDs')
-        return records
+        return primitives or boundaries
 
     def evaluate(self, code, seeds, phase):
         name=self._source(code);episodes=[]
@@ -121,9 +131,12 @@ class XHEngine:
                        'reason_code':(fields.get('reason_code') if cls=='executed'
                                       else str(raw.get('detail',''))[:300] if cls=='expert_error' else None)}
             episode={'episode_id':raw['attempt_id'],'phase':phase,'seed':seed,'execution':execution,
-                     'trace':[{'event_id':r['event_id'],'api':r['api'],
-                               'error':r.get('error'),'result':r.get('result')} for r in trace]}
-            self.episodes[raw['attempt_id']]=trace;episodes.append(episode)
+                     'trace':[{key: r[key] for key in (
+                         'event_id', 'api', 'error', 'result', 'call_id', 'start_step', 'end_step',
+                         'before', 'after',
+                     ) if key in r} for r in trace if r['event'] == 'primitive']}
+            self.episodes[raw['attempt_id']] = [r for r in trace if r['event'] == 'primitive']
+            episodes.append(episode)
             if self.observation_mode == 'privileged_state':
                 from .state_feedback import feedback
                 episode['privileged_state'] = feedback(trace, cls=='expert_error')

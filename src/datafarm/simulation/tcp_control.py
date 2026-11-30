@@ -104,6 +104,10 @@ class ControlProfile:
     reference_speed_fraction: float = 1.0
     joint_limit_avoidance_gain: float = 0.0
     joint_limit_margin: float = 0.0
+    measured_speed_policy: str = "reject"
+    gripper_stall_width_m: float = 1e-5
+    measured_joint_position_slop: float = 0.0
+    continue_vertical_reference: bool = False
 
     def __post_init__(self):
         for field in ("dt_s", "bandwidth_s_inv", "damping", "max_linear_speed_m_s",
@@ -118,6 +122,13 @@ class ControlProfile:
         if fraction > 1:
             raise BindingError("Reference speed fraction must be in (0, 1]")
         number(self.joint_limit_avoidance_gain); number(self.joint_limit_margin)
+        if self.measured_speed_policy not in ("reject", "report"):
+            raise BindingError("Measured speed policy must be reject or explicit diagnostic report")
+        number(self.gripper_stall_width_m, positive=True)
+        if number(self.measured_joint_position_slop) > 1e-6:
+            raise BindingError("Measured joint position slop exceeds the numerical tolerance cap")
+        if type(self.continue_vertical_reference) is not bool:
+            raise BindingError("Vertical reference continuity must be a boolean")
         speeds = self.joint_speed_limits
         if not isinstance(speeds, dict) or not speeds or not all(isinstance(n, str) and n for n in speeds):
             raise BindingError("Expected named joint speed limits")
@@ -154,6 +165,7 @@ class TCPMotionService:
         }
         self.calls = self.total_steps = 0
         self._moving = False
+        self._completed_tcp = None
 
     def capabilities(self):
         verify_binding(self.binding)
@@ -163,7 +175,9 @@ class TCPMotionService:
         return dict(move_tcp=getattr(self.host, "healthy", True), modes=["position", "pose"], collision_checked_motion=False,
                     backend="isaaclab_newton_differential_ik", control_binding=deepcopy(self.backend.manifest),
                     remaining_calls=max(0, self.profile.max_calls-self.calls),
-                    remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps))
+                    remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps),
+                    execution_limits=self.profile.to_dict(),
+                    speed_acceptance="unverified" if self.profile.measured_speed_policy == "report" else "not_evaluated")
 
     def _request(self, value):
         if not isinstance(value, dict):
@@ -221,14 +235,31 @@ class TCPMotionService:
             raise ControlFault("NONFINITE_STATE") from None
         if p["frame_id"] != "world":
             raise ControlFault("ASSET_MISMATCH")
-        for name in self.joint_names:
+        runtime_speeds = self.binding.get("runtime_parameters", {}).get("joint_velocity_limits")
+        for name in self.binding["joint_names"]:
             i = self.binding["joint_index"][name]
             limits = self.binding["effective_position_limits"][name]
-            if limits is not None and not limits[0] <= value["q"][i] <= limits[1]:
+            slop = self.profile.measured_joint_position_slop
+            measured_position = value["q"][i]
+            if limits is not None and not limits[0] - slop <= measured_position <= limits[1] + slop:
+                self.host.emit(dict(kind="measured_joint_position_limit", control_step=self.host.control_step,
+                                    joint=name, measured=measured_position, lower_limit=limits[0],
+                                    upper_limit=limits[1], measured_slop=slop))
                 raise ControlFault("JOINT_LIMIT")
-            if abs(value["dq"][i]) > speeds[name]+1e-6:
-                raise ControlFault("SPEED_LIMIT")
+            maximum = speeds.get(name)
+            if maximum is None and runtime_speeds is not None:
+                maximum = runtime_speeds[i]
+            if maximum is not None and abs(value["dq"][i]) > maximum+1e-6:
+                self._speed_fault("joint_velocity", joint=name, measured=abs(value["dq"][i]), limit=maximum)
         return value
+
+    def _speed_fault(self, component, **evidence):
+        """Report-only is a host diagnostic choice, never a target/state mutation."""
+        self.host.emit(dict(kind="measured_speed_limit", control_step=self.host.control_step,
+                            component=component, measured_speed_policy=self.profile.measured_speed_policy,
+                            speed_acceptance="unverified", **evidence))
+        if self.profile.measured_speed_policy == "reject":
+            raise ControlFault("SPEED_LIMIT")
 
     def _targets(self, proposed, state, previous, speeds):
         if not isinstance(proposed, dict) or set(proposed) != set(self.joint_names):
@@ -269,7 +300,30 @@ class TCPMotionService:
                     step_attempts=0, collision_checked=False,
                     control_binding_sha256=self.backend.manifest["sha256"])
 
+    def _vertical_reference_seed(self, completed, request, target, measured, applied):
+        if (not self.profile.continue_vertical_reference or completed is None
+                or completed["end_step"] != self.host.control_step
+                or request["mode"] != "pose" or request["target_pose"]["frame_id"] != "world"):
+            return None
+        old_target, seed = completed["target"], completed["reference"]
+        old_x, old_y, old_z = old_target["position_m"]
+        x, y, z = target["position_m"]
+        if (math.hypot(x-old_x, y-old_y) > 1e-7 or z < old_z
+                or not completed["started_upward"]
+                or seed["position_m"][2] < measured["position_m"][2]):
+            return None
+        tracking_position, tracking_angle = pose_error(measured, seed)
+        if (tracking_position > request["position_tolerance_m"]
+                or tracking_angle > request["orientation_tolerance_rad"]
+                or pose_error(old_target, target)[1] > 1e-7):
+            return None
+        if any(not math.isclose(value, completed["applied"][name], rel_tol=0, abs_tol=1e-7)
+               for name, value in applied.items()):
+            return None
+        return deepcopy(seed)
+
     def _move(self, request):
+        completed, self._completed_tcp = self._completed_tcp, None
         before = after = resolved = r = None
         start = self.host.control_step
         call_id, started = uuid4().hex, time.monotonic()
@@ -295,10 +349,11 @@ class TCPMotionService:
             if not isinstance(previous, dict) or set(previous) != set(self.joint_names):
                 raise ControlFault("TARGET_READ_ERROR")
             self._targets(previous, before, previous, r["joint_speed_limits"])
-            reference = deepcopy(before["tcp"])
+            seed = self._vertical_reference_seed(completed, r, resolved, before["tcp"], previous)
+            reference = seed if seed is not None else deepcopy(before["tcp"])
             self.host.emit(dict(kind="motion_start", call_id=call_id, control_step=start,
                                 requested=r, resolved_target=resolved, before=before,
-                                control_binding_sha256=self.backend.manifest["sha256"]))
+                                reference_continued=seed is not None, control_binding_sha256=self.backend.manifest["sha256"]))
             for _ in range(r["max_control_steps"]):
                 if self.host.cancelled():
                     status, reason = "aborted", "CANCELLED"
@@ -328,10 +383,16 @@ class TCPMotionService:
                 dp, dr = pose_error(state["tcp"], after["tcp"])
                 if (dp/self.profile.dt_s > r["linear_speed_m_s"]+1e-6
                         or dr/self.profile.dt_s > r["angular_speed_rad_s"]+1e-6):
-                    raise ControlFault("SPEED_LIMIT")
+                    self._speed_fault("tcp_displacement", linear_speed_m_s=dp/self.profile.dt_s,
+                                      angular_speed_rad_s=dr/self.profile.dt_s, linear_limit_m_s=r["linear_speed_m_s"],
+                                      angular_limit_rad_s=r["angular_speed_rad_s"])
                 dp, dr = pose_error(after["tcp"], resolved)
-                reached = dp <= r["position_tolerance_m"] and (r["mode"] == "position" or dr <= r["orientation_tolerance_rad"])
-                stable = stable+1 if reached else 0
+                ref_dp, ref_dr = pose_error(reference, resolved)
+                reference_reached = ref_dp <= 1e-9 and (r["mode"] == "position" or ref_dr <= 1e-7)
+                measured_reached = dp <= r["position_tolerance_m"] and (
+                    r["mode"] == "position" or dr <= r["orientation_tolerance_rad"]
+                )
+                stable = stable+1 if reference_reached and measured_reached else 0
                 if self.host.cancelled():
                     status, reason = "aborted", "CANCELLED"
                     break
@@ -372,6 +433,13 @@ class TCPMotionService:
                       control_binding_sha256=self.backend.manifest["sha256"])
         try:
             self.host.emit(dict(kind="motion_end", **result))
+            if self.profile.continue_vertical_reference and status == "completed":
+                self._completed_tcp = {
+                    "end_step": self.host.control_step, "target": resolved,
+                    "reference": reference, "applied": previous,
+                    "started_upward": (r["mode"] == "pose" and r["target_pose"]["frame_id"] == "world"
+                                       and resolved["position_m"][2] > before["tcp"]["position_m"][2]),
+                }
         except ControlFault:
             result["status"], result["reason_code"] = "error", "EVENT_SINK_ERROR"
             result["hold"] = self.host.hold(self.joint_names)
@@ -397,18 +465,21 @@ class TCPMotionService:
         max_joint_speed = min(descriptor["limits"]["velocity"], self.host.joint_speed_limit(name), cfg.joint_speed_limits.get(name, descriptor["limits"]["velocity"]))
         if not self.host.acquire():
             raise ControlFault("CONTROL_BUSY")
+        call_id, start_step = uuid4().hex, self.host.control_step
+        start_attempts = self.host.step_attempts
         self.calls += 1
         stable = stuck = 0
         width = None
         # 夹爪被物体挡住：实测开度不在容差内，且开度与关节速度都已停止变化。
-        stall_width_m = max(1e-5, 0.05*speed*cfg.dt_s)
+        stall_width_m = max(cfg.gripper_stall_width_m, 0.05*speed*cfg.dt_s)
         stall_joint_speed = 0.05*max_joint_speed
         status, reason = "timeout", "GRIPPER_NONCONVERGENCE"
         try:
             if self.calls > cfg.max_calls:
                 status, reason = "rejected", "CALL_BUDGET"
             else:
-                previous = self.host.observe()
+                previous = self._state(self.host.observe(), self._joint_speeds)
+                width = previous["gripper"]["width_m"]
                 reference = self.host.begin([name])[name]
                 for _ in range(limit):
                     if self.host.cancelled():
@@ -420,21 +491,24 @@ class TCPMotionService:
                     step = min(speed*abs(self.binding["semantics"]["gripper"]["joint_per_m"]), max_joint_speed)*cfg.dt_s
                     reference += max(-step, min(step, target[name]-reference))
                     before = self.host.step_attempts
+                    self._completed_tcp = None
                     try:
-                        current = self.host.step({name: reference}, {"primitive": "gripper", "width_m": request["width_m"]})
+                        current = self.host.step({name: reference}, {"primitive": "gripper", "width_m": request["width_m"],
+                                                                    "call_id": call_id})
                     finally:
                         self.total_steps += self.host.step_attempts-before
                     i = current["joint_names"].index(name)
-                    validate_targets(self.binding, {name: current["q"][i]})
-                    if abs(current["dq"][i]) > max_joint_speed+1e-6:
-                        raise ControlFault("SPEED_LIMIT")
-                    if abs(current["gripper"]["width_m"]-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:
-                        raise ControlFault("SPEED_LIMIT")
                     width = current["gripper"]["width_m"]
+                    self._state(current, self._joint_speeds)
+                    if abs(current["dq"][i]) > max_joint_speed+1e-6:
+                        self._speed_fault("gripper_master_velocity", measured=abs(current["dq"][i]), limit=max_joint_speed)
+                    if abs(width-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:
+                        self._speed_fault("gripper_width_velocity", measured=abs(width-previous["gripper"]["width_m"])/cfg.dt_s, limit=speed)
                     reached = abs(width-request["width_m"]) <= tolerance
-                    stable = stable+1 if reached else 0
+                    reference_reached = abs(reference-target[name]) <= 1e-9
+                    stable = stable+1 if reference_reached and reached else 0
                     # 只在指令参考已到达目标后判定，避免加速起步阶段误判为 blocked。
-                    stalled = (not reached and abs(reference-target[name]) <= 1e-9
+                    stalled = (reference_reached and not reached
                                and abs(width-previous["gripper"]["width_m"]) <= stall_width_m
                                and abs(current["dq"][i]) <= stall_joint_speed)
                     stuck = stuck+1 if stalled else 0
@@ -454,10 +528,14 @@ class TCPMotionService:
         except Exception:
             status, reason = "error", "GRIPPER_CONTROL_ERROR"
         finally:
-            if status not in ("completed", "blocked"):
+            if status not in ("completed", "blocked") and self.host.step_attempts != start_attempts:
+                # 零步退出时保留原目标，避免将预紧目标覆盖为实测开度。
                 self.host.hold([name])
             self.host.release()
         return {"schema_version": "gripper-motion-result/1", "status": status, "reason_code": reason,
                 "settled_steps": stable, "stalled_steps": stuck, "width_m": width,
                 "control_step": self.host.control_step,
-                "step_outcome_unknown": self.host.step_outcome_unknown}
+                "step_outcome_unknown": self.host.step_outcome_unknown,
+                "measured_speed_policy": cfg.measured_speed_policy,
+                "speed_acceptance": "unverified" if cfg.measured_speed_policy == "report" else "not_evaluated",
+                "call_id": call_id, "start_step": start_step, "end_step": self.host.control_step}

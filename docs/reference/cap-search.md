@@ -1,5 +1,9 @@
 # ASPIRE-inspired CaP search
 
+> This describes the existing ASPIRE-style entry point. The B-line manipulation
+> workflow uses [staged execution and measured checkpoints](staged-manipulation.md).
+
+
 Optional author-side program repair, selected by the orchestrator for a prepared
 expert-harness round. Code: `src/datafarm/cap/`; entry point:
 `python tools/cap_search.py --help`.
@@ -73,8 +77,11 @@ failures abort the search rather than become low-scoring candidate evidence.
 
 ## Public primitive evidence
 
-The generated task runner must record an author-readable JSONL trace within each
-public rollout directory. Configure its relative location through `trace_relative`.
+The standard `scene_job` writes `native-parent/native/primitive.jsonl` under
+each rollout directory. Its call intervals are joined to measured states in the
+sealed Episode. It provides one boundary record when an Episode has no calls.
+Configure `trace_relative` for other runners. The legacy `primitive.jsonl` setting
+also discovers the standard path if the legacy file is absent.
 Example record (a protocol illustration, not a task or physical result):
 
 ```json

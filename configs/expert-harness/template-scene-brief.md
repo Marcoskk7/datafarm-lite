@@ -40,8 +40,8 @@ res = actions.move_gripper(request)           # gripper-motion-request/1 -> grip
   your own functions/classes/lambdas and methods), and rejects a violation with its line and reason before a
   rollout is spent.
 - A primitive returning `failed`/`timeout`/`rejected`, or your code raising, ends the rollout as a **counted expert
-  error**. `move_gripper` returning `blocked` (fingers stopped on an object) is not an error; the judge decides
-  whether it is a valid grasp.
+  error** when the failure is attributable to the expert. A `move_gripper` result of
+  `blocked` reports stalled closure. Use measured state to check load retention before transit.
 - Default file `expert.py` (override with `--file` / `--class`).
 
 ## Verifier ({{ verifier.version }}, run by the harness outside your sandbox)
@@ -50,9 +50,12 @@ res = actions.move_gripper(request)           # gripper-motion-request/1 -> grip
 
 {{ verifier.criteria_md }}
 
-Each rollout's result (`xh result <attempt>`) gives the verdict fields; its directory under
-`{{ round.rollouts }}` holds the verdict, the logs and the state trace. The judge source is not
-readable; the criteria above are exact.
+For development, run one controller through `xh rollout` and review its measured
+checkpoints in order. For pick-and-place, check seating after closure, load
+retention on a short lift before transit, and release and settle at the goal.
+Use the first failed checkpoint to scope a correction. A frozen self-check can
+summarize the attempt. The independent Judge evaluates the final submission
+on the hidden holdout after submission.
 
 ## Runtime limits
 
@@ -65,8 +68,10 @@ readable; the criteria above are exact.
   time, whichever comes first; API cost at most **{{ budget.max_usd }}**; at most {{ budget.max_sessions }}
   sessions of up to {{ budget.wall_per_session }} each. Between sessions the harness resumes your conversation;
   time lost to provider outages is not charged.
-- **Counted**: the rollout was judged, or your expert raised an error or exceeded the trace capacity.
-  **Not counted (infra)**: invalid initial state, simulator start-up failure, lost node, timeout, judge failure.
+- **Counted**: a complete development execution or a failure attributable to the
+  expert, including its execution timeout.
+  **Not counted (infra)**: invalid initial state, simulator start-up failure, lost node,
+  or a host-side recording failure.
   After {{ budget.max_infra_failures }} infrastructure failures the round stops for an operator.
 - A rollout in flight reserves a counted slot until it ends. `xh status` shows what is left and any harness
   messages (for example "15 min left").
@@ -79,7 +84,7 @@ You run things only through `xh` (on your PATH); you have no ssh or scheduler cr
   snapshot your expert and run it on development seed N ({{ dev_seeds }}). Returns an attempt id at once.
 - `xh wait [A-0001 ...] --timeout {{ budget.wait_cap_s }}`: wait for attempts, at most {{ budget.wait_cap_s }} s
   per call; call it again if they are still running.
-- `xh result A-0001`: outcome class, family, verdict fields, run directory.
+- `xh result A-0001`: outcome class, family, execution evidence and run directory.
 - `xh status` and `xh budget`: budget, running and recent attempts, submissions, harness messages.
 - `xh submit "<note>" [--final]` and `xh flag-for-human "<reason>"`: see the two sections below.
 - Trace analysis: use `{{ facts.analysis_python }}` (numpy, scipy).

@@ -162,12 +162,15 @@ def check(args) -> int:
     from isaaclab.scene import InteractiveScene
     from robot_profiles import make_robot_cfg, make_simulation_cfg
     from datafarm.adapters.sim import isaac_scene
+    from datafarm.adapters.sim.scene_runtime import configure_solver_substeps, verify_solver_substeps
     from datafarm.scene import asset_records, layout
 
     nodes = planned['nodes']
     robot_node = {'node_id': robot_spec['node_id'], 'asset_id': robot_spec['asset_id'],
                   'pose': planned['robot_base_pose']}
     sim_cfg = make_simulation_cfg(robot_spec['package_asset'], 'newton_mjwarp')
+    if args.solver_substeps is not None:
+        configure_solver_substeps(sim_cfg, {'solver': {'num_substeps': args.solver_substeps}})
     sim_cfg.physics.solver_cfg.nconmax = args.nconmax
     sim_cfg.physics.solver_cfg.njmax = args.njmax
     launcher_args.physics = None
@@ -182,6 +185,7 @@ def check(args) -> int:
         scene = InteractiveScene(cfg_cls(num_envs=1, env_spacing=4.0))
         sim.reset()
         scene.reset()
+        verify_solver_substeps(sim, {'solver': {'num_substeps': sim_cfg.physics.num_substeps}})
         print(f'scene loaded in {time.time() - started:.1f}s', flush=True)
         initial_joints = isaac_scene.apply_initial_state(sim, scene, nodes=nodes, assets=by_asset)
         print(f'initial joint state (declared intent) {initial_joints}', flush=True)
@@ -270,6 +274,8 @@ def main() -> int:
             p.add_argument('--penetration-tol', type=float, default=0.003)
             p.add_argument('--nconmax', type=int, default=4096)
             p.add_argument('--njmax', type=int, default=8192)
+            p.add_argument('--solver-substeps', type=int,
+                           help='Internal Newton solver steps per control period')
     args, rest = parser.parse_known_args()
     args.launcher = rest
     return {'prepare': prepare, 'plan': plan, 'check': check}[args.command](args)

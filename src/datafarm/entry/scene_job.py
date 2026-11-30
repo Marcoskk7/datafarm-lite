@@ -9,7 +9,7 @@ from pathlib import Path
 
 from datafarm.adapters.agent_harness.scene_execution import run_expert
 from datafarm.entry.scene_rollout import record_scene_episode
-from datafarm.kernel.io import sha256_file, atomic_write_json
+from datafarm.kernel.io import sha256_file, atomic_write_bytes, atomic_write_json, canonical_json_bytes
 from datafarm.kernel.artifacts import ArtifactRef
 
 
@@ -84,12 +84,15 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
             verify_authority()
     if runtime_metadata is not None:
         resources['execution_runtime'] = runtime_metadata
-    result = record_scene_episode(**resources, expert=None, expert_executor=executor, attempt_id=attempt_id)
+    trace = []
+    result = record_scene_episode(**resources, expert=None, expert_executor=executor,
+                                  attempt_id=attempt_id, primitive_trace=trace)
     # Detect changed authority even when the recorder returns a partial/error Episode.
     verify_authority()
     if expert_file.read_bytes() != expected:
         raise ValueError('pinned expert source changed during recording')
     output.mkdir(parents=True)
+    atomic_write_bytes(output / 'primitive.jsonl', b''.join(canonical_json_bytes(row) + b'\n' for row in trace))
     atomic_write_json(output/'episode-ref.json',result)
     atomic_write_json(output/'initial-state.json',{'valid':result.get('episode_ref') is not None,'family':config['family']})
     return result

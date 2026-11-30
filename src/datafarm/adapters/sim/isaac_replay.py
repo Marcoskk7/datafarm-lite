@@ -30,7 +30,7 @@ class IsaacReplayHost:
         return "source_bound_runtime"
 
     def source_binding(self):
-        from datafarm.adapters.sim.scene_runtime import load_scene
+        from datafarm.adapters.sim.scene_runtime import load_scene, verify_solver_substeps
         from datafarm.kernel.artifacts import ArtifactRef
         from datafarm.kernel.io import sha256_file
         from datafarm.simulation.robot_binding import verify_binding
@@ -39,8 +39,9 @@ class IsaacReplayHost:
         if self.setup["node_ids"] != [n["node_id"] for n in graph["nodes"]] or self.setup["asset_refs"] != resolved["asset_refs"]:
             raise ValueError("replay source scene/assets differ")
         runtime = self.store.load(ArtifactRef.from_dict(self.setup["runtime_ref"]))
-        if runtime != self.store.load(ArtifactRef.from_dict(graph["runtime_profile"])) or runtime.get("physics_dt_s") != self.simulation.get_physics_dt():
+        if runtime != resolved["runtime_profile"] or runtime.get("physics_dt_s") != self.simulation.get_physics_dt():
             raise ValueError("replay runtime differs")
+        verify_solver_substeps(self.simulation, runtime)
         if self.measurements.scene is not self.scene or self.measurements.api is not self.api or self.measurements.graph != graph or self.measurements.records != resolved["records"]:
             raise ValueError("measurement port not bound to source scene")
         robot = next(n for n in graph["nodes"] if n["semantic_tag"] == "robot")

@@ -1,5 +1,7 @@
 # B-line interface design: Isaac Lab 3.0 control, judging and Episode
 
+For controller development, see [staged execution and measured checkpoints](staged-manipulation.md).
+
 Version: `b-control/0.1.0-draft`. Date: 2026-11-14 (Asia/Shanghai). Status: design draft ready for review; the A/B handoff fields keep their existing definitions, with notes on the current implementation added.
 
 Implementation progress: URDF structure/kinematic chain, model TCP and gripper geometric mapping, profile overrides, Isaac Lab instance binding, state reading and position-target staging are implemented; see [auto-binding](robot-auto-binding.md). An explicitly bound native differential IK host supplies bounded TCP tracking (section 4.4); collision-aware planning and scene judging remain unconnected; other modules in this design are not considered accepted just because this document was updated.
@@ -58,6 +60,8 @@ By default `robot_profiles.py` is reused: control at 120 Hz, one Newton simulati
 - `a[k]` acts over the half-open interval `[k, k+1)` and produces `s[k+1]`. N actions must correspond to N+1 states.
 - Every stream records `episode_id` and `control_step`; when needed it also records a simulation call counter. Time is derived from integer steps and dt to avoid accumulated error.
 - `observe()`, Judge reads, logging and camera export do not advance physics. Only the host `step()` advances it; high-level primitives advance it indirectly through the host execution loop.
+
+To qualify a scene at 8 internal substeps, run `scene_assemble.py check --solver-substeps 8` with its usual scene inputs. The resulting runtime profile records `solver.num_substeps = 8`, which corresponds to a solver interval of `1/960` s at 120 Hz. A trusted deployment factory calls `scene_runtime.configure_solver_substeps(sim_cfg, resolved["runtime_profile"])` before creating `SimulationContext`. B checks the active substep count after reset and before it applies the scene's initial state.
 
 ## 3. A → B: SceneBinding handoff
 
@@ -130,7 +134,7 @@ The default control mode is fixed to `position`: B sends joint position targets,
 > surface (`entry/scene_rollout.py::SceneActions`, `simulation/tcp_control.py`) is:
 >
 > - `observe()` – public observation dictionary.
-> - `move_tcp(request)` – `tcp-motion-request/1` (`target_frame`, pose, limits and completion live inside the request).
+> - `move_tcp(request)` – `tcp-motion-request/1` (`target_pose.frame_id`, pose, limits and completion live inside the request).
 > - `move_gripper(request)` – `gripper-motion-request/1` with exactly `schema_version`, `width_m`, `speed_m_s`,
 >   `tolerance_m`, `settle_steps`, `max_control_steps`.
 >
@@ -163,7 +167,13 @@ is produced only by `move_gripper` (`GRIPPER_BLOCKED`: width outside tolerance w
 reached the target and both width change and joint speed have stalled for `settle_steps` consecutive steps). The
 result then also carries `width_m` and `stalled_steps`; the gripper keeps its target (no hold) and the recorder does
 not treat `blocked` as an execution failure. The implemented result fields are those of `tcp-motion-result/1` and
-`gripper-motion-result/1`, not the generic `PrimitiveResult` listed above. When rejected before advancing, start=end; a failure mid-way keeps all states already advanced.
+`gripper-motion-result/1`, not the generic `PrimitiveResult` listed above. The gripper result includes additive `call_id`, `start_step`, and `end_step` fields,
+and the applied gripper steps carry that same `call_id`. Completion counts
+settled samples after the command ramp reaches the target. A cancellation or
+budget exit before any gripper step preserves the previous target. Pre-validation errors
+may still raise and are recorded at the scene port. The scene job's public trace
+contains full measured before/after states when available. A failure mid-way keeps
+all states already recorded.
 
 | Error code | Category | Handling |
 |---|---|---|
@@ -205,7 +215,9 @@ adds `move_tcp=true` only after controller/host validation. It always reports
 - `position_tolerance_m`, `orientation_tolerance_rad`, `settle_steps`, `max_control_steps`,
   `max_total_control_steps`, `max_calls`, and `max_wall_time_s`.
 - Optional `reference_speed_fraction` in `(0, 1]` reserves reference-speed headroom for physical tracking;
-  its default is 1. Measured speed checks still enforce the full declared limit, never a looser threshold.
+  its default is 1. Measured speed checks default to strict rejection at the full declared limit.
+- Optional `measured_speed_policy="reject" | "report"`, selected only by the trusted host, not by CaP. `reject` is the default; explicit diagnostic `report` persists `measured_speed_limit` events and leaves speed safety unverified. Neither mode changes targets, measured states, hard position bounds or task success predicates. See [CaP runtime diagnostics](cap-runtime-debugging.md).
+- Optional positive `gripper_stall_width_m` (default 10um), a measured per-cycle noise floor for blocked closure. This does not loosen the target tolerance or prove grasp success.
 - Optional `joint_limit_avoidance_gain` and `joint_limit_margin`; avoidance is a soft native objective,
   not a substitute for independent hard-bound checking. Finite authored bounds are required to enable it.
 
@@ -217,7 +229,7 @@ the resolved world target stays fixed for the call. Position-only completion mak
 
 For every period, the service reads measured state, bounds the Cartesian reference increment, calls the
 native controller, validates its complete named output, rate-limits the joint reference, stages actuator
-targets, writes them, advances one physics period and refreshes measured state. Joint reference velocity
+targets, writes them, advances one physics period and refreshes measured state. The applied event reports target-buffer readback for the commanded joints. Joint reference velocity
 is bounded by the minimum of source URDF, runtime drive and requested limits. Measured joint velocity
 and per-period TCP displacement/rotation are checked separately; commanded rates are not measured rates.
 Hard-limit violations and non-finite outputs are rejected, not silently clamped into valid solver results.
@@ -232,7 +244,10 @@ dual-arm/whole-body or closed-chain control. No state teleport is used to reach 
 `tcp-motion-result/1` reports `completed | rejected | failed | timeout | aborted | error`, public
 `reason_code`, call ID, control-binding hash, local host start/end steps, attempted step count,
 resolved target, measured before/after and settled count. `completed` requires consecutive measured
-samples inside tolerance. A step exception can leave `step_outcome_unknown=true`: no automatic retry
+samples inside tolerance after the command ramp reaches the resolved target. With
+`continue_vertical_reference` enabled, an adjacent compatible vertical lift or
+a dwell at the exact same target can reuse the preceding reference. For a dwell,
+repeat the previous accepted target to preserve its position under tracking lag. A step exception can leave `step_outcome_unknown=true`: no automatic retry
 or fabricated after-state is allowed; the host requires requalification. Native solve/refresh/logging
 errors use the error channel, not task failure. Cancellation/budget exhaustion preserve partial events.
 A failure hold only **stages** current measured positions without an extra physical step; it is not
