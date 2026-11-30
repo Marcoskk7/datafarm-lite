@@ -62,6 +62,27 @@ def test_nan_missing_contact_and_budget():
         r.initial(state(0))
 
 
+def test_capture_byte_budget_counts_array_separators_and_utf8():
+    from datafarm.kernel.schema import canonical_json_bytes
+
+    r = recorder()
+    r.event({"kind": "起步"})
+    r.input({}, {}, {})
+    r.measured(state(1))
+    event = {"kind": "完成"}
+    boundary = len(canonical_json_bytes({
+        "setup": r.setup, "actions": r.actions, "states": r.states,
+        "events": [*r.events, event],
+    }))
+    r.max_bytes = boundary - 1
+    with pytest.raises(ValueError, match="byte budget"):
+        r.event(event)
+    assert r.events == [{"kind": "起步"}]
+    r.max_bytes = boundary
+    r.event(event)
+    assert r.events[-1] == event
+
+
 class Tensor:
     def __init__(self, value):
         self.value = value
@@ -189,6 +210,62 @@ def test_full_entities_and_contact_unavailable():
     m.contact_query = lambda _: []
     s = m.snapshot(0, 0.1)
     assert s["contacts"]["rows"] == [] and s["contacts"]["coverage"] == "unknown"
+
+
+@pytest.mark.parametrize("convention, rotation", [
+    ("opencv", [0, 0, 0, 1]),
+    ("opengl", [1, 0, 0, 0]),
+])
+def test_camera_projection_tracks_fixed_mount_and_current_target(convention, rotation):
+    from datafarm.entry.scene_rollout import SceneActions
+
+    graph = {
+        "nodes": [
+            {"node_id": "robot", "asset_id": "a", "semantic_tag": "robot"},
+            {"node_id": "object.a", "asset_id": "b", "semantic_tag": "target"},
+        ],
+        "cameras": [{
+            "camera_id": "camera.wrist", "kind": "physical", "mount": "robot", "link": "tool",
+            "offset": {"position_m": [.1, 0, 0], "quaternion_xyzw": [0, 0, 0, 1]},
+            "intrinsics": {"fx": 100, "fy": 100, "cx": 50, "cy": 40, "width": 100, "height": 80},
+            "optical_frame": {"convention": convention}, "distortion": {"model": "none"},
+        }],
+    }
+    api = SimpleNamespace(binding={"descriptor": {"joints": [{
+        "name": "tool_mount", "parent": "wrist", "child": "tool", "type": "fixed",
+        "origin": {"position_m": [.2, 0, 0], "quaternion_xyzw": [0, 0, 0, 1]},
+    }]}})
+    records = {"b": {"collision": {"bbox_min_m": [-.2, -.2, -.2], "bbox_max_m": [.2, .2, .2]}}}
+    measurements = SceneMeasurements({}, graph, records, api)
+    wrist = {"position_m": [1, 0, 0], "quaternion_xyzw": rotation}
+    target = {"position_m": [1.3, 0, 2], "quaternion_xyzw": [0, 0, 0, 1]}
+    entities = {"robot": {"links": {"wrist": wrist}}, "object.a": target}
+    requested_steps = []
+
+    def snapshot(step, dt):
+        requested_steps.append(step)
+        return {"entities": entities}
+
+    measurements.snapshot = snapshot
+    host = SimpleNamespace(healthy=True, step_outcome_unknown=False, dt_s=.1, control_step=7)
+    actions = SceneActions(api, measurements, host)
+    request = {"camera_id": "camera.wrist", "target_id": "object.a"}
+    first = actions.project_target(request)
+    assert first["in_frame"], first
+    assert len(first["points"]) == 8
+    center = actions.project_target({**request, "points_m": [[0, 0, 0]]})
+    assert center["points"][0]["pixel_px"] == pytest.approx([50, 40])
+    wrist["position_m"][0] = .1
+    assert not actions.project_target(request)["in_frame"]
+    target["position_m"][2] = -2
+    behind = actions.project_target(request)
+    assert not behind["in_frame"] and all(p["pixel_px"] is None for p in behind["points"])
+    entities["robot"]["links"].clear()
+    missing = actions.project_target(request)
+    assert missing["in_frame"] is None and missing["reason_code"] == "CAMERA_MOUNT_UNAVAILABLE"
+    assert requested_steps == [7] * 5
+    assert host.control_step == 7 and actions.results == []
+    assert actions.trace([])[0]["result"] == first
 
 
 def test_frame_pose_quaternion_negative():

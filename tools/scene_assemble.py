@@ -86,8 +86,22 @@ def prepare(args) -> int:
     usd = package / delivery['usd']
     urdf_ref = store.put_bytes('robot.urdf', urdf.read_bytes(), media_type='application/urdf+xml')
     usd_ref = store.put_bytes('robot.usd', usd.read_bytes(), media_type=USDA_MEDIA)
-    base_collision = usd_assets.fixed_base_collision_bbox(usd)
     mount = mounts.load(ROBOT_MOUNTS, robot['package_asset'])
+    mount_style = robot.get('mount_style')
+    if mount_style not in (None, 'tabletop'):
+        raise ValueError("robot.mount_style must be 'tabletop' when supplied")
+    if mount_style == 'tabletop':
+        hardware = mount.get('tabletop_hardware_prims', [])
+        if mount.get('edge_clamp') and not hardware:
+            raise ValueError("tabletop placement requires explicit clamp prims for this asset")
+    else:
+        hardware = mount.get('hardware_collider_prims', [])
+    suffix = '-tabletop' if mount_style == 'tabletop' else ''
+    wrapper = wrappers_dir / f"{robot['package_asset']}{suffix}.usda" if hardware else None
+    report = usd_assets.robot_collision_wrapper(usd, wrapper, hardware) if wrapper is not None else None
+    base_collision = usd_assets.fixed_base_collision_bbox(wrapper if mount_style == 'tabletop' and wrapper else usd)
+    if mount_style == 'tabletop':
+        mount = mounts.tabletop_calibration(base_collision)
     print(f"{robot['asset_id']}: base collision bbox {base_collision['bbox_min_m']} {base_collision['bbox_max_m']}; "
           f"mount {mount['edge_clamp'] if mount.get('edge_clamp') else 'surface'} "
           f"support face z {mount['support_face_z_m']}", flush=True)
@@ -97,10 +111,7 @@ def prepare(args) -> int:
         base_collision=base_collision, mount=mount)
     prepared['assets'][robot['asset_id']] = {'record': None, 'body': 'robot',
                                              'package': str(package.resolve()), 'package_asset': robot['package_asset']}
-    hardware = list(record['collision'].get('hardware_collider_prims', []))
-    if hardware:
-        wrapper = wrappers_dir / f"{robot['package_asset']}.usda"
-        report = usd_assets.robot_collision_wrapper(usd, wrapper, hardware)
+    if wrapper is not None:
         wrapper_ref = store.put_bytes('asset.collision-wrapper', wrapper.read_bytes(), media_type=USDA_MEDIA)
         report['wrapper_sha256'] = wrapper_ref.sha256
         record['collision']['artifact'] = store.put_json('asset.collision-prep', report).to_dict()

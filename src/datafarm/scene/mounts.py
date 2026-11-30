@@ -51,6 +51,10 @@ def validate(label: str, entry: Any) -> None:
     check(isinstance(hardware, list) and all(isinstance(item, str) and item and not item.startswith("/")
                                              for item in hardware),
           f"{label}.hardware_collider_prims must be a list of prim paths relative to the asset root")
+    tabletop = entry.get("tabletop_hardware_prims", [])
+    check(isinstance(tabletop, list) and all(isinstance(item, str) and item and not item.startswith("/")
+                                             for item in tabletop),
+          f"{label}.tabletop_hardware_prims must be a list of prim paths relative to the asset root")
     clamp = entry.get("edge_clamp")
     if clamp is None:
         return
@@ -122,6 +126,12 @@ def _overhang(entry: Mapping[str, Any]) -> float:
 def overhang_m(collision: Mapping[str, Any]) -> float:
     """AssetRecord `collision.base_mount.overhang_m`：允许越出支撑边的板宽，缺省 0。"""
     return float(collision.get("base_mount", {}).get("overhang_m", 0.0))
+
+
+def tabletop_calibration(measured: Mapping[str, Any]) -> dict[str, Any]:
+    """Support height and footprint from the remaining base after removing clamps."""
+    lo, hi = measured["bbox_min_m"], measured["bbox_max_m"]
+    return {"support_face_z_m": lo[2], "footprint_m": [lo[:2], hi[:2]]}
 
 
 def raise_without_calibration(label: str) -> None:

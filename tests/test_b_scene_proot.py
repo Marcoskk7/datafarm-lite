@@ -33,13 +33,16 @@ REAL_PROOT = pytest.mark.skipif(
 def runtime():
     # Without PRoot, python is only an executable stand-in for configuration tests.
     # REAL_PROOT cases never use it as an isolation backend.
-    return {
+    value = {
         "mode": "proot",
         "acknowledge_weak_isolation": True,
         "executable": shutil.which("proot") or str(Path(sys.executable).resolve()),
         "python": str(Path(sys.executable).resolve()),
         "stdlib": sysconfig.get_path("stdlib"),
     }
+    if os.getuid() == 0:
+        value["run_as"] = {"uid": 65534, "gid": 65534}
+    return value
 
 
 class Actions:
@@ -107,8 +110,11 @@ def test_real_proot_stream(tmp_path, cls, monkeypatch):
         },
     ],
 )
-def test_configuration_rejected(change):
+def test_configuration_rejected(change, monkeypatch):
     cfg = runtime()
+    if os.getuid() == 0 and change.get("run_as") == {"uid": 1001, "gid": 1001}:
+        monkeypatch.setattr(os, "getuid", lambda: 1000)
+        monkeypatch.setattr(os, "getgid", lambda: 1000)
     cfg.update(change)
     if change == {}:
         cfg.pop("acknowledge_weak_isolation")
@@ -155,7 +161,7 @@ def test_budget_and_eof(tmp_path):
             expected_source=b"different",
         )
     with pytest.raises(ValueError):
-        run_expert(p, Actions(), timeout_s=901, max_calls=1, runtime=runtime())
+        run_expert(p, Actions(), timeout_s=1801, max_calls=1, runtime=runtime())
 
 
 @REAL_PROOT

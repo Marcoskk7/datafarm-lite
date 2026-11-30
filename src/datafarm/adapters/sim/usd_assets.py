@@ -526,48 +526,40 @@ def fixed_base_collision_bbox(usd_path: Path) -> dict[str, Any]:
 
 
 def robot_collision_wrapper(source: Path, target: Path, activate_off: Sequence[str]) -> dict[str, Any]:
-    """写机器人碰撞包装层：sublayer 原资产，把夹具五金的碰撞 prim `active = false`，视觉保持不变。
-
-    为什么需要它（2026-11-19 在 lab30 实测）：机器人包的安装板碰撞带 `physics:approximation = convexHull`，
-    C 型夹的开口被这一个凸包填实，基座刚体因此是一块 0.19×0.28×0.118 m 的实体；安装板一旦贴在桌面上，
-    这块实体就整块穿进桌面（实测 84.6 mm，并弹飞旁边 0.2 m 处的盘子）。反过来把夹具底面当支撑面，
-    就是“机械臂悬空 10.3 cm”。AIRBOT 的基座刚体已经用 `root_joint` 焊到世界，关掉五金碰撞不影响动力学。
-    """
-    _, _, Usd, UsdGeom, UsdPhysics, _ = _pxr()
+    """Deactivate configured mounting hardware prims in a local USD layer."""
+    _, Sdf, Usd, UsdGeom, UsdPhysics, _ = _pxr()
+    source = Path(source).resolve(strict=True)
     stage = Usd.Stage.Open(str(source))
     root = stage.GetDefaultPrim()
     if root is None:
         raise ValueError(f"{Path(source).name}: no default prim")
-    lines = ["#usda 1.0", "(", f'    defaultPrim = "{root.GetName()}"', "    subLayers = [", f"        @{source}@",
-             "    ]", ")", "", f'over "{root.GetName()}"', "{"]
-    for prim in activate_off:
-        segments = [segment for segment in prim.strip("/").split("/") if segment]
-        if not segments:
-            raise ValueError(f"{Path(source).name}: empty hardware collider prim")
-        full = root.GetPath().AppendPath("/".join(segments))
-        if not stage.GetPrimAtPath(full):
-            raise ValueError(f"{Path(source).name}: hardware collider prim {prim!r} does not exist")
-        for index, segment in enumerate(segments):
-            pad = "    " * (index + 1)
-            if index == len(segments) - 1:  # active 是 prim metadata，写在最深那一层的括号里
-                lines.extend([pad + 'over "' + segment + '" (', pad + "    active = false", pad + ")", pad + "{"])
-            else:
-                lines.extend([pad + 'over "' + segment + '"', pad + "{"])
-        for index in reversed(range(len(segments))):
-            lines.append("    " * (index + 1) + "}")
-    lines.append("}")
-    Path(target).write_text("\n".join(lines) + "\n", encoding="utf-8")
     removed = {}
+    paths = []
     for prim in activate_off:
-        subtree = stage.GetPrimAtPath(root.GetPath().AppendPath(prim.strip("/")))
+        relative = Sdf.Path(prim)
+        if not relative.IsPrimPath() or relative.IsAbsolutePath() or ".." in prim.split("/"):
+            raise ValueError(f"{source.name}: invalid mounting hardware path {prim!r}")
+        full = root.GetPath().AppendPath(relative)
+        subtree = stage.GetPrimAtPath(full)
+        if not subtree or not subtree.IsActive() or subtree.IsInstanceProxy():
+            raise ValueError(f"{source.name}: mounting hardware prim {prim!r} cannot be deactivated")
+        paths.append(full)
         removed[prim] = sum(1 for p in Usd.PrimRange(subtree, Usd.TraverseInstanceProxies())
                             if p.HasAPI(UsdPhysics.CollisionAPI) and p.IsA(UsdGeom.Mesh))
-        check_stage = Usd.Stage.Open(str(target))
-        composed = check_stage.GetPrimAtPath(root.GetPath().AppendPath(prim.strip("/")))
-        if composed is None or composed.IsActive():
-            raise ValueError(f"{Path(target).name}: {prim!r} is still active after deactivation")
     if not any(removed.values()):
         raise ValueError(f"{Path(target).name}: {activate_off} carry no collision mesh")
+    layer = Sdf.Layer.CreateAnonymous("robot-mount.usda")
+    layer.subLayerPaths = [source.as_posix()]
+    wrapper = Usd.Stage.Open(layer)
+    UsdGeom.SetStageMetersPerUnit(wrapper, UsdGeom.GetStageMetersPerUnit(stage))
+    UsdGeom.SetStageUpAxis(wrapper, UsdGeom.GetStageUpAxis(stage))
+    wrapper.SetDefaultPrim(wrapper.GetPrimAtPath(root.GetPath()))
+    for path in paths:
+        wrapper.OverridePrim(path).SetActive(False)
+    if any(wrapper.GetPrimAtPath(path).IsActive() for path in paths):
+        raise ValueError(f"{Path(target).name}: mounting hardware is still active")
+    if not layer.Export(str(target)):
+        raise ValueError(f"{Path(target).name}: could not export mounting wrapper")
     return {"schema": WRAPPER_SCHEMA, "source_layer": Path(source).name, "wrapper": Path(target).name,
             "deactivated": removed}
 

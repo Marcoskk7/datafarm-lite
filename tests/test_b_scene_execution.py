@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from datafarm.adapters.agent_harness import scene_execution, scene_worker
 from datafarm.entry import scene_job
+from datafarm.entry.scene_rollout import SceneActions
 
 
 class Actions:
@@ -18,6 +19,10 @@ class Actions:
         self.calls.append("observe")
         return {"robot": {"q": [0.25]}}
 
+    def capabilities(self):
+        self.calls.append("capabilities")
+        return {"move_tcp": True, "move_gripper": False}
+
     def move_tcp(self, arg):
         self.calls.append(("tcp", arg))
         return {"status": "completed"}
@@ -25,6 +30,10 @@ class Actions:
     def move_gripper(self, arg):
         self.calls.append(("gripper", arg))
         return {"status": "completed"}
+
+    def project_target(self, arg):
+        self.calls.append(("project_target", arg))
+        return {"in_frame": True}
 
 
 @pytest.fixture
@@ -39,7 +48,17 @@ def fixture_wrapper(monkeypatch):
 @pytest.mark.parametrize("class_name", [None, "Expert"])
 def test_actual_worker_ipc(tmp_path, fixture_wrapper, class_name):
     file = tmp_path / "expert.py"
-    source = "def run(actions):\n    observation=actions.observe()\n    actions.move_tcp({'x':observation['robot']['q'][0]})\n    actions.move_gripper({'width_m':0.1})\n"
+    source = (
+        "def run(actions):\n"
+        "    if not actions.capabilities()['move_tcp']:\n"
+        "        raise ValueError('unexpected capability')\n"
+        "    observation=actions.observe()\n"
+        "    actions.move_tcp({'x':observation['robot']['q'][0]})\n"
+        "    actions.move_gripper({'width_m':0.1})\n"
+        "    actions.move_gripper(1)\n"
+        "    if not actions.project_target({'camera_id':'camera.wrist','target_id':'object.a'})['in_frame']:\n"
+        "        raise ValueError('target out of frame')\n"
+    )
     if class_name:
         source = "class Expert:\n    " + source.replace("\n", "\n    ").replace(
             "def run(actions)", "def run(self,actions)"
@@ -47,13 +66,34 @@ def test_actual_worker_ipc(tmp_path, fixture_wrapper, class_name):
     file.write_text(source)
     actions = Actions()
     scene_execution.run_expert(
-        file, actions, timeout_s=5, max_calls=3, class_name=class_name
+        file, actions, timeout_s=5, max_calls=6, class_name=class_name
     )
     assert actions.calls == [
+        "capabilities",
         "observe",
         ("tcp", {"x": 0.25}),
         ("gripper", {"width_m": 0.1}),
+        ("gripper", 1),
+        ("project_target", {"camera_id": "camera.wrist", "target_id": "object.a"}),
     ]
+
+
+def test_public_capabilities_are_read_only_and_reflect_host_health():
+    api = SimpleNamespace(
+        capabilities=lambda: dict(move_tcp=True, set_gripper=True, tcp_control={"remaining_control_steps": 50}),
+        binding={"semantics": {"tcp": {"model_frame": "left_end_link"}, "gripper": {"width_range_m": [0, .08]}}},
+    )
+    host = SimpleNamespace(healthy=True, step_outcome_unknown=False, dt_s=1 / 120)
+    actions = SceneActions(api, None, host)
+    caps = actions.capabilities()
+    assert caps["move_tcp"] and caps["move_gripper"]
+    assert caps["tcp_model_frame"] == "left_end_link"
+    caps["gripper_width_range_m"][1] = 0
+    assert actions.capabilities()["gripper_width_range_m"] == [0, .08]
+    host.step_outcome_unknown = True
+    assert not actions.capabilities()["move_tcp"]
+    assert not actions.capabilities()["move_gripper"]
+    assert actions.trace([]) == []
 
 
 def test_budget_observation_uses_broker_clock(tmp_path, fixture_wrapper):
@@ -73,6 +113,26 @@ def test_budget_observation_uses_broker_clock(tmp_path, fixture_wrapper):
         path, actions, timeout_s=5, max_calls=3, execution_deadline=time.monotonic()+4
     )
     assert actions.calls == ["observe", "observe", "observe"]
+
+
+def test_budget_rejection_is_traced_without_a_physics_step(tmp_path, fixture_wrapper):
+    path = tmp_path / "expert.py"
+    path.write_text(
+        "def run(actions):\n"
+        "    actions.report_budget_rejection({'phase': 'transfer', 'reason_code': 'WALL_BUDGET',"
+        " 'required': 120, 'available': 110})\n"
+    )
+    host = SimpleNamespace(control_step=0, step_outcome_unknown=False)
+    actions = SceneActions(None, None, host)
+    scene_execution.run_expert(path, actions, timeout_s=5, max_calls=1)
+    [row] = actions.trace([{"control_step": 0}])
+    assert row["api"] == "report_budget_rejection"
+    assert row["start_step"] == row["end_step"] == 0
+    assert row["result"] == {
+        "phase": "transfer", "reason_code": "WALL_BUDGET", "required": 120,
+        "available": 110, "status": "rejected", "source": "expert",
+    }
+    assert actions.results == []
 
 
 @pytest.mark.parametrize(
@@ -191,6 +251,38 @@ def test_job_binds_source_and_output(tmp_path, monkeypatch):
     )
     assert runner.execute(code, [3], "debug")["success_rate"] == 1
     assert engine.inspect("A-0001", [1])[0]["before"]["control_step"] == 0
+
+
+@pytest.mark.parametrize("serialized", [False, True])
+def test_scene_job_applies_host_speed_policy(tmp_path, monkeypatch, serialized):
+    from datafarm.simulation.tcp_control import ControlProfile
+
+    p = tmp_path / "expert.py"
+    p.write_text("def run(actions):\n    pass\n")
+    ref = {"kind": "expert", "sha256": "a" * 64, "media_type": "text/x-python"}
+    profile = ControlProfile(
+        dt_s=.1, bandwidth_s_inv=8, damping=.04, max_linear_speed_m_s=.2,
+        max_angular_speed_rad_s=1, joint_speed_limits={"arm_joint": .2},
+        position_tolerance_m=.001, orientation_tolerance_rad=.03, settle_steps=2,
+        max_control_steps=30, max_total_control_steps=50, max_calls=3, max_wall_time_s=5,
+    )
+    resources = {
+        "store": SimpleNamespace(load_bytes=lambda _: p.read_bytes()),
+        "expert_ref": ref,
+        "expert_budget": {"timeout_s": 2, "max_calls": 2},
+        "control_profile": profile.to_dict() if serialized else profile,
+    }
+
+    def record(**kw):
+        active = kw["control_profile"]
+        assert active.measured_speed_policy == "report"
+        assert active.joint_speed_limits == profile.joint_speed_limits
+        return {"episode_ref": None}
+
+    monkeypatch.setattr(scene_job, "record_scene_episode", record)
+    scene_job.execute_job({"family": "family.a", "measured_speed_policy": "report"},
+                          lambda *a, **kw: resources, p, 1, "attempt.a", tmp_path / "native")
+    assert profile.measured_speed_policy == "reject"
 
 
 def test_job_source_mismatch_no_execution(tmp_path, monkeypatch):

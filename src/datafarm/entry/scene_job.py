@@ -1,5 +1,6 @@
 """Broker-compatible scene job with a pinned trusted deployment resource factory."""
 import argparse
+from dataclasses import replace
 import importlib.util
 import json
 import math
@@ -28,9 +29,15 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
     runtime = config.get('expert_runtime')
     runtime_metadata = None
     if runtime is not None:
-        from datafarm.adapters.sandbox.scene_proot import runtime_record
+        from datafarm.adapters.sandbox.scene_proot import MAX_SCENE_EXPERT_TIMEOUT_S, runtime_record
         runtime_metadata = runtime_record(runtime)
     resources = dict(factory(deepcopy(config), seed=seed))
+    if 'measured_speed_policy' in config:
+        from datafarm.simulation.tcp_control import ControlProfile
+        profile = resources['control_profile']
+        if isinstance(profile, dict):
+            profile = ControlProfile.from_dict(profile)
+        resources['control_profile'] = replace(profile, measured_speed_policy=config['measured_speed_policy'])
     store = resources['store']
     portable = resources.get('task_contract_ref')
     frozen = config.get('judge_freeze')
@@ -56,8 +63,8 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
             not 0 < budget['timeout_s'] <= 3600 or type(budget['max_calls']) is not int or
             not 1 <= budget['max_calls'] <= 100000):
         raise ValueError('explicit expert wall/call budgets required')
-    if runtime is not None and budget['timeout_s'] > 900:
-        raise ValueError('PRoot expert timeout exceeds 900 seconds')
+    if runtime is not None and budget['timeout_s'] > MAX_SCENE_EXPERT_TIMEOUT_S:
+        raise ValueError(f'PRoot expert timeout exceeds {MAX_SCENE_EXPERT_TIMEOUT_S} seconds')
     upstream_cancel = resources.get('cancelled')
     if upstream_cancel is not None and not callable(upstream_cancel):
         raise ValueError('cancellation probe must be callable')
@@ -77,7 +84,8 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         verify_authority()
         try:
             run_expert(expert_file, actions, timeout_s=remaining, max_calls=budget['max_calls'],
-                       class_name=class_name, runtime=runtime, expected_source=expected)
+                       class_name=class_name, runtime=runtime, expected_source=expected,
+                       execution_deadline=deadline)
         finally:
             if expert_file.read_bytes() != expected:
                 raise ValueError('pinned expert source changed during execution')
@@ -125,10 +133,18 @@ def main(argv=None):
 
 
 SCENE_INTERFACE_FACT = (
+    "Read capabilities() for the bound tool, supported actions, gripper range and remaining control steps. "
     "Requests are plain JSON objects. move_tcp takes tcp-motion-request/1 (target_pose in a registered frame, "
-    "speeds, tolerances, settle_steps, max_control_steps, max_wall_time_s); move_gripper takes "
+    "speeds, tolerances, settle_steps, max_control_steps, max_wall_time_s); move_gripper accepts 0 to close, "
+    "1 to open, or "
     "gripper-motion-request/1 {schema_version, width_m, speed_m_s, tolerance_m, settle_steps, max_control_steps}. "
     "Results report status completed|rejected|failed|timeout|aborted|error (gripper also blocked) and reason_code. "
+    "For camera-dependent tasks, check project_target({camera_id, target_id}) before approach and again before "
+    "closing. Continue only when in_frame is true. Consult capabilities().projection_camera_ids. "
+    "Projection is geometric and does not measure occlusion. "
+    "If a proposed phase exceeds its budget before sending a motion, call "
+    "report_budget_rejection({phase, reason_code, required, available}) with reason_code "
+    "WALL_BUDGET, STEP_BUDGET, or CALL_BUDGET. The record does not advance physics. "
     "There is no wait/reset/step primitive; the host owns physics, measurement and persistence.")
 
 

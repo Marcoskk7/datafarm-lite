@@ -27,12 +27,23 @@ module-level `run(actions)` or a class `{{ facts.default_class }}` with `run(sel
 `--class`. The only port is `actions`:
 
 ```python
+caps = actions.capabilities()                 # active tool and available primitives, no physics step
 obs = actions.observe()                       # full measured scene state (world frame, XYZW, m/rad/s)
 res = actions.move_tcp(request)               # tcp-motion-request/1 -> tcp-motion-result/1
-res = actions.move_gripper(request)           # gripper-motion-request/1 -> gripper-motion-result/1
+res = actions.move_gripper(1)                 # 1 = open, 0 = close
+res = actions.move_gripper(request)           # precise gripper-motion-request/1
+projection = actions.project_target({"camera_id": "camera.left_wrist", "target_id": "object.block.0"})
 ```
 
 {{ facts.scene_interface }}
+
+Read capabilities once at startup and use the TCP and gripper already selected by the host. Plan to
+the declared tool frame and use the reported width range. For a dual-arm asset the current scene port
+binds one arm per rollout. Check the task's contact and collision evidence before claiming a safe
+grasp or path. Keep host budget available for placement and retreat.
+For a camera-dependent grasp, select a calibrated camera from `caps["projection_camera_ids"]`.
+Check the target before approach and again from the measured pre-grasp pose. If `in_frame`
+is false or null, replan to restore the view or stop the grasp. This check covers image bounds.
 
 - **Imports allowed in the expert**: {{ facts.allowed_imports }}. The harness checks the file on every
   `xh rollout` and `xh submit` with the same rules the isolated worker enforces (only `import math`; no names or
