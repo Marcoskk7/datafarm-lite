@@ -14,7 +14,7 @@ AIRBOT 双臂和 dual xArm 每次 rollout 显式选择一侧，另一侧留在�
 
 ## AIRBOT 抓取流程
 
-用 `actions.move_gripper(1)` 一次打开到已绑定夹爪的标定最大开度，用 `actions.move_gripper(0)` 闭合到标定最小开度。`capabilities().gripper_binary_commands` 为可用的命令映射。整数命令采用不超过 20 mm/s 的宽度参考，仍受宿主速度、关节位置和执行预算约束。需要指定开度或速度时使用原有的米制请求。闭爪返回 `blocked` 时继续用实测接触和抬升判断是否抓稳。
+用 `actions.move_gripper(1)` 一次打开到有效最大开度以内 0.1 mm，目标最低为有效最小开度。用 `actions.move_gripper(0)` 闭合到有效最小开度。`capabilities().gripper_binary_commands` 为可用的命令映射。整数命令采用不超过 20 mm/s 的宽度参考，仍受宿主速度、关节位置和执行预算约束。需要指定开度或速度时使用原有的米制请求。闭爪返回 `blocked` 时继续用实测接触和抬升判断是否抓稳。
 
 1. 启动时调用 `actions.capabilities()`。从 `actions.observe()` 读取实测 TCP、物体位姿和夹爪开度。位姿采用 XYZW，距离与开度使用米。以模型 TCP 为定位参考，并检查场景接触字段是否可用。
 2. 打开夹爪，先移动到接近位姿，再下降和闭爪。检查闭爪状态、实测开度以及目标与两指的接触证据。`blocked` 表示运动停滞，承载能力由短距离抬升后的实测保持情况确认。

@@ -44,9 +44,9 @@ class Host:
         self.width=min(.02,targets['master_joint']*2)
         return self.observe()
 
-def service(policy='reject'):
+def service(policy='reject', *, maximum_width=.1):
     b=bind_robot(discover_urdf(SOURCE),{'schema_version':'robot-profile/2','groups':{'arm':['arm_joint']},
-        'gripper':{'master_joint':'master_joint','width_range_m':[0,.1],'joint_per_m':1,'joint_offset':0,
+        'gripper':{'master_joint':'master_joint','width_range_m':[0,maximum_width],'joint_per_m':1,'joint_offset':0,
                    'calibration_ref':{'kind':'fixture','sha256':'a'*64,'media_type':'application/json'}}},
         ['finger_joint','master_joint','arm_joint'],['base','arm','master','finger'])
     b['position_driven_joints']=['master_joint','arm_joint']
@@ -71,9 +71,9 @@ class SpeedModeTests(unittest.TestCase):
         self.assertEqual(r['width_m'],s.host.width)
         self.assertTrue(s.host.held and s.host.released)
         self.assertEqual(s.host.events[-1]['component'],'gripper_width_velocity')
-    def test_binary_commands_use_calibrated_endpoints_and_bounded_motion(self):
+    def test_binary_open_leaves_margin_and_explicit_width_can_reach_maximum(self):
         fixture = service()
-        limits = replace(fixture.profile, max_control_steps=60, max_total_control_steps=120)
+        limits = replace(fixture.profile, max_control_steps=60, max_total_control_steps=180)
         motion = TCPMotionService(fixture.binding, fixture.backend, fixture.host, limits)
         host = motion.host
         apply = host.step
@@ -85,14 +85,20 @@ class SpeedModeTests(unittest.TestCase):
 
         host.step = track_width
         self.assertEqual(motion.capabilities()["gripper_binary_commands"], {"0": "close", "1": "open"})
-        for command, width in ((1, .1), (0, 0.)):
+        explicit_max = {"schema_version": "gripper-motion-request/1", "width_m": .1,
+                        "speed_m_s": .02, "tolerance_m": .001, "settle_steps": 2, "max_control_steps": 60}
+        for command, width in ((1, .0999), (0, 0.), (explicit_max, .1)):
             result = motion.move_gripper(command)
             self.assertEqual(result["status"], "completed")
             self.assertAlmostEqual(result["width_m"], width)
-            self.assertEqual(host.step_events[-1]["width_m"], width)
+            self.assertAlmostEqual(host.step_events[-1]["width_m"], width)
         for invalid in (True, 0.0, 2, "1"):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ControlFault, "INVALID_ARGUMENT"):
                 motion.move_gripper(invalid)
+    def test_binary_open_clamps_to_minimum_when_travel_is_smaller_than_margin(self):
+        motion = service(maximum_width=.00005)
+        self.assertEqual(motion.move_gripper(1)["status"], "completed")
+        self.assertEqual(motion.host.step_events[-1]["width_m"], 0.)
     def test_report_continues_but_reference_stays_limited(self):
         s=service('report');r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':30})
         self.assertEqual(r['status'],'completed');self.assertEqual(r['speed_acceptance'],'unverified')

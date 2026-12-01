@@ -13,6 +13,7 @@ from .robot_binding import BindingError, digest, finite, validate_targets, verif
 PROFILE_SCHEMA = "tcp-control-profile/1"
 REQUEST_SCHEMA = "tcp-motion-request/1"
 RESULT_SCHEMA = "tcp-motion-result/1"
+BINARY_GRIPPER_OPEN_MARGIN_M = 0.0001
 
 
 class ControlFault(BindingError):
@@ -454,16 +455,18 @@ class TCPMotionService:
         return result
 
     def move_gripper(self, request):
-        """Move to a calibrated endpoint (0/1) or execute an explicit width request."""
+        """Close to the minimum, open with a margin, or execute an explicit width request."""
         from .robot_binding import gripper_target
         start = time.monotonic()
         if type(request) is int and request in (0, 1):
             if self.capabilities()["gripper_binary_commands"] is None:
                 raise ControlFault("CAPABILITY_UNAVAILABLE")
             cfg = self.profile
+            minimum, maximum = self.binding["semantics"]["gripper"]["width_range_m"]
+            width = max(minimum, maximum - BINARY_GRIPPER_OPEN_MARGIN_M) if request == 1 else minimum
             request = {
                 "schema_version": "gripper-motion-request/1",
-                "width_m": self.binding["semantics"]["gripper"]["width_range_m"][request],
+                "width_m": width,
                 "speed_m_s": min(0.02, cfg.max_linear_speed_m_s),
                 "tolerance_m": min(0.001, cfg.position_tolerance_m),
                 "settle_steps": cfg.settle_steps,
