@@ -137,6 +137,9 @@ The default control mode is fixed to `position`: B sends joint position targets,
 >
 > - `observe()` – public observation dictionary.
 > - `move_tcp(request)` – `tcp-motion-request/1` (`target_pose.frame_id`, pose, limits and completion live inside the request).
+>   For a clear, empty-tool pre-grasp approach, use `open_gripper: true` when `move_tcp_with_gripper_open` is advertised.
+>   The host applies arm and opening targets in the same control step. Completion requires both to settle and reports
+>   `gripper_open.target_width_m` and `gripper_open.settled_steps`. The same action budget and speed checks cover the combined motion.
 > - `move_gripper(0)` closes to the active tool's effective minimum width. `move_gripper(1)` opens to 0.1 mm below
 >   its effective maximum width, with the minimum as a floor. For explicit widths and timing, pass
 >   `gripper-motion-request/1` with `schema_version`, `width_m`, `speed_m_s`, `tolerance_m`, `settle_steps`, `max_control_steps`.

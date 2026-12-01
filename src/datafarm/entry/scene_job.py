@@ -135,7 +135,12 @@ def main(argv=None):
 SCENE_INTERFACE_FACT = (
     "Read capabilities() for the bound tool, supported actions, gripper range and remaining control steps. "
     "Requests are plain JSON objects. move_tcp takes tcp-motion-request/1 (target_pose in a registered frame, "
-    "speeds, tolerances, settle_steps, max_control_steps, max_wall_time_s); move_gripper accepts 0 to close, "
+    "speeds, tolerances, settle_steps, max_control_steps, max_wall_time_s, optional boolean open_gripper). "
+    "For a clear pre-grasp approach with an empty tool, default to move_tcp with open_gripper=true "
+    "when capabilities().move_tcp_with_gripper_open is true. Budget for both motions to settle. "
+    "Use separate opening when the approach requires an already open tool or cannot safely combine the motions. "
+    "Check that the combined action completed before descending. Omit open_gripper when carrying an object. "
+    "move_gripper accepts 0 to close, "
     "1 to open, or "
     "gripper-motion-request/1 {schema_version, width_m, speed_m_s, tolerance_m, settle_steps, max_control_steps}. "
     "Results report status completed|rejected|failed|timeout|aborted|error (gripper also blocked) and reason_code. "

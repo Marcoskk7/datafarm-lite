@@ -8,7 +8,7 @@ import time
 from typing import Mapping
 from uuid import uuid4
 
-from .robot_binding import BindingError, digest, finite, validate_targets, verify_binding
+from .robot_binding import BindingError, digest, finite, gripper_target, validate_targets, verify_binding
 
 PROFILE_SCHEMA = "tcp-control-profile/1"
 REQUEST_SCHEMA = "tcp-motion-request/1"
@@ -182,6 +182,7 @@ class TCPMotionService:
         )
         return dict(move_tcp=healthy, modes=["position", "pose"], collision_checked_motion=False,
                     gripper_binary_commands=binary_commands,
+                    move_tcp_with_gripper_open=binary_commands is not None and gripper["master_joint"] not in self.joint_names,
                     backend="isaaclab_newton_differential_ik", control_binding=deepcopy(self.backend.manifest),
                     remaining_calls=max(0, self.profile.max_calls-self.calls),
                     remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps),
@@ -194,11 +195,13 @@ class TCPMotionService:
         allowed = {"schema_version", "target_pose", "mode", "max_control_steps", "settle_steps",
                    "linear_speed_m_s", "angular_speed_rad_s", "joint_speed_limits",
                    "position_tolerance_m", "orientation_tolerance_rad", "max_wall_time_s",
-                   "require_collision_checked"}
+                   "require_collision_checked", "open_gripper"}
         if set(value)-allowed or value.get("schema_version") != REQUEST_SCHEMA:
             raise ControlFault("INVALID_ARGUMENT")
         cfg = self.profile
         r = deepcopy(value)
+        if type(r.get("open_gripper", False)) is not bool:
+            raise ControlFault("INVALID_ARGUMENT")
         r["target_pose"] = pose(r.get("target_pose"))
         r.setdefault("mode", "pose")
         if r["mode"] not in ("position", "pose"):
@@ -270,6 +273,31 @@ class TCPMotionService:
         if self.profile.measured_speed_policy == "reject":
             raise ControlFault("SPEED_LIMIT")
 
+    def _binary_gripper_request(self, command):
+        minimum, maximum = self.binding["semantics"]["gripper"]["width_range_m"]
+        cfg = self.profile
+        return {
+            "schema_version": "gripper-motion-request/1",
+            "width_m": max(minimum, maximum - BINARY_GRIPPER_OPEN_MARGIN_M) if command == 1 else minimum,
+            "speed_m_s": min(0.02, cfg.max_linear_speed_m_s),
+            "tolerance_m": min(0.001, cfg.position_tolerance_m),
+            "settle_steps": cfg.settle_steps,
+            "max_control_steps": cfg.max_control_steps,
+        }
+
+    def _gripper_joint_speed(self, name):
+        descriptor = next(j for j in self.binding["descriptor"]["joints"] if j["name"] == name)
+        limit = descriptor["limits"]["velocity"]
+        return min(limit, self.host.joint_speed_limit(name), self.profile.joint_speed_limits.get(name, limit))
+
+    def _check_gripper_speed(self, name, previous, current, max_joint_speed, width_speed):
+        joint_speed = abs(current["dq"][self.binding["joint_index"][name]])
+        if joint_speed > max_joint_speed + 1e-6:
+            self._speed_fault("gripper_master_velocity", measured=joint_speed, limit=max_joint_speed)
+        displacement = abs(current["gripper"]["width_m"] - previous["gripper"]["width_m"])
+        if displacement > width_speed * self.profile.dt_s + 1e-6:
+            self._speed_fault("gripper_width_velocity", measured=displacement / self.profile.dt_s, limit=width_speed)
+
     def _targets(self, proposed, state, previous, speeds):
         if not isinstance(proposed, dict) or set(proposed) != set(self.joint_names):
             raise ControlFault("IK_OUTPUT_ERROR")
@@ -338,9 +366,12 @@ class TCPMotionService:
         call_id, started = uuid4().hex, time.monotonic()
         attempts = self.host.step_attempts
         status, reason, stable = "error", "CONTROL_ERROR", 0
+        gripper = None
+        gripper_stable = 0
+        active_joints = self.joint_names
         try:
             self.host.latest_observation = None
-            self.capabilities()
+            capabilities = self.capabilities()
             if not getattr(self.host, "healthy", True):
                 raise ControlFault("HOST_REQUALIFICATION_REQUIRED")
             if self.calls >= self.profile.max_calls or self.total_steps >= self.profile.max_total_control_steps:
@@ -350,6 +381,16 @@ class TCPMotionService:
             r = self._request(request)
             if r["max_control_steps"] > self.profile.max_total_control_steps-self.total_steps:
                 raise ControlFault("BUDGET_EXHAUSTED")
+            if r.get("open_gripper"):
+                if not capabilities["move_tcp_with_gripper_open"]:
+                    raise ControlFault("CAPABILITY_UNAVAILABLE")
+                gripper = self._binary_gripper_request(1)
+                (gripper_joint, gripper_target_position), = gripper_target(self.binding, gripper["width_m"]).items()
+                gripper_joint_speed = self._gripper_joint_speed(gripper_joint)
+                joint_per_m = abs(self.binding["semantics"]["gripper"]["joint_per_m"])
+                gripper_increment = min(gripper_joint_speed, gripper["speed_m_s"] * joint_per_m) * self.profile.dt_s
+                gripper_reference = self.host.begin([gripper_joint])[gripper_joint]
+                active_joints = (*self.joint_names, gripper_joint)
             resolved = pose(self.host.resolve_pose(r["target_pose"]))
             if resolved["frame_id"] != "world":
                 raise ControlFault("FRAME_RESOLUTION_ERROR")
@@ -385,10 +426,22 @@ class TCPMotionService:
                     status, reason = "timeout", "WALL_TIME_LIMIT"
                     break
                 after = None  # 步进/刷新失败时不能把旧状态标为这一步的 after。
-                after = self.host.step(applied, dict(call_id=call_id, requested_ik=proposed,
-                                                    reference=reference, rate_limited_joints=limited, before=state))
+                event = dict(call_id=call_id, requested_ik=proposed, reference=reference,
+                             rate_limited_joints=limited, before=state)
+                targets = applied
+                if gripper is not None:
+                    delta = gripper_target_position - gripper_reference
+                    gripper_reference += max(-gripper_increment, min(gripper_increment, delta))
+                    targets = {**applied, gripper_joint: gripper_reference}
+                    event["gripper_open_width_m"] = gripper["width_m"]
+                after = self.host.step(targets, event)
                 previous = applied
                 self._state(after, r["joint_speed_limits"])
+                if gripper is not None:
+                    self._check_gripper_speed(gripper_joint, state, after, gripper_joint_speed, gripper["speed_m_s"])
+                    width_error = abs(after["gripper"]["width_m"] - gripper["width_m"])
+                    gripper_reached = abs(gripper_reference - gripper_target_position) <= 1e-9
+                    gripper_stable = gripper_stable + 1 if gripper_reached and width_error <= gripper["tolerance_m"] else 0
                 dp, dr = pose_error(state["tcp"], after["tcp"])
                 if (dp/self.profile.dt_s > r["linear_speed_m_s"]+1e-6
                         or dr/self.profile.dt_s > r["angular_speed_rad_s"]+1e-6):
@@ -408,11 +461,13 @@ class TCPMotionService:
                 if time.monotonic()-started >= r["max_wall_time_s"]:
                     status, reason = "timeout", "WALL_TIME_LIMIT"
                     break
-                if stable >= r["settle_steps"]:
+                if stable >= r["settle_steps"] and (gripper is None or gripper_stable >= gripper["settle_steps"]):
                     status, reason = "completed", "TARGET_REACHED"
                     break
             else:
                 status, reason = "timeout", "LOCAL_IK_NONCONVERGENCE"
+                if gripper is not None and stable >= r["settle_steps"]:
+                    reason = "GRIPPER_NONCONVERGENCE"
         except ControlFault as exc:
             reason = exc.code
             if reason in {"INVALID_ARGUMENT", "UNKNOWN_FRAME", "CAPABILITY_UNAVAILABLE", "BUDGET_EXHAUSTED"}:
@@ -432,7 +487,7 @@ class TCPMotionService:
             after = deepcopy(self.host.latest_observation)
         hold = None
         if status != "completed" and (self.host.step_attempts != attempts or self.host.command_pending):
-            hold = self.host.hold(self.joint_names)  # 只暂存实测位置，不添加预算之外的物理步。
+            hold = self.host.hold(active_joints)  # 只暂存实测位置，不添加预算之外的物理步。
         result = dict(schema_version=RESULT_SCHEMA, call_id=call_id, status=status, reason_code=reason,
                       start_step=start, end_step=self.host.control_step,
                       step_attempts=self.host.step_attempts-attempts,
@@ -440,6 +495,8 @@ class TCPMotionService:
                       requested=r, resolved_target=resolved, before=before, after=after,
                       settled_steps=stable, hold=hold, collision_checked=False,
                       control_binding_sha256=self.backend.manifest["sha256"])
+        if gripper is not None:
+            result["gripper_open"] = dict(target_width_m=gripper["width_m"], settled_steps=gripper_stable)
         try:
             self.host.emit(dict(kind="motion_end", **result))
             if self.profile.continue_vertical_reference and status == "completed":
@@ -451,27 +508,16 @@ class TCPMotionService:
                 }
         except ControlFault:
             result["status"], result["reason_code"] = "error", "EVENT_SINK_ERROR"
-            result["hold"] = self.host.hold(self.joint_names)
+            result["hold"] = self.host.hold(active_joints)
         return result
 
     def move_gripper(self, request):
         """Close to the minimum, open with a margin, or execute an explicit width request."""
-        from .robot_binding import gripper_target
         start = time.monotonic()
         if type(request) is int and request in (0, 1):
             if self.capabilities()["gripper_binary_commands"] is None:
                 raise ControlFault("CAPABILITY_UNAVAILABLE")
-            cfg = self.profile
-            minimum, maximum = self.binding["semantics"]["gripper"]["width_range_m"]
-            width = max(minimum, maximum - BINARY_GRIPPER_OPEN_MARGIN_M) if request == 1 else minimum
-            request = {
-                "schema_version": "gripper-motion-request/1",
-                "width_m": width,
-                "speed_m_s": min(0.02, cfg.max_linear_speed_m_s),
-                "tolerance_m": min(0.001, cfg.position_tolerance_m),
-                "settle_steps": cfg.settle_steps,
-                "max_control_steps": cfg.max_control_steps,
-            }
+            request = self._binary_gripper_request(request)
         elif not isinstance(request, dict) or set(request) != {"schema_version", "width_m", "speed_m_s", "tolerance_m", "settle_steps", "max_control_steps"} or request["schema_version"] != "gripper-motion-request/1":
             raise ControlFault("INVALID_ARGUMENT")
         else:
@@ -485,8 +531,7 @@ class TCPMotionService:
         name = next(iter(target))
         if name not in self.binding["position_driven_joints"]:
             raise ControlFault("CAPABILITY_UNAVAILABLE")
-        descriptor = next(j for j in self.binding["descriptor"]["joints"] if j["name"] == name)
-        max_joint_speed = min(descriptor["limits"]["velocity"], self.host.joint_speed_limit(name), cfg.joint_speed_limits.get(name, descriptor["limits"]["velocity"]))
+        max_joint_speed = self._gripper_joint_speed(name)
         if not self.host.acquire():
             raise ControlFault("CONTROL_BUSY")
         call_id, start_step = uuid4().hex, self.host.control_step
@@ -521,13 +566,10 @@ class TCPMotionService:
                                                                     "call_id": call_id})
                     finally:
                         self.total_steps += self.host.step_attempts-before
-                    i = current["joint_names"].index(name)
+                    i = self.binding["joint_index"][name]
                     width = current["gripper"]["width_m"]
                     self._state(current, self._joint_speeds)
-                    if abs(current["dq"][i]) > max_joint_speed+1e-6:
-                        self._speed_fault("gripper_master_velocity", measured=abs(current["dq"][i]), limit=max_joint_speed)
-                    if abs(width-previous["gripper"]["width_m"]) > speed*cfg.dt_s+1e-6:
-                        self._speed_fault("gripper_width_velocity", measured=abs(width-previous["gripper"]["width_m"])/cfg.dt_s, limit=speed)
+                    self._check_gripper_speed(name, previous, current, max_joint_speed, speed)
                     reached = abs(width-request["width_m"]) <= tolerance
                     reference_reached = abs(reference-target[name]) <= 1e-9
                     stable = stable+1 if reference_reached and reached else 0
