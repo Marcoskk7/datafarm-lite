@@ -60,6 +60,17 @@ def matrix_pose(matrix: np.ndarray, frame_id: str = "world") -> dict[str, Any]:
             "quaternion_xyzw": [round(v, 6) for v in matrix_to_quat(matrix[:3, :3])]}
 
 
+def rotation_angle(a: np.ndarray, b: np.ndarray) -> float:
+    """两个 4×4（或 3×3）位姿的旋转夹角（rad），用于回放读回核对。"""
+    relative = np.asarray(a)[:3, :3].T @ np.asarray(b)[:3, :3]
+    return float(math.acos(max(-1.0, min(1.0, (float(np.trace(relative)) - 1.0) / 2.0))))
+
+
+def quat_angle(a: Sequence[float], b: Sequence[float]) -> float:
+    """两个 XYZW 四元数的旋转夹角（rad），q 与 -q 视为同一旋转。"""
+    return rotation_angle(quat_to_matrix(a), quat_to_matrix(b))
+
+
 def optical_offset(camera: Mapping[str, Any]) -> np.ndarray:
     """SceneGraph 相机 `offset` 换成 OpenCV 光学系相对挂载点的 4×4。"""
     offset = pose_matrix(camera["offset"])
@@ -121,12 +132,12 @@ def validate_variants(config: Mapping[str, Any]) -> None:
 
 
 def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], scene_graph_ref: Mapping[str, str],
-               episode_ref: Mapping[str, str], config: Mapping[str, Any]) -> dict[str, Any]:
+               episode_ref: Mapping[str, str], config: Mapping[str, Any], fps: int | None = None) -> dict[str, Any]:
     """`render` 是 request 的 `{engine, views, materials, lights}`。
 
     视角 `head` / `left_wrist` / `right_wrist` 解析为 SceneGraph 的 `camera.<id>` 物理相机；其他视角必须在
     参数表 `virtual_views` 里有 eye/target/intrinsics。取参数表前 `materials` 个材质组和前 `lights` 个灯光组，
-    变体 = 视角 × 材质组 × 灯光组。
+    变体 = 视角 × 材质组 × 灯光组。`fps` 给出时所有视角按它渲染，否则物理视角取相机的 `fps`、虚拟视角取参数表。
     """
     validate_variants(config)
     check(render.get("engine") == render_spec.ENGINE, f"request render.engine must be {render_spec.ENGINE!r}")
@@ -145,12 +156,12 @@ def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], sce
         camera_id = CAMERA_PREFIX + view_id
         if camera_id in cameras:
             views.append({"view_id": view_id, "kind": "physical", "camera_id": camera_id,
-                          "fps": cameras[camera_id]["fps"]})
+                          "fps": fps or cameras[camera_id]["fps"]})
             continue
         virtual = config["virtual_views"].get(view_id)
         check(virtual is not None,
               f"view {view_id!r} is neither a scene graph camera ({sorted(cameras)}) nor a configured virtual view")
-        views.append({"view_id": view_id, "kind": "virtual", "fps": virtual["fps"],
+        views.append({"view_id": view_id, "kind": "virtual", "fps": fps or virtual["fps"],
                       "pose": look_at(virtual["eye_m"], virtual["target_m"]),
                       "intrinsics": dict(virtual["intrinsics"])})
 

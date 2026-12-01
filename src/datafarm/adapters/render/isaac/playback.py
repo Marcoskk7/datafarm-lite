@@ -139,7 +139,7 @@ class Playback:
         robot.write_joint_position_to_sim_index(position=position)
         robot.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(position))
 
-        root_positions: dict[str, list[float]] = {}
+        root_poses: dict[str, dict[str, Any]] = {}
         joint_targets: dict[tuple[str, str], float] = {}
         for node_id in self.entity_ids:
             handle = entity(self.scene, node_id)
@@ -148,7 +148,7 @@ class Playback:
                                dtype=torch.float32, device=position.device)
             handle.write_root_pose_to_sim_index(root_pose=row)
             handle.write_root_velocity_to_sim_index(root_velocity=torch.zeros((1, 6), device=position.device))
-            root_positions[node_id] = pose["position_m"]
+            root_poses[node_id] = pose
 
             index = self.joint_index[node_id]
             measured = plan.state_entity_joints(state, node_id, step)
@@ -167,23 +167,25 @@ class Playback:
         self.scene.write_data_to_sim()
         self.sim.forward()
         self.scene.update(0.0)
-        self._expected = (values, root_positions, joint_targets)
+        self._expected = (values, root_poses, joint_targets)
 
-    def readback_error(self) -> tuple[float, float]:
-        """返回 (最大实体位置误差 m, 最大关节误差)：仿真读回值对写入值，覆盖机器人、实体根位姿和实体关节。"""
-        values, root_positions, joint_targets = self._expected
+    def readback_error(self) -> tuple[float, float, float]:
+        """返回 (最大实体位置误差 m, 最大实体旋转误差 rad, 最大关节误差)：仿真读回值对写入值，
+        覆盖机器人关节、实体根位姿（位置与 XYZW 姿态）和实体关节。"""
+        values, root_poses, joint_targets = self._expected
         robot = entity(self.scene, self.robot_id)
         got = robot.data.joint_pos.torch[0].tolist()
         joint_error = max(abs(got[i] - values[n]) for i, n in enumerate(self.robot_joints))
-        position_error = 0.0
-        for node_id, position in root_positions.items():
-            root = entity(self.scene, node_id).data.root_pose_w.torch[0, :3].tolist()
-            position_error = max(position_error, float(np.linalg.norm(np.subtract(root, position))))
+        position_error, rotation_error = 0.0, 0.0
+        for node_id, pose in root_poses.items():
+            root = entity(self.scene, node_id).data.root_pose_w.torch[0].tolist()
+            position_error = max(position_error, float(np.linalg.norm(np.subtract(root[:3], pose["position_m"]))))
+            rotation_error = max(rotation_error, plan.quat_angle(root[3:7], pose["quaternion_xyzw"]))
         for (node_id, name), value in joint_targets.items():
             index = self.joint_index[node_id][name]
             actual = entity(self.scene, node_id).data.joint_pos.torch[0, index]
             joint_error = max(joint_error, abs(float(actual) - value))
-        return position_error, joint_error
+        return position_error, rotation_error, joint_error
 
     # ---- 相机 ----
     def place_cameras(self) -> dict[str, np.ndarray]:
