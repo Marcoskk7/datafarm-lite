@@ -137,11 +137,14 @@ The default control mode is fixed to `position`: B sends joint position targets,
 >
 > - `observe()` – public observation dictionary.
 > - `move_tcp(request)` – `tcp-motion-request/1` (`target_pose.frame_id`, pose, limits and completion live inside the request).
->   For a clear, empty-tool pre-grasp approach, use `open_gripper: true` when `move_tcp_with_gripper_open` is advertised.
->   The host applies arm and opening targets in the same control step. Completion requires both to settle and reports
->   `gripper_open.target_width_m` and `gripper_open.settled_steps`. The same action budget and speed checks cover the combined motion.
+>   A request can contain just `target_pose`; schema version and motion settings use host defaults.
+>   Optional `gripper` uses the same endpoint commands as `move_gripper`, or a width object. Use `1` to open,
+>   `0` to close, and `{"width_m": 0.04}` for 40 mm. Omit the field to retain the current jaw target.
+>   Arm and jaw share the same control steps and action budget. Completion requires both to settle.
+>   A blocked closure stops TCP motion, preserves the jaw target and reports whether the TCP already settled in `tcp_reached`.
 > - `move_gripper(0)` closes to the active tool's effective minimum width. `move_gripper(1)` opens to 0.1 mm below
->   its effective maximum width, with the minimum as a floor. For explicit widths and timing, pass
+>   its effective maximum width, with the minimum as a floor. Use `move_gripper({"width_m": 0.04})` for 40 mm
+>   with default motion settings. To control timing, pass
 >   `gripper-motion-request/1` with `schema_version`, `width_m`, `speed_m_s`, `tolerance_m`, `settle_steps`, `max_control_steps`.
 > - `project_target({camera_id, target_id})` – check the target against the current calibrated view without
 >   stepping physics. See [camera projection](b-robot-skills.md#腕部相机视野检查).
@@ -171,7 +174,7 @@ class RobotPrimitives:
 ### 4.3 Return values and failures
 
 `PrimitiveResult` contains `call_id`, `status`, `start_step`, `end_step`, `requested`, `resolved_target`, `before`, `after`, `error`. Status values: `completed | rejected | failed | timeout | aborted | error | blocked`. In the current code `blocked`
-is produced only by `move_gripper` (`GRIPPER_BLOCKED`: width outside tolerance while the commanded reference has
+can be produced by standalone gripper motion or a combined TCP closure (`GRIPPER_BLOCKED`: width outside tolerance while the commanded reference has
 reached the target and both width change and joint speed have stalled for `settle_steps` consecutive steps). The
 result then also carries `width_m` and `stalled_steps`; the gripper keeps its target (no hold) and the recorder does
 not treat `blocked` as an execution failure. The implemented result fields are those of `tcp-motion-result/1` and

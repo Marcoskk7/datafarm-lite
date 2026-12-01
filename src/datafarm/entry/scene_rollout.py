@@ -68,7 +68,6 @@ class SceneActions:
         return {
             "move_tcp": healthy and bool(caps["move_tcp"]),
             "move_gripper": healthy and bool(control) and caps["set_gripper"],
-            "move_tcp_with_gripper_open": healthy and bool(control.get("move_tcp_with_gripper_open")),
             "collision_checked_motion": False,
             "tcp_model_frame": tcp.get("model_frame") if tcp else None,
             "gripper_width_range_m": list(gripper["width_range_m"]) if gripper else None,

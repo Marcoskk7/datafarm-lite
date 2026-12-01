@@ -17,7 +17,7 @@ AIRBOT 双臂和 dual xArm 每次 rollout 显式选择一侧，另一侧留在�
 用 `actions.move_gripper(1)` 一次打开到有效最大开度以内 0.1 mm，目标最低为有效最小开度。用 `actions.move_gripper(0)` 闭合到有效最小开度。`capabilities().gripper_binary_commands` 为可用的命令映射。整数命令采用不超过 20 mm/s 的宽度参考，仍受宿主速度、关节位置和执行预算约束。需要指定开度或速度时使用原有的米制请求。闭爪返回 `blocked` 时继续用实测接触和抬升判断是否抓稳。
 
 1. 启动时调用 `actions.capabilities()`。从 `actions.observe()` 读取实测 TCP、物体位姿和夹爪开度。位姿采用 XYZW，距离与开度使用米。以模型 TCP 为定位参考，并检查场景接触字段是否可用。
-2. 空爪且接近路径有足够空间时，默认用 `actions.move_tcp`，在请求中设 `open_gripper: true`。先确认能力 `move_tcp_with_gripper_open`，等手臂和夹爪都到位后再下降。需要预先开爪时单独调用 `move_gripper(1)`，搬运和退离按各自目标执行。闭爪后检查实测开度及双指接触。`blocked` 表示运动停滞，承载能力由短距离抬升后的实测保持情况确认。
+2. 空爪且接近路径有足够空间时，默认在 `move_tcp` 请求里填 `gripper: 1`。目标已对齐且路径允许时，可以用 `gripper: 0` 边移动边闭爪，或用 `gripper: {"width_m": 0.04}` 指定 40 mm。省略该字段时保持当前夹爪目标。联合闭爪受阻时，检查 `tcp_reached`、实测开度和双指接触，再决定后续动作。承载能力由短距离抬升后的实测保持情况确认。
 3. 抬升初段确认负载保持，横移前检查剩余控制步与墙钟预算。横移后复查积木相对 TCP 的位移和转角，再执行放置、开爪、退离与静置确认。
 
 ## 腕部相机视野检查
