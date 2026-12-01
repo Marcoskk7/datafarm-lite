@@ -29,9 +29,8 @@ module-level `run(actions)` or a class `{{ facts.default_class }}` with `run(sel
 ```python
 caps = actions.capabilities()                 # active tool and available primitives, no physics step
 obs = actions.observe()                       # full measured scene state (world frame, XYZW, m/rad/s)
-res = actions.move_tcp(request)               # tcp-motion-request/1 -> tcp-motion-result/1
-res = actions.move_gripper(1)                 # 1 = open, 0 = close
-res = actions.move_gripper(request)           # precise gripper-motion-request/1
+res = actions.move_tcp({"target_pose": target, "gripper": 1})
+res = actions.move_gripper({"width_m": 0.04})  # widths are in metres, or use 1 to open / 0 to close
 projection = actions.project_target({"camera_id": "camera.left_wrist", "target_id": "object.block.0"})
 ```
 

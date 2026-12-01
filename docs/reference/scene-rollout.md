@@ -73,7 +73,7 @@ are not retried. The last valid state and any applied unmatched input remain in
 the partial episode. Invalid finite/nonfinite measurement snapshots are retained
 as separate raw failure evidence when available, never repaired into valid states.
 Failing, rejected, timed-out and aborted primitive results cannot be hidden by an
-expert returning normally. A gripper `blocked` result (`GRIPPER_BLOCKED`) is not an
+expert returning normally. A gripper `blocked` result (`GRIPPER_BLOCKED`), including a combined TCP closure, is not an
 execution failure; the Judge decides from width/contact evidence whether it is a grasp.
 Expert-caused exceptions are recorded with fixed reasons (`EXPERT_EXCEPTION`,
 `EXPERT_AUDIT_REJECTED`, `EXPERT_PROTOCOL_ERROR`, `INVALID_ARGUMENT`, `UNKNOWN_FRAME`);

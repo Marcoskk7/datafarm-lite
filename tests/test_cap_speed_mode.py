@@ -44,9 +44,9 @@ class Host:
         self.width=min(.02,targets['master_joint']*2)
         return self.observe()
 
-def service(policy='reject'):
+def service(policy='reject', *, maximum_width=.1):
     b=bind_robot(discover_urdf(SOURCE),{'schema_version':'robot-profile/2','groups':{'arm':['arm_joint']},
-        'gripper':{'master_joint':'master_joint','width_range_m':[0,.1],'joint_per_m':1,'joint_offset':0,
+        'gripper':{'master_joint':'master_joint','width_range_m':[0,maximum_width],'joint_per_m':1,'joint_offset':0,
                    'calibration_ref':{'kind':'fixture','sha256':'a'*64,'media_type':'application/json'}}},
         ['finger_joint','master_joint','arm_joint'],['base','arm','master','finger'])
     b['position_driven_joints']=['master_joint','arm_joint']
@@ -71,9 +71,9 @@ class SpeedModeTests(unittest.TestCase):
         self.assertEqual(r['width_m'],s.host.width)
         self.assertTrue(s.host.held and s.host.released)
         self.assertEqual(s.host.events[-1]['component'],'gripper_width_velocity')
-    def test_binary_commands_use_calibrated_endpoints_and_bounded_motion(self):
+    def test_binary_open_leaves_margin_and_explicit_width_can_reach_maximum(self):
         fixture = service()
-        limits = replace(fixture.profile, max_control_steps=60, max_total_control_steps=120)
+        limits = replace(fixture.profile, max_control_steps=60, max_total_control_steps=180)
         motion = TCPMotionService(fixture.binding, fixture.backend, fixture.host, limits)
         host = motion.host
         apply = host.step
@@ -85,14 +85,123 @@ class SpeedModeTests(unittest.TestCase):
 
         host.step = track_width
         self.assertEqual(motion.capabilities()["gripper_binary_commands"], {"0": "close", "1": "open"})
-        for command, width in ((1, .1), (0, 0.)):
+        explicit_max = {"schema_version": "gripper-motion-request/1", "width_m": .1,
+                        "speed_m_s": .02, "tolerance_m": .001, "settle_steps": 2, "max_control_steps": 60}
+        for command, width in ((1, .0999), (0, 0.), (explicit_max, .1)):
             result = motion.move_gripper(command)
             self.assertEqual(result["status"], "completed")
             self.assertAlmostEqual(result["width_m"], width)
-            self.assertEqual(host.step_events[-1]["width_m"], width)
+            self.assertAlmostEqual(host.step_events[-1]["width_m"], width)
         for invalid in (True, 0.0, 2, "1"):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ControlFault, "INVALID_ARGUMENT"):
                 motion.move_gripper(invalid)
+    def test_binary_open_clamps_to_minimum_when_travel_is_smaller_than_margin(self):
+        motion = service(maximum_width=.00005)
+        self.assertEqual(motion.move_gripper(1)["status"], "completed")
+        self.assertEqual(motion.host.step_events[-1]["width_m"], 0.)
+
+    def test_tcp_open_shares_ticks_and_waits_for_gripper(self):
+        motion = service(maximum_width=.01)
+        motion = TCPMotionService(motion.binding, motion.backend, motion.host, replace(motion.profile, max_calls=4))
+        host = motion.host
+        host.resolve_pose = lambda target: target
+        host.begin = lambda names: {name: 0. for name in names}
+        motion.backend.compute = lambda reference, mode: {"arm_joint": .01}
+        apply = host.step
+
+        def track_width(targets, event):
+            apply(targets, event)
+            host.width = targets["master_joint"]
+            return host.observe()
+
+        host.step = track_width
+        self.assertIsNotNone(motion.capabilities()["gripper_binary_commands"])
+        result = motion.move_tcp({"target_pose": host.observe()["tcp"], "gripper": 1})
+        self.assertEqual(result["requested"]["schema_version"], "tcp-motion-request/1")
+        self.assertEqual(result["reason_code"], "TARGET_REACHED")
+        self.assertEqual(result["step_attempts"], 6)
+        self.assertEqual(motion.calls, 1)
+        self.assertEqual(motion.total_steps, 6)
+        self.assertEqual(set(host.targets[0]), {"arm_joint", "master_joint"})
+        self.assertAlmostEqual(host.targets[0]["master_joint"], .002)
+        self.assertAlmostEqual(host.targets[-1]["master_joint"], .0099)
+        self.assertEqual(result["gripper"]["settled_steps"], 2)
+        for command, width in ((0, 0.), ({"width_m": .004}, .004)):
+            host.begin = lambda names: {n: host.width if n == "master_joint" else .01 for n in names}
+            result = motion.move_tcp({"schema_version": "tcp-motion-request/1",
+                                      "target_pose": host.observe()["tcp"], "gripper": command})
+            self.assertEqual(result["reason_code"], "TARGET_REACHED")
+            self.assertTrue(result["tcp_reached"])
+            self.assertAlmostEqual(host.targets[-1]["master_joint"], width)
+
+        def arm_only(targets, event):
+            self.assertNotIn("master_joint", targets)
+            return track_width({**targets, "master_joint": host.width}, event)
+
+        host.step = arm_only
+        result = motion.move_tcp({"schema_version": "tcp-motion-request/1", "target_pose": host.observe()["tcp"]})
+        self.assertEqual(result["reason_code"], "TARGET_REACHED")
+        self.assertNotIn("gripper", result)
+        self.assertAlmostEqual(host.width, .004)
+
+    def test_standalone_gripper_width_accepts_short_request(self):
+        motion = service("report")
+        result = motion.move_gripper({"width_m": .02})
+        self.assertEqual(result["reason_code"], "SETTLED")
+        self.assertAlmostEqual(result["width_m"], .02)
+
+    def test_tcp_open_applies_strict_gripper_speed_guard_and_holds_both_targets(self):
+        motion = service(maximum_width=.01)
+        host = motion.host
+        host.resolve_pose = lambda target: target
+        host.begin = lambda names: {name: 0. for name in names}
+        motion.backend.compute = lambda reference, mode: {"arm_joint": .01}
+        held = []
+        host.hold = lambda names: held.extend(names)
+        result = motion.move_tcp({"schema_version": "tcp-motion-request/1",
+                                  "target_pose": host.observe()["tcp"], "gripper": 1})
+        self.assertEqual(result["reason_code"], "SPEED_LIMIT")
+        self.assertEqual(result["step_attempts"], 1)
+        self.assertEqual(host.events[-2]["component"], "gripper_width_velocity")
+        self.assertEqual(held, ["arm_joint", "master_joint"])
+
+    def test_tcp_gripper_rejects_unsupported_or_invalid_request_without_stepping(self):
+        motion = service()
+        motion.binding["position_driven_joints"] = ["arm_joint"]
+        motion.binding.pop("binding_sha256")
+        motion.binding["binding_sha256"] = digest(motion.binding)
+        self.assertIsNone(motion.capabilities()["gripper_binary_commands"])
+        request = {"schema_version": "tcp-motion-request/1", "target_pose": motion.host.observe()["tcp"]}
+        self.assertEqual(motion.move_tcp({**request, "gripper": 0})["reason_code"], "CAPABILITY_UNAVAILABLE")
+        for invalid in (True, 2, {"width_m": True}, {"width_m": .11}):
+            result = service().move_tcp({**request, "gripper": invalid})
+            self.assertEqual(result["reason_code"], "INVALID_ARGUMENT")
+            self.assertEqual(result["step_attempts"], 0)
+
+    def test_tcp_gripper_stall_stops_arm_and_retains_closing_target(self):
+        motion = service(maximum_width=.01)
+        host = motion.host
+        host.width = .01
+        host.resolve_pose = lambda target: target
+        host.begin = lambda names: {n: host.width if n == "master_joint" else 0. for n in names}
+        motion.backend.compute = lambda reference, mode: {"arm_joint": .01}
+        apply = host.step
+
+        def blocked_width(targets, event):
+            apply(targets, event)
+            host.width = .01
+            return host.observe()
+
+        held = []
+        host.step = blocked_width
+        host.hold = lambda names: held.extend(names)
+        target = {**host.observe()["tcp"], "position_m": [.1, 0, 0]}
+        result = motion.move_tcp({"schema_version": "tcp-motion-request/1",
+                                  "target_pose": target, "gripper": 0})
+        self.assertEqual((result["status"], result["reason_code"]), ("blocked", "GRIPPER_BLOCKED"))
+        self.assertFalse(result["tcp_reached"])
+        self.assertEqual(host.targets[-1]["master_joint"], 0.)
+        self.assertEqual(held, ["arm_joint"])
     def test_report_continues_but_reference_stays_limited(self):
         s=service('report');r=s.move_gripper({'schema_version':'gripper-motion-request/1','width_m':.02,'speed_m_s':.02,'tolerance_m':.001,'settle_steps':2,'max_control_steps':30})
         self.assertEqual(r['status'],'completed');self.assertEqual(r['speed_acceptance'],'unverified')
