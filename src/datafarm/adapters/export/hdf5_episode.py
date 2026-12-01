@@ -11,11 +11,13 @@ import json
 import math
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 from datafarm.expert.episode import validate_episode
 
 EXPORT_SCHEMA = "datafarm.episode-hdf5/1"
+IMAGE_EXPORT_SCHEMA = "datafarm.episode-hdf5/2"
 NAN = float("nan")
 
 
@@ -87,7 +89,8 @@ def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episode_ref: Mapping[str, Any] | None = None,
-                       judge_result: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                       judge_result: Mapping[str, Any] | None = None, store=None,
+                       render_manifest_ref: Mapping[str, Any] | None = None, variants=()) -> dict[str, Any]:
     """Write one fresh HDF5 file atomically; return a small manifest (path, sha256, dataset shapes)."""
     try:
         import h5py
@@ -104,8 +107,21 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
     attrs["episode_ref"] = _json(episode_ref) if episode_ref is not None else ""
     # Judge result is reported, never inferred; absent means unjudged.
     attrs["judge_result"] = _json(judge_result) if judge_result is not None else ""
+    streams = None
+    if render_manifest_ref is not None:
+        from datafarm.adapters.export.hdf5_frames import load_streams, write_frames
+
+        if store is None or episode_ref is None:
+            raise ValueError("Image export requires the ArtifactStore and source Episode reference")
+        streams = load_streams(store, payload, episode_ref, render_manifest_ref, variants)
+        attrs["export_schema"] = IMAGE_EXPORT_SCHEMA
+        attrs["render_manifest_ref"] = _json(render_manifest_ref)
+        attrs["render_variants"] = _json({stream["camera_id"]: stream["variant_id"] for stream, *_ in streams})
+    elif variants:
+        raise ValueError("Render variants require a RenderManifest")
     shapes = {}
-    temporary = output.with_name(output.name + ".partial")
+    with NamedTemporaryFile(dir=output.parent, prefix=output.name + ".", suffix=".partial", delete=False) as file:
+        temporary = Path(file.name)
     try:
         with h5py.File(temporary, "w") as handle:
             meta = handle.create_group("meta")
@@ -120,9 +136,24 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
                         raise ValueError(f"{path} contains infinite values")
                 handle.create_dataset(path, data=value)
                 shapes[path] = list(value.shape)
-        os.replace(temporary, output)
+            if streams is not None:
+                write_frames(handle, store, streams, payload["state_trace"])
+
+                def image_shape(name, obj):
+                    if isinstance(obj, h5py.Dataset):
+                        shapes[f"frames/{name}"] = list(obj.shape)
+
+                handle["frames"].visititems(image_shape)
+        # Windows rename refuses an existing destination; POSIX rename can replace it.
+        if os.name == "nt":
+            os.rename(temporary, output)
+        else:
+            os.link(temporary, output)
     finally:
         if temporary.exists():
             temporary.unlink()
-    return {"schema": EXPORT_SCHEMA, "path": str(output.resolve()), "sha256": sha256_file(output),
-            "episode_id": attrs["episode_id"], "datasets": shapes}
+    manifest = {"schema": attrs["export_schema"], "path": str(output.resolve()), "sha256": sha256_file(output),
+                "episode_id": attrs["episode_id"], "datasets": shapes}
+    if streams is not None:
+        manifest.update(episode_ref=dict(episode_ref), render_manifest_ref=dict(render_manifest_ref))
+    return manifest

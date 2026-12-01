@@ -2,7 +2,7 @@
 
 渲染请求从一条 episode 的 `state_trace` 出发，指定视角、材质、光照和变体，产出图像。渲染器只读状态流，不跑物理，也不改几何、碰撞、动作和接触。
 
-两者都是 A 线普通 JSON（不套 kernel 信封），校验在 `src/datafarm/ir/render_spec.py`。RenderSpec 只有外观字段（视角、材质槽、灯光），几何、位姿、运动不是它的字段，所以任何变体在结构上都改不了它们。渲染产物记在 RenderManifest，其中 `frame_map` 条目与 Episode `payload.frame_map` 同构，由 B 合入 episode；准入仍由 `datafarm.gate-receipt` 完成。
+两者都是 A 线普通 JSON（不套 kernel 信封），校验在 `src/datafarm/ir/render_spec.py`。RenderSpec 只有外观字段（视角、材质槽、灯光），几何、位姿、运动不是它的字段，所以任何变体在结构上都改不了它们。渲染产物和帧映射记在 RenderManifest，由 B 线图像 HDF5 导出读取。原始 Episode 保留录制时的帧映射，准入仍由 `datafarm.gate-receipt` 完成。
 
 ## RenderSpec 字段
 
