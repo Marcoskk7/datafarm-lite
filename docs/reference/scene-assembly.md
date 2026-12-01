@@ -1,6 +1,6 @@
 # A 线：SimReady 资产检索与场景组装
 
-把 NVIDIA SimReady 资产（Hugging Face `nvidia/simready-assets`）拉下来，结合机器人包和布局说明，产出 `ir.asset-record` 与 `ir.scene-graph`（字段见 [asset-record](../ir/asset-record.md)、[scene-graph](../ir/scene-graph.md)）。仿真固定为 Isaac Lab 3.0 + Newton/MJWarp。
+把 NVIDIA SimReady 资产（Hugging Face `nvidia/simready-assets`）拉下来，结合机器人包和布局说明，产出 `ir.asset-record` 与 `ir.scene-graph`（字段见 [asset-record](../ir/asset-record.md)、[scene-graph](../ir/scene-graph.md)）。默认仿真为 Isaac Lab 3.0 + Newton/MJWarp。`prepare --migrate-mujoco` 可额外运行 [原生 MuJoCo 资产迁移探针](native-mujoco.md)。
 
 | 代码 | 作用 |
 |---|---|

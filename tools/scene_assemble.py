@@ -127,6 +127,9 @@ def prepare(args) -> int:
                                          'member': member, 'sha256': digest})
     atomic_write_json(work / 'prepared.json', prepared)
     print(f"prepared {len(prepared['assets'])} assets -> {work / 'prepared.json'}")
+    if args.migrate_mujoco:
+        from migrate_mujoco_assets import run
+        return run(work, args.mujoco_recipes)
     return 0
 
 
@@ -271,6 +274,8 @@ def main() -> int:
             p.add_argument('--cache', type=Path, required=True, help='SimReady fetch cache (tools/simready.py fetch)')
             p.add_argument('--robot-package', type=Path, required=True)
             p.add_argument('--robot-retrieved-at', default='2026-11-13T00:00:00Z')
+            p.add_argument('--migrate-mujoco', action='store_true', help='prepare portable MuJoCo asset packages')
+            p.add_argument('--mujoco-recipes', type=Path, help='source-bound MuJoCo migration recipes')
         if name == 'check':
             p.add_argument('--settle-s', type=float, default=2.0)
             p.add_argument('--probe-s', type=float, default=2.0)

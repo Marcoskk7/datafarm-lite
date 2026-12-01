@@ -43,6 +43,8 @@ def load_scene(store, scene_ref, prepared, *, asset_roots):
         validate_ref(reference, "scene_ref")
     graph = store.load(ArtifactRef.from_dict(scene_ref))
     scene_graph.validate(graph)
+    if graph['backend'] != scene_graph.BACKEND:
+        raise ValueError('Isaac runtime requires an Isaac SceneGraph')
     ids = [n["node_id"] for n in graph["nodes"]]
     prims = [isaac_scene.prim_name(n) for n in ids]
     keys = [n.replace(".", "__") for n in ids]
