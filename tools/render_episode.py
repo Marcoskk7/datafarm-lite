@@ -1,16 +1,19 @@
 """用 Isaac RTX 渲染一条 episode：request 的 `render` 段 + SceneGraph → RenderSpec → 回放 state_trace 出图。
 
-    python tools/render_episode.py spec   --work W --episode EP.json --variants VARIANTS.json [--render JSON] --out spec.json
-    python tools/render_episode.py render --work W --spec spec.json --out manifest.json [--headless]
+    python tools/render_episode.py spec   --work W --episode episode-ref.json --variants VARIANTS.json \
+        [--render JSON] [--fps 30] --out spec.json
+    python tools/render_episode.py render --work W --spec spec.json --out render-out.json [--headless]
 
 `VARIANTS.json` 是任务自己的外观表（`datafarm.isaac-render-variants/1`），例：
 `examples/render/plate-drawer-airbot.v1.json`。材质槽和虚拟视角属于任务，所以没有默认表。
 
-`W` 是 `tools/scene_assemble.py` 的工作目录：`store/`、`prepared.json`（主机路径索引）、`check.json`（只取其中的
-SceneGraph 引用）。`render` 经共享的 `scene_runtime.load_scene` 按 SceneGraph 加载场景，与 B 录制 episode 时是同一份，
-不读 `plan.json`。`EP.json` 是 `{"episode": ArtifactRef}`。`spec` 纯 CPU；`render` 需要 Isaac Lab 3.0 的 Python，
-加载同一场景但不步进物理。
-产物（RenderSpec、mp4、内外参、RenderManifest）都进 `W/store`，`--out` 只写引用。
+`episode-ref.json` 直接用 B 线录制输出：顶层 `episode_ref`（兼容旧的 `{"episode": ArtifactRef}`）。
+场景只按 Episode 的 `setup.scene_ref` 加载；`W/check.json` 若存在，其 SceneGraph 引用必须与之相同。
+`W` 是场景准备目录：`store/`（含该 Episode 及其依赖）与 `prepared.json`（主机路径索引）。`spec` 和 `render`
+都经 `scene_runtime.load_scene` 解析场景，并核对解析出的资产记录与 `setup.asset_refs` 一致，工作目录里的场景或
+资产与录制版本不一致时在渲染前报错。`--fps` 给出时所有视角按该帧率渲染（120 Hz 控制下 30 fps 即控制步 0、4、8…），
+否则取相机自身的 `fps`。`spec` 纯 CPU；`render` 需要 Isaac Lab 3.0 的 Python，加载同一场景但不步进物理。
+产物（RenderSpec、每路 mp4、内外参、RenderManifest）都进 `W/store`，`--out` 只写引用（顶层 `render_manifest`）。
 """
 from __future__ import annotations
 
@@ -36,19 +39,38 @@ def load_json(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
-def _graph(store: ArtifactStore, work: Path) -> tuple[dict, dict]:
-    ref = load_json(work / 'check.json')['scene_graph']
-    return store.load(ArtifactRef.from_dict(ref)), ref
+def _claimed_scene(work: Path) -> dict | None:
+    """工作目录自己声明的 SceneGraph（`check.json`）；没有该文件时只用 Episode 的 `setup.scene_ref`。"""
+    path = work / 'check.json'
+    return load_json(path)['scene_graph'] if path.exists() else None
+
+
+def _episode_payload(store: ArtifactStore, episode_ref: dict) -> dict:
+    return store.load(ArtifactRef.from_dict(episode_ref))['payload']
+
+
+def load_bound_scene(store: ArtifactStore, payload: dict, prepared: dict, *, claimed: dict | None,
+                     claimed_by: str) -> dict:
+    """按 Episode 的 `setup.scene_ref` 解析场景并核对资产与录制一致；返回 `scene_runtime.load_scene` 的结果。"""
+    from datafarm.adapters.sim import scene_runtime
+    from datafarm.render import episode_binding
+
+    bound = episode_binding.scene_ref(payload, claimed=claimed, claimed_by=claimed_by)
+    resolved = scene_runtime.load_scene(store, bound, prepared, asset_roots=scene_runtime.asset_roots(prepared))
+    episode_binding.check_resolved(payload, resolved)
+    return resolved
 
 
 def spec(args) -> int:
-    from datafarm.render import plan
+    from datafarm.render import episode_binding, plan
     store = ArtifactStore(args.work / 'store')
-    graph, graph_ref = _graph(store, args.work)
-    episode_ref = load_json(args.episode)['episode']
-    store.load(ArtifactRef.from_dict(episode_ref))
-    document = plan.build_spec(render=json.loads(args.render), scene_graph=graph, scene_graph_ref=graph_ref,
-                               episode_ref=episode_ref, config=load_json(args.variants))
+    episode_ref = episode_binding.episode_ref(load_json(args.episode))
+    payload = _episode_payload(store, episode_ref)
+    resolved = load_bound_scene(store, payload, load_json(args.work / 'prepared.json'),
+                                claimed=_claimed_scene(args.work), claimed_by='check.json scene_graph')
+    document = plan.build_spec(render=json.loads(args.render), scene_graph=resolved['graph'],
+                               scene_graph_ref=resolved['scene_ref'], episode_ref=episode_ref,
+                               config=load_json(args.variants), fps=args.fps)
     ref = store.put_json('ir.render-spec', document)
     atomic_write_json(args.out, {'render_spec': ref.to_dict()})
     print(json.dumps({'render_spec': ref.to_dict(), 'variants': [v['variant_id'] for v in document['variants']]}))
@@ -67,11 +89,11 @@ def render(args) -> int:
     spec_ref = load_json(args.spec)['render_spec']
     spec_doc = store.load(ArtifactRef.from_dict(spec_ref))
     prepared = load_json(work / 'prepared.json')
-    resolved = scene_runtime.load_scene(store, spec_doc['scene_graph'], prepared,
-                                        asset_roots=scene_runtime.asset_roots(prepared))
+    episode = _episode_payload(store, spec_doc['episode'])
+    resolved = load_bound_scene(store, episode, prepared, claimed=spec_doc['scene_graph'],
+                                claimed_by='render spec scene_graph')
     graph = resolved['graph']
     render_spec.validate(spec_doc, graph)
-    episode = store.load(ArtifactRef.from_dict(spec_doc['episode']))['payload']
     trace = episode['state_trace']
     package = Path(prepared['assets'][graph['robot']['asset_id']]['package'])
     runtime = store.load(ArtifactRef.from_dict(graph['runtime_profile']))
@@ -112,7 +134,8 @@ def render(args) -> int:
         player.after_reset()
 
         streams, frames = [], {}
-        worst = {'position_m': 0.0, 'joint': 0.0, 'camera_m': 0.0}
+        worst = {'position_m': 0.0, 'rotation_rad': 0.0, 'joint': 0.0,
+                 'cameras': {v['view_id']: {'position_m': 0.0, 'rotation_rad': 0.0} for v in spec_doc['views']}}
         views = {v['view_id']: v for v in spec_doc['views']}
         for group in plan.appearance_groups(spec_doc):
             started = time.time()
@@ -130,8 +153,9 @@ def render(args) -> int:
                 state = trace[step]
                 if state.get('valid', True):
                     player.write_state(state, state['control_step'])
-                    position_error, joint_error = player.readback_error()
+                    position_error, rotation_error, joint_error = player.readback_error()
                     worst['position_m'] = max(worst['position_m'], position_error)
+                    worst['rotation_rad'] = max(worst['rotation_rad'], rotation_error)
                     worst['joint'] = max(worst['joint'], joint_error)
                     targets = player.place_cameras()
                     player.render(args.warmup if index == 0 else args.passes)
@@ -143,10 +167,15 @@ def render(args) -> int:
                     image, actual, reason = None, None, ''
                     if state.get('valid', True):
                         image, actual = player.capture(variant['view'])
-                        camera_error = float(np.linalg.norm(actual[:3, 3] - targets[variant['view']][:3, 3]))
-                        worst['camera_m'] = max(worst['camera_m'], camera_error)
-                        if camera_error > args.camera_tol:
-                            image, reason = None, f'camera placed {camera_error:.4f} m from its target'
+                        target = targets[variant['view']]
+                        camera_error = float(np.linalg.norm(actual[:3, 3] - target[:3, 3]))
+                        camera_turn = plan.rotation_angle(actual, target)
+                        seen = worst['cameras'][variant['view']]
+                        seen['position_m'] = max(seen['position_m'], camera_error)
+                        seen['rotation_rad'] = max(seen['rotation_rad'], camera_turn)
+                        if camera_error > args.camera_tol or camera_turn > args.camera_rotation_tol:
+                            image, reason = None, (f'camera placed {camera_error:.4f} m / {camera_turn:.4f} rad '
+                                                   f'from its target')
                     status, reason = plan.frame_status(state, image is not None, reason)
                     # 坏帧写黑图占位，保持帧号与控制步对齐；状态由 frame_map 标出，不复制上一帧。
                     encoders[variant['variant_id']].write(image if image is not None else blank)
@@ -176,11 +205,19 @@ def render(args) -> int:
 def _finish(args, *, store, spec_ref, spec_doc, streams, frames, worst, out_dir) -> int:
     from datafarm.ir import render_spec
     from datafarm.render import plan
-    ok = worst['position_m'] <= args.position_tol and worst['joint'] <= args.joint_tol
+    ok = (worst['position_m'] <= args.position_tol and worst['rotation_rad'] <= args.rotation_tol
+          and worst['joint'] <= args.joint_tol)
     playback = {'status': 'verified' if ok else 'failed', 'max_position_error_m': worst['position_m'],
-                'max_joint_error': worst['joint'], 'tolerance_m': args.position_tol,
-                'notes': (f"readback after write, no physics step; joint tolerance {args.joint_tol}; "
-                          f"max camera placement error {worst['camera_m']:.6f} m")}
+                'max_rotation_error_rad': worst['rotation_rad'], 'max_joint_error': worst['joint'],
+                'tolerance_m': args.position_tol, 'rotation_tolerance_rad': args.rotation_tol,
+                'joint_tolerance': args.joint_tol,
+                # 每路相机：仿真读回的光学位姿对按当帧 link 位姿算出的目标位姿，腕部相机即其朝向随帧核对
+                'camera_placement': {view: {'max_position_error_m': v['position_m'],
+                                            'max_rotation_error_rad': v['rotation_rad']}
+                                     for view, v in worst['cameras'].items()},
+                'camera_tolerance': {'position_m': args.camera_tol, 'rotation_rad': args.camera_rotation_tol},
+                'notes': ("readback after write, no physics step: robot joints, entity root position and "
+                          "XYZW orientation, entity joints; camera pose read back per frame")}
     engine = {'isaac_sim': importlib.metadata.version('isaacsim'),
               'isaac_lab': importlib.metadata.version('isaaclab')}
     document = plan.manifest(spec_ref=spec_ref, spec=spec_doc, engine=engine, streams=streams, frames=frames,
@@ -199,7 +236,10 @@ def main() -> int:
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('spec')
     p.add_argument('--work', type=Path, required=True)
-    p.add_argument('--episode', type=Path, required=True, help='JSON {"episode": ArtifactRef}')
+    p.add_argument('--episode', type=Path, required=True,
+                   help='B-line episode-ref.json: {"episode_ref": ArtifactRef} (legacy {"episode": ...} accepted)')
+    p.add_argument('--fps', type=int, default=None,
+                   help='render every view at this rate (must divide 120); default: each camera\'s own fps')
     p.add_argument('--render', default=DEFAULT_RENDER, help="request render section as JSON")
     p.add_argument('--variants', type=Path, required=True,
                    help="task appearance table (datafarm.isaac-render-variants/1)")
@@ -211,8 +251,10 @@ def main() -> int:
     p.add_argument('--warmup', type=int, default=60, help='RTX passes on the first frame after an appearance change')
     p.add_argument('--passes', type=int, default=8, help='RTX passes per later frame')
     p.add_argument('--position-tol', type=float, default=0.01)
+    p.add_argument('--rotation-tol', type=float, default=0.01, help='entity root orientation readback, rad')
     p.add_argument('--joint-tol', type=float, default=1e-3)
     p.add_argument('--camera-tol', type=float, default=1e-3)
+    p.add_argument('--camera-rotation-tol', type=float, default=2e-3, help='camera orientation readback, rad')
     args, rest = parser.parse_known_args()
     args.launcher = rest
     return {'spec': spec, 'render': render}[args.command](args)
