@@ -100,7 +100,7 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
         fresh = {"outcome": "error", "success": None,
                  "error": type(exc).__name__ + ": " + str(exc)[:300]}
     notes["judge_reevaluation"] = {k: fresh.get(k) for k in
-                                   ("outcome", "success", "reason_code", "predicate_results")}
+                                   ("outcome", "success", "reason_code", "predicate_results", "error")}
     checks["judge_reevaluated_success"] = fresh.get("outcome") == "success" and fresh.get("success") is True
     recorded = json.loads(verdict.read_text(encoding="utf-8"))
     checks["judge_matches_recorded"] = (recorded.get("outcome") == fresh.get("outcome")
