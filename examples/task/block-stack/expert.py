@@ -20,8 +20,8 @@ The class is policy-compliant: no decorators, no *args/**kwargs, only `import ma
 """
 import math
 
-GRIP_OPEN = 0.066  # 64.663 mm visual cube clears by 0.67 mm/side; keeps 3.6 mm to the 0.0366 finger limit
-GRIP_CLOSE = 0.040  # 18.7 mm past the 58.7 mm collision hull: the pads press and stall on the faces
+GRIP_OPEN = 0.070  # 2.3 mm/side over the 64.663 mm cube; the finger stops at 0.0366 leave 1.6 mm for the slow approach
+GRIP_CLOSE = 0.005  # deep master target: the cube blocks the fingers, so the mimic error (~27 mm) sets the squeeze force; keeps the master off its 0 lower stop
 CUBE_H = 0.064663
 STACK_TOP = 0.058743  # base collision-hull top: the stacked cube's origin rest height
 CARRY_TCP_Z = 0.16
@@ -151,6 +151,8 @@ class TaskExpert:
         while z < CARRY_TCP_Z - 1e-9:
             z = min(z + 0.03, CARRY_TCP_Z)
             move([bx, by, z], linear=0.02, tol=0.01)
+        # Re-seat the pads after the lift, before any lateral motion.
+        grip(GRIP_CLOSE, steps=300, speed=0.01)
         st = robot.observe()
         cu = st["entities"]["object.cube"]["position_m"]
         off = [cu[i] - st["robot"]["tcp"]["position_m"][i] for i in range(2)]

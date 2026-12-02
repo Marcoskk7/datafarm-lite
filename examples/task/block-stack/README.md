@@ -31,26 +31,32 @@ This is the first task example for the cross-A/B e2e runner. The task is
 - CoACD collision hull top at 0.058743 m; the G2 0.072 m opening fits the cube
   with 7.3 mm total clearance.
 
-## Status
+## Status (2026-12-03)
 
-The fallback scene is accepted (prepare/plan/check; 3/3 reach; stable settle;
-penetration 1.7e-5 m; `cube_on_cube` probe passes with `--probe-s 6`). The task
-request/capabilities/task plan are generated (`task-7750...`, planned). The tried dev
-rollout paths are **blocked at wrist joint limits before cube contact**
-(steps 441, 472, 476, 572); this is a path/orientation limit of those
-approaches, not a target-point reachability failure, because the scene plan
-solved 3/3 reach targets. The joint-space via path from the e2e
-`plan_stack.py` is the next attempt. No completed grasp, Judge, acceptance,
-render or HDF5 was produced. The generic scene-author run (`work-author`)
-completed and was accepted by the host, but the agent chose
-`primitives_block_a01` / `primitives_block_red_a01`, not the NVIDIA cube; it is
-not used. The pinned `request.nvidia-cube.yaml` run (`work-author-nvidia`)
-correctly selected `primitives_cube_nvidia_a01` in both rounds, but its layouts
-used `xyz_m`/`quat_zwyz` for `robot.base_pose` instead of the schema's
-`position_m`/`quaternion_xyzw`, so the host plan failed and no accepted
-scene-author report exists. Under the 2026-12-03 policy no further scene-author
-model round is started; a server-side endpoint is needed. See `verification/e2e-block-stack-20261202/README.md` for the
-attempts and evidence.
+The fallback NVIDIA-cube scene is accepted (prepare/plan/check; 3/3 reach;
+stable settle; penetration 1.7e-5 m; `cube_on_cube` probe passes with
+`--probe-s 6`). The task request/capabilities/task plan are generated
+(`task-7750...`, planned). The expert now grasps the cube: the grasp heading is
+`down_quat(-pi/2)` because the G2 closes along the TCP z axis, and this heading
+also aligns the closing axis with the +x transfer. Dev attempts `out8`-`out14`
+grasped and lifted the cube; the cube then escapes the pinch during the carry or
+the lateral transfer in every tried configuration (open 0.066/0.070, close
+0.005-0.040, speeds 0.02-0.25 m/s). The robot runtime configures the finger
+joints as `passive_mimic` with `stiffness=0, damping=0`, so the 10 N master
+effort reaches the cube only through a soft mimic constraint; the e2e reference
+with the lighter 30 g, 47 mm block shows the same lateral escape and none of
+its episodes ends with the block stacked. This is the current hard blocker (the
+robot runtime/asset owner's decision); see
+`verification/e2e-block-stack-20261202/README.md` (continuation 3). The generic
+scene-author run (`work-author`) completed and was accepted by the host, but the
+agent chose `primitives_block_a01` / `primitives_block_red_a01`, not the NVIDIA
+cube; it is not used. The pinned `request.nvidia-cube.yaml` run
+(`work-author-nvidia`) correctly selected `primitives_cube_nvidia_a01` in both
+rounds, but its layouts used `xyz_m`/`quat_zwyz` for `robot.base_pose` instead
+of the schema's `position_m`/`quaternion_xyzw`, so the host plan failed and no
+accepted scene-author report exists. The manual NVIDIA layout path
+(`e2e.manual.json` + `manual_scene_stage.py`) is the acceptance route while that
+is unresolved. No Judge, acceptance, render, HDF5 or gate result exists.
 
 ## Running on lab30
 

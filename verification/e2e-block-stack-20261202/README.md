@@ -267,3 +267,35 @@ out8 is the first attempt that grasped the NVIDIA cube and lifted it clear of
 the floor; the remaining issues are grip strength during the carry and the
 transfer move budget. No raw action, state or metric was edited in any attempt.
 
+## Continuation 2026-12-03 (3): grasp achieved, transfer grip is the hard blocker
+
+| Attempt | Change | Result |
+| --- | --- | --- |
+| `out9` (`dev-cube-v2/out9`) | close target 0.030 | close reported `GRIPPER_NONCONVERGENCE` (not accepted at the time) |
+| `out10` | close 0.040, split transfer, timeout accepted | held the 4 cm verification lift; slipped during the carry; the transfer timed out |
+| `out11` | 5 cm verification lift, 3 cm carry steps | grasped; slipped during the carry (final cube on the floor) |
+| `out12` | grasp at the cube's middle (dz 0.030) | held the full vertical carry to 0.16 m; slipped during the first lateral transfer move |
+| `out13` | close 0.005 (maximum squeeze) | contact penetration 3.3 mm; cube ejected +13 mm x / +26 mm y during the carry |
+| `out14` | open 0.070 (2.3 mm/side approach clearance) | same ejection: cube at (0.230, -0.069, 0) after the carry; transfer timed out |
+
+The cube never slips during the arm's approach or the vertical verification
+lift; it escapes in the lateral/carry phase in every configuration. The robot
+runtime configures the finger joints as `passive_mimic` with `stiffness=0,
+damping=0` (`robot_profiles.py` in the validated robot package): the fingers
+are driven only by Newton's soft mimic constraint. The master stalls at
+~0.0175 m under the cube's reaction (width 0.057-0.060 m; finger contacts
+penetrate 1.2-3.3 mm), so the 10 N master effort reaches the cube through a
+soft constraint and the pad contact ejects the cube rather than holding it.
+
+The e2e reference shows the same behaviour with a lighter 30 g, 47 mm block:
+no episode in `runs/26-expert` ends with the block on the base (the block
+falls during the lateral move; the best final positions are dy >= 0.048 m
+from the base, z 0.0235 m on the floor). This is the robot runtime/asset
+limit, not the arm path: the scene plan solves 3/3 reach targets and the
+Cartesian ladder passes the joint limits. A fix would be in the robot
+runtime/asset (drive the passive finger joints, strengthen the mimic/contact
+constraint, or correct the pad collision geometry); the robot assets are the
+validated release from PR #35, so that change is the asset owner's decision
+and outside this task's allowed changes.
+
+
