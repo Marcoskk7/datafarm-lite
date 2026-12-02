@@ -32,6 +32,14 @@ SimReady 的资产不止 NVIDIA 一个仓库：SimReady Central 的目录是 27 
 
 降级只记日志、不抛错；没有任何一级可用才失败。每条命中带 `source`，CLI 顶层 `sources` 汇总用了哪一级。
 
+失败时退出码 2，stdout 仍是一份 JSON（`ok: false`），`attempts` 逐条说明挂在哪一级/哪一步：
+
+- 搜索：按 `api` → `cache` → `tree` 顺序，每项 `{"source", "status", "error"}`；`status: "skipped"` 表示这一级没配置（例如没有缓存文件），不是网络问题。
+- 下载：每项 `{"step", "error"}`，`step` 取 `pin`（分支解析成 commit）、`packaging`（`com.nvidia.simready.packaging.json`）、`bom`、`file:<相对路径>`。
+
+stderr 同时打一行人类可读的同样信息，只留日志也够。2026-12-02 实测三级全挂时 `error` 是
+`no SimReady index answered: api failed: …; cache skipped: …; tree failed: …`。
+
 ```bash
 python tools/simready.py search cube --source api            # 强制在线，失败即报错
 python tools/simready.py --index-cache /data/simready-index.json index   # 缓存整库（4810 条，约 12 s）

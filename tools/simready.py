@@ -99,6 +99,17 @@ def main():
         print(json.dumps(out, indent=2, ensure_ascii=False))
         return 0
     except SimReadyError as exc:
+        print(json.dumps({
+            'ok': False,
+            'command': args.command,
+            'error': str(exc),
+            'attempts': getattr(exc, 'attempts', []),
+            'endpoint': args.endpoint,
+            'search_endpoint': args.search_endpoint,
+            'index_cache': str(args.index_cache) if args.index_cache else None,
+            'source': getattr(args, 'source', None),
+            'dataset': getattr(args, 'dataset', None),
+        }, indent=2, ensure_ascii=False))
         print(str(exc), file=sys.stderr)
         return 2
 

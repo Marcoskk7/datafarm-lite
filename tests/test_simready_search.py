@@ -10,6 +10,7 @@ import urllib.parse
 
 from datafarm.adapters.assets.simready import (
     BOM, INDEX_SCHEMA, PACKAGING, ROOT_USDS, LICENSE, Candidate, SimReadyClient, SimReadyError,
+    SimReadyFailure,
 )
 
 COMMIT = "a" * 40
@@ -183,6 +184,38 @@ class SearchTests(unittest.TestCase):
         self.assertTrue(any(f"/datasets/{PALATIAL}/resolve/{OTHER}/D00001/" in url for url in server.urls))
 
 
+class FailureDiagnosticsTests(unittest.TestCase):
+    """A failure has to say which rung or step broke, not only that something broke."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_dead_ladder_reports_api_cache_and_tree_in_order(self):
+        server = FakeServer(search_error="blocked by network", hub_error="blocked by network")
+        with self.assertRaises(SimReadyFailure) as caught:
+            client(server).search(["cube"], source="auto")
+        attempts = caught.exception.attempts
+        self.assertEqual([a["source"] for a in attempts], ["api", "cache", "tree"])
+        self.assertEqual([a["status"] for a in attempts], ["failed", "skipped", "failed"])
+        self.assertIn("no catalog cache configured", attempts[1]["error"])
+        self.assertIn("blocked by network", attempts[0]["error"])
+        self.assertIn("api failed", str(caught.exception))
+        self.assertIn("tree failed", str(caught.exception))
+
+    def test_explicit_source_failure_names_that_source(self):
+        with self.assertRaises(SimReadyFailure) as caught:
+            client(FakeServer(search_error="blocked by network")).search(["cube"], source="api")
+        self.assertEqual(caught.exception.attempts, [{"source": "api", "status": "failed",
+                                                      "error": caught.exception.attempts[0]["error"]}])
+        self.assertTrue(str(caught.exception).startswith("api source failed:"))
+        self.assertNotIn("tree", str(caught.exception))
+
+    def test_missing_cache_when_it_is_requested_explicitly(self):
+        with self.assertRaises(SimReadyFailure) as caught:
+            client(FakeServer()).search(["cube"], source="cache")
+        self.assertIn("simready.py index", str(caught.exception))
+
+
 class ExternalFetchTests(unittest.TestCase):
     """Publisher packages omit root_usds.json and LICENSE.txt; the fetch must still verify and record."""
 
@@ -200,6 +233,19 @@ class ExternalFetchTests(unittest.TestCase):
         self.assertNotIn(ROOT_USDS, manifest["metadata_files"])
         self.assertNotIn(LICENSE, manifest["metadata_files"])
         self.assertIn(f"datasets/{PALATIAL}/tree/{OTHER}/D00001", manifest["source_uri"])
+
+    def test_a_missing_packaging_manifest_names_the_step(self):
+        server = FakeServer(files={})  # every resolve answers 404
+        with self.assertRaises(SimReadyFailure) as caught:
+            client(server).fetch("D00001", self.tmp, dataset=PALATIAL, revision=OTHER)
+        self.assertEqual(caught.exception.attempts[0]["step"], "packaging")
+        self.assertIn("packaging failed", str(caught.exception))
+
+    def test_a_missing_file_names_the_file(self):
+        del self.files["D00001/simready_usd/textures/base.png"]
+        with self.assertRaises(SimReadyFailure) as caught:
+            client(FakeServer(files=self.files)).fetch("D00001", self.tmp, dataset=PALATIAL, revision=OTHER)
+        self.assertEqual(caught.exception.attempts[0]["step"], "file:simready_usd/textures/base.png")
 
     def test_external_asset_without_a_commit_is_refused(self):
         with self.assertRaisesRegex(SimReadyError, "commit sha"):

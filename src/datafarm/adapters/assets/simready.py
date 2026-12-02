@@ -74,6 +74,25 @@ class SimReadyNotFound(SimReadyError):
     """The endpoint answered, but the object does not exist (HTTP 404)."""
 
 
+class SimReadyFailure(SimReadyError):
+    """Something failed, and ``attempts`` says at which step and why.
+
+    Search failures carry one entry per index rung (``api``/``cache``/``tree``) with
+    ``{"source", "status", "error"}``; fetch failures carry one entry with ``step``
+    (``pin``/``packaging``/``bom``/``file:<relative>``). ``str(error)`` always names the step too,
+    so a log line alone is still readable.
+    """
+
+    def __init__(self, message: str, attempts: list[dict[str, Any]]):
+        super().__init__(message)
+        self.attempts = attempts
+
+
+def _brief(error: BaseException, width: int = 220) -> str:
+    text = str(error).replace("\n", " ")
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
 def endpoint_from_env() -> str:
     return os.environ.get("HF_ENDPOINT", DEFAULT_ENDPOINT).rstrip("/")
 
@@ -429,24 +448,46 @@ class SimReadyClient:
     def _ranked(self, terms: list[str], source: str, wanted: int, *, dataset: str | None,
                 names: list[str] | None, log: Callable[[str], None]) -> list[Candidate]:
         if source == "tree":
-            return self._tree_candidates(terms, names)
+            return self._only("tree", lambda: self._tree_candidates(terms, names))
         if source == "api":
-            return self.api_search(terms, limit=wanted, dataset=dataset)[0]
+            return self._only("api", lambda: self.api_search(terms, limit=wanted, dataset=dataset)[0])
         if source == "cache":
-            return self._cache_candidates(terms, dataset)
+            return self._only("cache", lambda: self._cache_candidates(terms, dataset))
+        attempts: list[dict[str, Any]] = []
         try:
             return self.api_search(terms, limit=wanted, dataset=dataset)[0]
         except SimReadyError as exc:
-            log(f"simready: USD Search API unavailable ({exc}); degrading")
+            attempts.append({"source": "api", "status": "failed", "error": _brief(exc)})
+            log(f"simready: USD Search API unavailable ({_brief(exc)}); degrading")
         if self.index_cache and self.index_cache.is_file():
             try:
                 candidates = self._cache_candidates(terms, dataset)
                 log(f"simready: using cached catalog {self.index_cache}")
                 return candidates
-            except (OSError, ValueError, KeyError, SimReadyError) as exc:
-                log(f"simready: cached catalog unusable ({exc}); degrading")
+            except (OSError, ValueError, KeyError) as exc:
+                attempts.append({"source": "cache", "status": "failed", "error": _brief(exc)})
+                log(f"simready: cached catalog unusable ({_brief(exc)}); degrading")
+            except SimReadyError as exc:
+                attempts.append({"source": "cache", "status": "failed", "error": _brief(exc)})
+                log(f"simready: cached catalog unusable ({_brief(exc)}); degrading")
+        else:
+            attempts.append({"source": "cache", "status": "skipped",
+                             "error": f"no catalog cache configured (run `simready.py index --dest {self.index_cache or 'PATH'}`)"})
         log("simready: falling back to the Hub tree listing")
-        return self._tree_candidates(terms, names)
+        try:
+            return self._tree_candidates(terms, names)
+        except SimReadyError as exc:
+            attempts.append({"source": "tree", "status": "failed", "error": _brief(exc)})
+            raise SimReadyFailure("no SimReady index answered: " + "; ".join(
+                f"{a['source']} {a['status']}: {a['error']}" for a in attempts), attempts) from exc
+
+    def _only(self, source: str, call: Callable[[], list[Candidate]]) -> list[Candidate]:
+        """Run one explicitly requested source: no fallback, but the failure names it."""
+        try:
+            return call()
+        except SimReadyError as exc:
+            raise SimReadyFailure(f"{source} source failed: {_brief(exc)}",
+                                  [{"source": source, "status": "failed", "error": _brief(exc)}]) from exc
 
     def _tree_candidates(self, terms: list[str], names: list[str] | None = None) -> list[Candidate]:
         pool = names if names is not None else self.list_assets()
@@ -508,13 +549,25 @@ class SimReadyClient:
         if not _ASSET.fullmatch(asset):
             raise SimReadyError(f"invalid asset name {asset!r}")
         repo = dataset or self.dataset
-        commit = revision or (self.pin() if repo == self.dataset else "")
+        try:
+            commit = revision or (self.pin() if repo == self.dataset else "")
+        except SimReadyError as exc:
+            raise SimReadyFailure(f"{repo}: resolving the revision failed: {_brief(exc)}",
+                                  [{"step": "pin", "error": _brief(exc)}]) from exc
         if not _COMMIT.fullmatch(commit):
             raise SimReadyError(f"{repo}/{asset}: pass the commit sha from the search result")
         root = Path(destination) / asset
-        packaging_bytes = self.read_bytes(asset, PACKAGING, dataset=repo, revision=commit)
+
+        def read(relative: str, step: str) -> bytes:
+            try:
+                return self.read_bytes(asset, relative, dataset=repo, revision=commit)
+            except SimReadyError as exc:
+                raise SimReadyFailure(f"{repo}/{asset}: {step} failed: {_brief(exc)}",
+                                      [{"step": step, "error": _brief(exc)}]) from exc
+
+        packaging_bytes = read(PACKAGING, "packaging")
         packaging = json.loads(packaging_bytes)
-        bom_bytes = self.read_bytes(asset, BOM, dataset=repo, revision=commit)
+        bom_bytes = read(BOM, "bom")
         declared = {m.get("name"): m.get("hash", {}).get("sha256") for m in packaging.get("metadata", [])}
         bom_digest = hashlib.sha256(bom_bytes).hexdigest()
         if declared.get(PurePosixPath(BOM).name) not in (None, bom_digest):
@@ -540,7 +593,11 @@ class SimReadyClient:
             target = root / relative
             if not (target.is_file() and target.stat().st_size == size and sha256_file(target) == digest):
                 log(f"{asset}: {relative} ({size} B)")
-                self._download(asset, relative, target, digest, size, dataset=repo, revision=commit)
+                try:
+                    self._download(asset, relative, target, digest, size, dataset=repo, revision=commit)
+                except SimReadyError as exc:
+                    raise SimReadyFailure(f"{repo}/{asset}: download of {relative} failed: {_brief(exc)}",
+                                          [{"step": "file:" + relative, "error": _brief(exc)}]) from exc
             files.append({"relative_path": relative, "sha256": digest, "size": size})
         roots = _root_usds(metadata.get(ROOT_USDS), files)
         manifest = {
