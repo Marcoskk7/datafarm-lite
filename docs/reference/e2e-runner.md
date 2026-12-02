@@ -2,7 +2,9 @@
 
 Status: design note (2026-12-02). The four shared components and their CPU tests are
 implemented in the same change; the runner entry, the example task and the lab30
-acceptance run are separate deliverables and are not claimed here.
+acceptance run are separate deliverables and are not claimed here. The lab30 check
+for the shared components is recorded in
+[verification/e2e-shared-20261202](../../verification/e2e-shared-20261202/README.md).
 
 ## Scope
 
