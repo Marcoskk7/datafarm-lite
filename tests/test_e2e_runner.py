@@ -168,3 +168,7 @@ def test_config_rejects_duplicate_ids_unknown_fields_and_output_escape(tmp_path)
     with pytest.raises(SystemExit) as error:
         e2e.main(["run", "--config", str(escape)])
     assert error.value.code == 2
+    bad_id = config_path(tmp_path, [{"id": "Bad ID", "command": ["true"], "outputs": ["one.txt"]}])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(bad_id)])
+    assert error.value.code == 2

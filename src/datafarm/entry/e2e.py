@@ -85,6 +85,13 @@ def _string(value: Any, label: str, *, allow_empty: bool = False) -> str:
     return value
 
 
+def _logical(value: Any, label: str) -> str:
+    try:
+        return logical_id(value, label=label)
+    except ValueError as exc:
+        raise E2EConfigError(str(exc)) from None
+
+
 def _string_list(value: Any, label: str, *, allow_empty: bool = False) -> tuple[str, ...]:
     if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
         raise E2EConfigError(f"{label} must be a list of nonempty strings")
@@ -102,7 +109,7 @@ def load_config(path: Path, *, work: Path | None = None) -> Config:
         raise E2EConfigError(f"config needs only {sorted(CONFIG_KEYS)}")
     if raw.get("schema") != SCHEMA:
         raise E2EConfigError(f"config schema must be {SCHEMA}")
-    run_id = logical_id(raw.get("run_id"), label="run_id")
+    run_id = _logical(raw.get("run_id"), "run_id")
     configured_work = raw.get("work")
     if configured_work is not None:
         configured_work = Path(_string(configured_work, "work"))
@@ -130,7 +137,7 @@ def load_config(path: Path, *, work: Path | None = None) -> Config:
 def _stage(value: Any, index: int) -> Stage:
     if not isinstance(value, dict) or set(value) - STAGE_KEYS:
         raise E2EConfigError(f"stages[{index}] has missing or unknown fields; allowed {sorted(STAGE_KEYS)}")
-    stage_id = logical_id(value.get("id"), label=f"stages[{index}].id")
+    stage_id = _logical(value.get("id"), f"stages[{index}].id")
     command = _string_list(value.get("command"), f"{stage_id}.command")
     outputs = _string_list(value.get("outputs"), f"{stage_id}.outputs")
     inputs = _string_list(value.get("inputs", []), f"{stage_id}.inputs", allow_empty=True)
@@ -173,6 +180,12 @@ def _resolve_path(value: str, context: dict[str, str], work: Path) -> Path:
     return path if path.is_absolute() else work / path
 
 
+def _cwd(stage: Stage, context: dict[str, str], work: Path) -> Path:
+    if not stage.cwd:
+        return work
+    return _resolve_path(stage.cwd, context, work)
+
+
 def _output_paths(stage: Stage, context: dict[str, str], work: Path) -> list[Path]:
     paths = [_resolve_path(item, context, work).resolve() for item in stage.outputs]
     root = work.resolve()
@@ -203,7 +216,7 @@ def stage_identity(stage: Stage, context: dict[str, str], work: Path, *, source_
         "runner_version": RUNNER_VERSION,
         "id": stage.id,
         "command": [_resolve(item, context) for item in stage.command],
-        "cwd": _resolve(stage.cwd, context) if stage.cwd else None,
+        "cwd": str(_cwd(stage, context, work)) if stage.cwd else None,
         "env": {key: _resolve(value, context) for key, value in stage.env.items()},
         "inputs": _input_evidence(stage, context, work, allow_missing=allow_missing),
         "outputs": list(stage.outputs),
@@ -252,7 +265,7 @@ def _command_record(stage: Stage, context: dict[str, str], work: Path) -> dict[s
         "id": stage.id,
         "description": stage.description,
         "command": [_resolve(item, context) for item in stage.command],
-        "cwd": _resolve(stage.cwd, context) if stage.cwd else str(work),
+        "cwd": str(_cwd(stage, context, work)),
         "env_keys": sorted({*stage.env, "E2E_WORK", "E2E_STAGE", "E2E_RUN_ID"}),
         "inputs": list(stage.inputs),
         "outputs": list(stage.outputs),
@@ -279,7 +292,7 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
             return {"id": stage.id, "status": "skipped", "identity": identity,
                     "outputs": recorded["outputs"], "requires_approval": stage.requires_approval}
     stdout, stderr = stage_dir / "stdout.log", stage_dir / "stderr.log"
-    cwd = Path(_resolve(stage.cwd, context)) if stage.cwd else work
+    cwd = _cwd(stage, context, work)
     if not cwd.is_dir():
         raise E2EConfigError(f"{stage.id}: cwd {cwd} is not a directory")
     command = [_resolve(item, context) for item in stage.command]
@@ -359,7 +372,7 @@ def build_plan(config: Config, work: Path, *, stop_after: str | None, force: boo
             "id": stage.id,
             "description": stage.description,
             "command": [_resolve(item, context) for item in stage.command],
-            "cwd": _resolve(stage.cwd, context) if stage.cwd else str(work),
+            "cwd": str(_cwd(stage, context, work)),
             "inputs": list(stage.inputs),
             "outputs": list(stage.outputs),
             "requires_approval": stage.requires_approval,
