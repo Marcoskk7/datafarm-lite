@@ -1,0 +1,170 @@
+"""Thin e2e runner: config, plan, resume, stop-on-failure, approval and evidence."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+import pytest
+
+from datafarm.entry import e2e
+from datafarm.kernel.io import sha256_file
+
+PY = sys.executable
+
+
+def write_code(name: str, text: str) -> str:
+    return (f"import os, pathlib; pathlib.Path(os.environ['E2E_WORK'], {name!r})"
+            f".write_text({text!r})")
+
+
+def append_code(name: str) -> str:
+    return ("import os, pathlib; p = pathlib.Path(os.environ['E2E_WORK'], " + repr(name) + "); "
+            "p.write_text((p.read_text() if p.exists() else '') + 'x')")
+
+
+def read_write_code(source: str, target: str, suffix: str = "") -> str:
+    return (f"import os, pathlib; w = pathlib.Path(os.environ['E2E_WORK']); "
+            f"(w / {target!r}).write_text((w / {source!r}).read_text() + {suffix!r})")
+
+
+def stage(stage_id: str, code: str, *, inputs=(), outputs=None, **extra):
+    return {"id": stage_id, "command": [PY, "-c", code],
+            "inputs": list(inputs), "outputs": [f"{stage_id}.txt"] if outputs is None else list(outputs),
+            **extra}
+
+
+def config_path(tmp_path: Path, stages, **overrides) -> Path:
+    value = {"schema": e2e.SCHEMA, "run_id": "smoke", "work": str(tmp_path / "work"),
+             "stages": stages, **overrides}
+    path = tmp_path / "e2e.json"
+    path.write_text(json.dumps(value), encoding="utf-8")
+    return path
+
+
+def manifest(tmp_path: Path) -> dict:
+    return json.loads((tmp_path / "work" / "e2e-run.json").read_text(encoding="utf-8"))
+
+
+def statuses(value: dict) -> list[tuple[str, str]]:
+    return [(item["id"], item["status"]) for item in value["stages"]]
+
+
+def test_dry_run_plan_does_not_execute(tmp_path):
+    path = config_path(tmp_path, [stage("one", write_code("one.txt", "one"))])
+    assert e2e.main(["run", "--config", str(path), "--dry-run"]) == 0
+    plan = json.loads((tmp_path / "work" / "e2e-plan.json").read_text(encoding="utf-8"))
+    assert plan["stages"][0]["would_skip"] is False
+    assert not (tmp_path / "work" / "one.txt").exists()
+
+
+def test_run_records_manifest_and_output_hashes(tmp_path):
+    path = config_path(tmp_path, [stage("one", write_code("one.txt", "one"))])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    value = manifest(tmp_path)
+    assert value["result"] == "completed" and value["approve_model"] is False
+    assert statuses(value) == [("one", "ok")]
+    output = tmp_path / "work" / "one.txt"
+    assert value["stages"][0]["outputs"][0]["sha256"] == sha256_file(output)
+    assert (tmp_path / "work" / "stages" / "one" / "identity.json").is_file()
+    assert (tmp_path / "work" / "stages" / "one" / "stdout.log").is_file()
+
+
+def test_resume_skips_unchanged_and_force_reruns(tmp_path):
+    path = config_path(tmp_path, [stage("one", append_code("counter.txt"), outputs=["counter.txt"])])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert (tmp_path / "work" / "counter.txt").read_text() == "x"
+    assert statuses(manifest(tmp_path)) == [("one", "skipped")]
+    assert e2e.main(["run", "--config", str(path), "--force"]) == 0
+    assert (tmp_path / "work" / "counter.txt").read_text() == "xx"
+    assert statuses(manifest(tmp_path)) == [("one", "ok")]
+
+
+def test_changed_input_reruns_the_stage_and_downstream(tmp_path):
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "input.txt").write_text("a", encoding="utf-8")
+    path = config_path(tmp_path, [
+        stage("one", read_write_code("input.txt", "one.txt"), inputs=["input.txt"], outputs=["one.txt"]),
+        stage("two", read_write_code("one.txt", "two.txt", "2"), inputs=["one.txt"], outputs=["two.txt"]),
+    ])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert statuses(manifest(tmp_path)) == [("one", "ok"), ("two", "ok")]
+    (tmp_path / "work" / "input.txt").write_text("b", encoding="utf-8")
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert statuses(manifest(tmp_path)) == [("one", "ok"), ("two", "ok")]
+    assert (tmp_path / "work" / "two.txt").read_text() == "b2"
+
+
+def test_failure_stops_and_blocks_remaining(tmp_path):
+    path = config_path(tmp_path, [
+        stage("one", write_code("one.txt", "one")),
+        stage("two", "raise SystemExit(3)"),
+        stage("three", write_code("three.txt", "three")),
+    ])
+    assert e2e.main(["run", "--config", str(path)]) == 1
+    value = manifest(tmp_path)
+    assert value["result"] == "failed"
+    assert statuses(value) == [("one", "ok"), ("two", "failed"), ("three", "blocked")]
+    assert value["stages"][1]["exit_code"] == 3
+    assert (tmp_path / "work" / "stages" / "two" / "failure.json").is_file()
+
+
+def test_stop_after_marks_remaining_stopped(tmp_path):
+    path = config_path(tmp_path, [
+        stage("one", write_code("one.txt", "one")),
+        stage("two", write_code("two.txt", "two")),
+        stage("three", write_code("three.txt", "three")),
+    ])
+    assert e2e.main(["run", "--config", str(path), "--stop-after", "two"]) == 0
+    value = manifest(tmp_path)
+    assert value["result"] == "stopped"
+    assert statuses(value) == [("one", "ok"), ("two", "ok"), ("three", "stopped")]
+
+
+def test_approval_is_required_before_any_stage(tmp_path):
+    path = config_path(tmp_path, [stage("one", write_code("one.txt", "one"), requires_approval=True)])
+    assert e2e.main(["run", "--config", str(path)]) == 2
+    assert manifest(tmp_path)["result"] == "needs-approval"
+    assert not (tmp_path / "work" / "one.txt").exists()
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    assert manifest(tmp_path)["approve_model"] is True
+
+
+def test_missing_declared_output_fails(tmp_path):
+    path = config_path(tmp_path, [stage("one", "pass", outputs=["missing.txt"])])
+    assert e2e.main(["run", "--config", str(path)]) == 1
+    assert manifest(tmp_path)["stages"][0]["reason"] == "missing_output"
+
+
+def test_retry_stage_forces_it_and_downstream_only(tmp_path):
+    path = config_path(tmp_path, [
+        stage("one", write_code("one.txt", "one")),
+        stage("two", write_code("two.txt", "two")),
+        stage("three", write_code("three.txt", "three")),
+    ])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert e2e.main(["run", "--config", str(path), "--retry-stage", "two"]) == 0
+    assert statuses(manifest(tmp_path)) == [("one", "skipped"), ("two", "ok"), ("three", "ok")]
+
+
+def test_sentence_is_written_before_stages(tmp_path):
+    path = config_path(tmp_path, [stage("one", write_code("one.txt", "one"))])
+    assert e2e.main(["run", "--config", str(path), "--sentence", "stack the block"]) == 0
+    assert (tmp_path / "work" / "inputs" / "sentence.txt").read_text() == "stack the block"
+
+
+def test_config_rejects_duplicate_ids_unknown_fields_and_output_escape(tmp_path):
+    duplicate = config_path(tmp_path, [stage("one", "pass"), stage("one", "pass")])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(duplicate)])
+    assert error.value.code == 2
+    unknown = config_path(tmp_path, [{"id": "one", "command": ["true"], "outputs": ["one.txt"],
+                                      "mystery": 1}])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(unknown)])
+    assert error.value.code == 2
+    escape = config_path(tmp_path, [stage("one", "pass", outputs=["../outside.txt"])])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(escape)])
+    assert error.value.code == 2
