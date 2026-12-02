@@ -20,7 +20,7 @@ def fixture(tmp_path: Path, monkeypatch, *, judge_ok: bool = True):
     episode.measured(measured)
     payload = episode.finish("completed", "EXPERT_RETURNED")
     ref = store.put_document(episode.document(payload, created_at="2026-12-02T00:00:00Z"))
-    (tmp_path / "episode-ref.json").write_text(json.dumps(ref.to_dict()), encoding="utf-8")
+    (tmp_path / "episode-ref.json").write_text(json.dumps({"episode": ref.to_dict()}), encoding="utf-8")
     verdict = {"schema_version": "judge-result/1", "outcome": "success", "success": True,
                "reason_code": "goal_met", "predicate_results": {"goal": True}}
     (tmp_path / "verdict.json").write_text(json.dumps(verdict), encoding="utf-8")

@@ -24,6 +24,17 @@ from datafarm.kernel.schema import document_sha256
 from datafarm.kernel.store import ArtifactStore
 
 
+def _episode_ref(path: Path) -> ArtifactRef:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(value, dict) and "episode_ref" in value:
+        value = value["episode_ref"]
+    elif isinstance(value, dict) and "episode" in value:
+        value = value["episode"]
+    if not isinstance(value, dict):
+        raise ValueError("episode ref file has no Episode reference")
+    return ArtifactRef.from_dict(value)
+
+
 def _hdf5_matches(derived: dict[str, Any], path: Path) -> bool:
     import h5py
     import numpy as np
@@ -59,7 +70,7 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
     from datafarm.judge.episode_input import project_episode
 
     artifact_store = ArtifactStore(store)
-    ref = ArtifactRef.from_dict(json.loads(episode_ref.read_text(encoding="utf-8")))
+    ref = _episode_ref(episode_ref)
     document = artifact_store.load(ref)
     payload = document["payload"]
     checks: dict[str, bool] = {}
