@@ -4,7 +4,7 @@
 
 | 代码 | 作用 |
 |---|---|
-| `src/datafarm/adapters/assets/simready.py`, `tools/simready.py` | 检索索引、探测资产、下载并按 BOM 校验 sha256；固定数据集 commit |
+| `src/datafarm/adapters/assets/simready.py`, `tools/simready.py` | 检索索引（USD Search API → 缓存 → Hub tree 三级降级）、探测资产、下载并按 BOM 校验 sha256；固定数据集 commit |
 | `src/datafarm/adapters/sim/usd_assets.py` | USD 检查（包围盒、刚体、关节、质量、材质），CoACD 凸包碰撞包装层，铰接资产的世界锚定，机器人基座碰撞包围盒 |
 | `src/datafarm/scene/asset_records.py` | 由检查结果生成 AssetRecord；物理量标 `assumed` 并给随机化区间 |
 | `src/datafarm/scene/layout.py`, `kinematics.py` | 按 `on` 关系解位姿、占地检查、多起点 IK 可达性、生成 SceneGraph |
@@ -20,7 +20,51 @@ python tools/simready.py probe fixture_cabinet_b01
 python tools/simready.py fetch fixture_cabinet_b01 --dest /data/simready-cache
 ```
 
-端点默认取 `$HF_ENDPOINT`，否则用 `huggingface.co`。PlatforMAX 节点访问不了 `huggingface.co`，要用 `hf-mirror.com`。`fetch` 先把分支解析成 commit sha 再下载，每个文件都按 `com.nvidia.simready.packaging.bom.json` 校验，写 `simready-fetch.json`（含 license、commit、BOM sha256、取回时间）。默认跳过贴图预览缩略图，加 `--all-files` 才下载。可选资产的盘点见 [simready-inventory](../simready-inventory.md)。
+### 三级索引与降级
+
+SimReady 的资产不止 NVIDIA 一个仓库：SimReady Central 的目录是 27 个发行方 HF 仓库的合集（NVIDIA 2,900 + Palatial 957 + Projectsim 370 + ALLSIDES 150 + UrbanVerse 106 + FANUC/AGiBot/DEEP Robotics/Comau/Franka/UR/Robotiq/OnRobot/Menlo/LG/Marso/ForgeCAD/NdotLight/Trane/Vertiv/Standard Bots…）。`search --source auto` 依次尝试：
+
+| 级 | 来源 | 覆盖 | 失效表现 |
+|---|---|---|---|
+| `api` | `https://nvidia-simready-central.hf.space/search`（USD Search API，OpenAPI v1.5.1） | 全部 4,810，语义排序 | 网络不可达/返回异常 |
+| `cache` | `index` 写下的 `simready-index.json` | 同上，但只按名字+发行方匹配 | 缓存不存在或 schema 不符 |
+| `tree` | `$HF_ENDPOINT/api/datasets/.../tree` | 只有 `nvidia/simready-assets` 的 2,919 个目录 | 仓库不可达 |
+
+降级只记日志、不抛错；没有任何一级可用才失败。每条命中带 `source`，CLI 顶层 `sources` 汇总用了哪一级。
+
+失败时退出码 2，stdout 仍是一份 JSON（`ok: false`），`attempts` 逐条说明挂在哪一级/哪一步：
+
+- 搜索：按 `api` → `cache` → `tree` 顺序，每项 `{"source", "status", "error"}`；`status: "skipped"` 表示这一级没配置（例如没有缓存文件），不是网络问题。
+- 下载：每项 `{"step", "error"}`，`step` 取 `pin`（分支解析成 commit）、`packaging`（`com.nvidia.simready.packaging.json`）、`bom`、`file:<相对路径>`。
+
+stderr 同时打一行人类可读的同样信息，只留日志也够。2026-12-02 实测三级全挂时 `error` 是
+`no SimReady index answered: api failed: …; cache skipped: …; tree failed: …`。
+
+```bash
+python tools/simready.py search cube --source api            # 强制在线，失败即报错
+python tools/simready.py --index-cache /data/simready-index.json index   # 缓存整库（4810 条，约 12 s）
+python tools/simready.py --index-cache /data/simready-index.json search cube
+python tools/simready.py search cube --dataset PalatialSim/palatial-nv-asset-library
+```
+
+### 端点和镜像
+
+Hub 端点默认取 `$HF_ENDPOINT`，否则 `huggingface.co`；搜索端点取 `$SIMREADY_SEARCH_ENDPOINT`（置空字符串可强制走 `cache`/`tree`）；三级顺序可用 `$SIMREADY_SEARCH_SOURCE` 或 `--source` 固定。
+
+PlatforMAX 节点访问不了 `huggingface.co`，要用 `HF_ENDPOINT=https://hf-mirror.com`。**注意 hf-mirror 只代理文件路径，不代理 Hub API，也不代理 Spaces**：2026-12-02 在本机（境外 IP）实测 `hf-mirror.com` 对 `/api/datasets/.../tree`、`/api/datasets/.../revision`、`/datasets/.../resolve/...` 一律 308 跳回 `huggingface.co`（镜像对境外 IP 回源，故不能据此断言境内行为）；第三方 2026-10-29 的境内实测记录显示 `resolve` 可下载。结论：**目录清单必须提前 `index` 缓存**，境内只做“按清单取包”，`tree` 级不可依赖。`*.hf.space` 的境内可达性无公开实测数据（2025-11 有社区报告称被间歇性干扰），故 API 只当“境外/有代理时的便利入口”。
+
+另一个 NVIDIA 自营 USD Search 实例 `https://search.simready.omniverse.nvidia.com` 索引的是 Isaac S3 资产（2,972 条），URL 不是 HF blob，本客户端的 `(dataset, asset)` 模型不适用，未接入。
+
+### 拉取
+
+`fetch` 先把分支解析成 commit sha 再下载，每个文件都按 `com.nvidia.simready.packaging.bom.json` 校验，写 `simready-fetch.json`（含 dataset、license、commit、BOM sha256、取回时间、`root_usds`）。默认跳过贴图预览缩略图，加 `--all-files` 才下载。非 NVIDIA 仓库的包用 `--dataset/--commit`（`--commit` 取自搜索命中的 `revision`）：
+
+```bash
+python tools/simready.py fetch D00001 --dest /data/simready-cache \
+    --dataset PalatialSim/palatial-nv-asset-library --commit 69a87329036cec0440403351c12230970c4e67d8
+```
+
+发行方的包不保证带 `.metadata/com.nvidia.simready.root_usds.json` 和 `LICENSE.txt`（实测 Palatial 两者都没有）：缺 `root_usds` 时从 BOM 里 `simready_usd/` 下的顶层 USD 推导，缺 `LICENSE.txt` 时只记 `packaging.json` 里的 `license`。可选资产的盘点见 [simready-inventory](../simready-inventory.md)。
 
 ## 组装
 
