@@ -1,0 +1,74 @@
+{
+  "release": "Isaac Lab v3.0.0",
+  "source_commit": "e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4",
+  "default_backend": "newton_mjwarp",
+  "assets": {
+    "airbot_dual": {
+      "usd": "validated_usd/airbot_dual/robot.usda",
+      "urdf": "assets/airbot_dual_description/urdf/airbot_dual_isaaclab3.urdf",
+      "layer_sha256": {
+        "validated_usd/airbot_dual/robot.usda": "5a4ba7c084a0ebc6326ac150a0cd17c465eef62980eaedcee004c461314be2b4",
+        "validated_usd/airbot_dual/payloads/Physics/mujoco.usda": "7a005b65f2e9b2b258969b9d34d4cb71b7f6d2b909572b95124d74a7306bc9d2",
+        "validated_usd/airbot_dual/payloads/Physics/physics.usda": "b0d7f3392c0bb6cad53ae37cabd1f46dbfe7bd9f4d807b636ee454f510802ad9",
+        "validated_usd/airbot_dual/payloads/Physics/physx.usda": "ec3a474f1942603274b5f4193220272b1d73c52519f880f27a33a0f244e08d2e",
+        "validated_usd/airbot_dual/payloads/base.usda": "d88ed62ea47563dec043db2482b3aa63a0f9ff497f119c098b2917e5670e7959",
+        "validated_usd/airbot_dual/payloads/geometries.usd": "eb3dff2387de096cb62f2bd6939551a6b7b4bf322e05d38ed193007c27dd6fd8",
+        "validated_usd/airbot_dual/payloads/instances.usda": "1e7a202828ecf82850fcd471255b20aa17abdc83bb8be309297e0f1e044ea28f",
+        "validated_usd/airbot_dual/payloads/materials.usda": "a37b40c2b9c93db2d6c3ef15e68c944b95ac36699bccb48ceeb3f947eb939d92",
+        "validated_usd/airbot_dual/payloads/robot.usda": "30b1c28877e600c1b451200865066fb806e5342586931c5a20f71f2ad017781f"
+      },
+      "supported_backends": [
+        "newton_mjwarp",
+        "ovphysx"
+      ],
+      "unsupported_backends": []
+    },
+    "dualxarm": {
+      "usd": "validated_usd/dualxarm/robot.usda",
+      "urdf": "assets/dualxarm_description/urdf/dualxarm_relative_paths.urdf",
+      "layer_sha256": {
+        "validated_usd/dualxarm/robot.usda": "cd3f04541e1827fa2d537d9f939eb415bda4e37a9669f9d47b26d85c34bb355e",
+        "validated_usd/dualxarm/payloads/Physics/mujoco.usda": "0f264bf0e73fc9b34fd15261072c690e0fa94f76d3c2160e5df2247355b1cdcb",
+        "validated_usd/dualxarm/payloads/Physics/physics.usda": "4767f8add3e71ea26714dc8ee5ac8fe8b96c92e51adbbd56694ec5fec9e64498",
+        "validated_usd/dualxarm/payloads/Physics/physx.usda": "5f790e1d4d1cb573664353e399ad739f5903699222cb785e246665e490a945e5",
+        "validated_usd/dualxarm/payloads/base.usda": "0a2df3f626d4a4118f00076ea6527e088cfe692c0cf87342a1beed20f9751527",
+        "validated_usd/dualxarm/payloads/geometries.usd": "f3f9015d597b1c67251ea9f1296cd6075d83779f672502fa04246ffa4e142e19",
+        "validated_usd/dualxarm/payloads/instances.usda": "b2fbd45c89db7e400d2caff8287626a9b05c940aa5d1e4b7b70e261e2d7b4038",
+        "validated_usd/dualxarm/payloads/materials.usda": "143fdda10b6168846bc0c9a8270477307e096cb1423c3908c0dcddf64ae098e7",
+        "validated_usd/dualxarm/payloads/robot.usda": "a916e8a8eb562159d67f6ddf8bb3cc355b408b403693ecb4888124bbef97ac3d"
+      },
+      "supported_backends": [
+        "newton_mjwarp"
+      ],
+      "unsupported_backends": [
+        "ovphysx"
+      ]
+    },
+    "airbot_single": {
+      "usd": "validated_usd/airbot_single/robot.usda",
+      "urdf": "assets/airbot_g2_left/airbot_g2_left.urdf",
+      "layer_sha256": {
+        "validated_usd/airbot_single/robot.usda": "04c3b197dd1a6971e88ade1d95dccac899a5342ae54ad6e2be102c7617871315",
+        "validated_usd/airbot_single/payloads/Physics/mujoco.usda": "cad5b267c74895c530a5c50c9ef3276f9d114767fa1642e94f565b195822ca00",
+        "validated_usd/airbot_single/payloads/Physics/physics.usda": "3bcf3d8acbc280ad9364699c9e42056aca6595f27bec4ce27e10aa8965dea424",
+        "validated_usd/airbot_single/payloads/Physics/physx.usda": "b739c76d484ecefa43829a4faf34d4d960eee1c37bbb20b07ea67ca16016288f",
+        "validated_usd/airbot_single/payloads/base.usda": "07391056fc1f07ff2ec1b5210364bb6c247457db3ce04bda9fd3d76034f1e1f8",
+        "validated_usd/airbot_single/payloads/geometries.usd": "eb3dff2387de096cb62f2bd6939551a6b7b4bf322e05d38ed193007c27dd6fd8",
+        "validated_usd/airbot_single/payloads/instances.usda": "1e7a202828ecf82850fcd471255b20aa17abdc83bb8be309297e0f1e044ea28f",
+        "validated_usd/airbot_single/payloads/materials.usda": "abcf3582cd2dc84198892b214a79a57cbe675bed58ecfb967a2ad2d664c4c389",
+        "validated_usd/airbot_single/payloads/robot.usda": "a128cb8d8703ac19d97c45cd1f1e39f0408ef2fed273a7983253ca36d32c68e2"
+      },
+      "supported_backends": [
+        "newton_mjwarp",
+        "ovphysx"
+      ],
+      "unsupported_backends": []
+    }
+  },
+  "profile_sha256": "34304ca6461c7d09f0c884df1317cae722136dcb0689cc5369e8d98d1626b966",
+  "limitations": [
+    "No grasp/task-success, real-robot, camera-rendering, full Isaac Sim Kit, or large multi-environment acceptance.",
+    "OVPhysX xArm is rejected: initial-reset speed excursion remains; use Newton/MJWarp for xArm.",
+    "OVPhysX xArm proximal/wrist armature is experimental numerical regularization, not measured rotor inertia."
+  ]
+}

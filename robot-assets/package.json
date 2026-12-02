@@ -1,0 +1,11 @@
+{
+  "schema": "datafarm.robot-assets/1",
+  "name": "robot_assets_isaaclab3_validated_20261113",
+  "release_tag": "robot-assets-20261113",
+  "archive": "robot_assets_isaaclab3_validated_20261113.tar.gz",
+  "url": "https://github.com/Marcoskk7/datafarm-lite/releases/download/robot-assets-20261113/robot_assets_isaaclab3_validated_20261113.tar.gz",
+  "sha256": "b7e513b659ae24a709555aba7bd1e44013f2fac4ba23cec5cbc967112efaa3d4",
+  "bytes": 19292716,
+  "manifest": "files.sha256",
+  "license": "unknown"
+}
