@@ -321,5 +321,33 @@ task-plan --approve-model` on lab30:
 - `dev-rollout`..`gate` stopped by `--stop-after`; the dev expert is blocked by
   the mimic-grip limit above.
 
+## Robot-runtime diagnostic (2026-12-03)
+
+A scratch copy of the robot package
+(`/opt/data/private/isaaclab/a-scene/runtime/robot_assets_mimicdrive_test_20261203`,
+48 MB; the validated release is untouched) was prepared with the passive finger
+joints given a drive (`passive_mimic` stiffness/damping instead of 0/0). The
+scene re-check passed with the copy (scene graph `cd6f833b...`; settle,
+penetration and probes ok). Two dev attempts:
+
+| Finger drive | Result |
+| --- | --- |
+| 6000/35 | pre-open `JOINT_LIMIT`: the left finger dips 8e-6 below its 0 stop at step 4 (1e-6 slop) |
+| 300/20 | pre-open `GRIPPER_BLOCKED` at step 0: the active drive's initial lag trips the B gripper stall detection |
+
+The scratch-scene task plan also exposed an FYP gateway transport issue: two
+plan attempts returned the complete proposal (`answer.json`) but the gateway
+transport record was `incomplete` (`CLI completion lacks completed upstream
+transport evidence`). The plan was recovered locally from the saved proposal
+through the documented recovery path, preserving the failed operations
+(`run-mimic/task/plan.failed-1`, `plan.failed-2`).
+
+Conclusion: driving the passive fingers is the right direction for the grip,
+but it interacts with the B gripper control (stall detection and the 1 um
+measured-limit slop), so the fix needs a joint B/robot-asset decision rather
+than a one-line asset change. The validated-release acceptance remains blocked
+by the mimic-grip limit.
+
+
 
 
