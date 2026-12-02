@@ -19,8 +19,6 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(HERE))
 
-import gateway  # noqa: E402
-
 PY = sys.executable
 
 
@@ -68,6 +66,7 @@ def cmd_task_plan(work: Path) -> int:
     os.environ["SCENE_PREP"] = info["prepared"]
     os.environ["TASK_DIR"] = str(work / "task")
     os.environ["PLAN_OUT"] = "plan"
+    os.environ["CODEX_PROVIDER_CONFIG"] = str(work / "codex-provider.json")
     return plan_task_stage.main()
 
 
@@ -123,10 +122,9 @@ def cmd_judge_build(work: Path) -> int:
     for name, value in (("task", task_doc), ("scene", graph), ("observations", observations)):
         write(judge / f"input-{name}.json", value)
     inputs = build_input(task_doc, graph, observations, cases)
-    config = {"work_root": str(judge / "provider"), "executable": "/home/isaac/node/bin/codex",
-              "model": "gpt-6.1-sol", "timeout_s": 1800}
-    os.environ["PATH"] = str(Path(config["executable"]).parent) + ":" + os.environ.get("PATH", "")
-    provider = build_provider(config, gateway=gateway.Gateway())
+    provider_config = load(work / "codex-provider.json")
+    os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
+    provider = build_provider(provider_config)
     deps = {"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")}
     result = JudgeCompiler(provider, max_candidates=3).build(inputs, judge / "build", deps)
     write(judge / "build-result.json", result)

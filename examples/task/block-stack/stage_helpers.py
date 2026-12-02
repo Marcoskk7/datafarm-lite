@@ -13,7 +13,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -163,7 +163,6 @@ def cmd_judge_build(args) -> int:
     from datafarm.entry.judge_cli import build_provider
     from datafarm.judge.compiler import JudgeCompiler
     from datafarm.judge.protocol import build_input
-    from relay_gateway import Gateway
 
     work = args.work.resolve()
     out = work / "judge" / "build-result.json"
@@ -174,7 +173,9 @@ def cmd_judge_build(args) -> int:
     observations = _json(work / "judge" / "observations.json")
     cases = _json(work / "judge" / "cases.json")
     inputs = build_input(task, scene, observations, cases)
-    provider = build_provider(_json(Path(args.provider_config)), gateway=Gateway())
+    provider_config = _json(Path(args.provider_config))
+    os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
+    provider = build_provider(provider_config)
     deps = {"input-task": work / "judge" / "task.json", "input-scene": work / "judge" / "scene.json",
             "input-observations": work / "judge" / "observations.json", "input-cases": work / "judge" / "cases.json"}
     result = JudgeCompiler(provider, max_candidates=3).build(inputs, work / "judge" / "build", deps)
@@ -248,22 +249,27 @@ def _run_module(module: str, args: list[str]) -> subprocess.CompletedProcess:
 
 
 def cmd_task_plan(args) -> int:
-    from datafarm.adapters.agent_harness.codex.structured import structured_call
+    from datafarm.adapters.agent_harness.codex import structured
+    from datafarm.entry.codex_gateway import bind_gateway
     from datafarm.entry.task_plan import plan_request
-    from relay_gateway import Gateway
 
     work = args.work.resolve()
     out = work / "task-plan-result.json"
     if out.exists():
         raise SystemExit(f"{out} exists; planning results are immutable")
     group = _json(work / "scene-group.json")
-    def relay_call(request, **kwargs):
-        return structured_call(request, gateway=Gateway(), **kwargs)
+    provider, gateway = bind_gateway(_json(Path(args.provider_config)))
+    if gateway is None:
+        raise SystemExit("provider config needs a gateway section")
+    os.environ["PATH"] = str(Path(provider["executable"]).parent) + ":" + os.environ.get("PATH", "")
+
+    def call(request, **kwargs):
+        return structured.structured_call(request, gateway=gateway, **kwargs)
+
     result = plan_request(request_yaml=work / "task-request.yaml", scene_refs=group["scene_refs"],
                           capabilities=group["capabilities"], scene_group_id=group["scene_group_id"],
                           store=ArtifactStore(work / "prepared" / "store"), out_dir=work / "task-plan",
-                          provider_config=_json(Path(args.provider_config)), approve_model=True,
-                          call=relay_call)
+                          provider_config=provider, approve_model=True, call=call)
     _write(out, result)
     print(json.dumps({"table_id": result.get("table_id"),
                       "public_tasks": len(result.get("public_task_refs", []))}, indent=1))

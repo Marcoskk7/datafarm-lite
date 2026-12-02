@@ -199,3 +199,35 @@ not used for a dev rollout. The floor fallback remains the only check-passing
 scene; both scenes' tried grasp paths are blocked at wrist limits before a
 Judge or acceptance can exist, and the table scene is additionally not
 accepted by its check. Target-point reachability in both plans passed 3/3.
+
+## FYP gateway on the server (2026-12-03)
+
+The Mac relay was removed from the request/task-plan/judge stage helpers. The
+server Codex (`/home/isaac/node/bin/codex`) now uses the repository's
+`bind_gateway`/`FypGateway` with the deployment env
+(`/home/isaac/fyp-bridge/FYP-marcus20220122.env`) and the server Tailscale HTTP
+proxy (`/opt/data/private/isaaclab/tailscale/proxy.env`, `127.0.0.1:1055`).
+Credentials stay in the bridge env; nothing entered argv, artifacts or logs.
+
+Finding: the Codex CLI sends its server-managed tool namespace as an
+`additional_tools` input item; the FYP gateway closes the connection on it
+(`RemoteDisconnected`/400). `fyp_gateway.normalize_request` now drops that
+server-managed input for structured roles (client tools stay in `tools`); a
+regression test covers it. A probe through the server proxy returned
+`{"answer":"PONG"}`.
+
+- One-sentence request draft: `claude-opus-5-5` through the server pi bridge
+  (`8899`) produced `model-run/request.yaml` (table + two cubes + `on` goal).
+- The scene-author's accepted run (`work-author`, 2 rounds, check exit 0) used
+  the example request and selected `primitives_block_a01` /
+  `primitives_block_red_a01`, **not** `primitives_cube_nvidia_a01`. This does
+  not satisfy the NVIDIA-cube requirement; the accepted layout is otherwise
+  stable (drift 1.06 mm, penetration 6e-5 m, no probes).
+- The task-plan/judge stage helpers are switched to `bind_gateway`; the direct
+  `plan_task_stage.py` test used the deployment `datafarm-lite` package rather
+  than the branch checkout (`ROOT` path), so that test is not the runner path;
+  the runner's `stage_pipeline.py` inserts the branch `src`.
+- Remaining hard blocker is unchanged: no successful dev grasp. Top-down, side
+  and table variants all hit `JOINT_LIMIT` before cube contact; the table scene
+  also fails its physics check. The joint-space-via revision was not completed;
+  no Judge, acceptance, render, HDF5 or gate result exists.
