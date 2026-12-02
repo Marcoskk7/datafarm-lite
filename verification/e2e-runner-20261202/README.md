@@ -1,21 +1,21 @@
 # E2E runner: lab30 check (2026-12-02)
 
-Code under test: branch `feat/e2e-runner` at `40dd7e4`, synced as an archive to
+Code under test: branch `feat/e2e-runner` at `cd6403e`, synced as an archive to
 `lab30:/opt/data/private/isaaclab/e2e-runner-20261202/repo`. Host: lab30
 (`10.1.3.100:20100`), Python 3.12.16. This is a fake-stage smoke of the runner
 engine, not a one-sentence or GPU acceptance run.
 
 ## CPU checks
 
-- Targeted pytest on lab30 (final commit): 70 passed
-  (`test_e2e_runner` plus the PR 1 normalizer/capabilities/factory/gate and
-  request tests).
+- Targeted pytest on lab30 (final commit): 71 passed, including the
+  process-group timeout test (`test_timeout_kills_the_stage_process_group`),
+  plus the PR 1 normalizer/capabilities/factory/gate and request tests.
 - `make lint`: 7/7 import contracts kept; `make audit`: 0 errors.
 - Full suite on lab30 (commit `91c29ad`): 1226 passed, 6 failed, 16 skipped,
   143 subtests, 413 s. All six failures are `test_h3_*` video tests because the
   server ffmpeg rejects `-fps_mode`; they are in the upstream-only H3 path. The
-  later `40dd7e4` change only validates logical ids and resolves a relative cwd;
-  the targeted runner tests pass after it.
+  later id/cwd and process-group changes are covered by the targeted tests after
+  `cd6403e`.
 
 ## Runner smoke on lab30
 
