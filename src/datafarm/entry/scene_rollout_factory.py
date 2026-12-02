@@ -139,5 +139,6 @@ def create_resources(config: dict[str, Any], *, seed: int) -> dict[str, Any]:
         "max_bytes": config["max_bytes"],
         "task_contract_ref": config.get("task_contract_ref"),
         "expert_budget": config["expert_budget"],
+        "close": stack.close,
     }
     return resources
