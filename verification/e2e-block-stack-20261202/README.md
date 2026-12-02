@@ -85,6 +85,17 @@ Anthropic adapter listens on 4001. Chat (`gpt-6.1-sol`), Responses
 Credentials stay in the existing bridge environment; none entered argv,
 artifacts or logs.
 
+**Relay policy (2026-12-03):** the Mac relay endpoints are no longer authorized
+for model calls: Mac `fyp_pi_bridge.py` on 8899, `fyp_codex_proxy.py` on 8897,
+and the lab30 Anthropic adapter on 4001 that forwards through the Mac. The
+whole pipeline must run on the server. The successful task-plan call above used
+the 8897 Mac relay; the `work-author` and `work-author-nvidia` scene-author runs
+use 4001. No new request-draft, scene-author, task-plan or Judge call may use
+these endpoints. The running `work-author-nvidia` process is kept for now, but
+its result must not start further relay-backed stages. Wait for a server-side
+endpoint or an explicit stop instruction; do not silently fall back to the Mac
+bridge.
+
 ## Runner
 
 `examples/task/block-stack/e2e.json` contains the 15-stage runner table
@@ -106,6 +117,11 @@ for the dev attempts.
   reachability (the scene plan solved 3/3) or by the NVIDIA cube asset; the
   joint-space via path from `plan_stack.py` is the next attempt.
 - The fallback scene is a debugging input; it is not the scene-author output.
+- No authorized server-side LLM endpoint is configured. The Mac relay
+  (8899/8897, lab30 4001) is no longer used for new model calls; the
+  model-backed stages wait for a server-side endpoint or a stop instruction.
+  The running `work-author-nvidia` scene-author job is kept but not used to
+  start further relay-backed stages.
 
 ## Continuation 2026-12-03: expert and request-stage blockers
 
@@ -132,9 +148,10 @@ against the lab30 loopback relay: a raw `/v1/responses` POST returns 200, but
 the Codex CLI at `/home/isaac/node/bin/codex` reports `Not logged in`; the
 structured request-draft call exits 1 with `upstream_requests: 0` and no answer
 (`/tmp/request-stage-work2/.../receipt.json`). The earlier task-plan call in
-this record succeeded through the Mac Responses relay; new model calls are now
-blocked until that Codex login/relay is restored. The request/task-plan/Judge
-stages cannot be re-run or re-frozen in this state.
+this record succeeded through the Mac Responses relay. Under the 2026-12-03
+server-only policy that relay is no longer authorized; even a restored Codex
+login would not be used for new model calls. The request/task-plan/Judge stages
+cannot be re-run or re-frozen until a server-side endpoint is provided.
 
 The real `tools/scene_author.py` run on the generic request (`work-author`,
 Claude adapter on 4001) completed and the host accepted it in round 2:
@@ -147,8 +164,11 @@ NVIDIA-cube requirement and is not used. Round 1 failed at plan with
 
 A pinned request `examples/task/block-stack/request.nvidia-cube.yaml`
 (category `nvidia_cube`, task "stack the NVIDIA cube on the other NVIDIA cube")
-is being run as `work-author-nvidia`; its result is appended when it finishes.
-Neither scene-author result changes the grasp/Codex blockers.
+is being run as `work-author-nvidia`; it is kept running for now, but its
+result must not start further relay-backed stages. Both scene-author runs use
+the 4001 adapter that forwards through the Mac, which is no longer authorized
+under the 2026-12-03 policy. Neither scene-author result changes the
+grasp/server-endpoint blockers.
 
 The full one-sentence green acceptance remains **not achieved**: no dev
 success, no positive Judge case, no freeze, no acceptance rollout, no verdict,

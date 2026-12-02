@@ -44,7 +44,7 @@ render or HDF5 was produced. The generic scene-author run (`work-author`)
 completed and was accepted by the host, but the agent chose
 `primitives_block_a01` / `primitives_block_red_a01`, not the NVIDIA cube; it is
 not used. The pinned `request.nvidia-cube.yaml` rerun (`work-author-nvidia`) is
-in progress. See `verification/e2e-block-stack-20261202/README.md` for the
+kept running, but its relay-backed result will not start further model stages. See `verification/e2e-block-stack-20261202/README.md` for the
 attempts and evidence.
 
 ## Running on lab30
@@ -53,15 +53,20 @@ The runner config is deployment-local; the two deployment configs it references
 (`llm.json`, `scene-author.json`) are not committed:
 
 ```bash
-# llm.json: OpenAI-compatible chat at the Mac bridge
-# scene-author.json: copy the deployment scene-author config (Claude adapter on 4001)
+# Both config files must point at an authorized server-side service.
+# The Mac bridge (8899/8897) and the lab30 4001 adapter are NOT authorized
+# under the 2026-12-03 server-only policy.
 python tools/e2e.py run --config examples/task/block-stack/e2e.json \
   --work /opt/data/private/isaaclab/e2e-block-stack-20261202/run --approve-model
 ```
 
-The LLM path used in the check: Mac `fyp_pi_bridge.py` on 8899 and
-`fyp_codex_proxy.py` on 8897, reverse-forwarded to lab30; the Anthropic adapter
-on lab30 4001. No credentials are in argv, artifacts or logs.
+**Relay policy (2026-12-03):** the Mac `fyp_pi_bridge.py` (8899),
+`fyp_codex_proxy.py` (8897) and the lab30 Anthropic adapter (4001) are no
+longer authorized for model calls. The model-backed stages must use a
+server-side endpoint; do not silently fall back to the Mac bridge. The runner
+config's `codex_config` and `scene_author_config` must point at the authorized
+server-side service. The checks in this record used the Mac relay before this
+policy and are kept as historical evidence only.
 
 ## Expert provenance
 
