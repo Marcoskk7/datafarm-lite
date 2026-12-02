@@ -184,6 +184,12 @@ class SearchTests(unittest.TestCase):
         self.assertTrue(any(f"/datasets/{PALATIAL}/resolve/{OTHER}/D00001/" in url for url in server.urls))
 
 
+    def test_probe_of_an_asset_without_a_manifest_names_the_step(self):
+        with self.assertRaises(SimReadyFailure) as caught:
+            client(FakeServer(files={})).probe("missing_a01")
+        self.assertEqual(caught.exception.attempts[0]["step"], "packaging")
+
+
 class FailureDiagnosticsTests(unittest.TestCase):
     """A failure has to say which rung or step broke, not only that something broke."""
 

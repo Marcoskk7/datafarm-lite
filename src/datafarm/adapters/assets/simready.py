@@ -516,7 +516,11 @@ class SimReadyClient:
             base = asset
         else:
             name, dataset, revision, base = asset, self.dataset, self.revision, None
-        packaging = self.read_json(name, PACKAGING, dataset=dataset, revision=revision)
+        try:
+            packaging = self.read_json(name, PACKAGING, dataset=dataset, revision=revision)
+        except SimReadyError as exc:
+            raise SimReadyFailure(f"{dataset}/{name}: packaging failed: {_brief(exc)}",
+                                  [{"step": "packaging", "error": _brief(exc)}]) from exc
         try:
             layer = self.read_bytes(name, PHYSICS_LAYER, dataset=dataset, revision=revision).decode("utf-8", "replace")
             joints, collection = parse_joints(layer), parse_collection(layer)
