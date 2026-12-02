@@ -140,7 +140,7 @@ def cmd_judge_build(work: Path) -> int:
 
 
 def cmd_accept_config(work: Path) -> int:
-    from datafarm.entry.scene_proot import validate_runtime
+    from datafarm.adapters.sandbox.scene_proot import validate_runtime
     info = scene_info(work)
     table = load(work / "task" / "task-table.json")
     entry = table["tasks"][0]

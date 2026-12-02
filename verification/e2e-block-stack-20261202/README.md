@@ -231,3 +231,39 @@ regression test covers it. A probe through the server proxy returned
   and table variants all hit `JOINT_LIMIT` before cube contact; the table scene
   also fails its physics check. The joint-space-via revision was not completed;
   no Judge, acceptance, render, HDF5 or gate result exists.
+
+## Continuation 2026-12-03 (2): pose correction, mimic limits, grasp progress
+
+The earlier attempts used `down_quat(0)` (tool y along world +x). The G2 closes
+along the TCP z axis, not the TCP y axis: in the URDF the left/right finger
+joints slide on ±x of the gripper base, and the gripper base frame is the TCP
+frame with x and z swapped (`left_end_link` rpy `1.5708 -1.5708 0`, identity
+from link6 to the gripper base). With the robot base yawed −90° in this scene,
+the e2e `expert_stack.py` wrist configuration is `down_quat(-pi/2)`, which also
+aligns the closing axis with the +x pick→base transfer (form closure). The
+earlier H=0 attempts were a 90° wrist roll away from the proven configuration.
+
+The current recorder (B side) checks every measured joint position against its
+effective limit, with `measured_joint_position_slop` capped at 1e-6 m. The G2
+passive mimic fingers are only softly coupled: they see-saw up to ~5 mm while
+the arm settles, and the fully closed left finger sits ~0.4 mm past its lower
+stop. The profile keeps the 1 µm numerical slop (it cannot absorb the physical
+stop travel); instead the expert keeps the grip at mid-travel while the arm
+moves fast, opens fully only when stationary above the cube, and approaches at
+0.02 m/s.
+
+| Attempt | Change | Result |
+| --- | --- | --- |
+| `out1` (`dev-cube-v2/out`) | first `down_quat(-pi/2)` settle move at home | `LOCAL_IK_NONCONVERGENCE` (no pure-rotation solution at the home pose) |
+| `out2` | 5 cm descent + rotation at 1.0 rad/s, gripper open | measured right finger 0.03669 > 0.0366 stop during the wrist acceleration |
+| `out3` | rotation at 0.3 rad/s | `LOCAL_IK_NONCONVERGENCE` along the slow rotation |
+| `out4` | closed-gripper fast descent (0.5 mm slop) | master joint −5.6e-7 at rest rejected; slop cap is 1e-6 |
+| `out5` | 0.5 mm slop | profile rejected by the 1e-6 cap |
+| `out6` | closed-gripper fast descent, 1 µm slop | left finger −0.38 mm at the lower stop on the first arm move |
+| `out7` | pre-open 10 mm | fast descent passed; right finger −0.43 mm at the lower stop when the arm settled before the next 1 cm step |
+| `out8` | mid-travel grip (36 mm) through fast motion, open at 10 cm, 0.02 m/s approach, close 0.040, carry to 0.20 | grasp and lift succeeded (cube rose with the TCP to z 0.109 at TCP 0.169); the cube slipped near the top of the 0.08 m/s carry lift and fell to the floor; the transfer then used the stale offset and timed out (`LOCAL_IK_NONCONVERGENCE`, 600 steps) |
+
+out8 is the first attempt that grasped the NVIDIA cube and lifted it clear of
+the floor; the remaining issues are grip strength during the carry and the
+transfer move budget. No raw action, state or metric was edited in any attempt.
+

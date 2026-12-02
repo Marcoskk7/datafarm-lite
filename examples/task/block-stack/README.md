@@ -12,13 +12,15 @@ This is the first task example for the cross-A/B e2e runner. The task is
 | `request.nvidia-cube.yaml` | Pinned variant: `category: nvidia_cube` and the NVIDIA task sentence. |
 | `scene-layout.json` | Fallback accepted layout (a fallback, not the scene-author output). |
 | `expert.py`, `expert_side.py` | Hand-written block-stack experts (`TaskExpert.run(self, robot)`; no decorators), adapted from the e2e `expert_stack.py`; not Codex or CaP output. |
-| `control-profile.json` | TCP/gripper profile for this expert (200 calls, speed policy `report`). |
+| `control-profile.json` | TCP/gripper profile for this expert (200 calls, speed policy `report`, 1 µm numerical measured-joint slop). |
 | `facts.json` | Host-measured cube geometry/mass parameters for the task request. |
 | `motion.json`, `budgets.json` | Capability builder inputs. |
 | `appearance.v1.json` | Isaac RTX material/light variants; the `cube` slot. |
 | `labels.json` | Operator label for the dev episode used by the Judge author. |
-| `plan_task_stage.py`, `dev_rollout_stage.py`, `stage_pipeline.py`, `request_stage.py` | Task-output glue for the runner stages. The Mac-relay glue (`gateway.py`, `relay_gateway.py`) was removed under the 2026-12-03 server-only policy; the relay-backed request/task-plan stages are disabled until a server-side adapter is provided. |
+| `plan_task_stage.py`, `dev_rollout_stage.py`, `stage_pipeline.py`, `request_stage.py` | Task-output glue for the runner stages. |
+| `manual_scene_stage.py` | Fallback scene stage: runs `scene_assemble.py prepare/plan/check` on the hand-authored NVIDIA layout and writes the report `refs` reads, with `source: manual-layout`. |
 | `e2e.json` | Runner config with the full stage table (deployment-local lab30 paths). |
+| `e2e.manual.json` | Acceptance table for the manual NVIDIA layout: pinned NVIDIA request, `manual_scene_stage.py`, then the same stage functions as `e2e.json`. |
 
 ## NVIDIA cube facts
 
@@ -52,24 +54,24 @@ attempts and evidence.
 
 ## Running on lab30
 
-The runner config is deployment-local; the two deployment configs it references
-(`llm.json`, `scene-author.json`) are not committed:
+The runner configs are deployment-local. The model-backed stages (task-plan,
+judge-build) use the server Codex through the repository's FYP gateway:
+
+- `with_env.sh` sources `/home/isaac/fyp-bridge/FYP-marcus20220122.env` and the
+  server Tailscale proxy env
+  (`/opt/data/private/isaaclab/tailscale/proxy.env`), prepends
+  `/home/isaac/node/bin`, and defaults `FYP_PROXY_URL=http://127.0.0.1:1055`.
+- `codex-provider.json` (`work_root`, `executable`, `model`, `gateway`) is
+  deployment-local; no credential value is committed.
+- The Codex CLI needs no `codex login`: `bind_gateway`/`FypGateway` injects an
+  ephemeral key for the structured call.
 
 ```bash
-# Both config files must point at an authorized server-side service.
-# The Mac bridge (8899/8897) and the lab30 4001 adapter are NOT authorized
-# under the 2026-12-03 server-only policy.
-python tools/e2e.py run --config examples/task/block-stack/e2e.json \
-  --work /opt/data/private/isaaclab/e2e-block-stack-20261202/run --approve-model
+python tools/e2e.py run --config examples/task/block-stack/e2e.manual.json \
+  --work /opt/data/private/isaaclab/e2e-block-stack-20261202/run-manual --approve-model
 ```
 
-**Relay policy (2026-12-03):** the Mac `fyp_pi_bridge.py` (8899),
-`fyp_codex_proxy.py` (8897) and the lab30 Anthropic adapter (4001) are no
-longer authorized for model calls. The model-backed stages must use a
-server-side endpoint; do not silently fall back to the Mac bridge. The runner
-config's `codex_config` and `scene_author_config` must point at the authorized
-server-side service. The checks in this record used the Mac relay before this
-policy and are kept as historical evidence only.
+The Mac relay (8899/8897, lab30 4001) is not used for new model calls.
 
 ## Expert provenance
 
