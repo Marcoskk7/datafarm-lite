@@ -298,4 +298,28 @@ constraint, or correct the pad collision geometry); the robot assets are the
 validated release from PR #35, so that change is the asset owner's decision
 and outside this task's allowed changes.
 
+## Continuation 2026-12-03 (4): manual runner through task-plan on the server FYP gateway
+
+`tools/e2e.py run --config examples/task/block-stack/e2e.manual.json --work
+/opt/data/private/isaaclab/e2e-block-stack-20261202/run-manual --stop-after
+task-plan --approve-model` on lab30:
+
+- `request` skipped on rerun (already written); the first run failed at `scene`
+  with a `REPO` path off-by-one (`parents[2]` resolved to `examples/`); fixed to
+  `parents[3]` and reran.
+- `scene` ok: `manual_scene_stage.py` prepare/plan/check accepted the manual
+  NVIDIA layout (`source: manual-layout`); scene graph `8e6dbf38...` (the same
+  accepted fallback scene); settle drift 1.017 mm; penetration 1.7e-5 m;
+  `probes_ok` true.
+- `refs`, `task-request` (sha `16247628...` from the pinned NVIDIA request),
+  `capabilities` ok.
+- `task-plan` ok: one structured call through the server FYP gateway (receipt
+  `upstream_requests: 1`, `actual_model: gpt-6.1-sol`, server-managed
+  `additional_tools` input filtered); table `task-table-29cd...`,
+  task `task-7750ddc4...`, status `planned`, 1 episode, no missing
+  capabilities.
+- `dev-rollout`..`gate` stopped by `--stop-after`; the dev expert is blocked by
+  the mimic-grip limit above.
+
+
 

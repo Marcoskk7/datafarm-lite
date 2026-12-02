@@ -22,7 +22,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 TOOL = REPO / "tools" / "scene_assemble.py"
 TOLERANCES = {
     "settle_s": 2.0, "probe_s": 6.0, "drift_tol": 0.005, "speed_tol": 0.01,
