@@ -91,10 +91,12 @@ and the lab30 Anthropic adapter on 4001 that forwards through the Mac. The
 whole pipeline must run on the server. The successful task-plan call above used
 the 8897 Mac relay; the `work-author` and `work-author-nvidia` scene-author runs
 use 4001. No new request-draft, scene-author, task-plan or Judge call may use
-these endpoints. The running `work-author-nvidia` process is kept for now, but
-its result must not start further relay-backed stages. Wait for a server-side
-endpoint or an explicit stop instruction; do not silently fall back to the Mac
-bridge.
+these endpoints. The `work-author-nvidia` run ended without an accepted
+report; no further model round is started. The Mac-relay glue (`gateway.py`,
+`relay_gateway.py`) was removed from the example; the relay-backed
+request/task-plan stages are disabled until a server-side adapter is provided.
+Wait for a server-side endpoint or an explicit stop instruction; do not
+silently fall back to the Mac bridge.
 
 ## Runner
 

@@ -17,8 +17,7 @@ This is the first task example for the cross-A/B e2e runner. The task is
 | `motion.json`, `budgets.json` | Capability builder inputs. |
 | `appearance.v1.json` | Isaac RTX material/light variants; the `cube` slot. |
 | `labels.json` | Operator label for the dev episode used by the Judge author. |
-| `gateway.py` | Loopback Responses gateway for the lab30 Codex relay. |
-| `plan_task_stage.py`, `dev_rollout_stage.py`, `stage_pipeline.py` | Task-output glue for the runner stages. |
+| `plan_task_stage.py`, `dev_rollout_stage.py`, `stage_pipeline.py`, `request_stage.py` | Task-output glue for the runner stages. The Mac-relay glue (`gateway.py`, `relay_gateway.py`) was removed under the 2026-12-03 server-only policy; the relay-backed request/task-plan stages are disabled until a server-side adapter is provided. |
 | `e2e.json` | Runner config with the full stage table (deployment-local lab30 paths). |
 
 ## NVIDIA cube facts
