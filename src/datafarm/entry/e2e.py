@@ -20,6 +20,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 from typing import Any
@@ -301,17 +302,28 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
     reason = ""
     with stdout.open("w", encoding="utf-8") as out, stderr.open("w", encoding="utf-8") as err:
         try:
-            completed = subprocess.run(command, cwd=cwd, env=_stage_env(stage, context, work),
-                                       stdout=out, stderr=err, timeout=stage.timeout_s, check=False)
-            code = completed.returncode
-            if code != 0:
-                reason = f"exit_{code}"
-        except subprocess.TimeoutExpired:
-            code = None
-            reason = "timeout"
+            proc = subprocess.Popen(command, cwd=cwd, env=_stage_env(stage, context, work),
+                                    stdout=out, stderr=err, start_new_session=True)
         except OSError as exc:
             code = None
             reason = f"spawn_error: {type(exc).__name__}"
+        else:
+            try:
+                code = proc.wait(timeout=stage.timeout_s)
+                if code != 0:
+                    reason = f"exit_{code}"
+            except subprocess.TimeoutExpired:
+                # The stage owns a new session; kill its whole group so simulator
+                # workers cannot survive the stage and keep the GPU busy.
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                except AttributeError:  # non-POSIX fallback
+                    proc.kill()
+                proc.wait()
+                code = None
+                reason = "timeout"
     finished = _now()
     failure = {"schema": IDENTITY_SCHEMA, "id": stage.id, "identity": identity, "exit_code": code,
                "reason": reason, "started_at": started, "finished_at": finished}

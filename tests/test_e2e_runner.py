@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import signal
 import sys
+import time
 
 import pytest
 
@@ -135,6 +138,42 @@ def test_missing_declared_output_fails(tmp_path):
     path = config_path(tmp_path, [stage("one", "pass", outputs=["missing.txt"])])
     assert e2e.main(["run", "--config", str(path)]) == 1
     assert manifest(tmp_path)["stages"][0]["reason"] == "missing_output"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX-only")
+def test_timeout_kills_the_stage_process_group(tmp_path):
+    child_code = (
+        "import os, pathlib, subprocess, time\n"
+        "w = pathlib.Path(os.environ['E2E_WORK'])\n"
+        "child = subprocess.Popen([" + repr(PY) + ", '-c', 'import time; time.sleep(60)'])\n"
+        "(w / 'child.pid').write_text(str(child.pid))\n"
+        "time.sleep(60)\n"
+    )
+    path = config_path(tmp_path, [{"id": "slow", "command": [PY, "-c", child_code],
+                                   "outputs": ["done.txt"], "timeout_s": 1}])
+    pid_file = tmp_path / "work" / "child.pid"
+    try:
+        assert e2e.main(["run", "--config", str(path)]) == 1
+        value = manifest(tmp_path)
+        assert value["stages"][0]["status"] == "failed"
+        assert value["stages"][0]["reason"] == "timeout"
+        pid = int(pid_file.read_text())
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            pytest.fail("stage child survived the timeout")
+    finally:
+        if pid_file.is_file():
+            pid = int(pid_file.read_text())
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
 
 def test_retry_stage_forces_it_and_downstream_only(tmp_path):

@@ -63,7 +63,9 @@ existing documents:
   output exists and the identity matches. `--force` reruns it.
 - **Stop on first failure.** A failed stage keeps its inputs, outputs, logs, exit
   code and diagnostics. The runner does not retry automatically; `--force` or an
-  explicit `--retry-stage` starts a new attempt with a new attempt ID.
+  explicit `--retry-stage` starts a new attempt with a new attempt ID. A stage
+  timeout sends SIGKILL to the stage's process group and reaps it, so simulator
+  workers do not survive the stage and keep the GPU busy.
 - **One explicit approval.** Any run with an LLM stage requires `--approve-model`
   once. Each model call is recorded in the existing `agent-calls` ledger. Credentials
   are referenced by environment-variable name only; no key goes into argv, config or

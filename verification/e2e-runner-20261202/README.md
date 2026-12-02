@@ -39,4 +39,7 @@ exists and is hashed. No task success or admission is claimed.
 
 - Fake stages only; the runner's real stage table is configured in PR 3.
 - No LLM, Isaac GPU, Judge or render stage was executed here.
+- Stage timeouts kill the whole stage process group (CPU test: a long-lived child
+  is gone after the stage fails with `timeout`), but the smoke does not exercise a
+  real Isaac worker.
 - The full one-sentence green acceptance run remains PR 3.
