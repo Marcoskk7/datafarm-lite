@@ -10,7 +10,7 @@ This is the first task example for the cross-A/B e2e runner. The task is
 | --- | --- |
 | `request.yaml` | `datafarm.request/1` with `scene.goal: on`; two cube objects. |
 | `scene-layout.json` | Fallback accepted layout (a fallback, not the scene-author output). |
-| `expert.py` | Policy-compliant block-stack expert (`TaskExpert.run(self, robot)`; no decorators). |
+| `expert.py`, `expert_side.py` | Hand-written block-stack experts (`TaskExpert.run(self, robot)`; no decorators), adapted from the e2e `expert_stack.py`; not Codex or CaP output. |
 | `control-profile.json` | TCP/gripper profile for this expert (200 calls, speed policy `report`). |
 | `facts.json` | Host-measured cube geometry/mass parameters for the task request. |
 | `motion.json`, `budgets.json` | Capability builder inputs. |
@@ -33,10 +33,12 @@ This is the first task example for the cross-A/B e2e runner. The task is
 
 The fallback scene is accepted (prepare/plan/check; 3/3 reach; stable settle;
 penetration 1.7e-5 m; `cube_on_cube` probe passes with `--probe-s 6`). The task
-request/capabilities/task plan are generated (`task-7750...`, planned). The dev
-rollout is **blocked at the expert's arm approach**: the arm hits a wrist joint
-limit when rotating to the top-down grasp, and a later move returns
-`HOST_REQUALIFICATION_REQUIRED`. No completed grasp, Judge, acceptance,
+request/capabilities/task plan are generated (`task-7750...`, planned). The tried dev
+rollout paths are **blocked at wrist joint limits before cube contact**
+(steps 441, 472, 476, 572); this is a path/orientation limit of those
+approaches, not a target-point reachability failure, because the scene plan
+solved 3/3 reach targets. The joint-space via path from the e2e
+`plan_stack.py` is the next attempt. No completed grasp, Judge, acceptance,
 render or HDF5 was produced. See
 `verification/e2e-block-stack-20261202/README.md` for the attempts and evidence.
 
@@ -55,3 +57,11 @@ python tools/e2e.py run --config examples/task/block-stack/e2e.json \
 The LLM path used in the check: Mac `fyp_pi_bridge.py` on 8899 and
 `fyp_codex_proxy.py` on 8897, reverse-forwarded to lab30; the Anthropic adapter
 on lab30 4001. No credentials are in argv, artifacts or logs.
+
+## Expert provenance
+
+`expert.py` and `expert_side.py` are hand-written task outputs by the coding
+agent (Claude), adapted from the e2e `expert_stack.py`. They are not Codex or
+CaP output. The Codex login/relay blocker affects only the request-draft,
+task-plan and Judge model calls; it does not affect writing or running the
+expert.

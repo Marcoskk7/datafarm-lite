@@ -48,6 +48,14 @@ one Codex `gpt-6.1-sol` call (via the Mac Responses relay on 8897) planned
 
 ## Dev rollout attempts (blocking)
 
+### Expert provenance
+
+`expert.py` and `expert_side.py` are hand-written task outputs by the coding
+agent (Claude), adapted from the e2e `expert_stack.py`. They were not produced
+by Codex or the CaP loop. The Codex login/relay blocker below affects only the
+request-draft, task-plan and Judge model calls; it does not affect writing or
+running the expert.
+
 The dev rollout is the stage that feeds the Judge author; it is recorded
 directly through the trusted factory + `record_scene_episode` because the
 Judge contract does not exist yet, and `scene_job`'s PRoot path requires one.
@@ -59,13 +67,14 @@ Judge contract does not exist yet, and `scene_job`'s PRoot path requires one.
 | 3 | `move_tcp error HOST_REQUALIFICATION_REQUIRED` at the lateral move after the failed lower-height rotation | episode ref `240bb573...` |
 
 All attempts preserve the full Episode and result; no raw action/state was
-edited, and no Judge threshold was changed. The blocker is the arm approach:
-the top-down grasp orientation drives a wrist joint into its limit from the
-home pose, and the single lower-height rotation is not reachable either; the
-host then refuses further moves. The e2e `plan_stack.py` joint-space via
-approach is the reference for the next expert revision. The cube asset itself
-is not the blocker: the 64.663 mm cube fits the 72 mm G2 opening and the 47 mm
-block expert's grasp geometry was the starting point.
+edited, and no Judge threshold was changed. The tried grasp paths were
+rejected at specific steps (441, 472, 476, 572) before any cube contact: the
+top-down orientation and the lateral/rotation moves hit wrist joint limits.
+This is a path/orientation limit of the tried approaches, not a target-point
+reachability failure: the scene plan solved **3/3 reach targets**. The e2e
+`plan_stack.py` joint-space via approach is the next attempt. The cube asset
+itself is not the blocker: the 64.663 mm cube fits the 72 mm G2 opening and
+the 47 mm block expert's grasp geometry was the starting point.
 
 ## LLM path
 
@@ -92,7 +101,9 @@ the hand-written request were used.
 - No completed dev grasp, Judge freeze, acceptance episode, render, HDF5 or
   gate; no judge-successful episode.
 - The one-sentence scene-author path and the full runner execution remain
-  blocked by the expert/arm approach, not by the NVIDIA cube asset.
+  blocked by the tried grasp paths' wrist limits, not by target-point
+  reachability (the scene plan solved 3/3) or by the NVIDIA cube asset; the
+  joint-space via path from `plan_stack.py` is the next attempt.
 - The fallback scene is a debugging input; it is not the scene-author output.
 
 ## Continuation 2026-12-03: expert and request-stage blockers
@@ -110,9 +121,10 @@ Judge threshold was changed.
 
 The G2 open requires `measured_speed_policy: "report"` (passive mimic fingers
 overshoot the 20 mm/s reference); the Episode records
-`speed_acceptance: unverified`. The arm approach is blocked before any cube
-contact; the e2e `plan_stack.py` joint-space via approach remains the next
-reference. The disk cache and the scene gate are complete.
+`speed_acceptance: unverified`. The tried approach paths were rejected before
+any cube contact; the scene's target-point reachability check passed 3/3. The
+e2e `plan_stack.py` joint-space via approach remains the next attempt. The disk
+cache and the scene gate are complete.
 
 The request stage (`examples/task/block-stack/request_stage.py`) was exercised
 against the lab30 loopback relay: a raw `/v1/responses` POST returns 200, but
@@ -145,5 +157,6 @@ z 0.97035, errors < 0.2 mm). `check --probe-s 6` fails: settle stable is false,
 penetration is false, and the `cube_on_cube` probe rests at z 0.915015 against
 the expected [0.925, 0.945]. The table scene is therefore not accepted and was
 not used for a dev rollout. The floor fallback remains the only check-passing
-scene; both scenes are blocked at the grasp/arm before a Judge or acceptance
-can exist.
+scene; both scenes' tried grasp paths are blocked at wrist limits before a
+Judge or acceptance can exist, and the table scene is additionally not
+accepted by its check. Target-point reachability in both plans passed 3/3.
