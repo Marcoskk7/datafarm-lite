@@ -43,8 +43,12 @@ solved 3/3 reach targets. The joint-space via path from the e2e
 render or HDF5 was produced. The generic scene-author run (`work-author`)
 completed and was accepted by the host, but the agent chose
 `primitives_block_a01` / `primitives_block_red_a01`, not the NVIDIA cube; it is
-not used. The pinned `request.nvidia-cube.yaml` rerun (`work-author-nvidia`) is
-kept running, but its relay-backed result will not start further model stages. See `verification/e2e-block-stack-20261202/README.md` for the
+not used. The pinned `request.nvidia-cube.yaml` run (`work-author-nvidia`)
+correctly selected `primitives_cube_nvidia_a01` in both rounds, but its layouts
+used `xyz_m`/`quat_zwyz` for `robot.base_pose` instead of the schema's
+`position_m`/`quaternion_xyzw`, so the host plan failed and no accepted
+scene-author report exists. Under the 2026-12-03 policy no further scene-author
+model round is started; a server-side endpoint is needed. See `verification/e2e-block-stack-20261202/README.md` for the
 attempts and evidence.
 
 ## Running on lab30

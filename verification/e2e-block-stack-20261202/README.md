@@ -164,11 +164,17 @@ NVIDIA-cube requirement and is not used. Round 1 failed at plan with
 
 A pinned request `examples/task/block-stack/request.nvidia-cube.yaml`
 (category `nvidia_cube`, task "stack the NVIDIA cube on the other NVIDIA cube")
-is being run as `work-author-nvidia`; it is kept running for now, but its
-result must not start further relay-backed stages. Both scene-author runs use
-the 4001 adapter that forwards through the Mac, which is no longer authorized
-under the 2026-12-03 policy. Neither scene-author result changes the
-grasp/server-endpoint blockers.
+was run as `work-author-nvidia`. The agent selected the NVIDIA cube in both
+rounds (`primitives_cube_nvidia_a01`), but its round 1 layout failed the host
+plan with `KeyError: 'position_m'`; the round 2 workspace layout uses
+`xyz_m`/`quat_zwyz` for `robot.base_pose` instead of the schema's
+`position_m`/`quaternion_xyzw`, so the host plan cannot load it. The process
+ended without an accepted `scene-authoring-report.json`: the asset choice is
+correct, the layout schema is not. Both scene-author runs used the 4001
+adapter that forwards through the Mac; under the 2026-12-03 policy no further
+scene-author model round is started. A server-side endpoint is needed to
+continue. Neither scene-author result changes the grasp/server-endpoint
+blockers.
 
 The full one-sentence green acceptance remains **not achieved**: no dev
 success, no positive Judge case, no freeze, no acceptance rollout, no verdict,
