@@ -145,7 +145,10 @@ range, are declared here; no AIRBOT string is hardcoded in the runner.
 Provides the `record_scene_episode` resources for one accepted scene, task, expert
 and seed: store, refs, initialized scene/simulator/RobotAPI, reset callback, control
 profile, settle steps, byte budget and contract ref. It keeps `scene_job`'s trusted
-factory, source pin and PRoot checks; it does not add a second physics owner.
+factory, source pin and PRoot checks; it does not add a second physics owner. It
+also returns a `close` callable that `scene_job` invokes after recording, so the
+launched simulator is shut down before process exit instead of hanging in
+interpreter shutdown.
 
 ### Episode gate
 
