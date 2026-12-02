@@ -1,2 +1,12 @@
-{"schema": "datafarm.block-stack-labels/1", "episodes": {"dev-seed-0": "success"},
- "basis": "Operator label from the measured dev episode: the cube is lifted, transferred and released on the base cube; see verification/e2e-block-stack-20261202."}
+{
+ "schema": "datafarm.block-stack-labels/1",
+ "episodes": {
+  "dev-seed-0": "failure",
+  "dev-seed-0d": "failure",
+  "dev-seed-0h": "failure",
+  "dev-seed-0i": "failure",
+  "dev-side-0": "failure"
+ },
+ "dev": "failure",
+ "basis": "All recorded dev attempts are failed grasps or blocked approaches; no episode lifts and stacks the cube. See verification/e2e-block-stack-20261202/README.md. Update only after a recorded dev episode verifiably succeeds."
+}

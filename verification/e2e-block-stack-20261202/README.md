@@ -94,3 +94,41 @@ the hand-written request were used.
 - The one-sentence scene-author path and the full runner execution remain
   blocked by the expert/arm approach, not by the NVIDIA cube asset.
 - The fallback scene is a debugging input; it is not the scene-author output.
+
+## Continuation 2026-12-03: expert and request-stage blockers
+
+After the record above, the same lab30 scene was used for further expert
+attempts. All attempts preserve the full Episode and result; no raw data or
+Judge threshold was changed.
+
+| Attempt | Expert | Result |
+| --- | --- | --- |
+| `dev-seed0d` | top-down, `measured_speed_policy: report` | open passed; `JOINT_LIMIT` at the first home-pose orientation move (step 572) |
+| `dev-seed0h` | keep home orientation during descent | `JOINT_LIMIT` at the lateral move (step 476) |
+| `dev-seed0i` | rotate to top-down at the lower height | `JOINT_LIMIT` at the rotation (step 472) |
+| `dev-side0` | side grasp with the home orientation | `JOINT_LIMIT` at the first approach (step 441) |
+
+The G2 open requires `measured_speed_policy: "report"` (passive mimic fingers
+overshoot the 20 mm/s reference); the Episode records
+`speed_acceptance: unverified`. The arm approach is blocked before any cube
+contact; the e2e `plan_stack.py` joint-space via approach remains the next
+reference. The disk cache and the scene gate are complete.
+
+The request stage (`examples/task/block-stack/request_stage.py`) was exercised
+against the lab30 loopback relay: a raw `/v1/responses` POST returns 200, but
+the Codex CLI at `/home/isaac/node/bin/codex` reports `Not logged in`; the
+structured request-draft call exits 1 with `upstream_requests: 0` and no answer
+(`/tmp/request-stage-work2/.../receipt.json`). The earlier task-plan call in
+this record succeeded through the Mac Responses relay; new model calls are now
+blocked until that Codex login/relay is restored. The request/task-plan/Judge
+stages cannot be re-run or re-frozen in this state.
+
+The real `tools/scene_author.py` run on the block-stack request was started on
+lab30 (`work-author`, Claude adapter on 4001); its result is appended when the
+run finishes. It does not change the grasp/Codex blockers.
+
+The full one-sentence green acceptance remains **not achieved**: no dev
+success, no positive Judge case, no freeze, no acceptance rollout, no verdict,
+no render, no HDF5 and no gate. The example, scene gate, capability builder,
+stage table and stage glue are in the branch; the blockers are the grasp
+approach and the Codex login.
