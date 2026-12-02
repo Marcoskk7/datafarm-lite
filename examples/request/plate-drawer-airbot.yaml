@@ -17,6 +17,7 @@ scene:
       category: plate
       role: task_object
       constraints: {shape: raised_rim, support: object.table}
+  goal: {relation: in, subject: object.plate, object: object.cabinet}
   asset_sources: [simready, partnet_mobility]
 episodes: 20
 seeds:

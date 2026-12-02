@@ -25,6 +25,7 @@ A 线普通文档（不套 kernel 信封），YAML 或 JSON 均可。它**只写
 | --- | --- | --- |
 | `setting` | 否 | 场景类型，snake_case，如 `kitchen` |
 | `objects` | 是 | 物体数组，至少一个 `role=task_object`，见下 |
+| `goal` | 否 | 任务终点关系 `{relation, subject, object}`，见下；省略时由角色唯一推断 |
 | `asset_sources` | 否 | 允许的资产来源，按偏好排序：`simready` / `partnet_mobility` / `usdcraft` / `local`（同 AssetRecord `source.kind`）；省略表示不限 |
 
 `scene.objects[i]`：
@@ -45,6 +46,16 @@ A 线普通文档（不套 kernel 信封），YAML 或 JSON 均可。它**只写
 | `joint_state` | 该关节初值：`open` / `closed`；必须同时给 `joint` |
 | `shape` | 形状特征，snake_case，如 `raised_rim` |
 | `support` | 放在哪个物体上：另一个 `object_id` 或 `floor`；对应 scene-layout 节点的 `on` |
+
+`scene.goal`（可选）：
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `relation` | 是 | `in`：task object 最终进入目标内部；`on`：最终叠放在目标上 |
+| `subject` | 是 | 移动的 `task_object` 的 `object_id` |
+| `object` | 是 | 目标的 `object_id`；`in` 要求目标 `role=receptacle`，`on` 允许 `receptacle` 或 `background` |
+
+`goal` 是终点关系，不是初始摆放：物体初始仍由 `support` 描述。堆叠任务的无关节底座用 `background`，不要用 `receptacle`（AssetRecord 要求 receptacle 带可动关节）。省略 `goal` 时，normalizer 只在“恰好一个 `task_object` + 恰好一个 `receptacle`”时推断为 `in`，其余情况报错而不是猜。
 
 `render`：
 
@@ -91,6 +102,7 @@ scene:
       category: plate
       role: task_object
       constraints: {shape: raised_rim, support: object.table}
+  goal: {relation: in, subject: object.plate, object: object.cabinet}
   asset_sources: [simready, partnet_mobility]
 episodes: 20
 seeds:

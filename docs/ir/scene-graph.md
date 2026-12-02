@@ -67,7 +67,7 @@
 | `asset_id` | 是 | 机器人 AssetRecord |
 | `base_pose` | 是 | Pose |
 | `arms` | 是 | MVP 只有 `["left"]`（单臂 AIRBOT + G2）；字段保持数组，以后加 `"right"` 不升版本 |
-| `gripper` | 是 | `"g2"` |
+| `gripper` | 是 | `"g2"`，或 `null` 表示该机器人没有可驱动工具夹爪（`move_gripper` 不可用） |
 | `controlled_joints` | 是 | B 下发的关节名；mimic 从关节只观测 |
 | `tcp` | 是 | `{frame_id, link, T_link_tcp: Pose}`；禁止用 link 原点临时顶替 |
 | `reachability` | 是 | `{checked, ok, notes}`；任务物体和抽屉内腔都必须可达 |
