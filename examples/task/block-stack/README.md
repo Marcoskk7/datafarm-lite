@@ -9,6 +9,7 @@ This is the first task example for the cross-A/B e2e runner. The task is
 | File | Purpose |
 | --- | --- |
 | `request.yaml` | `datafarm.request/1` with `scene.goal: on`; two cube objects. |
+| `request.nvidia-cube.yaml` | Pinned variant: `category: nvidia_cube` and the NVIDIA task sentence. |
 | `scene-layout.json` | Fallback accepted layout (a fallback, not the scene-author output). |
 | `expert.py`, `expert_side.py` | Hand-written block-stack experts (`TaskExpert.run(self, robot)`; no decorators), adapted from the e2e `expert_stack.py`; not Codex or CaP output. |
 | `control-profile.json` | TCP/gripper profile for this expert (200 calls, speed policy `report`). |
@@ -39,8 +40,12 @@ rollout paths are **blocked at wrist joint limits before cube contact**
 approaches, not a target-point reachability failure, because the scene plan
 solved 3/3 reach targets. The joint-space via path from the e2e
 `plan_stack.py` is the next attempt. No completed grasp, Judge, acceptance,
-render or HDF5 was produced. See
-`verification/e2e-block-stack-20261202/README.md` for the attempts and evidence.
+render or HDF5 was produced. The generic scene-author run (`work-author`)
+completed and was accepted by the host, but the agent chose
+`primitives_block_a01` / `primitives_block_red_a01`, not the NVIDIA cube; it is
+not used. The pinned `request.nvidia-cube.yaml` rerun (`work-author-nvidia`) is
+in progress. See `verification/e2e-block-stack-20261202/README.md` for the
+attempts and evidence.
 
 ## Running on lab30
 

@@ -92,9 +92,10 @@ artifacts or logs.
 judge-build, accept-config, accept-rollout, judge-eval, render-spec, render,
 export, gate). The stage glue is in `examples/task/block-stack/`. The stage
 engine was exercised in PR #36 with fake stages; this run did not reach a full
-green execution because the dev expert is blocked. The scene-author and
-request-draft stages were not executed in this check; the fallback scene and
-the hand-written request were used.
+green execution because the dev expert is blocked. The request-draft stage was
+not executed in this check; the scene-author runs are in the continuation
+below. The fallback NVIDIA-cube scene and the hand-written request were used
+for the dev attempts.
 
 ## Limits
 
@@ -135,9 +136,19 @@ this record succeeded through the Mac Responses relay; new model calls are now
 blocked until that Codex login/relay is restored. The request/task-plan/Judge
 stages cannot be re-run or re-frozen in this state.
 
-The real `tools/scene_author.py` run on the block-stack request was started on
-lab30 (`work-author`, Claude adapter on 4001); its result is appended when the
-run finishes. It does not change the grasp/Codex blockers.
+The real `tools/scene_author.py` run on the generic request (`work-author`,
+Claude adapter on 4001) completed and the host accepted it in round 2:
+accepted layout sha `2e03d765...`, prepared `b8841bb...`, stable settle
+(drift 1.06 mm), penetration 6e-5 m, probes 0. However, the agent chose
+`primitives_block_a01` and `primitives_block_red_a01`, **not**
+`primitives_cube_nvidia_a01`; the accepted scene therefore does not satisfy the
+NVIDIA-cube requirement and is not used. Round 1 failed at plan with
+`KeyError: 'quaternion_xyzw'`.
+
+A pinned request `examples/task/block-stack/request.nvidia-cube.yaml`
+(category `nvidia_cube`, task "stack the NVIDIA cube on the other NVIDIA cube")
+is being run as `work-author-nvidia`; its result is appended when it finishes.
+Neither scene-author result changes the grasp/Codex blockers.
 
 The full one-sentence green acceptance remains **not achieved**: no dev
 success, no positive Judge case, no freeze, no acceptance rollout, no verdict,
