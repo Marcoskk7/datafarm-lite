@@ -132,3 +132,18 @@ success, no positive Judge case, no freeze, no acceptance rollout, no verdict,
 no render, no HDF5 and no gate. The example, scene gate, capability builder,
 stage table and stage glue are in the branch; the blockers are the grasp
 approach and the Codex login.
+
+## Table-scene alternative (2026-12-03)
+
+To escape the floor-scene arm limits, a table variant was prepared from the
+validated plate-drawer robot/table: `request.table.yaml` and
+`scene-layout.table.json` (two NVIDIA cubes on the stainless table, AIRBOT edge
+clamp on the +x short edge).
+
+`prepare` and `plan` pass: 3 assets, 3/3 reach (cube grasp z 0.91035, release
+z 0.97035, errors < 0.2 mm). `check --probe-s 6` fails: settle stable is false,
+penetration is false, and the `cube_on_cube` probe rests at z 0.915015 against
+the expected [0.925, 0.945]. The table scene is therefore not accepted and was
+not used for a dev rollout. The floor fallback remains the only check-passing
+scene; both scenes are blocked at the grasp/arm before a Judge or acceptance
+can exist.
