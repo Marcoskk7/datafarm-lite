@@ -1,0 +1,2 @@
+{"schema": "datafarm.block-stack-labels/1", "episodes": {"dev-seed-0": "success"},
+ "basis": "Operator label from the measured dev episode: the cube is lifted, transferred and released on the base cube; see verification/e2e-block-stack-20261202."}

@@ -1,0 +1,216 @@
+{
+ "schema": "datafarm.scene-layout/1",
+ "scene_id": "scene.stack_nvidia_cube_floor_airbot",
+ "assets": [
+  {
+   "asset_id": "asset.cube_base",
+   "role": "background",
+   "simready": "primitives_cube_nvidia_a01",
+   "body": "rigid"
+  },
+  {
+   "asset_id": "asset.cube",
+   "role": "task_object",
+   "simready": "primitives_cube_nvidia_a01",
+   "body": "rigid"
+  }
+ ],
+ "nodes": [
+  {
+   "node_id": "object.cube_base",
+   "asset_id": "asset.cube_base",
+   "semantic_tag": "cube",
+   "xy_m": [
+    0.3,
+    -0.1
+   ],
+   "on": "floor"
+  },
+  {
+   "node_id": "object.cube",
+   "asset_id": "asset.cube",
+   "semantic_tag": "cube",
+   "xy_m": [
+    0.22,
+    -0.1
+   ],
+   "on": "floor",
+   "randomization": {
+    "position_jitter_m": 0.01,
+    "yaw_range_deg": [
+     -10,
+     10
+    ]
+   }
+  }
+ ],
+ "robot": {
+  "node_id": "robot.airbot",
+  "asset_id": "robot.airbot_g2_left",
+  "package_asset": "airbot_single",
+  "mount": {
+   "edge": "-x",
+   "along_m": 0
+  },
+  "arms": [
+   "left"
+  ],
+  "gripper": "g2",
+  "tcp_link": "left_end_link",
+  "tcp_frame_id": "tcp.left",
+  "tool_approach_axis": "x",
+  "limit_margin_rad": 0.05,
+  "base_pose": {
+   "frame_id": "world",
+   "position_m": [
+    0.3,
+    0.13,
+    0.28
+   ],
+   "quaternion_xyzw": [
+    0.0,
+    0.0,
+    -0.707106781,
+    0.707106781
+   ]
+  }
+ },
+ "reach_targets": [
+  {
+   "name": "cube_grasp",
+   "node": "object.cube",
+   "local_m": [
+    0,
+    0,
+    0.04
+   ]
+  },
+  {
+   "name": "cube_grasp_above",
+   "node": "object.cube",
+   "local_m": [
+    0,
+    0,
+    0.14
+   ]
+  },
+  {
+   "name": "cube_stack_release",
+   "node": "object.cube_base",
+   "local_m": [
+    0,
+    0,
+    0.1
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "name": "cube_on_cube",
+   "asset_id": "asset.cube",
+   "node": "object.cube_base",
+   "local_m": [
+    0,
+    0,
+    0.07
+   ],
+   "expect_rest_z_min_m": 0.055,
+   "expect_rest_z_max_m": 0.07
+  }
+ ],
+ "collision_groups": {
+  "task_contact": {
+   "entities": [
+    "object.cube"
+   ],
+   "contact_with": [
+    "object.cube_base",
+    "robot.airbot"
+   ],
+   "forbidden_with": []
+  },
+  "base_support": {
+   "entities": [
+    "object.cube_base"
+   ],
+   "contact_with": [
+    "object.cube",
+    "robot.airbot"
+   ],
+   "forbidden_with": []
+  }
+ },
+ "cameras": [
+  {
+   "camera_id": "camera.head",
+   "kind": "physical",
+   "mount": "robot.airbot",
+   "offset": {
+    "frame_id": "robot.airbot",
+    "position_m": [
+     -0.1,
+     -0.2785,
+     0.6951
+    ],
+    "quaternion_xyzw": [
+     -0.65524,
+     0.65524,
+     -0.265821,
+     0.265821
+    ]
+   },
+   "intrinsics": {
+    "fx": 260.77164,
+    "fy": 260.77164,
+    "cx": 326.01288,
+    "cy": 179.18658,
+    "width": 640,
+    "height": 360
+   },
+   "optical_frame": {
+    "convention": "opencv"
+   },
+   "distortion": {
+    "model": "none",
+    "coefficients": []
+   },
+   "fps": 10
+  },
+  {
+   "camera_id": "camera.left_wrist",
+   "kind": "physical",
+   "mount": "robot.airbot",
+   "link": "left_end_link",
+   "offset": {
+    "frame_id": "left_end_link",
+    "position_m": [
+     -0.135822,
+     0.033154,
+     0.09359
+    ],
+    "quaternion_xyzw": [
+     -0.58811,
+     0.583655,
+     -0.396417,
+     0.395381
+    ]
+   },
+   "intrinsics": {
+    "fx": 607.06732,
+    "fy": 606.77435,
+    "cx": 322.66602,
+    "cy": 253.66576,
+    "width": 640,
+    "height": 480
+   },
+   "optical_frame": {
+    "convention": "opencv"
+   },
+   "distortion": {
+    "model": "none",
+    "coefficients": []
+   },
+   "fps": 10
+  }
+ ]
+}

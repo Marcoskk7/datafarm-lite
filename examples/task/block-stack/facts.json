@@ -1,0 +1,14 @@
+[
+ {"id": "cube.visual_edge_m", "value": 0.064663, "unit": "m", "purpose": "task_success", "origin": "provided",
+  "basis": "Host USD bbox of primitives_cube_nvidia_a01 (simready_usd/sm_primitives_cube_nvidia_a01_01.usda; root origin at the bottom centre).",
+  "requirement_ids": ["goal.object-on-object"]},
+ {"id": "cube.collision_edge_m", "value": 0.0587, "unit": "m", "purpose": "task_success", "origin": "provided",
+  "basis": "Host CoACD collision hull bbox from scene_assemble prepare; the accepted scene probe rests the stacked cube at z 0.058743.",
+  "requirement_ids": ["goal.object-on-object"]},
+ {"id": "cube.mass_kg", "value": 0.056423, "unit": "kg", "purpose": "task_success", "origin": "provided",
+  "basis": "Host USD physics_mass of primitives_cube_nvidia_a01.",
+  "requirement_ids": ["goal.object-on-object"]},
+ {"id": "cube.stacked_rest_z_m", "value": 0.058743, "unit": "m", "purpose": "task_success", "origin": "provided",
+  "basis": "Accepted fallback scene check probe: stacked cube root rest z on the base collision hull.",
+  "requirement_ids": ["goal.object-on-object"]}
+]

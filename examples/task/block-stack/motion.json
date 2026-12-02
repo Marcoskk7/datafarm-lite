@@ -1,0 +1,1 @@
+{"max_control_steps": 600, "linear_speed_m_s": 0.25, "angular_speed_rad_s": 1.0, "position_tolerance_m": 0.02, "orientation_tolerance_rad": 0.06, "gripper_speed_m_s": 0.25, "gripper_tolerance_m": 0.005}
