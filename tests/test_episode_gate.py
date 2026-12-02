@@ -73,6 +73,17 @@ def test_gate_rejects_a_tampered_hdf5(tmp_path, monkeypatch):
     assert result["checks"]["hdf5_valid_bitexact"] is False
 
 
+def test_gate_rejects_an_unbound_hdf5_without_crashing(tmp_path, monkeypatch):
+    common, payload, _, _ = fixture(tmp_path, monkeypatch)
+    unbound = tmp_path / "unbound.h5"
+    write_episode_hdf5(payload, unbound)
+    common["hdf5"] = unbound
+    result = run_gate(**common)
+    assert result["receipt"].verdict.value == "reject"
+    assert result["checks"]["hdf5_valid_bitexact"] is True
+    assert result["checks"]["hdf5_bound_to_episode"] is False
+
+
 def test_gate_rejects_missing_episode_artifact(tmp_path, monkeypatch):
     common, _, ref, _ = fixture(tmp_path, monkeypatch)
     (tmp_path / "store" / "sha256" / ref.sha256[:2] / (ref.sha256 + ".json")).unlink()

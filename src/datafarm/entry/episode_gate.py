@@ -24,6 +24,16 @@ from datafarm.kernel.schema import document_sha256
 from datafarm.kernel.store import ArtifactStore
 
 
+def _meta_object(meta: dict[str, Any], key: str) -> dict[str, Any]:
+    value = meta.get(key)
+    if not value:
+        return {}
+    parsed = json.loads(value)
+    if isinstance(parsed, str):
+        parsed = json.loads(parsed)
+    return parsed if isinstance(parsed, dict) else {}
+
+
 def _episode_ref(path: Path) -> ArtifactRef:
     value = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(value, dict) and "episode_ref" in value:
@@ -121,8 +131,8 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
         notes["hdf5_error"] = type(exc).__name__ + ": " + str(exc)[:300]
     try:
         checks["hdf5_bound_to_episode"] = (
-            json.loads(meta.get("episode_ref", '"{}"')).get("sha256") == ref.sha256
-            and json.loads(meta.get("judge_result", '"{}"')).get("outcome") == recorded.get("outcome"))
+            _meta_object(meta, "episode_ref").get("sha256") == ref.sha256
+            and _meta_object(meta, "judge_result").get("outcome") == recorded.get("outcome"))
     except (TypeError, ValueError):
         checks["hdf5_bound_to_episode"] = False
     verdict_value = Verdict.PASS if all(checks.values()) else Verdict.REJECT
