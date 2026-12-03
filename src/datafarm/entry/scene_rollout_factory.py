@@ -105,40 +105,44 @@ def create_resources(config: dict[str, Any], *, seed: int) -> dict[str, Any]:
     atexit.register(stack.close)
     stack.enter_context(launch_simulation(sim_cfg, _launcher(config.get("launcher_args", ["--headless"]))))
 
-    import isaaclab.sim as sim_utils
-    from isaaclab.scene import InteractiveScene
-    from datafarm.adapters.sim import isaac_scene
-    from datafarm.simulation.isaac_robot import IsaacRobotAPI
+    try:
+        import isaaclab.sim as sim_utils
+        from isaaclab.scene import InteractiveScene
+        from datafarm.adapters.sim import isaac_scene
+        from datafarm.simulation.isaac_robot import IsaacRobotAPI
 
-    sim = sim_utils.SimulationContext(sim_cfg)
-    scene_cfg = scene_runtime.scene_config(
-        resolved, make_robot_cfg(runtime["robot_profile"], "newton_mjwarp"),
-        drawer_damping=runtime["articulated_fixture_drive"]["damping"])
-    scene = InteractiveScene(scene_cfg(num_envs=1, env_spacing=4.0))
+        sim = sim_utils.SimulationContext(sim_cfg)
+        scene_cfg = scene_runtime.scene_config(
+            resolved, make_robot_cfg(runtime["robot_profile"], "newton_mjwarp"),
+            drawer_damping=runtime["articulated_fixture_drive"]["damping"])
+        scene = InteractiveScene(scene_cfg(num_envs=1, env_spacing=4.0))
 
-    def reset() -> None:
-        sim.reset()
-        scene.reset()
+        def reset() -> None:
+            sim.reset()
+            scene.reset()
 
-    reset()
-    api = IsaacRobotAPI(isaac_scene.entity(scene, robot_node["node_id"]), descriptor)
-    resources = {
-        "store": store,
-        "task_ref": config["task_ref"],
-        "scene_ref": scene_ref,
-        "prepared": prepared,
-        "asset_roots": scene_runtime.asset_roots(prepared),
-        "api": api,
-        "simulation": sim,
-        "scene": scene,
-        "control_profile": config["control_profile"],
-        "runtime_ref": runtime_ref,
-        "expert_ref": expert_ref.to_dict(),
-        "reset": reset,
-        "settle_steps": config["settle_steps"],
-        "max_bytes": config["max_bytes"],
-        "task_contract_ref": config.get("task_contract_ref"),
-        "expert_budget": config["expert_budget"],
-        "close": stack.close,
-    }
-    return resources
+        reset()
+        api = IsaacRobotAPI(isaac_scene.entity(scene, robot_node["node_id"]), descriptor)
+        resources = {
+            "store": store,
+            "task_ref": config["task_ref"],
+            "scene_ref": scene_ref,
+            "prepared": prepared,
+            "asset_roots": scene_runtime.asset_roots(prepared),
+            "api": api,
+            "simulation": sim,
+            "scene": scene,
+            "control_profile": config["control_profile"],
+            "runtime_ref": runtime_ref,
+            "expert_ref": expert_ref.to_dict(),
+            "reset": reset,
+            "settle_steps": config["settle_steps"],
+            "max_bytes": config["max_bytes"],
+            "task_contract_ref": config.get("task_contract_ref"),
+            "expert_budget": config["expert_budget"],
+            "close": stack.close,
+        }
+        return resources
+    except BaseException:
+        stack.close()
+        raise
