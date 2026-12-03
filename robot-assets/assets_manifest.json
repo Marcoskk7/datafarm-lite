@@ -1,0 +1,39 @@
+{
+  "source_sha256": {
+    "E:\\Zdragon\\CodeLLM-Driven animation\\机器人模型\\airbot_dual_description.zip": "c528c76204ef4e74312e8ed01fded8b71450c0d7800609ced77bef62a5b4b785",
+    "E:\\Zdragon\\CodeLLM-Driven animation\\机器人模型\\dualxarm_description.zip": "b82be013a20c34ef9b22fb4b61a98c0beb21e9d54a1e12d024f27724f3b2aeeb",
+    "E:\\Zdragon\\CodeLLM-Driven animation\\IsaacLab-Arena\\nvidia_asset_import\\assets\\airbot_g2_left\\airbot_g2_left.urdf": "d6aa3c4b194211adf9f2334c35c9ff928efca2ba270322b89e8b8af9510da17e"
+  },
+  "adaptations": [
+    {
+      "link": "left_g2_virtual_link",
+      "change": "add explicit virtual-link inertia",
+      "mass_kg": 0.005,
+      "principal_inertia_kg_m2": [
+        2e-07,
+        2e-07,
+        2e-07
+      ],
+      "provenance": "E:\\Zdragon\\CodeLLM-Driven animation\\IsaacLab-Arena\\nvidia_asset_import\\assets\\airbot_g2_left\\airbot_g2_left.urdf",
+      "purpose": "simulation regularization matching verified single-arm asset; not a measured physical mass"
+    },
+    {
+      "link": "right_g2_virtual_link",
+      "change": "add explicit virtual-link inertia",
+      "mass_kg": 0.005,
+      "principal_inertia_kg_m2": [
+        2e-07,
+        2e-07,
+        2e-07
+      ],
+      "provenance": "E:\\Zdragon\\CodeLLM-Driven animation\\IsaacLab-Arena\\nvidia_asset_import\\assets\\airbot_g2_left\\airbot_g2_left.urdf",
+      "purpose": "simulation regularization matching verified single-arm asset; not a measured physical mass"
+    }
+  ],
+  "assets": {
+    "airbot_dual": "assets/airbot_dual_description/urdf/airbot_dual_isaaclab3.urdf",
+    "dualxarm": "assets/dualxarm_description/urdf/dualxarm_relative_paths.urdf",
+    "airbot_single": "assets/airbot_g2_left/airbot_g2_left.urdf"
+  },
+  "note": "Original source models and previous runtime were not modified."
+}
