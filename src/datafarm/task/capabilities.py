@@ -214,7 +214,8 @@ def build_capabilities(store: ArtifactStore, scene_ref: Mapping[str, Any], *,
     for observation in extra_observations or []:
         if not isinstance(observation, Mapping) or set(observation) - OVERRIDE_KEYS:
             raise ValueError("extra observations need observation fields plus a basis")
-        if not observation.get("basis") or not OBSERVATION_KEYS <= set(observation):
+        if (not isinstance(observation.get("basis"), str) or not observation["basis"].strip()
+                or not OBSERVATION_KEYS <= set(observation)):
             raise ValueError("extra observation needs id, availability, unit, frame_id and basis")
         if observation["id"] in seen:
             raise ValueError(f"duplicate observation {observation['id']}")

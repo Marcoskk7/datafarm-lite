@@ -71,6 +71,16 @@ def test_override_requires_a_basis_and_a_known_frame(tmp_path):
     assert contacts["availability"] == "unavailable" and contacts["reason"] == "disabled by host"
 
 
+def test_extra_observation_basis_must_be_a_nonempty_string(tmp_path):
+    store, scene = scene_with_gripper(tmp_path)
+    base = {"id": "state.entities.object.plate.joints", "availability": "available",
+            "unit": "m", "frame_id": "object.plate"}
+    for basis in (True, "   "):
+        with pytest.raises(ValueError, match="basis"):
+            build_capabilities(store, scene, motion=MOTION, budgets=BUDGETS,
+                               extra_observations=[{**base, "basis": basis}])
+
+
 def test_extra_observation_needs_id_fields_and_basis(tmp_path):
     store, scene = scene_with_gripper(tmp_path)
     with pytest.raises(ValueError, match="basis"):
