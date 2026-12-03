@@ -152,6 +152,8 @@ def check_diagnostics(document: Mapping[str, Any]) -> list[str]:
     settle = document.get("settle") or {}
     penetration = document.get("penetration") or {}
     lines: list[str] = []
+    for row in document.get("forbidden_contacts", []):
+        lines.append(f"check: forbidden contact {row['a']} {row['body_a']} vs {row['b']} {row['body_b']}")
     tolerance = penetration.get("tolerance_m")
     pairs = penetration.get("pairs") or {}
     reported = 0

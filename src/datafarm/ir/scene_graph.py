@@ -12,6 +12,7 @@ CONTROL_HZ = 120
 # 唯一保留的 semantic_tag；其余是任意小写类别标识符，渲染按它分组材质。
 ROBOT_TAG = "robot"
 BACKEND = {"name": "isaaclab", "version": "3.0.0", "physics": "newton_mjwarp"}
+NATIVE_MUJOCO_BACKEND = {"name": "mujoco", "version": "3.12.0", "physics": "mujoco_native"}
 REQUIRED = ("schema", "scene_id", "units", "frame", "asset_bundle", "assets", "nodes", "frames", "cameras",
             "robot", "collision_groups", "physics_parameter_ledger", "runtime_profile", "backend", "checks")
 
@@ -43,7 +44,7 @@ def validate(document: Any) -> None:
     portable(document, "scene graph")
     for key in ("asset_bundle", "physics_parameter_ledger", "runtime_profile"):
         ref(document[key], key)
-    check(dict(document["backend"]) == BACKEND, f"backend must be {BACKEND}")
+    check(document["backend"] in (BACKEND, NATIVE_MUJOCO_BACKEND), "unsupported scene backend")
 
     assets = document["assets"]
     check(isinstance(assets, list) and bool(assets), "assets must be a non-empty list")

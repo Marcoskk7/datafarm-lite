@@ -182,7 +182,8 @@ class TCPMotionService:
         )
         return dict(move_tcp=healthy, modes=["position", "pose"], collision_checked_motion=False,
                     gripper_binary_commands=binary_commands,
-                    backend="isaaclab_newton_differential_ik", control_binding=deepcopy(self.backend.manifest),
+                    backend=self.backend.manifest.get("backend", "isaaclab_newton_differential_ik"),
+                    control_binding=deepcopy(self.backend.manifest),
                     remaining_calls=max(0, self.profile.max_calls-self.calls),
                     remaining_control_steps=max(0, self.profile.max_total_control_steps-self.total_steps),
                     execution_limits=self.profile.to_dict(),
