@@ -32,6 +32,8 @@ def main(argv=None) -> int:
     parser.add_argument("--meta", type=Path)
     args = parser.parse_args(argv)
     meta_path = args.meta or args.output.with_suffix(".meta.json")
+    if meta_path.resolve() == args.output.resolve():
+        parser.exit(2, "output and meta must be different files\n")
     if args.output.exists() or meta_path.exists():
         parser.exit(2, "output or meta exists; normalization never overwrites\n")
     try:
@@ -40,10 +42,19 @@ def main(argv=None) -> int:
         facts = json.loads(args.facts.read_text(encoding="utf-8")) if args.facts else None
         payload, meta = build_task_request(request, source_sha256=sha256_bytes(raw), facts=facts)
         args.output.parent.mkdir(parents=True, exist_ok=True)
+        meta_path.parent.mkdir(parents=True, exist_ok=True)
         text = yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
-        args.output.write_text(text, encoding="utf-8")
         meta["task_request_sha256"] = sha256_bytes(text.encode("utf-8"))
-        meta_path.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        written: list[Path] = []
+        try:
+            written.append(args.output)
+            args.output.write_text(text, encoding="utf-8")
+            written.append(meta_path)
+            meta_path.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        except OSError:
+            for path in written:
+                path.unlink(missing_ok=True)
+            raise
         print(json.dumps({"task_request": str(args.output), "meta": str(meta_path),
                           "sha256": meta["task_request_sha256"]}, indent=1))
         return 0
