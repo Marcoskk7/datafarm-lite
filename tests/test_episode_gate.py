@@ -73,6 +73,88 @@ def test_gate_rejects_a_tampered_hdf5(tmp_path, monkeypatch):
     assert result["checks"]["hdf5_valid_bitexact"] is False
 
 
+def test_gate_rejects_a_changed_numeric_dtype(tmp_path, monkeypatch):
+    import h5py
+    import numpy as np
+
+    common, _, _, hdf5 = fixture(tmp_path, monkeypatch)
+    with h5py.File(hdf5, "r+") as handle:
+        values = np.asarray(handle["state/control_step"][()], dtype=np.float64)
+        del handle["state/control_step"]
+        handle.create_dataset("state/control_step", data=values)
+    result = run_gate(**common)
+    assert result["receipt"].verdict.value == "reject"
+    assert result["checks"]["hdf5_valid_bitexact"] is False
+
+
+def test_gate_rejects_an_empty_text_dataset_with_the_wrong_type_or_shape(tmp_path, monkeypatch):
+    import h5py
+    import numpy as np
+
+    common, _, _, hdf5 = fixture(tmp_path, monkeypatch)
+    with h5py.File(hdf5, "r") as handle:
+        assert handle["events/records"].shape == (0,)  # 夹具无事件，空 UTF-8 数据集本身合法
+    assert run_gate(**common)["receipt"].verdict.value == "pass"
+    for replacement in (np.zeros((0,), dtype=np.int64), np.zeros((0, 2), dtype=h5py.string_dtype("utf-8"))):
+        with h5py.File(hdf5, "r+") as handle:
+            del handle["events/records"]
+            handle.create_dataset("events/records", data=replacement)
+        result = run_gate(**common)
+        assert result["checks"]["hdf5_valid_bitexact"] is False, replacement.dtype
+
+
+def test_gate_rejects_changed_hdf5_metadata(tmp_path, monkeypatch):
+    import h5py
+
+    common, _, _, hdf5 = fixture(tmp_path, monkeypatch)
+    with h5py.File(hdf5, "r+") as handle:
+        handle["meta"].attrs["quaternion_order"] = "wxyz"
+    result = run_gate(**common)
+    assert result["receipt"].verdict.value == "reject"
+    assert result["checks"]["hdf5_valid_bitexact"] is False
+
+
+def test_gate_rejects_playback_without_measurements(tmp_path, monkeypatch):
+    common, _, ref, _ = fixture(tmp_path, monkeypatch)
+    store = ArtifactStore(tmp_path / "store")
+    manifest_ref = store.put_json("ir.render-manifest", {
+        "episode": {"sha256": ref.sha256},
+        "state_playback": {"status": "verified"},
+    })
+    (tmp_path / "render-out.json").write_text(json.dumps({"render_manifest": manifest_ref.to_dict()}),
+                                              encoding="utf-8")
+    result = run_gate(**common)
+    assert result["receipt"].verdict.value == "reject"
+    assert result["checks"]["state_playback_verified"] is False
+
+
+def test_gate_rejects_a_recorded_verdict_the_fresh_judge_contradicts(tmp_path, monkeypatch):
+    common, _, _, _ = fixture(tmp_path, monkeypatch)
+    verdict = json.loads((tmp_path / "verdict.json").read_text(encoding="utf-8"))
+    verdict["success"] = False
+    verdict["reason_code"] = "goal_missed"
+    (tmp_path / "verdict.json").write_text(json.dumps(verdict), encoding="utf-8")
+    result = run_gate(**common)
+    assert result["receipt"].verdict.value == "reject"
+    assert result["checks"]["judge_matches_recorded"] is False
+
+
+def test_gate_marks_a_fixture_judge_as_non_production(tmp_path, monkeypatch):
+    common, _, _, _ = fixture(tmp_path, monkeypatch)
+    result = run_gate(**common, allow_fixture=True)
+    assert result["notes"]["judge_qualification"] == "software_fixture"
+    result = run_gate(**common)
+    assert result["notes"]["judge_qualification"] == "production_evaluation"
+
+
+def test_gate_usage_errors_exit_one():
+    from datafarm.entry.episode_gate import main
+
+    with pytest.raises(SystemExit) as exc:
+        main([])
+    assert exc.value.code == 1
+
+
 def test_gate_rejects_an_unbound_hdf5_without_crashing(tmp_path, monkeypatch):
     common, payload, _, _ = fixture(tmp_path, monkeypatch)
     unbound = tmp_path / "unbound.h5"

@@ -35,3 +35,11 @@ def test_no_installed_alias_for_a_checkout_bound_tool():
 
 def test_tool_names_use_underscores():
     assert not [p.name for p in (ROOT / 'tools').iterdir() if p.is_file() and ('-' in p.name or not p.suffix)]
+
+
+def test_request_to_task_rejects_equal_output_and_meta(tmp_path):
+    out = tmp_path / 'task-request.yaml'
+    r = tool(tmp_path, 'request_to_task.py', '--request', str(tmp_path / 'request.yaml'),
+             '--output', str(out), '--meta', str(out))
+    assert r.returncode == 2 and 'different files' in r.stderr, r.stderr
+    assert not out.exists()

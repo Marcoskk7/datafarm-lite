@@ -63,8 +63,7 @@ def _constraints(goal: Mapping[str, str], objects: Mapping[str, Mapping[str, Any
     if state is None:
         return []
     return [{"id": f"constraint.target-{'preopened' if state == 'open' else 'closed'}",
-             "text": (f"The {target['category']} ({target['object_id']}) is already {state} at the start; "
-                      "the task does not require changing it.")}]
+             "text": f"The {target['category']} ({target['object_id']}) is already {state} at the start."}]
 
 
 def _facts(value: Any, goal_id: str) -> list[dict[str, Any]]:
@@ -76,7 +75,10 @@ def _facts(value: Any, goal_id: str) -> list[dict[str, Any]]:
     for item in copied:
         if not isinstance(item, Mapping) or set(item) - ALLOWED_FACT_FIELDS or not FACT_FIELDS <= set(item):
             raise ValueError("each fact needs exactly id, value, unit, purpose, origin, basis, requirement_ids")
-        if goal_id not in item["requirement_ids"]:
+        requirement_ids = item["requirement_ids"]
+        if not isinstance(requirement_ids, list) or any(not isinstance(entry, str) for entry in requirement_ids):
+            raise ValueError(f"fact {item['id']} requirement_ids must be a list of goal ids")
+        if goal_id not in requirement_ids:
             raise ValueError(f"fact {item['id']} must reference {goal_id}")
     return copied
 

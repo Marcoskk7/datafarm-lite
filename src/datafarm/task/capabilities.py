@@ -86,17 +86,21 @@ def _observations(graph: Mapping[str, Any], record: Mapping[str, Any], *,
     gripper_name = gripper[0] if gripper else None
     arm_joints = [name for name in controlled if name != gripper_name]
     by_name = {joint["name"]: joint for joint in record["joints"]}
-    if any(by_name[name]["type"] != "revolute" for name in arm_joints):
-        raise ValueError("aggregate state.robot.joints is rad-only; declare non-revolute arm joints explicitly")
     observations = [
         {"id": "state.robot.tcp", "availability": "available", "unit": "m", "frame_id": "world"},
     ]
     if gripper:
         observations.append({"id": "state.robot.gripper", "availability": "available", "unit": "m",
                              "frame_id": "world"})
+    if all(by_name[name]["type"] == "revolute" for name in arm_joints):
+        observations.append({"id": "state.robot.joints", "availability": "available", "unit": "rad",
+                             "frame_id": robot_node["node_id"]})
+    else:
+        # 混合关节类型（如直线导轨）没有统一单位，逐关节给出观测。
+        observations += [{"id": f"state.robot.joints.{name}", "availability": "available",
+                          "unit": "m" if by_name[name]["type"] == "prismatic" else "rad",
+                          "frame_id": robot_node["node_id"]} for name in arm_joints]
     observations += [
-        {"id": "state.robot.joints", "availability": "available", "unit": "rad",
-         "frame_id": robot_node["node_id"]},
         {"id": "state.contacts", "availability": "available", "unit": "m", "frame_id": "world"},
         {"id": "state.contacts.force", "availability": "unavailable", "unit": "N", "frame_id": "world",
          "reason": "Newton contact query returns signed distance and bodies only; forces and normals are unavailable."},
@@ -181,11 +185,14 @@ def build_capabilities(store: ArtifactStore, scene_ref: Mapping[str, Any], *,
     record = store.load(ArtifactRef.from_dict(record_ref))
     asset_record.validate(record)
     declared_gripper = graph["robot"].get("gripper")
-    gripper = _gripper(record, list(graph["robot"]["controlled_joints"]), gripper_joint)
-    if gripper is not None and not declared_gripper:
-        raise ValueError("gripper joint supplied but the SceneGraph robot declares no gripper")
-    if declared_gripper and gripper is None:
-        raise ValueError("SceneGraph robot declares a gripper but no controlled prismatic joint was found")
+    if not declared_gripper:
+        if gripper_joint is not None:
+            raise ValueError("gripper joint supplied but the SceneGraph robot declares no gripper")
+        gripper = None
+    else:
+        gripper = _gripper(record, list(graph["robot"]["controlled_joints"]), gripper_joint)
+        if gripper is None:
+            raise ValueError("SceneGraph robot declares a gripper but no controlled prismatic joint was found")
     observations = _observations(graph, record, gripper=gripper) + _entity_observations(store, graph)
     frames = {item["frame_id"] for item in graph["frames"]} | {node["node_id"] for node in graph["nodes"]}
     frames.add(graph["robot"]["tcp"]["frame_id"])
@@ -202,6 +209,8 @@ def build_capabilities(store: ArtifactStore, scene_ref: Mapping[str, Any], *,
             raise ValueError(f"override for unknown observation {observation_id}")
         if not isinstance(override, Mapping) or set(override) - OVERRIDE_KEYS or "basis" not in override:
             raise ValueError(f"override {observation_id} needs a basis and only observation fields")
+        if override.get("id", observation_id) != observation_id:
+            raise ValueError(f"override {observation_id} cannot change the observation id")
         if not isinstance(override["basis"], str) or not override["basis"].strip():
             raise ValueError(f"override {observation_id} needs a nonempty basis")
         for key, value in override.items():
@@ -214,7 +223,8 @@ def build_capabilities(store: ArtifactStore, scene_ref: Mapping[str, Any], *,
     for observation in extra_observations or []:
         if not isinstance(observation, Mapping) or set(observation) - OVERRIDE_KEYS:
             raise ValueError("extra observations need observation fields plus a basis")
-        if not observation.get("basis") or not OBSERVATION_KEYS <= set(observation):
+        if (not isinstance(observation.get("basis"), str) or not observation["basis"].strip()
+                or not OBSERVATION_KEYS <= set(observation)):
             raise ValueError("extra observation needs id, availability, unit, frame_id and basis")
         if observation["id"] in seen:
             raise ValueError(f"duplicate observation {observation['id']}")
@@ -230,7 +240,7 @@ def build_capabilities(store: ArtifactStore, scene_ref: Mapping[str, Any], *,
         "api": _api(graph, motion, gripper),
         "program_contract": {
             **PROGRAM_CONTRACT,
-            "signature": f"class TaskExpert with @staticmethod def run(robot) -> None; robot exposes {methods}",
+            "signature": f"class TaskExpert with def run(self, robot) -> None; robot exposes {methods}",
         },
         "observations": observations,
         "control_budgets": _budgets(budgets),

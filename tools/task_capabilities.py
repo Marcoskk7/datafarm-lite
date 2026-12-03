@@ -52,7 +52,15 @@ def main(argv=None) -> int:
         )
         args.output.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(value, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
-        args.output.write_text(text, encoding="utf-8")
+        created = False
+        try:
+            with args.output.open("x", encoding="utf-8") as handle:
+                created = True
+                handle.write(text)
+        except OSError:
+            if created:
+                args.output.unlink(missing_ok=True)
+            raise
         print(json.dumps({"capabilities": str(args.output), "sha256": sha256_file(args.output)}, indent=1))
         return 0
     except (ValueError, OSError, KeyError, TypeError) as exc:

@@ -333,6 +333,23 @@ def test_job_bad_budget_before_record(tmp_path, monkeypatch, budget):
     assert not (tmp_path / "result").exists()
 
 
+def test_job_closes_resources_when_a_later_check_fails(tmp_path):
+    p = tmp_path / "expert.py"
+    p.write_text("def run(actions):\n    pass")
+    closed = []
+    factory = lambda config, seed: {
+        "store": SimpleNamespace(load_bytes=lambda _: p.read_bytes()),
+        "expert_ref": {"kind": "expert", "sha256": "a" * 64, "media_type": "text/x-python"},
+        "expert_budget": {"timeout_s": 60},
+        "close": lambda: closed.append(True),
+    }
+    with pytest.raises(ValueError):
+        scene_job.execute_job(
+            {"family": "family.a"}, factory, p, 3, "attempt.a", tmp_path / "result"
+        )
+    assert closed == [True]
+
+
 def test_slow_host_response_timeout(tmp_path, fixture_wrapper):
     import time
 

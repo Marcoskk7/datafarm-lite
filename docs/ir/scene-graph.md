@@ -19,7 +19,7 @@
 | `collision_groups` | 是 | `{group_id: {entities: [...], contact_with: [...], forbidden_with: [...]}}`；判定器据此区分允许接触与违规接触 |
 | `physics_parameter_ledger` | 是 | ArtifactRef，本次场景实例化实际使用的物理量（含随机化采样结果） |
 | `runtime_profile` | 是 | ArtifactRef，控制器、求解器、dt、驱动与接触配置的不可变快照 |
-| `backend` | 是 | `{name: "isaaclab", version: "3.0.0", physics: "newton_mjwarp"}` |
+| `backend` | 是 | 默认 `{name: "isaaclab", version: "3.0.0", physics: "newton_mjwarp"}`，原生 MuJoCo 探针使用 `{name: "mujoco", version: "3.12.0", physics: "mujoco_native"}` |
 | `checks` | 是 | 场景检查结果，见下 |
 | `randomization` | 否 | `{seed, sampled: {quantity: value}}` |
 
@@ -148,4 +148,4 @@ MVP 复用已验收资产 `assets/robot_assets_isaaclab3_validated_20261113/vali
 
 ## 后端
 
-固定 Isaac Lab 3.0（Isaac Sim 6.2）+ `newton_mjwarp`。没有后端选择、没有能力矩阵、没有探针证书，也没有 SAPIEN 回退路径。渲染用 Isaac RTX / Replicator 6.2 的 API。
+默认执行路径使用 Isaac Lab 3.0（Isaac Sim 6.2）和 `newton_mjwarp`，渲染使用 Isaac RTX / Replicator 6.2。原生 MuJoCo 探针通过独立入口运行，并在 SceneGraph 中记录实际后端。资产准备、验证及使用范围见 [原生 MuJoCo 探针](../reference/native-mujoco.md)。
