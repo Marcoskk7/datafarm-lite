@@ -347,20 +347,27 @@ def check_document(*, stable=True, penetration_ok=True, pairs=None, joint=None, 
     return document
 
 
-def check_runner(tmp_path, document, exit_code=0):
+def check_runner(tmp_path, document, exit_code=0, *, mujoco_config=None):
     from datafarm.entry.scene_author_cli import CHECK_DEFAULTS, check_with_tool
     script = tmp_path / "fake-check"
     script.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(document)
+    native_args = ""
+    if mujoco_config is not None:
+        native_args = ("assert sys.argv[sys.argv.index('--backend') + 1] == 'mujoco_native'\n"
+                       f"assert sys.argv[sys.argv.index('--mujoco-config') + 1] == {str(mujoco_config)!r}\n")
     script.write_text(f"#!{sys.executable}\n"
                       "import json, pathlib, sys\n"
+                      f"{native_args}"
                       "work = pathlib.Path(sys.argv[sys.argv.index('--work') + 1])\n"
                       f"document = json.loads({payload!r})\n"
                       "(work / 'check.json').write_text(json.dumps(document))\n"
                       f"sys.exit({exit_code})\n", encoding="utf-8")
     script.chmod(0o755)
     return check_with_tool(python=str(script), tools=ROOT / "tools", env_script=None, timeout_s=60,
-                           tolerances=CHECK_DEFAULTS)
+                           tolerances=CHECK_DEFAULTS,
+                           backend="newton_mjwarp" if mujoco_config is None else "mujoco_native",
+                           mujoco_config=mujoco_config)
 
 
 def test_check_gate_accepts_only_when_the_check_command_passes(tmp_path):
@@ -376,6 +383,13 @@ def test_check_gate_accepts_only_when_the_check_command_passes(tmp_path):
                   run_check=check_runner(tmp_path / "passing", check_document()))
     assert passing.accepted
     assert attempts(tmp_path / "passing")[0]["check"]["ok"]
+
+
+def test_authoring_runs_the_selected_native_physics_gate(tmp_path):
+    config = tmp_path / "native-config.json"
+    result = run(tmp_path, ScriptedAgent([GOOD]), max_rounds=1,
+                 run_check=check_runner(tmp_path, check_document(), mujoco_config=config))
+    assert result.accepted and attempts(tmp_path)[0]["check"]["ok"]
 
 
 def test_check_failure_diagnostics_are_one_per_problem_and_reach_the_next_prompt(tmp_path):

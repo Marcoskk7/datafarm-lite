@@ -1,13 +1,16 @@
 """Optional native MuJoCo regressions for migration and measured runtime."""
 from pathlib import Path
 import shutil
+from types import SimpleNamespace
 
 import pytest
 
 from datafarm.adapters.sim import mujoco_assets
 from datafarm.adapters.sim.mujoco_runtime import DT, SUBSTEPS, NativeScene, build_scene
-from datafarm.entry.mujoco_migration import qualify, read_package
+from datafarm.entry.mujoco_migration import load_migrated, qualify, read_package
+from datafarm.entry.mujoco_scene_check import settle_scene
 from datafarm.kernel.io import atomic_write_json, sha256_file
+from datafarm.kernel.store import ArtifactStore
 from datafarm.simulation.robot_binding import discover_urdf
 from datafarm.simulation.tcp_control import ControlProfile
 
@@ -48,6 +51,13 @@ def test_urdf_migration_keeps_mass_and_adds_drives_and_coupling(tmp_path):
     profile = ControlProfile(DT, 80, .04, .1, 1.0, {'slide': .1}, .002, .08, 6, 240, 500, 10, 10,
                              reference_speed_fraction=.6)
     native = NativeScene(model, graph, discover_urdf(source.read_bytes()), None, profile)
+    native.reset({'slide': .02}, 0)
+    tolerances = SimpleNamespace(drift_tol=.005, speed_tol=.01, joint_tol_active=.02,
+                                 joint_tol_passive=.005, penetration_tol=.003)
+    settle, penetration, _ = settle_scene(native, 20 * DT, tolerances)
+    assert settle['steps'] == 20 * SUBSTEPS
+    assert settle['stable'] and penetration['ok']
+    assert settle['measured_joint_state']['robot.fixture']['slide'] == pytest.approx(.02, abs=.002)
     native.reset({'slide': .02}, 20)
     target = native.observe()['tcp']
     target['position_m'][0] += .006
@@ -57,6 +67,29 @@ def test_urdf_migration_keeps_mass_and_adds_drives_and_coupling(tmp_path):
     (copied / 'model.xml').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match='bytes changed'):
         read_package(copied)
+
+
+def test_native_assembly_refuses_a_package_for_another_asset_record(tmp_path):
+    mujoco = pytest.importorskip('mujoco')
+    store = ArtifactStore(tmp_path / 'store')
+    asset_id, key = 'asset.fixture', '1' * 64
+    directory = tmp_path / 'mujoco' / key
+    directory.mkdir(parents=True)
+    model = directory / 'model.xml'
+    model.write_text('<mujoco/>', encoding='utf-8')
+    record = store.put_json('ir.asset-record', {'asset': asset_id}).to_dict()
+    manifest = {'schema': 'datafarm.mujoco-asset/1', 'key': key, 'files': {'model.xml': sha256_file(model)},
+                'identity': {'record': record, 'mujoco': mujoco.__version__}}
+    atomic_write_json(directory / 'manifest.json', manifest)
+    atomic_write_json(directory.parent / 'migration.json',
+                      {'assets': {asset_id: {'status': 'ready_for_probes', 'package': key}}})
+    prepared = {'assets': {asset_id: {'record': record}}}
+    paths, bundle = load_migrated(tmp_path, store, prepared)
+    assert paths == {asset_id: directory}
+    assert bundle['kind'] == 'sim.mujoco-asset-bundle'
+    prepared['assets'][asset_id]['record'] = store.put_json('ir.asset-record', {'asset': 'other'}).to_dict()
+    with pytest.raises(ValueError, match='incompatible provenance'):
+        load_migrated(tmp_path, store, prepared)
 
 
 def test_usd_conversion_requires_friction_and_preserves_compiled_inertials(tmp_path):

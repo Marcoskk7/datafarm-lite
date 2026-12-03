@@ -127,7 +127,7 @@ def prepare(args) -> int:
                                          'member': member, 'sha256': digest})
     atomic_write_json(work / 'prepared.json', prepared)
     print(f"prepared {len(prepared['assets'])} assets -> {work / 'prepared.json'}")
-    if args.migrate_mujoco:
+    if args.backend == 'mujoco_native' or args.migrate_mujoco:
         from migrate_mujoco_assets import run
         return run(work, args.mujoco_recipes)
     return 0
@@ -162,6 +162,9 @@ def check(args) -> int:
     planned = load_json(work / 'plan.json')
     if planned['spec_sha256'] != sha256_file(args.spec):
         raise SystemExit('plan.json is stale; rerun `plan` for this spec')
+    if args.backend == 'mujoco_native':
+        from datafarm.entry.mujoco_scene_check import check as check_native
+        return check_native(args, spec, store, prepared, records, planned)
     robot_spec = spec['robot']
     package = Path(prepared['assets'][robot_spec['asset_id']]['package'])
     sys.path.insert(0, str(package))
@@ -270,6 +273,8 @@ def main() -> int:
         p = sub.add_parser(name)
         p.add_argument('--spec', type=Path, required=True)
         p.add_argument('--work', type=Path, required=True)
+        if name in ('prepare', 'check'):
+            p.add_argument('--backend', choices=('newton_mjwarp', 'mujoco_native'), default='newton_mjwarp')
         if name == 'prepare':
             p.add_argument('--cache', type=Path, required=True, help='SimReady fetch cache (tools/simready.py fetch)')
             p.add_argument('--robot-package', type=Path, required=True)
@@ -277,6 +282,7 @@ def main() -> int:
             p.add_argument('--migrate-mujoco', action='store_true', help='prepare portable MuJoCo asset packages')
             p.add_argument('--mujoco-recipes', type=Path, help='source-bound MuJoCo migration recipes')
         if name == 'check':
+            p.add_argument('--mujoco-config', type=Path, help='native robot, control, solver and initial state configuration')
             p.add_argument('--settle-s', type=float, default=2.0)
             p.add_argument('--probe-s', type=float, default=2.0)
             p.add_argument('--drift-tol', type=float, default=0.005)

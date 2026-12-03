@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 from datafarm.adapters.sim import mujoco_runtime as native  # noqa: E402
 from datafarm.entry.episode_export import export_episode  # noqa: E402
-from datafarm.entry.mujoco_migration import read_package  # noqa: E402
+from datafarm.entry.mujoco_migration import load_migrated  # noqa: E402
+from datafarm.entry.mujoco_scene_check import load_checked_scene, runtime_profile  # noqa: E402
 from datafarm.entry.scene_files import load_prepared, robot_descriptor  # noqa: E402
 from datafarm.entry.scene_rollout import SceneActions  # noqa: E402
 from datafarm.expert.episode import EpisodeRecorder, episode_identity  # noqa: E402
@@ -34,29 +35,14 @@ class TrustedProbeActions(SceneActions):
 
 
 def run(args):
-    import mujoco
-
-    if mujoco.__version__ != NATIVE_MUJOCO_BACKEND['version']:
-        raise ValueError('native feasibility runtime is pinned to MuJoCo 3.12.0')
     store, prepared, records = load_prepared(args.work)
     spec, config = read(args.layout), read(args.config)
-    if prepared['spec_sha256'] != sha256_file(args.layout):
+    if args.scene_check is None and prepared['spec_sha256'] != sha256_file(args.layout):
         raise ValueError('layout differs from scene preparation')
     robot = spec['robot']
     robot_entry = prepared['assets'][robot['asset_id']]
     descriptor, _ = robot_descriptor(Path(robot_entry['package']), robot_entry['package_asset'])
-    assets = read(args.work / 'mujoco' / 'migration.json')['assets']
-    packages, package_refs = {}, {}
-    for asset_id, entry in prepared['assets'].items():
-        result = assets[asset_id]
-        if result['status'] != 'ready_for_probes':
-            raise ValueError(f'{asset_id}: {result.get("reason", "migration blocked")}')
-        package = args.work / 'mujoco' / result['package']
-        manifest = read_package(package)
-        if manifest['identity']['record'] != entry['record'] or manifest['identity']['mujoco'] != mujoco.__version__:
-            raise ValueError(f'{asset_id}: migrated package has incompatible provenance')
-        packages[asset_id] = package.resolve()
-        package_refs[asset_id] = store.put_json('sim.mujoco-asset-manifest', manifest).to_dict()
+    packages, bundle = load_migrated(args.work, store, prepared)
 
     task_ref = read(args.task_ref)['task_ref']
     task_doc = store.load(ArtifactRef.from_dict(task_ref))
@@ -79,6 +65,11 @@ def run(args):
     settle_steps = config['settle_steps']
     if type(settle_steps) is not int or not 1 <= settle_steps <= 1200:
         raise ValueError('settle_steps must be between 1 and 1200')
+    runtime_config = runtime_profile(runtime, config, bundle, settle_steps)
+    record_refs = {asset: item['record'] for asset, item in prepared['assets'].items()}
+    if args.scene_check is not None:
+        scene_ref, runtime_ref = load_checked_scene(args.scene_check, store, args.layout, profile=runtime_config,
+                                                    nodes=preliminary['nodes'], records=record_refs)
     runtime.reset(config['initial_joint_positions'], settle_steps)
     initial = runtime.snapshot(0, native.DT)
     drift = max(math.dist(state['position_m'], start['entities'][node]['position_m'])
@@ -91,17 +82,14 @@ def run(args):
     if not (settle['stable'] and penetration['ok']):
         raise ValueError(f'native initial scene failed qualification: drift={drift:.6f}, penetration={depth:.6f}')
 
-    bundle = store.put_json('sim.mujoco-asset-bundle', {'assets': package_refs}).to_dict()
-    runtime_ref = store.put_json('sim.runtime-profile', {**runtime.manifest, 'physics_dt_s': native.DT,
-                                 'initial_joint_positions': config['initial_joint_positions'],
-                                 'settle_steps': settle_steps, 'asset_bundle': bundle, 'solver': solver}).to_dict()
-    ledger = store.put_json('ir.physics-ledger', layout.physics_ledger(records, preliminary['nodes'])).to_dict()
-    record_refs = {asset: item['record'] for asset, item in prepared['assets'].items()}
-    graph = layout.build_scene_graph(spec=spec, nodes=nodes, records=records, record_refs=record_refs,
-                                     descriptor=descriptor, asset_bundle=bundle, ledger=ledger, runtime_profile=runtime_ref,
-                                     reach=dict(checked=False, ok=False, notes='native runtime probe'),
-                                     settle=settle, penetration=penetration, backend=NATIVE_MUJOCO_BACKEND)
-    scene_ref = store.put_json('ir.scene-graph', graph).to_dict()
+    if args.scene_check is None:
+        runtime_ref = store.put_json('sim.runtime-profile', runtime_config).to_dict()
+        ledger = store.put_json('ir.physics-ledger', layout.physics_ledger(records, preliminary['nodes'])).to_dict()
+        graph = layout.build_scene_graph(spec=spec, nodes=nodes, records=records, record_refs=record_refs,
+                                         descriptor=descriptor, asset_bundle=bundle, ledger=ledger, runtime_profile=runtime_ref,
+                                         reach=dict(checked=False, ok=False, notes='native runtime probe'),
+                                         settle=settle, penetration=penetration, backend=NATIVE_MUJOCO_BACKEND)
+        scene_ref = store.put_json('ir.scene-graph', graph).to_dict()
     expert = args.trusted_expert.read_bytes()
     expert_ref = store.put_bytes('expert', expert, media_type='text/x-python').to_dict()
     setup = dict(episode_id=episode_identity(task['task_id'], task['task_revision'], args.attempt),
@@ -147,6 +135,7 @@ def main():
     for name in ('work', 'layout', 'task-ref', 'config', 'output', 'trusted-expert'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--attempt', required=True)
+    parser.add_argument('--scene-check', type=Path, help='successful A-line native scene check.json')
     return run(parser.parse_args())
 
 

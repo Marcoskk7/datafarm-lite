@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 
 from datafarm.adapters.sim import mujoco_assets as converter
@@ -80,6 +81,39 @@ def read_package(path):
         if sha256_file(converter.member(path, name)) != digest:
             raise ValueError(f'MuJoCo asset bytes changed: {name}')
     return manifest
+
+
+def load_migrated(work, store, prepared):
+    """Bind the checked package bytes to the currently prepared AssetRecords."""
+    import mujoco
+
+    from datafarm.ir.scene_graph import NATIVE_MUJOCO_BACKEND
+
+    if mujoco.__version__ != NATIVE_MUJOCO_BACKEND['version']:
+        raise ValueError(f"native assembly requires MuJoCo {NATIVE_MUJOCO_BACKEND['version']}")
+    root = Path(work) / 'mujoco'
+    results = json.loads((root / 'migration.json').read_text(encoding='utf-8'))['assets']
+    if results.keys() != prepared['assets'].keys():
+        raise ValueError('migration index does not cover the prepared assets; rerun prepare')
+    packages, references = {}, {}
+    for asset_id, result in results.items():
+        if result['status'] != 'ready_for_probes':
+            raise ValueError(f"{asset_id}: {result.get('reason', 'migration blocked')}")
+        key = result['package']
+        if not re.fullmatch('[0-9a-f]{64}', key):
+            raise ValueError(f'{asset_id}: invalid migration package key')
+        package = (root / key).resolve(strict=True)
+        if package.parent != root.resolve():
+            raise ValueError(f'{asset_id}: migration package escapes its bundle')
+        manifest = read_package(package)
+        entry = prepared['assets'][asset_id]
+        if (manifest['key'] != result['package'] or manifest['identity']['record'] != entry['record']
+                or manifest['identity']['mujoco'] != mujoco.__version__):
+            raise ValueError(f'{asset_id}: migrated package has incompatible provenance')
+        packages[asset_id] = package.resolve()
+        references[asset_id] = store.put_json('sim.mujoco-asset-manifest', manifest).to_dict()
+    bundle = store.put_json('sim.mujoco-asset-bundle', {'assets': references}).to_dict()
+    return packages, bundle
 
 
 def migrate_prepared(work, store, prepared, recipes):

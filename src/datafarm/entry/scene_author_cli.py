@@ -189,7 +189,8 @@ def refuse_links(workspace: Path) -> list[str]:
 
 
 def check_with_tool(*, python: str, tools: Path, env_script: str | None, timeout_s: float,
-                    tolerances: Mapping[str, Any]) -> RunCheck:
+                    tolerances: Mapping[str, Any], backend: str = "newton_mjwarp",
+                    mujoco_config: Path | None = None) -> RunCheck:
     """主机物理闸门：用 Isaac Lab 解释器跑 `tools/scene_assemble.py check`，读它写的 `check.json`。
 
     布局参数是本轮留存的 `attempts/<n>/scene-layout.json`（与 `plan.json.spec_sha256` 记录的字节相同），
@@ -207,6 +208,8 @@ def check_with_tool(*, python: str, tools: Path, env_script: str | None, timeout
                 "--joint-tol-passive", value("joint_tol_passive"),
                 "--penetration-tol", value("penetration_tol"),
                 "--nconmax", str(int(tolerances["nconmax"])), "--njmax", str(int(tolerances["njmax"]))]
+        if backend == "mujoco_native":
+            argv += ["--backend", backend, "--mujoco-config", str(mujoco_config)]
         if env_script:
             argv = ["bash", "-c", 'source "$0" || exit $?; shift; exec "$@"', env_script, *argv]
         check_path = prep_dir / "check.json"
@@ -238,7 +241,8 @@ def check_with_tool(*, python: str, tools: Path, env_script: str | None, timeout
     return run
 
 
-def prepare_with_tool(*, python: str, cache: Path, robot_package: Path, endpoint: str):
+def prepare_with_tool(*, python: str, cache: Path, robot_package: Path, endpoint: str,
+                      backend: str = "newton_mjwarp", mujoco_recipes: Path | None = None):
     """主机 prepare：缓存里缺的 SimReady 资产先 `tools/simready.py fetch`，再跑 `tools/scene_assemble.py prepare`
     子进程；任一步失败时把日志尾部放进 `PrepareError`。"""
     tools = repository_root() / "tools"
@@ -259,9 +263,14 @@ def prepare_with_tool(*, python: str, cache: Path, robot_package: Path, endpoint
         if missing:
             run("simready fetch", [sys.executable, str(tools / "simready.py"), "--endpoint", endpoint, "fetch",
                                    *missing, "--dest", str(cache)], log)
-        run("scene_assemble prepare", [python, str(tools / "scene_assemble.py"), "prepare", "--spec",
+        argv = [python, str(tools / "scene_assemble.py"), "prepare", "--spec",
                                        str(layout_path), "--cache", str(cache), "--robot-package",
-                                       str(robot_package), "--work", str(prep_dir)], log)
+                str(robot_package), "--work", str(prep_dir)]
+        if backend == "mujoco_native":
+            argv += ["--backend", backend]
+            if mujoco_recipes is not None:
+                argv += ["--mujoco-recipes", str(mujoco_recipes)]
+        run("scene_assemble prepare", argv, log)
         return load_prepared(prep_dir)[2]
 
     return prepare
@@ -294,6 +303,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rules", type=Path, default=repository_root() / "configs" / "scene-roles.json")
     parser.add_argument("--prepare-python", default=sys.executable,
                         help="interpreter with pxr + coacd for tools/scene_assemble.py prepare")
+    parser.add_argument("--backend", choices=("newton_mjwarp", "mujoco_native"), default="newton_mjwarp")
+    parser.add_argument("--mujoco-config", type=Path, help="native robot, control, solver and initial state configuration")
+    parser.add_argument("--mujoco-recipes", type=Path, help="source-bound recipe map for native asset migration")
     parser.add_argument("--check-python", default=None,
                         help="Isaac Lab interpreter for tools/scene_assemble.py check (default $ISAAC_PYTHON, then "
                              "the config's check.python); without it the run refuses unless --kinematic-only")
@@ -306,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint", default=endpoint_from_env(), help="SimReady/Hugging Face endpoint for the agent")
     parser.add_argument("--call-log", type=Path, help="agent-call ledger (default WORK/agent-calls.jsonl)")
     args = parser.parse_args(argv)
+    if args.backend == "mujoco_native" and not args.kinematic_only and args.mujoco_config is None:
+        parser.error("--backend mujoco_native requires --mujoco-config for physics qualification")
     try:
         config, prices = load_config(args.agent_config)
         rules = load_role_rules(args.rules)
@@ -316,7 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     check_cfg = config["check"]
     check_timeout_s = args.check_timeout_s if args.check_timeout_s is not None else check_cfg["timeout_s"]
     check_env_script = args.check_env_script or check_cfg["env_script"]
-    check_python = args.check_python or check_cfg["python"] or os.environ.get("ISAAC_PYTHON")
+    check_python = args.check_python or (args.prepare_python if args.backend == "mujoco_native"
+                                        else check_cfg["python"] or os.environ.get("ISAAC_PYTHON"))
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     try:
@@ -354,11 +369,12 @@ def main(argv: list[str] | None = None) -> int:
         request_path=args.request, work=work, rules=rules, instructions=context["messages"][0]["content"],
         max_rounds=args.max_rounds, run_agent=sessions,
         prepare_assets=prepare_with_tool(python=args.prepare_python, cache=args.cache,
-                                         robot_package=args.robot_package, endpoint=args.endpoint),
+                                         robot_package=args.robot_package, endpoint=args.endpoint,
+                                         backend=args.backend, mujoco_recipes=args.mujoco_recipes),
         load_descriptor=descriptor_from_package(args.robot_package),
         run_check=None if args.kinematic_only else check_with_tool(
             python=check_python, tools=repository_root() / "tools", env_script=check_env_script,
-            timeout_s=check_timeout_s, tolerances=check_cfg),
+            timeout_s=check_timeout_s, tolerances=check_cfg, backend=args.backend, mujoco_config=args.mujoco_config),
         kinematic_only=args.kinematic_only,
         simready_command=f"{sandbox.simready_command} --endpoint {args.endpoint}",
         # 沙箱里仓库本体不可见：agent 只能读 WORK/sandbox/repo 下的快照，prompt 里点名它。
