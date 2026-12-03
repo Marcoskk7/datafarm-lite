@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,10 @@ def _meta_object(meta: dict[str, Any], key: str) -> dict[str, Any]:
     if isinstance(parsed, str):
         parsed = json.loads(parsed)
     return parsed if isinstance(parsed, dict) else {}
+
+
+def _measured_nonnegative(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
 def _episode_ref(path: Path) -> ArtifactRef:
@@ -63,12 +68,23 @@ def _hdf5_matches(derived: dict[str, Any], path: Path) -> bool:
                 continue
             expected = np.asarray(rows, dtype=dtype)
             got = np.asarray(actual)
-            if got.shape != expected.shape:
+            if got.shape != expected.shape or got.dtype != expected.dtype:
                 return False
             if np.issubdtype(got.dtype, np.inexact):
                 if not np.array_equal(got, expected, equal_nan=True):
                     return False
             elif not np.array_equal(got, expected):
+                return False
+        if "meta" not in handle:
+            return False
+        stored = handle["meta"].attrs
+        for key, value in derived["attrs"].items():
+            if key not in stored:
+                return False
+            got_attr = stored[key]
+            if isinstance(got_attr, bytes):
+                got_attr = got_attr.decode("utf-8")
+            if got_attr != value:
                 return False
     return True
 
@@ -84,7 +100,8 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
     document = artifact_store.load(ref)
     payload = document["payload"]
     checks: dict[str, bool] = {}
-    notes: dict[str, Any] = {}
+    notes: dict[str, Any] = {
+        "judge_qualification": "software_fixture" if allow_fixture else "production_evaluation"}
     checks["episode_document_intact"] = document_sha256(ArtifactDocument.from_dict(document)) == ref.sha256
     terminal = payload.get("termination", {})
     checks["episode_trace_complete"] = (terminal.get("trace_complete") is True
@@ -103,8 +120,11 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
                                    ("outcome", "success", "reason_code", "predicate_results", "error")}
     checks["judge_reevaluated_success"] = fresh.get("outcome") == "success" and fresh.get("success") is True
     recorded = json.loads(verdict.read_text(encoding="utf-8"))
-    checks["judge_matches_recorded"] = (recorded.get("outcome") == fresh.get("outcome")
-                                        and recorded.get("predicate_results") == fresh.get("predicate_results"))
+    checks["judge_matches_recorded"] = (
+        recorded.get("outcome") == fresh.get("outcome")
+        and recorded.get("success") == fresh.get("success")
+        and recorded.get("reason_code") == fresh.get("reason_code")
+        and recorded.get("predicate_results") == fresh.get("predicate_results"))
     manifest_ref = ArtifactRef.from_dict(json.loads(render_out.read_text(encoding="utf-8"))["render_manifest"])
     try:
         manifest = artifact_store.load(manifest_ref)
@@ -116,9 +136,11 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
     playback = manifest.get("state_playback") or {}
     notes["state_playback"] = {k: playback.get(k) for k in
                                ("status", "max_position_error_m", "max_joint_error", "tolerance_m")}
-    checks["state_playback_verified"] = (playback.get("status") == "verified"
-                                         and (playback.get("max_position_error_m") or 0)
-                                         <= (playback.get("tolerance_m") or 0))
+    checks["state_playback_verified"] = (
+        playback.get("status") == "verified"
+        and _measured_nonnegative(playback.get("max_position_error_m"))
+        and _measured_nonnegative(playback.get("tolerance_m"))
+        and playback["max_position_error_m"] <= playback["tolerance_m"])
     derived = episode_arrays(payload)
     try:
         checks["hdf5_valid_bitexact"] = _hdf5_matches(derived, Path(hdf5))
@@ -144,9 +166,16 @@ def run_gate(*, store: Path, episode_ref: Path, verdict: Path, render_out: Path,
     return {"receipt": receipt, "checks": checks, "notes": notes, "fresh": fresh}
 
 
+class _Parser(argparse.ArgumentParser):
+    """Usage errors exit 1; status 2 is reserved for a reject receipt."""
+
+    def error(self, message: str) -> None:
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m datafarm.entry.episode_gate", description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = _Parser(prog="python -m datafarm.entry.episode_gate", description=__doc__,
+                     formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ("store", "episode-ref", "verdict", "render-out", "hdf5", "bundle", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--freeze-sha256", required=True)
@@ -163,11 +192,13 @@ def main(argv=None) -> int:
         parser.exit(1, f"{type(exc).__name__}: {exc}\n")
     receipt = result["receipt"]
     body = dict(receipt.to_dict(), notes=result["notes"], producer="datafarm.entry.episode_gate",
+                qualification=result["notes"]["judge_qualification"],
                 independence="separate process; every value re-derived from stored bytes, "
                              "no producer output trusted")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(body, indent=1, default=str) + "\n", encoding="utf-8")
-    print(json.dumps({"verdict": receipt.verdict.value, "checks": result["checks"]}, indent=1))
+    print(json.dumps({"verdict": receipt.verdict.value, "qualification": body["qualification"],
+                      "checks": result["checks"]}, indent=1))
     return 0 if receipt.verdict == Verdict.PASS else 2
 
 
