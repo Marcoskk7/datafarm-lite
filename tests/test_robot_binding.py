@@ -2,6 +2,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 import unittest
+import unittest.mock
 
 from datafarm.simulation.robot_binding import (
     BindingError, bind_robot, discover_urdf, gripper_target, validate_targets,
@@ -151,6 +152,34 @@ class LiveBoundaryTests(unittest.TestCase):
         robot.data.joint_pos = FakeTensor([[0,0,0],[0,0,0]])
         with self.assertRaisesRegex(BindingError, 'one environment'):
             IsaacRobotAPI(robot, discover_urdf(SOURCE))
+
+    def test_driven_mimic_follower_tracks_its_master(self):
+        # 从关节自带驱动时必须随主关节下发目标，否则驱动拉回旧目标、与 mimic 约束对抗。
+        staged = []
+        robot = self.robot()
+        robot.data.joint_stiffness = FakeTensor([[100, 100, 100]])
+        robot.actuators = SimpleNamespace(target_command=SimpleNamespace(
+            set_position_index=lambda value, joint_ids: staged.append(dict(zip(joint_ids, value[0])))))
+        fake_torch = SimpleNamespace(tensor=lambda rows, **_: SimpleNamespace(contiguous=lambda: rows, rows=rows))
+        robot.data.joint_pos = SimpleNamespace(device=None, dtype=None, detach=lambda: robot.data.joint_pos,
+                                               cpu=lambda: robot.data.joint_pos, tolist=lambda: [[.01, .02, .3]],
+                                               shape=(1, 3))
+        api = IsaacRobotAPI(robot, discover_urdf(SOURCE))
+        with unittest.mock.patch.dict('sys.modules', torch=fake_torch):
+            api.set_joint_targets({'master_joint': .04})
+            api.set_joint_targets({'master_joint': .1})
+            api.set_joint_targets({'arm_joint': .2})
+        finger, master, arm = 0, 1, 2
+        self.assertEqual(staged[0], {master: .04, finger: .02})
+        self.assertEqual(staged[1], {master: .1, finger: .05})  # 0.5*0.1 落在上限 0.05
+        self.assertEqual(staged[2], {arm: .2})
+
+        robot.data.joint_stiffness = FakeTensor([[0, 100, 100]])
+        staged.clear()
+        api = IsaacRobotAPI(robot, discover_urdf(SOURCE))
+        with unittest.mock.patch.dict('sys.modules', torch=fake_torch):
+            api.set_joint_targets({'master_joint': .04})
+        self.assertEqual(staged, [{master: .04}])  # 无驱动的从关节交给 mimic 约束
 
 
 if __name__ == '__main__':
