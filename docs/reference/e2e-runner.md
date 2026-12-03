@@ -81,16 +81,16 @@ artifacts.
 | 0 | `preflight` | runner check | `preflight.json` | CPU |
 | 1 | `request` | `tools/request_draft.py <sentence> --config ... --out W/request.yaml` | `request.yaml`, `request.draft.json` | CPU + LLM |
 | 2 | `scene` | `tools/scene_author.py --request W/request.yaml --work W/scene ...` | accepted layout, `prepared/`, `check.json`, SceneGraph | CPU + GPU |
-| 3a | `task-request` | proposed `tools/request_to_task.py` | `task-request.yaml` | CPU |
-| 3b | `capabilities` | proposed `tools/task_capabilities.py` | `capabilities.json` | CPU |
+| 3a | `task-request` | `tools/request_to_task.py` | `task-request.yaml` | CPU |
+| 3b | `capabilities` | `tools/task_capabilities.py` | `capabilities.json` | CPU |
 | 3c | `task-plan` | `python -m datafarm.entry.task_plan ... --approve-model` | task table, Task IR, public task | CPU + LLM |
-| 4 | `dev-rollout` | `python -m datafarm.entry.scene_job --factory <proposed generic factory> ...` | dev `episode-ref.json`, `primitive.jsonl` | Isaac GPU |
+| 4 | `dev-rollout` | `python -m datafarm.entry.scene_job --factory <generic factory> ...` | dev `episode-ref.json`, `primitive.jsonl` | Isaac GPU |
 | 5 | `judge-build` | `python -m datafarm.entry.judge_cli build --task ... --scene ... --observations ... --cases ...` | frozen bundle, anchor, task contract | CPU + LLM |
 | 6 | `accept-rollout` | `scene_job` with the frozen contract and a separate seed | acceptance `episode-ref.json` | Isaac GPU |
 | 7 | `judge-evaluate` | `python -m datafarm.entry.judge_cli evaluate-recorded ...` | `verdict.json` | CPU |
 | 8 | `render` | `tools/render_episode.py spec` then `render` | RenderSpec, videos, RenderManifest | CPU then GPU |
 | 9 | `export` | `python -m datafarm.entry.episode_export ...` | `episode.h5`, export manifest | CPU |
-| 10 | `gate` | proposed `python -m datafarm.entry.episode_gate ...` | independent gate receipt | CPU |
+| 10 | `gate` | `python -m datafarm.entry.episode_gate ...` | independent gate receipt | CPU |
 | 11 | `report` | runner | `e2e-run.json` | CPU |
 
 Stage 4 records development evidence only. Stage 6 is the acceptance episode; it is
