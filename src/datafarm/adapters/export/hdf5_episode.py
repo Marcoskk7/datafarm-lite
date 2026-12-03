@@ -88,10 +88,35 @@ def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
     return {"attrs": attrs, "datasets": data}
 
 
+def _publish_fresh(temporary: Path, destination: Path) -> None:
+    # Windows rename refuses an existing destination; POSIX rename can replace it.
+    if os.name == "nt":
+        os.rename(temporary, destination)
+    else:
+        os.link(temporary, destination)
+
+
+def _publish_with_manifest(temporary: Path, output: Path, manifest: dict[str, Any], manifest_path: Path) -> None:
+    with NamedTemporaryFile(dir=manifest_path.parent, prefix=manifest_path.name + ".", suffix=".partial",
+                            delete=False) as file:
+        temporary_manifest = Path(file.name)
+    try:
+        temporary_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _publish_fresh(temporary, output)
+        try:
+            _publish_fresh(temporary_manifest, manifest_path)
+        except OSError:
+            output.unlink()
+            raise
+    finally:
+        temporary_manifest.unlink(missing_ok=True)
+
+
 def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episode_ref: Mapping[str, Any] | None = None,
                        judge_result: Mapping[str, Any] | None = None, store=None,
-                       render_manifest_ref: Mapping[str, Any] | None = None, variants=()) -> dict[str, Any]:
-    """Write one fresh HDF5 file atomically; return a small manifest (path, sha256, dataset shapes)."""
+                       render_manifest_ref: Mapping[str, Any] | None = None, variants=(),
+                       manifest_path: Path | None = None) -> dict[str, Any]:
+    """Write a fresh HDF5 file and optionally publish its JSON manifest."""
     try:
         import h5py
         import numpy as np
@@ -99,6 +124,8 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
         raise RuntimeError("HDF5 export needs numpy and h5py (pip install '.[workflow]')") from exc
     from datafarm.kernel.io import sha256_file
     output = Path(output)
+    if manifest_path is not None and (manifest_path.exists() or manifest_path.resolve() == output.resolve()):
+        raise ValueError("manifest path must be fresh and different from the HDF5 path")
     if output.exists():
         raise FileExistsError(f"{output} exists; exports are never overwritten")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -144,16 +171,14 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
                         shapes[f"frames/{name}"] = list(obj.shape)
 
                 handle["frames"].visititems(image_shape)
-        # Windows rename refuses an existing destination; POSIX rename can replace it.
-        if os.name == "nt":
-            os.rename(temporary, output)
+        manifest = {"schema": attrs["export_schema"], "path": str(output.resolve()), "sha256": sha256_file(temporary),
+                    "episode_id": attrs["episode_id"], "datasets": shapes}
+        if streams is not None:
+            manifest.update(episode_ref=dict(episode_ref), render_manifest_ref=dict(render_manifest_ref))
+        if manifest_path is None:
+            _publish_fresh(temporary, output)
         else:
-            os.link(temporary, output)
+            _publish_with_manifest(temporary, output, manifest, manifest_path)
     finally:
-        if temporary.exists():
-            temporary.unlink()
-    manifest = {"schema": attrs["export_schema"], "path": str(output.resolve()), "sha256": sha256_file(output),
-                "episode_id": attrs["episode_id"], "datasets": shapes}
-    if streams is not None:
-        manifest.update(episode_ref=dict(episode_ref), render_manifest_ref=dict(render_manifest_ref))
+        temporary.unlink(missing_ok=True)
     return manifest

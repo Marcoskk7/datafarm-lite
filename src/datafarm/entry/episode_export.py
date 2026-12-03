@@ -20,7 +20,8 @@ from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
 from datafarm.kernel.artifacts import ArtifactRef
 
 
-def export_episode(store, episode_ref, output, *, judge_result=None, render_manifest_ref=None, variants=()):
+def export_episode(store, episode_ref, output, *, judge_result=None, render_manifest_ref=None, variants=(),
+                   manifest_path: Path | None = None):
     from datafarm.kernel.schema import validate_ref
     validate_ref(episode_ref, "episode_ref")
     reference = ArtifactRef.from_dict(episode_ref)
@@ -28,7 +29,8 @@ def export_episode(store, episode_ref, output, *, judge_result=None, render_mani
         raise ValueError("Episode IR reference required")
     document = store.document(reference)
     return write_episode_hdf5(document.payload, output, episode_ref=reference.to_dict(), judge_result=judge_result,
-                              store=store, render_manifest_ref=render_manifest_ref, variants=variants)
+                              store=store, render_manifest_ref=render_manifest_ref, variants=variants,
+                              manifest_path=manifest_path)
 
 
 def main(argv=None) -> int:
@@ -58,13 +60,8 @@ def main(argv=None) -> int:
                 render_ref = render_ref["render_manifest"]
             if render_ref is None:
                 raise ValueError("RenderManifest reference required")
-        if args.manifest is not None and (args.manifest.exists() or args.manifest.resolve() == args.output.resolve()):
-            raise ValueError("manifest path must be fresh and different from the HDF5 path")
         manifest = export_episode(ArtifactStore(args.store), value, args.output, judge_result=verdict,
-                                  render_manifest_ref=render_ref, variants=args.variant)
-        if args.manifest is not None:
-            with args.manifest.open("x", encoding="utf-8") as file:
-                file.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+                                  render_manifest_ref=render_ref, variants=args.variant, manifest_path=args.manifest)
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
         return 0
     except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:

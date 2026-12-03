@@ -6,9 +6,11 @@ import shutil
 import pytest
 
 from b_contract_fixtures import SETUP, state
+from datafarm.adapters.export import hdf5_episode
 from datafarm.adapters.render.isaac.video import Encoder
 from datafarm.entry import episode_export
 from datafarm.expert.episode import EpisodeRecorder
+from datafarm.kernel.io import sha256_file
 from datafarm.kernel.store import ArtifactStore
 from datafarm.render import plan
 from test_render_isaac_plan import CONFIG, IDENTITY, graph
@@ -98,6 +100,46 @@ def test_cli_exports_aligned_dual_camera_frames(tmp_path, source):
             np.testing.assert_array_equal(group["time_s"][:], handle["state/time_s"][[0, 4, 8]])
             np.testing.assert_allclose(group["T_world_camera"][2], [camera_index, 0.2, 1, 0, 0, 0, 1])
             np.testing.assert_allclose(group["rgb"][:, 8, 8, 0], np.array([40, 90, 150]) + 10 * camera_index, atol=3)
+
+
+@pytest.mark.parametrize("manifest_failure", ["missing_parent", "destination_race"])
+def test_cli_can_retry_after_manifest_failure(tmp_path, source, monkeypatch, manifest_failure):
+    store, episode_ref, manifest = source
+    episode_file = tmp_path / "episode-ref.json"
+    episode_file.write_text(json.dumps(episode_ref), encoding="utf-8")
+    render_file = tmp_path / "render-ref.json"
+    render_file.write_text(json.dumps(store.put_json("ir.render-manifest", manifest).to_dict()), encoding="utf-8")
+    output = tmp_path / "episode.h5"
+    output_manifest = tmp_path / "reports" / "episode.json"
+    args = ["--store", str(store.root), "--episode-ref", str(episode_file),
+            "--render-manifest", str(render_file), "--output", str(output), "--manifest", str(output_manifest)]
+
+    publish_fresh = hdf5_episode._publish_fresh
+
+    def publish_with_competing_manifest(temporary, destination):
+        if destination == output_manifest:
+            destination.write_text("competing export", encoding="utf-8")
+        publish_fresh(temporary, destination)
+
+    with monkeypatch.context() as patch:
+        if manifest_failure == "destination_race":
+            output_manifest.parent.mkdir()
+            patch.setattr(hdf5_episode, "_publish_fresh", publish_with_competing_manifest)
+        with pytest.raises(SystemExit) as exc:
+            episode_export.main(args)
+    assert exc.value.code == 2
+    assert not output.exists()
+    assert not list(tmp_path.rglob("*.partial"))
+    if manifest_failure == "destination_race":
+        assert output_manifest.read_text(encoding="utf-8") == "competing export"
+        output_manifest.unlink()
+    else:
+        assert not output_manifest.exists()
+        output_manifest.parent.mkdir()
+
+    assert episode_export.main(args) == 0
+    report = json.loads(output_manifest.read_text(encoding="utf-8"))
+    assert report["sha256"] == sha256_file(output)
 
 
 @pytest.mark.parametrize("mismatch,reason", [
