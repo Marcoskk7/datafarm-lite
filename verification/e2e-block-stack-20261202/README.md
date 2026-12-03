@@ -348,6 +348,49 @@ measured-limit slop), so the fix needs a joint B/robot-asset decision rather
 than a one-line asset change. The validated-release acceptance remains blocked
 by the mimic-grip limit.
 
+### B-side plan sweep (2026-12-03)
+
+Per the B-side proposal, the scratch package drives were swept with the master
+at 6000/35, the close target at 0.040 (not 0.005/0.030), the `down_quat(-pi/2)`
+pose and the slow approach:
+
+| Finger drive | pre-open result |
+| --- | --- |
+| 500/10 | `GRIPPER_BLOCKED` at step 104 (width 9.7 mm of the 36 mm request) |
+| 1000/20 | `GRIPPER_BLOCKED` at step 105 |
+| 2000/30 | `GRIPPER_BLOCKED` at step 103 |
+
+No measured-limit events. The recorded applied targets show why: the gripper
+controller stages only the master joint, and the mimic joints' targets remain
+0.0 every step, so an active finger drive holds the fingers closed against the
+Newton mimic and the stall detector fires.
+
+Minimal scratch B change (not committed; pending B review): in
+`datafarm/simulation/isaac_robot.py`, `_stage_joint_targets` expands each mimic
+joint's staged target from the master (`multiplier * master + offset`, clamped
+to the joint's effective limits) and stages the combined set sorted by joint
+index. The original file is kept as `isaac_robot.py.orig` next to it.
+
+With that patch, the drive targets follow the master (verified in the applied
+targets) and the pre-open completes. Carry results:
+
+| Configuration | Close | Contact penetration | Carry result |
+| --- | --- | --- | --- |
+| drive 1000/20 + B patch | 0.040 | ~5.8 mm, ~6 N/pad | cube still slips; max z 0.027 m; lands at (0.220, -0.070) |
+| drive 1000/20 + B patch + `contact_properties` for `airbot_single` | 0.040 | ~5.8 mm (unchanged; the cfg did not change the observed contact) | cube still slips |
+| drive 1000/20 + B patch (shallow) | 0.056 | ~1.5 mm, ~2 N/pad, close reports `GRIPPER_BLOCKED` | cube still slips; max z 0.029 m; lands at (0.207, -0.088) |
+
+So the finger-drive patch is necessary (without it any drive open-blocks) but
+not sufficient: the pad contact cannot sustain the lateral carry at either a
+deep or a shallow squeeze. The remaining fix is in the gripper contact model
+itself (flat pad collision faces / friction material / a contact stiffness that
+takes effect), which is the robot-asset owner's decision. The validated release
+is untouched; the scratch package is
+`/opt/data/private/isaaclab/a-scene/runtime/robot_assets_mimicdrive_test_20261203`
+and the scratch B patch is uncommitted in the lab30 repo copy.
+
+
+
 
 
 

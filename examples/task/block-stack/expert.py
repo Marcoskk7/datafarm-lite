@@ -21,7 +21,7 @@ The class is policy-compliant: no decorators, no *args/**kwargs, only `import ma
 import math
 
 GRIP_OPEN = 0.070  # 2.3 mm/side over the 64.663 mm cube; the finger stops at 0.0366 leave 1.6 mm for the slow approach
-GRIP_CLOSE = 0.005  # deep master target: the cube blocks the fingers, so the mimic error (~27 mm) sets the squeeze force; keeps the master off its 0 lower stop
+GRIP_CLOSE = 0.056  # shallow grip: finger target 0.028 gives ~2 N/pad at ~2 mm penetration (flat pad contact)
 CUBE_H = 0.064663
 STACK_TOP = 0.058743  # base collision-hull top: the stacked cube's origin rest height
 CARRY_TCP_Z = 0.16
