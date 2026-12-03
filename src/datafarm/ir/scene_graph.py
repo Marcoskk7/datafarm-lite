@@ -110,7 +110,7 @@ def validate(document: Any) -> None:
     pose(robot["base_pose"], "robot.base_pose")
     check(isinstance(robot["arms"], list) and bool(robot["arms"]) and set(robot["arms"]) <= {"left", "right"}
           and len(set(robot["arms"])) == len(robot["arms"]), "robot.arms must be a non-empty subset of left/right")
-    check(robot["gripper"] == "g2", "robot.gripper must be 'g2'")
+    check(robot["gripper"] in (None, "g2"), "robot.gripper must be 'g2' or null")
     check(isinstance(robot["controlled_joints"], list) and bool(robot["controlled_joints"])
           and all(isinstance(j, str) and j for j in robot["controlled_joints"]),
           "robot.controlled_joints must be a non-empty list of joint names")

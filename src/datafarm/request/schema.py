@@ -66,9 +66,20 @@ class SceneObject(_Model):
     count: int = Field(1, ge=1, description="Number of identical instances.")
 
 
+class SceneGoal(_Model):
+    """Structured end relation for the task object; omitted means infer from roles."""
+
+    relation: Literal["in", "on"] = Field(
+        description="Where the task object ends up: inside ('in') or stacked on top of ('on') the target.")
+    subject: Identifier = Field(description="object_id of the task object that moves.")
+    object: Identifier = Field(description="object_id of the target container or supporting object.")
+
+
 class SceneRequest(_Model):
     setting: Token | None = Field(None, description="Scene setting, e.g. kitchen.")
     objects: list[SceneObject] = Field(min_length=1)
+    goal: SceneGoal | None = Field(
+        None, description="Structured end relation; omitted requests infer it from roles when unambiguous.")
     asset_sources: list[Literal[SOURCE_KINDS]] | None = Field(
         None, min_length=1, description="Allowed asset sources in preference order; omitted means any.")
 
@@ -131,6 +142,20 @@ class RequestDoc(_Model):
                     raise ValueError(f"support cycle through {node!r}")
                 seen.add(node)
                 node = supports[node]
+
+        if self.scene.goal is not None:
+            goal = self.scene.goal
+            roles = {obj.object_id: obj.role for obj in self.scene.objects}
+            if goal.subject not in roles or goal.object not in roles:
+                raise ValueError("scene.goal subject/object must be object_ids in scene.objects")
+            if goal.subject == goal.object:
+                raise ValueError("scene.goal subject and object must differ")
+            if roles[goal.subject] != "task_object":
+                raise ValueError("scene.goal subject must have role task_object")
+            if goal.relation == "in" and roles[goal.object] != "receptacle":
+                raise ValueError("scene.goal relation 'in' requires the target to have role receptacle")
+            if goal.relation == "on" and roles[goal.object] not in ("receptacle", "background"):
+                raise ValueError("scene.goal relation 'on' requires the target to have role receptacle or background")
 
         available = ROBOT_CAMERAS[self.robot]
         if len(set(self.cameras)) != len(self.cameras):

@@ -38,7 +38,9 @@ The factory, deployment config and contract document join the adapter manifest.
 Those local locators are deployment configuration, not portable artifact fields.
 
 The factory returns the keyword arguments for `record_scene_episode` plus
-`expert_budget={timeout_s, max_calls}`. Budgets must be finite and positive;
+`expert_budget={timeout_s, max_calls}`. It may also return `close`, a callable
+invoked after recording and output writing so a launched simulator is closed
+deterministically before process exit. Budgets must be finite and positive;
 configuration is copied so the factory cannot rewrite caller data. Initialization
 and IPC share a cooperative wall deadline. Native control has its own per-call
 and total-step budgets. A blocked host/native call is not forcibly interrupted by
