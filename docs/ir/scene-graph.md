@@ -72,7 +72,7 @@
 | `tcp` | 是 | `{frame_id, link, T_link_tcp: Pose}`；禁止用 link 原点临时顶替 |
 | `reachability` | 是 | `{checked, ok, notes}`；任务物体和抽屉内腔都必须可达 |
 
-MVP 复用已验收资产 `assets/robot_assets_isaaclab3_validated_20261113/validated_usd/airbot_single`，URDF 是关节限位、运动链和夹爪几何的权威来源，SceneGraph 不重复手抄。
+MVP 复用已验收资产 `assets/robot_assets_isaaclab3_validated_20261203/validated_usd/airbot_single`，URDF 是关节限位、运动链和夹爪几何的权威来源，SceneGraph 不重复手抄。
 
 `checks`：
 

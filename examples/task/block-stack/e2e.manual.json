@@ -12,7 +12,7 @@
   "isaac_python": "/home/isaac/IsaacLab30/.venv/bin/python",
   "env_script": "/home/isaac/isaaclab30_env.sh",
   "cache": "/opt/data/private/isaaclab/simready-cache",
-  "robot_package": "/opt/data/private/isaaclab/a-scene/runtime/robot_assets_isaaclab3_validated_20261113"
+  "robot_package": "/opt/data/private/isaaclab/a-scene/runtime/robot_assets_isaaclab3_validated_20261203"
  },
  "stages": [
   {

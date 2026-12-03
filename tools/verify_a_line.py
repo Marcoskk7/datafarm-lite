@@ -2,7 +2,7 @@
 """A-line end-to-end verification: asset retrieval, scene assembly, Isaac Lab checks, SceneGraph.
 
     python tools/verify_a_line.py --spec examples/scene/plate-drawer-airbot.json \
-        --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261113 \
+        --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261203 \
         --work WORK [--offline] [--skip-tests]
 
 Runs every gate in order and stops at the first failure that later gates depend on:

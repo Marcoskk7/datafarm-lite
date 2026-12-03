@@ -164,6 +164,12 @@ class TaskExpert:
         move(mid, linear=0.02, tol=0.01)
         move(above, linear=0.02, tol=0.008)
         release = [base[0] - off[0], base[1] - off[1], base[2] + STACK_TOP + off_z + 0.004]
+        # The loaded descent tracks at ~8 mm/s; 2 cm steps keep each move inside
+        # its 600-step budget (a single 6 cm descent timed out at 4.5 cm).
+        z = CARRY_TCP_Z
+        while z - release[2] > 0.02:
+            z -= 0.02
+            move([release[0], release[1], z], linear=0.02, tol=0.008)
         move(release, linear=0.02, tol=0.004)
         open_grip()
         move(above, linear=0.05, tol=0.01)

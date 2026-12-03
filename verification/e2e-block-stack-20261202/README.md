@@ -389,8 +389,35 @@ is untouched; the scratch package is
 `/opt/data/private/isaaclab/a-scene/runtime/robot_assets_mimicdrive_test_20261203`
 and the scratch B patch is uncommitted in the lab30 repo copy.
 
+B review of the staging change: PR #42.
 
+### Contact-model sweep (2026-12-03, continued)
 
+The G2 finger colliders are convex hulls of the whole finger mesh with no physics
+material (Newton default friction; the cube's material is 0.4). The trace of the
+previous slip run (`run-mimic/dev.bpatch-1000`) shows a single contact point per
+pad: the cube rocks about the pad axis (~1 rad/s) and walks 30 mm along tool x
+before it falls. `padfix/summarize.py` reads an episode and reports lift, hold
+drift and the final cube pose.
 
+Scratch `robot_profiles.py` changes (original kept as `robot_profiles.py.pre-multiccd`),
+all with finger drive 1000/20, the B staging change, close 0.056:
 
+| Run | Solver change | Max cube z | Held steps | Outcome |
+| --- | --- | --- | --- | --- |
+| `dev.bpatch-1000` (baseline) | none | 0.027 m | 362 | slips during the vertical lift; `RUNTIME_ERROR` |
+| `dev.multiccd` | `enable_multiccd=True` | 0.102 m | 1587 | 4 contacts/pad, ~0.6 mm penetration, cube steady through the full 0.16 m lift; slips on the lateral transfer (cube leaves the pads at step 4170, 1.2 cm into the move); expert returns, cube on the floor 7.3 cm from the base |
+| `dev.elliptic` | + `cone="elliptic"`, `impratio=10` | 0.129 m | 3085 | held through the full lift and transfer (relative drift 5.8 mm); the single 6 cm loaded release descent timed out (`LOCAL_IK_NONCONVERGENCE`) 8 cm above the base |
+| `dev.elliptic2` | same, expert descends to the release in 2 cm steps | 0.129 m | 3775 | **stacked**: `EXPERT_RETURNED`; cube rests on the base (xy error 1.6 mm, z 0.0639 m on a base at -0.0005 m, tilt < 0.1 deg, speed < 8 mm/s), no finger contact after the retreat |
 
+Multi-contact convex collision fixes the lift; the elliptic cone with
+`impratio=10` fixes the lateral slip. Both are MuJoCo-Warp solver options in
+`robot_profiles.py`, not mesh changes.
+
+`validate_robot.py --asset airbot_single` on the scratch package (in a `results/`
+directory the release omits):
+
+- finger drive 1000/20 + solver options: fails at `reset_0`; the script stages only
+  the master, so a driven finger fights the mimic (the same issue PR #42 fixes in B);
+- validated profile + solver options only (master 6000/35, passive fingers):
+  passes all phases (arm error 3.2e-3 rad, FK error < 1e-7 m).

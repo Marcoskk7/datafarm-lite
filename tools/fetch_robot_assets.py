@@ -6,7 +6,7 @@ provenance and licence terms differ from this repository's MIT licence. `robot-a
 pins the release archive and every extracted file, so a checkout plus one command
 reproduces the runtime asset directory byte for byte.
 
-    python tools/fetch_robot_assets.py --output external/robot_assets_isaaclab3_validated_20261113
+    python tools/fetch_robot_assets.py --output external/robot_assets_isaaclab3_validated_20261203
     python tools/fetch_robot_assets.py --archive robot_assets.tar.gz --output external/robot_assets
     python tools/fetch_robot_assets.py --create out.tar.gz --source <pack-dir> \
         --write-manifest robot-assets/files.sha256

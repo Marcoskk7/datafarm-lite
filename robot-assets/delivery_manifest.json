@@ -65,7 +65,7 @@
       "unsupported_backends": []
     }
   },
-  "profile_sha256": "34304ca6461c7d09f0c884df1317cae722136dcb0689cc5369e8d98d1626b966",
+  "profile_sha256": "00bd280de649c1699ab759b590b5a0bcf3c52aa7e76fe625a8e441a2d77fe415",
   "limitations": [
     "No grasp/task-success, real-robot, camera-rendering, full Isaac Sim Kit, or large multi-environment acceptance.",
     "OVPhysX xArm is rejected: initial-reset speed excursion remains; use Newton/MJWarp for xArm.",
