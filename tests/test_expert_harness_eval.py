@@ -17,7 +17,7 @@ from datafarm.expert.adapter import TaskAdapter
 from datafarm.entry.expert_cli import main as cli_main
 from datafarm.expert.evalsuite import pass_at_k, pass_hat_k, run_suite
 from datafarm.entry.expert_dryrun import fake_suite_cells
-from datafarm.expert.handoff import build_handoff, load_bundle
+from datafarm.expert.handoff import assert_no_seed_leak, build_handoff, load_bundle
 from datafarm.expert.holdout import draw_holdout_seeds, evaluate_holdout, select_targets
 from datafarm.expert.layout import RoundPaths
 from datafarm.expert.library import ExpertLibrary, add_from_round
@@ -172,6 +172,16 @@ class HandoffLibraryTests(unittest.TestCase):
         adapter, paths = finished_round(self.tmp, self.clock, report=f"seed {HOLDOUT[2]} looked hard\n")
         with self.assertRaises(HarnessError):
             build_handoff(paths, adapter, self.tmp / "handoff", clock=self.clock)
+
+    def test_seed_leak_ignores_measurements_that_equal_a_seed(self) -> None:
+        seed = HOLDOUT[0]
+        ledger = self.tmp / "attempts.jsonl"
+        ledger.write_text(json.dumps({"seed": 1, "receipt": {"pid": seed}, "expert_bytes": seed}) + "\n")
+        assert_no_seed_leak(self.tmp, [seed])
+        for record in ({"seed": seed}, {"note": f"try {seed}"}, {"hypothesis": [seed]}):
+            ledger.write_text(json.dumps(record) + "\n")
+            with self.assertRaises(HarnessError, msg=record):
+                assert_no_seed_leak(self.tmp, [seed])
 
 class SuiteTests(unittest.TestCase):
     def test_estimators(self) -> None:
