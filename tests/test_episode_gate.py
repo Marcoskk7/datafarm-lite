@@ -87,6 +87,22 @@ def test_gate_rejects_a_changed_numeric_dtype(tmp_path, monkeypatch):
     assert result["checks"]["hdf5_valid_bitexact"] is False
 
 
+def test_gate_rejects_an_empty_text_dataset_with_the_wrong_type_or_shape(tmp_path, monkeypatch):
+    import h5py
+    import numpy as np
+
+    common, _, _, hdf5 = fixture(tmp_path, monkeypatch)
+    with h5py.File(hdf5, "r") as handle:
+        assert handle["events/records"].shape == (0,)  # 夹具无事件，空 UTF-8 数据集本身合法
+    assert run_gate(**common)["receipt"].verdict.value == "pass"
+    for replacement in (np.zeros((0,), dtype=np.int64), np.zeros((0, 2), dtype=h5py.string_dtype("utf-8"))):
+        with h5py.File(hdf5, "r+") as handle:
+            del handle["events/records"]
+            handle.create_dataset("events/records", data=replacement)
+        result = run_gate(**common)
+        assert result["checks"]["hdf5_valid_bitexact"] is False, replacement.dtype
+
+
 def test_gate_rejects_changed_hdf5_metadata(tmp_path, monkeypatch):
     import h5py
 

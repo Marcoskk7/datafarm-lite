@@ -47,10 +47,11 @@ def main(argv=None) -> int:
         meta["task_request_sha256"] = sha256_bytes(text.encode("utf-8"))
         written: list[Path] = []
         try:
-            written.append(args.output)
-            args.output.write_text(text, encoding="utf-8")
-            written.append(meta_path)
-            meta_path.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            for path, content in ((args.output, text),
+                                  (meta_path, json.dumps(meta, indent=1, sort_keys=True) + "\n")):
+                with path.open("x", encoding="utf-8") as handle:
+                    written.append(path)
+                    handle.write(content)
         except OSError:
             for path in written:
                 path.unlink(missing_ok=True)

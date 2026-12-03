@@ -231,7 +231,7 @@ def build_capabilities(store: ArtifactStore, scene_ref: Mapping[str, Any], *,
         "api": _api(graph, motion, gripper),
         "program_contract": {
             **PROGRAM_CONTRACT,
-            "signature": f"class TaskExpert with @staticmethod def run(robot) -> None; robot exposes {methods}",
+            "signature": f"class TaskExpert with def run(self, robot) -> None; robot exposes {methods}",
         },
         "observations": observations,
         "control_budgets": _budgets(budgets),

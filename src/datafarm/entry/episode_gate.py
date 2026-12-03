@@ -62,6 +62,10 @@ def _hdf5_matches(derived: dict[str, Any], path: Path) -> bool:
         for name, (rows, dtype) in derived["datasets"].items():
             actual = handle[name][()]
             if dtype == "utf8":
+                dataset = handle[name]
+                if (dataset.shape != (len(rows),) or h5py.check_string_dtype(dataset.dtype) is None
+                        or h5py.check_string_dtype(dataset.dtype).encoding != "utf-8"):
+                    return False
                 got = [item.decode("utf-8") if isinstance(item, bytes) else str(item) for item in actual]
                 if got != [str(row) for row in rows]:
                     return False

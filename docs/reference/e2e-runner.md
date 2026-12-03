@@ -91,7 +91,7 @@ artifacts.
 | 8 | `render` | `tools/render_episode.py spec` then `render` | RenderSpec, videos, RenderManifest | CPU then GPU |
 | 9 | `export` | `python -m datafarm.entry.episode_export ...` | `episode.h5`, export manifest | CPU |
 | 10 | `gate` | `python -m datafarm.entry.episode_gate ...` | independent gate receipt | CPU |
-| 11 | `report` | runner | `e2e-run.json` | CPU |
+| 11 | `report` | runner (proposed: `tools/e2e.py`) | `e2e-run.json` | CPU |
 
 Stage 4 records development evidence only. Stage 6 is the acceptance episode; it is
 the only episode eligible for delivery. The Judge bundle and contract are frozen
@@ -100,6 +100,7 @@ between the two rollouts.
 ## Inputs and configuration
 
 ```bash
+# proposed: tools/e2e.py is delivered with the runner, not with the shared components
 python tools/e2e.py run \
   --sentence "stack the block on the base block" \
   --config e2e.json \
