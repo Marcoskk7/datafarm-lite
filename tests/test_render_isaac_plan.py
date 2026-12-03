@@ -56,6 +56,16 @@ def manifest(document: dict, steps: int = 25, *, bad: dict | None = None) -> dic
 
 
 class RenderSpecTest(unittest.TestCase):
+    def test_newton_spec_uses_baseline_appearance_and_preserves_engine(self):
+        request = {"engine": "newton_warp", "views": ["head", "left_wrist"], "materials": 1, "lights": 1}
+        document = plan.build_spec(render=request, scene_graph=graph(), scene_graph_ref=REF,
+                                   episode_ref=REF, config=CONFIG)
+        self.assertEqual(document["engine"], "newton_warp")
+        self.assertTrue(all(not v["material_set"] and not v["light_set"] for v in document["variants"]))
+        with self.assertRaisesRegex(IRError, "one asset-material set"):
+            plan.build_spec(render={**request, "materials": 2}, scene_graph=graph(), scene_graph_ref=REF,
+                            episode_ref=REF, config=CONFIG)
+
     def test_request_views_resolve_to_scene_cameras_and_variants_cross_appearance(self):
         document = spec()
         kinds = {v["view_id"]: (v["kind"], v.get("camera_id")) for v in document["views"]}

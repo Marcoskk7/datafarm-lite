@@ -134,9 +134,11 @@ def _decode_video(store, video_ref, rgb, fps):
         check((info["height"], info["width"]) == (height, width), f"{rgb.name}: video resolution differs from calibration")
         check(info["avg_frame_rate"] != "0/0" and Fraction(info["avg_frame_rate"]) == fps,
               f"{rgb.name}: video frame rate differs from RenderSpec")
+        ffmpeg_options = subprocess.check_output(["ffmpeg", "-hide_banner", "-h", "full"])
+        frame_sync = ["-fps_mode", "passthrough"] if b"-fps_mode" in ffmpeg_options else ["-vsync", "0"]
         with subprocess.Popen(
             ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-noautorotate", "-i", str(source),
-             "-map", "0:v:0", "-vsync", "0", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"],
+             "-map", "0:v:0", *frame_sync, "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"],
             stdout=subprocess.PIPE,
         ) as process:
             try:

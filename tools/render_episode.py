@@ -111,19 +111,29 @@ def render(args) -> int:
     launcher_args, _ = parser.parse_known_args(args.launcher)
     # robot_profiles / isaaclab.sim 会加载 pxr；必须先启动 Kit，否则 RTX 插件与已加载的 USD 库符号冲突。
     launcher_args.physics = None
-    launcher_args.require_kit = True
-    launcher_args.enable_cameras = True
+    newton = spec_doc["engine"] == render_spec.NEWTON_ENGINE
+    launch_cfg = None
+    if newton:
+        from robot_profiles import make_simulation_cfg
+
+        launch_cfg = make_simulation_cfg(profile, 'newton_mjwarp')
+        launch_cfg.physics.load_visual_shapes = True
+        launcher_args = {"visualizer": "none", "physics": None}
+    else:
+        launcher_args.require_kit = True
+        launcher_args.enable_cameras = True
     drawer_damping = runtime['articulated_fixture_drive']['damping']
     out_dir = work / 'render' / spec_ref['sha256'][:12]
     out_dir.mkdir(parents=True, exist_ok=True)
-    with launch_simulation(None, launcher_args):
+    with launch_simulation(launch_cfg, launcher_args):
         import isaaclab.sim as sim_utils
         from isaaclab.scene import InteractiveScene
         from robot_profiles import make_robot_cfg, make_simulation_cfg
         from datafarm.adapters.render.isaac.playback import Playback
         from datafarm.adapters.render.isaac.video import Encoder
 
-        sim = sim_utils.SimulationContext(make_simulation_cfg(profile, 'newton_mjwarp'))
+        sim_cfg = launch_cfg if newton else make_simulation_cfg(profile, 'newton_mjwarp')
+        sim = sim_utils.SimulationContext(sim_cfg)
         cfg_cls = scene_runtime.scene_config(resolved, make_robot_cfg(profile, 'newton_mjwarp'),
                                              drawer_damping=drawer_damping)
         scene = InteractiveScene(cfg_cls(num_envs=1, env_spacing=4.0))
@@ -158,7 +168,7 @@ def render(args) -> int:
                     worst['rotation_rad'] = max(worst['rotation_rad'], rotation_error)
                     worst['joint'] = max(worst['joint'], joint_error)
                     targets = player.place_cameras()
-                    player.render(args.warmup if index == 0 else args.passes)
+                    player.render(1 if newton else (args.warmup if index == 0 else args.passes))
                 for variant in variants:
                     if step not in steps_by_view[variant['view']]:
                         continue
@@ -218,8 +228,11 @@ def _finish(args, *, store, spec_ref, spec_doc, streams, frames, worst, out_dir)
                 'camera_tolerance': {'position_m': args.camera_tol, 'rotation_rad': args.camera_rotation_tol},
                 'notes': ("readback after write, no physics step: robot joints, entity root position and "
                           "XYZW orientation, entity joints; camera pose read back per frame")}
-    engine = {'isaac_sim': importlib.metadata.version('isaacsim'),
-              'isaac_lab': importlib.metadata.version('isaaclab')}
+    engine = {'isaac_lab': importlib.metadata.version('isaaclab')}
+    if spec_doc['engine'] == render_spec.NEWTON_ENGINE:
+        engine['newton'] = importlib.metadata.version('newton')
+    else:
+        engine['isaac_sim'] = importlib.metadata.version('isaacsim')
     document = plan.manifest(spec_ref=spec_ref, spec=spec_doc, engine=engine, streams=streams, frames=frames,
                              playback=playback)
     manifest_ref = store.put_json('ir.render-manifest', document)

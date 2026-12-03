@@ -4,6 +4,8 @@
 
 两者都是 A 线普通 JSON（不套 kernel 信封），校验在 `src/datafarm/ir/render_spec.py`。RenderSpec 只有外观字段（视角、材质槽、灯光），几何、位姿、运动不是它的字段，所以任何变体在结构上都改不了它们。渲染产物和帧映射记在 RenderManifest，由 B 线图像 HDF5 导出读取。原始 Episode 保留录制时的帧映射，准入仍由 `datafarm.gate-receipt` 完成。
 
+`newton_warp` 可在无 Kit 的环境中使用。它读取相同的相机标定与 Episode，只支持单组资产材质和后端默认照明。RenderManifest 记录实际后端和版本，图像导出会校验其与 RenderSpec 一致。
+
 ## RenderSpec 字段
 
 | 字段 | 必填 | 说明 |
@@ -11,7 +13,7 @@
 | `schema` | 是 | 固定 `datafarm.render-spec/1` |
 | `episode` | 是 | ArtifactRef，被渲染的 `datafarm.episode-ir` |
 | `scene_graph` | 是 | ArtifactRef，该 episode 的 `datafarm.scene-graph/1`；物理相机和材质槽据此解析 |
-| `engine` | 是 | 固定 `"isaac_rtx"`（Isaac Sim 6.2 RTX，经 Isaac Lab 3.0 相机）。没有 `auto`、`blender` 或视频模型引擎 |
+| `engine` | 是 | `"isaac_rtx"` 使用 Isaac Sim RTX，`"newton_warp"` 使用 Isaac Lab 的 Newton 相机渲染 |
 | `views` | 是 | 非空视角数组，见下 |
 | `materials` | 是 | 材质覆盖数组；可为空 |
 | `lights` | 是 | 灯光数组；SceneGraph 不带灯光，所以每个变体至少要用一盏 |
@@ -68,7 +70,7 @@
 | --- | --- |
 | `schema` | 固定 `datafarm.render-manifest/1` |
 | `render_spec` / `episode` / `scene_graph` | 输入的 ArtifactRef |
-| `engine` | `{name: "isaac_rtx", isaac_sim, isaac_lab}`：实际运行的版本 |
+| `engine` | RTX 为 `{name: "isaac_rtx", isaac_sim, isaac_lab}`，Newton 为 `{name: "newton_warp", newton, isaac_lab}`，记录实际运行的版本 |
 | `streams[]` | 每个变体一条：`{variant_id, view_id, camera_id, video, intrinsics, extrinsics, frame_count}`；`video` 是 `video/mp4`，`extrinsics` 是逐帧 `T_world_camera`（OpenCV 光学系）JSON |
 | `frame_map[]` | `{camera_id, variant_id, frame_index, control_step, status, intrinsics, extrinsics, image}`，`status` 为 `ok` / `missing` / `error`，后两者带 `reason`。三个 ref 指向该条 stream 的文件 |
 | `state_playback` | `{status: verified/failed/unverified, max_position_error_m, max_joint_error, tolerance_m, notes}`：回放后从仿真读回的位姿、关节与 `state_trace` 的最大偏差。Isaac 渲染另记 `max_rotation_error_rad`（实体根姿态）、`camera_placement`（每路相机读回位姿对目标位姿的最大位置/旋转偏差，腕部相机即逐帧朝向核对）及对应容差 |
