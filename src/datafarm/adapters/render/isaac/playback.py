@@ -19,6 +19,7 @@ import numpy as np
 
 from datafarm.adapters.sim.isaac_scene import PRIM_ROOT, entity, prim_name
 from datafarm.ir.common import check
+from datafarm.ir.render_spec import NEWTON_ENGINE
 from datafarm.render import plan
 
 LIGHT_ROOT = "/World/RenderLights"
@@ -46,17 +47,30 @@ class Playback:
     def add_cameras(self) -> None:
         import isaaclab.sim as sim_utils
         from isaaclab.sensors import Camera, CameraCfg
-        from isaaclab_physx.renderers import IsaacRtxRendererCfg
+        from isaaclab.sim.spawners.sensors.sensors_cfg import OpenCvPinholeDistortionCfg
+
+        newton = self.spec["engine"] == NEWTON_ENGINE
+        if newton:
+            from isaaclab_newton.renderers import NewtonWarpRendererCfg
+        else:
+            from isaaclab_physx.renderers import IsaacRtxRendererCfg
 
         for view in self.spec["views"]:
             k = plan.view_intrinsics(self.spec, self.graph, view["view_id"])
             width, height = int(k["width"]), int(k["height"])
             matrix = [k["fx"], 0.0, k["cx"], 0.0, k["fy"], k["cy"], 0.0, 0.0, 1.0]
+            spawn = sim_utils.PinholeCameraCfg.from_intrinsic_matrix(
+                matrix, width=width, height=height, clipping_range=(NEAR_CLIP_M, FAR_CLIP_M))
+            spawn.distortion = OpenCvPinholeDistortionCfg(
+                fx=k["fx"], fy=k["fy"], cx=k["cx"], cy=k["cy"],
+                image_size=(width, height), apply_lens_distortion=False)
+            if newton:
+                renderer = NewtonWarpRendererCfg(enable_shadows=True)
+            else:
+                renderer = IsaacRtxRendererCfg()
             self.cameras[view["view_id"]] = Camera(CameraCfg(
                 prim_path=_camera_path(view["view_id"]), height=height, width=width, data_types=["rgb"],
-                update_period=0, renderer_cfg=IsaacRtxRendererCfg(),
-                spawn=sim_utils.PinholeCameraCfg.from_intrinsic_matrix(
-                    matrix, width=width, height=height, clipping_range=(NEAR_CLIP_M, FAR_CLIP_M))))
+                update_period=0, renderer_cfg=renderer, spawn=spawn))
 
     def after_reset(self) -> None:
         robot = entity(self.scene, self.robot_id)
@@ -81,11 +95,19 @@ class Playback:
             self.joint_index[node["node_id"]] = {
                 name: index for index, name in enumerate(getattr(handle, "joint_names", None) or [])}
         self.sim.render()
-        for camera in self.cameras.values():
+        for view_id, camera in self.cameras.items():
             camera.update(0.0, force_recompute=True)
+            k = plan.view_intrinsics(self.spec, self.graph, view_id)
+            expected = [[k["fx"], 0, k["cx"]], [0, k["fy"], k["cy"]], [0, 0, 1]]
+            measured = camera.data.intrinsic_matrices.torch[0].tolist()
+            check(np.allclose(measured, expected, rtol=0, atol=1e-3),
+                  f"{view_id}: renderer did not retain the RenderSpec intrinsics")
 
     # ---- 外观 ----
     def apply_appearance(self, material_set: Sequence[str], light_set: Sequence[str]) -> None:
+        if self.spec["engine"] == NEWTON_ENGINE:
+            check(not material_set and not light_set, "Newton Warp uses the scene's baseline appearance")
+            return
         import isaaclab.sim as sim_utils
         import omni.usd
         from pxr import UsdShade
