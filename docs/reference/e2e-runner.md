@@ -1,9 +1,10 @@
 # End-to-end runner: sentence to gated HDF5
 
 Status: design note (2026-12-02). The four shared components and their CPU tests are
-implemented in the same change; the runner entry, the example task and the lab30
-acceptance run are separate deliverables and are not claimed here. The lab30 check
-for the shared components is recorded in
+implemented in the same change. The runner entry is implemented as a generic stage
+engine (`src/datafarm/entry/e2e.py`, `tools/e2e.py`); the example task and the green
+lab30 acceptance run are PR 3 and are not claimed here. The lab30 check for the
+shared components is recorded in
 [verification/e2e-shared-20261202](../../verification/e2e-shared-20261202/README.md).
 
 ## Scope
@@ -62,7 +63,9 @@ existing documents:
   output exists and the identity matches. `--force` reruns it.
 - **Stop on first failure.** A failed stage keeps its inputs, outputs, logs, exit
   code and diagnostics. The runner does not retry automatically; `--force` or an
-  explicit `--retry-stage` starts a new attempt with a new attempt ID.
+  explicit `--retry-stage` starts a new attempt with a new attempt ID. A stage
+  timeout sends SIGKILL to the stage's process group and reaps it, so simulator
+  workers do not survive the stage and keep the GPU busy.
 - **One explicit approval.** Any run with an LLM stage requires `--approve-model`
   once. Each model call is recorded in the existing `agent-calls` ledger. Credentials
   are referenced by environment-variable name only; no key goes into argv, config or
@@ -91,7 +94,7 @@ artifacts.
 | 8 | `render` | `tools/render_episode.py spec` then `render` | RenderSpec, videos, RenderManifest | CPU then GPU |
 | 9 | `export` | `python -m datafarm.entry.episode_export ...` | `episode.h5`, export manifest | CPU |
 | 10 | `gate` | `python -m datafarm.entry.episode_gate ...` | independent gate receipt | CPU |
-| 11 | `report` | runner (proposed: `tools/e2e.py`) | `e2e-run.json` | CPU |
+| 11 | `report` | `tools/e2e.py` (runner) | `e2e-run.json` | CPU |
 
 Stage 4 records development evidence only. Stage 6 is the acceptance episode; it is
 the only episode eligible for delivery. The Judge bundle and contract are frozen
@@ -100,7 +103,6 @@ between the two rollouts.
 ## Inputs and configuration
 
 ```bash
-# proposed: tools/e2e.py is delivered with the runner, not with the shared components
 python tools/e2e.py run \
   --sentence "stack the block on the base block" \
   --config e2e.json \
@@ -116,6 +118,43 @@ python tools/e2e.py run \
 - `--stop-after` stops after a named stage and keeps the workspace resumable.
 - The config names interpreters, asset cache, robot package, store, LLM/provider
   configs, render variants, seeds and the expert. It contains host paths only.
+
+### Runner config (implemented)
+
+The runner is config-driven; it does not hardcode a stage. A config lists ordered
+stages with a command and declared outputs:
+
+```json
+{
+  "schema": "datafarm.e2e-run/1",
+  "run_id": "e2e-20261202",
+  "work": "runs/e2e-20261202",
+  "source_pin": {"repo_commit": "..."},
+  "stages": [
+    {"id": "request", "command": ["python", "tools/request_draft.py", "{sentence_file}",
+      "--config", "configs/llm.json", "--out", "{work}/request.yaml"],
+     "outputs": ["request.yaml"], "requires_approval": true, "timeout_s": 300},
+    {"id": "task-request", "command": ["python", "tools/request_to_task.py",
+      "--request", "{work}/request.yaml", "--output", "{work}/task-request.yaml"],
+     "inputs": ["request.yaml"], "outputs": ["task-request.yaml"]}
+  ]
+}
+```
+
+- Placeholders: `{work}`, `{stage}`, `{run_id}`, `{sentence_file}`, `{request_file}`
+  and any top-level `variables`. The runner also sets `E2E_WORK`, `E2E_STAGE` and
+  `E2E_RUN_ID` in the stage environment.
+- Outputs must resolve inside `work`. A stage identity covers the resolved command,
+  cwd, environment, input hashes, output list, timeout and source pin. A stage is
+  skipped when its `identity.json` matches and every recorded output still hashes
+  the same; `--force` reruns, `--retry-stage NAME` reruns that stage and all later
+  stages.
+- `--dry-run` writes `e2e-plan.json` with `would_skip`/`after_stop` and runs nothing.
+  `--stop-after` marks later stages `stopped`. A failed stage marks later stages
+  `blocked`; the run never retries automatically.
+- `requires_approval` stages require one `--approve-model`; the manifest records it.
+  Logs live in `work/stages/<id>/`. `e2e-run.json` records stage facts and the
+  result (`completed`, `stopped`, `failed`), never task success or admission.
 
 ## Resume and evidence
 
