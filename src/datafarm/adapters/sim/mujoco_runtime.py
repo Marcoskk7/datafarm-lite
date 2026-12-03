@@ -1,0 +1,328 @@
+"""Native CPU MuJoCo runtime for a source-bound single-scene B rollout."""
+from __future__ import annotations
+
+from threading import Lock
+import time
+
+from datafarm.adapters.sim.isaac_ik import control_chain
+from datafarm.ir.episode_state import UNITS
+from datafarm.simulation.robot_binding import bind_robot, digest, validate_targets
+from datafarm.simulation.robot_semantics import compose
+from datafarm.simulation.tcp_control import ControlFault, TCPMotionService
+
+
+DT = 1 / 120
+SUBSTEPS = 8
+
+
+def xyzw(q):
+    return [float(q[1]), float(q[2]), float(q[3]), float(q[0])]
+
+
+def wxyz(q):
+    return [q[3], *q[:3]]
+
+
+def build_scene(graph, packages, *, solver=None):
+    import mujoco
+    import numpy as np
+
+    solver = solver or {}
+    if set(solver) - {'impratio', 'contact'}:
+        raise ValueError('unsupported native solver setting')
+    spec = mujoco.MjSpec()
+    spec.option.timestep = DT / SUBSTEPS
+    spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+    spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    impratio = solver.get('impratio', 1.0)
+    if not np.isfinite(impratio) or impratio <= 0:
+        raise ValueError('impratio must be positive and finite')
+    spec.option.impratio = impratio
+    spec.worldbody.add_geom(name='ground', type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, .1])
+    nodes = {node['node_id']: node for node in graph['nodes']}
+    for name, node in nodes.items():
+        pose = node['pose']
+        if pose['frame_id'] != 'world':
+            raise ValueError(f'{name}: native MuJoCo requires resolved world placement')
+        asset = mujoco.MjSpec.from_file(str(packages[node['asset_id']] / 'model.xml'))
+        # A free joint must stay at world level. Use the imported asset root directly.
+        roots = list(asset.worldbody.bodies)
+        if len(roots) != 1 or list(asset.worldbody.geoms):
+            raise ValueError(f'{name}: asset must have a single explicit root body')
+        if node['semantic_tag'] != 'robot' and roots[0].name != 'asset_root':
+            raise ValueError(f'{name}: asset root is not bound')
+        frame = spec.worldbody.add_frame(pos=pose['position_m'], quat=wxyz(pose['quaternion_xyzw']))
+        spec.attach(asset, prefix=f'{name}/', frame=frame)
+    if 'contact' in solver:
+        contact = solver['contact']
+        if set(contact) != {'solref', 'solimp', 'condim'} or contact['condim'] not in (1, 3, 4, 6):
+            raise ValueError('contact override requires solref, solimp and condim')
+        for key, size in (('solref', 2), ('solimp', 5)):
+            if len(contact[key]) != size or not np.isfinite(contact[key]).all():
+                raise ValueError(f'invalid {key} in contact override')
+        for geom in spec.geoms:
+            geom.solref = contact['solref']
+            geom.solimp = contact['solimp']
+            geom.condim = contact['condim']
+    return spec.compile()
+
+
+class NativeScene:
+    def __init__(self, model, graph, descriptor, robot_profile, control_profile, *, recorder=None, cancelled=None):
+        import mujoco
+
+        self.mj, self.model, self.data = mujoco, model, mujoco.MjData(model)
+        self.graph, self.profile, self.recorder, self._cancel = graph, control_profile, recorder, cancelled
+        if control_profile.dt_s != DT or abs(model.opt.timestep * SUBSTEPS - DT) > 1e-12:
+            raise ValueError('native model/control clocks differ')
+        self.dt_s, self.control_step, self.step_attempts = DT, 0, 0
+        self.healthy, self.step_outcome_unknown = True, False
+        self.command_pending = False
+        self.deadline = None
+        self.latest_observation = None
+        self._lock = Lock()
+        self.robot_node = next(n['node_id'] for n in graph['nodes'] if n['semantic_tag'] == 'robot')
+        self.robot_prefix = self.robot_node + '/'
+        self.nodes = {n['node_id']: n['asset_id'] for n in graph['nodes']}
+        scalar_joints = {int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE)}
+        self.joints = {model.joint(i).name: model.joint(i) for i in range(model.njnt)
+                       if int(model.jnt_type[i]) in scalar_joints}
+        self.bodies = {model.body(i).name: model.body(i) for i in range(1, model.nbody)}
+        names = [name.removeprefix(self.robot_prefix) for name in self.joints if name.startswith(self.robot_prefix)]
+        bodies = [name.removeprefix(self.robot_prefix) for name in self.bodies if name.startswith(self.robot_prefix)]
+        if 'asset_robot_root' in bodies:
+            bodies[bodies.index('asset_robot_root')] = descriptor['root_link']
+            body = self.bodies.pop(self.robot_prefix + 'asset_robot_root')
+            self.bodies[self.robot_prefix + descriptor['root_link']] = body
+        expected = {j['name'] for j in descriptor['joints'] if j['type'] != 'fixed'}
+        if set(names) != expected or not set(bodies) <= set(descriptor['links']):
+            raise ValueError(f'native name mismatch: joints {sorted(set(names) ^ expected)}, '
+                             f'bodies {sorted(set(bodies) - set(descriptor["links"]))}')
+        self.binding = bind_robot(descriptor, robot_profile, joint_names=names, body_names=bodies)
+        self.drives = {name: model.actuator(f'{self.robot_prefix}drive_{name}').id
+                       for name in self.binding['controllable_joints']
+                       if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f'{self.robot_prefix}drive_{name}') >= 0}
+        self.binding['position_driven_joints'] = list(self.drives)
+        self.binding['binding_sha256'] = digest({k: v for k, v in self.binding.items() if k != 'binding_sha256'})
+        self.joint_names = control_chain(self.binding)
+        self.joint_speed_limits = {j['name']: j['limits']['velocity'] for j in descriptor['joints'] if j['limits']}
+        self.manifest = {'backend': 'mujoco_native', 'version': mujoco.__version__, 'substeps': SUBSTEPS,
+                         'binding_sha256': self.binding['binding_sha256']}
+        self.manifest['sha256'] = digest(self.manifest)
+        self.service = TCPMotionService(self.binding, self, self, control_profile)
+        self.roots = {name: self.bodies[name + ('/' + descriptor['root_link'] if name == self.robot_node else '/asset_root')]
+                      for name in self.nodes}
+        self.mj.mj_forward(self.model, self.data)
+
+    def reset(self, initial, settle_steps):
+        if self.control_step or self.step_attempts:
+            raise ValueError('native runtime reset requires a fresh rollout')
+        if set(initial) != set(self.drives):
+            raise ValueError('initial positions must cover all native position drives')
+        self.mj.mj_resetData(self.model, self.data)
+        self.set_targets(initial)
+        for name, value in initial.items():
+            self.data.qpos[self.joints[self.robot_prefix + name].qposadr[0]] = value
+        for joint in self.binding['descriptor']['joints']:
+            mimic = joint['mimic']
+            if mimic:
+                model_joint = self.joints[self.robot_prefix + mimic['joint']]
+                follower = self.joints[self.robot_prefix + joint['name']]
+                self.data.qpos[follower.qposadr[0]] = mimic['offset'] + mimic['multiplier'] * self.data.qpos[model_joint.qposadr[0]]
+        for node in self.graph['nodes']:
+            for name, value in node.get('joint_state', {}).items():
+                joint = self.joints[f"{node['node_id']}/{name}"]
+                if joint.limited[0] and not joint.range[0] <= value <= joint.range[1]:
+                    raise ValueError(f'{name}: initial state exceeds compiled limits')
+                self.data.qpos[joint.qposadr[0]] = value
+        self.mj.mj_forward(self.model, self.data)
+        for _ in range(settle_steps):
+            self._advance()
+
+    def body_pose(self, body):
+        return {'position_m': self.data.xpos[body.id].tolist(), 'quaternion_xyzw': xyzw(self.data.xquat[body.id])}
+
+    def read_joint(self, name):
+        joint = self.joints[name]
+        return float(self.data.qpos[joint.qposadr[0]]), float(self.data.qvel[joint.dofadr[0]])
+
+    def observe(self):
+        if not self.healthy:
+            raise ControlFault('HOST_REQUALIFICATION_REQUIRED')
+        names = self.binding['joint_names']
+        q, dq = zip(*(self.read_joint(self.robot_prefix + name) for name in names))
+        result = {'joint_names': list(names), 'q': list(q), 'dq': list(dq)}
+        tcp = self.binding['semantics']['tcp']
+        result['tcp'] = {'frame_id': 'world', **compose(self.body_pose(self.bodies[self.robot_prefix + tcp['link']]), tcp)}
+        gripper = self.binding['semantics']['gripper']
+        if gripper is not None:
+            measured = gripper.get('width_observation')
+            index = self.binding['joint_index']
+            if measured:
+                width = measured['offset_m'] + sum(c * q[index[n]] for n, c in measured['joint_coefficients'].items())
+            else:
+                width = (q[index[gripper['master_joint']]] - gripper['joint_offset']) / gripper['joint_per_m']
+            low, high = gripper['width_range_m']
+            result['gripper'] = dict(width_m=width, width_range_m=[low, high],
+                                     state_source='measured_finger_joints' if measured else 'measured_master_joint',
+                                     verification=gripper.get('verification', 'explicit_profile'),
+                                     within_defined_range=low - 1e-8 <= width <= high + 1e-8)
+        self.latest_observation = result
+        return result
+
+    def snapshot(self, step, dt):
+        import numpy as np
+
+        entities = {}
+        for node, root in self.roots.items():
+            prefix = node + '/'
+            velocity = np.empty(6)
+            self.mj.mj_objectVelocity(self.model, self.data, self.mj.mjtObj.mjOBJ_XBODY, root.id, velocity, 0)
+            joints = []
+            for name, joint in self.joints.items():
+                if name.startswith(prefix):
+                    q, dq = self.read_joint(name)
+                    sliding = int(self.model.jnt_type[joint.id]) == int(self.mj.mjtJoint.mjJNT_SLIDE)
+                    joints.append(dict(name=name.removeprefix(prefix), type='prismatic' if sliding else 'revolute',
+                                       unit='m' if sliding else 'rad', q=q, dq=dq))
+            entities[node] = dict(availability='available', asset_id=self.nodes[node], **self.body_pose(root),
+                                  linear_velocity_m_s=velocity[3:].tolist(), angular_velocity_rad_s=velocity[:3].tolist(),
+                                  joints=joints, links={name.removeprefix(prefix): self.body_pose(body)
+                                                       for name, body in self.bodies.items() if name.startswith(prefix)})
+        rows = []
+        for contact in self.data.contact[:self.data.ncon]:
+            if min(contact.geom) < 0:
+                raise ValueError('non-geometry contacts unsupported')
+            bodies = [self.model.body(int(self.model.geom_bodyid[geom])).name for geom in contact.geom]
+            pair = [name.split('/', 1) for name in bodies]
+            rows.append(dict(a=pair[0][0] if len(pair[0]) == 2 else None, b=pair[1][0] if len(pair[1]) == 2 else None,
+                             body_a=pair[0][-1], body_b=pair[1][-1], dist_m=float(contact.dist)))
+        return dict(control_step=step, time_s=step * dt, units=UNITS, frame_id='world', entities=entities,
+                    robot=self.observe(), contacts=dict(control_step=step, availability='available', coverage='complete',
+                                                        sampling='cycle_end_snapshot', rows=rows))
+
+    def compute(self, target, mode):
+        import numpy as np
+
+        current = self.observe()['tcp']
+        tcp = self.binding['semantics']['tcp']
+        body = self.bodies[self.robot_prefix + tcp['link']]
+        jacp, jacr = np.empty((3, self.model.nv)), np.empty((3, self.model.nv))
+        self.mj.mj_jac(self.model, self.data, jacp, jacr, np.asarray(current['position_m']), body.id)
+        columns = [int(self.joints[self.robot_prefix + name].dofadr[0]) for name in self.joint_names]
+        error = np.asarray(target['position_m']) - current['position_m']
+        jacobian = jacp[:, columns]
+        if mode == 'pose':
+            q = np.asarray(wxyz(current['quaternion_xyzw']))
+            inverse, rotation, angular = np.empty(4), np.empty(4), np.empty(3)
+            self.mj.mju_negQuat(inverse, q)
+            self.mj.mju_mulQuat(rotation, np.asarray(wxyz(target['quaternion_xyzw'])), inverse)
+            self.mj.mju_quat2Vel(angular, rotation if rotation[0] >= 0 else -rotation, 1.)
+            error = np.concatenate((error, angular))
+            jacobian = np.vstack((jacobian, jacr[:, columns]))
+        inverse = np.linalg.solve(jacobian @ jacobian.T + self.profile.damping ** 2 * np.eye(len(error)), jacobian).T
+        q = np.asarray([self.read_joint(self.robot_prefix + name)[0] for name in self.joint_names])
+        limits = [self.binding['effective_position_limits'][name] for name in self.joint_names]
+        lower = np.asarray([bounds[0] if bounds else -np.inf for bounds in limits])
+        upper = np.asarray([bounds[1] if bounds else np.inf for bounds in limits])
+        delta = inverse @ error
+        margin = self.profile.joint_limit_margin
+        if self.profile.joint_limit_avoidance_gain:
+            push = np.maximum(0., lower + margin - q) - np.maximum(0., q - upper + margin)
+            delta += self.profile.joint_limit_avoidance_gain * ((np.eye(len(q)) - inverse @ jacobian) @ push)
+        target_q = np.clip(q + delta, lower, upper)
+        return dict(zip(self.joint_names, target_q.tolist(), strict=True))
+
+    def _advance(self):
+        import numpy as np
+
+        self.mj.mj_step(self.model, self.data, nstep=SUBSTEPS)
+        self.mj.mj_forward(self.model, self.data)
+        if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
+            raise ControlFault('SIMULATION_ERROR')
+
+    def acquire(self):
+        return self._lock.acquire(blocking=False)
+
+    def release(self):
+        self._lock.release()
+
+    def cancelled(self):
+        return ((self.deadline is not None and time.monotonic() >= self.deadline)
+                or (self._cancel is not None and self._cancel()))
+
+    def set_deadline(self, deadline):
+        self.deadline = deadline
+
+    def emit(self, event):
+        if self.recorder is not None:
+            self.recorder.event(event)
+
+    def resolve_pose(self, pose):
+        key = pose['frame_id']
+        if key == 'world':
+            return pose
+        if key not in self.roots:
+            raise ControlFault('UNKNOWN_FRAME')
+        return {'frame_id': 'world', **compose(self.body_pose(self.roots[key]), pose)}
+
+    def begin(self, names):
+        return {name: float(self.data.ctrl[self.drives[name]]) for name in names}
+
+    def set_targets(self, targets):
+        if not targets.keys() <= self.drives.keys():
+            raise ControlFault('CAPABILITY_UNAVAILABLE')
+        for name, value in validate_targets(self.binding, targets).items():
+            self.data.ctrl[self.drives[name]] = value
+
+    def step(self, targets, event):
+        if self.recorder is not None:
+            try:
+                self.recorder.ensure_capacity(targets, event)
+            except ValueError:
+                raise ControlFault('RECORDING_BUDGET_EXHAUSTED') from None
+        self.set_targets(targets)
+        if self.recorder is not None:
+            self.recorder.input(targets, self.begin(self.drives), event)
+        self.step_attempts += 1
+        try:
+            self._advance()
+            self.control_step += 1
+            self.command_pending = False
+            if self.recorder is not None:
+                self.recorder.measured(self.snapshot(self.control_step, self.dt_s))
+        except Exception:
+            self.healthy = False
+            self.step_outcome_unknown = True
+            raise ControlFault('SIMULATION_ERROR') from None
+        return self.observe()
+
+    def hold(self, names):
+        if not self.healthy:
+            return dict(status='unavailable', reason_code='HOST_REQUALIFICATION_REQUIRED', stepped=False)
+        targets = {name: self.read_joint(self.robot_prefix + name)[0] for name in names}
+        try:
+            self.set_targets(targets)
+        except ValueError:
+            return dict(status='unavailable', reason_code='JOINT_LIMIT', stepped=False)
+        self.command_pending = True
+        return dict(status='staged', targets=targets, stepped=False, physical_stop_verified=False)
+
+    def joint_speed_limit(self, name):
+        return self.joint_speed_limits[name]
+
+    def capabilities(self):
+        return dict(move_tcp=self.healthy, set_gripper=self.binding['semantics']['gripper'] is not None,
+                    tcp_control=self.service.capabilities())
+
+    def move_tcp(self, request):
+        return self.service.move_tcp(request)
+
+    def move_gripper(self, request):
+        return self.service.move_gripper(request)
+
+    def projection_camera_ids(self):
+        return []
+
+    def project_target(self, request, step, dt):
+        raise ControlFault('CAPABILITY_UNAVAILABLE')

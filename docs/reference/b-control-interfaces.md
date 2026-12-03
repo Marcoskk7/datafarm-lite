@@ -386,12 +386,27 @@ One logical group per episode; it may span several files, but the manifest lists
 
 **Implemented by** `adapters/export/hdf5_episode.py` and the CLI `python -m datafarm.entry.episode_export --store <dir>
 --episode-ref <ref> --output <file.h5> [--verdict <judge-result.json>] [--manifest <out.json>]`. It writes one file per
-episode atomically (`.partial` then rename, never overwrites) and returns a manifest with the sha256. Differences from
+episode atomically (publishes a completed temporary file, never overwrites) and returns a manifest with the sha256. Differences from
 the layout above: additional datasets `state/time_s`, `state/robots/<id>/{tcp_pose_xyzw,gripper_width_m}`,
 `state/entities/<id>/{linear_velocity,angular_velocity,joint_q,joint_dq}` and `action/command`; `requested/applied`
 columns are the union of commanded joint names (`control_names` attribute) with NaN where a step did not command that
-joint; `/frames` is not written (camera evidence stays as ArtifactRef in the source episode). h5py/numpy are optional
-dependencies imported only on export.
+joint. h5py/numpy are optional dependencies imported only on export.
+
+The default `datafarm.episode-hdf5/1` export contains state and action data. To add RGB, pass
+`--render-manifest <render-output.json>` with the `render_manifest` ArtifactRef from the A-line renderer. Its
+RenderSpec, SceneGraph, MP4 streams and camera calibration must be readable from the same ArtifactStore.
+Image export produces `datafarm.episode-hdf5/2` and records both source references in `/meta`. It requires
+`ffmpeg` and `ffprobe`, a complete 120 Hz Episode trace and one synchronized appearance variant per physical
+camera (`camera.head` and `camera.left_wrist`). If there are multiple variants, select one per camera with repeated
+`--variant <variant_id>` arguments. The sealed Episode keeps its empty `frame_map`.
+
+Each `/frames/<camera_id>/<variant_id>` stores decoded `uint8` RGB, zero-based source `frame_index`, Episode
+`control_step`, `time_s`, camera calibration and `action_interval_steps`. Row `i` in the latter slices the raw
+actions as `[control_step[i], control_step[i+1])`. The last image has no interval row. For 30 fps, frames at
+steps `0, 4, 8` have intervals `[0, 4)` and `[4, 8)`. The full raw state and action datasets remain in the file.
+The `intrinsics` group stores `fx`, `fy`, `cx`, `cy`, `width`, `height` as attributes. `T_world_camera` stores
+per-frame OpenCV optical poses as `[x, y, z, qx, qy, qz, qw]` in the world frame. Invalid or mismatched
+frames fail the image export before the HDF5 appears at its final path.
 
 J is the number of observed joints and U the number of actual control channels; joint_names, joint_types and control_names are stored separately, and usually J≠U. Raw streams and dtypes are kept; resampled results never replace raw evidence. Failure and recovery phases can still be archived, but training export selects them through an explicit phase mask without changing the time semantics of actions.
 

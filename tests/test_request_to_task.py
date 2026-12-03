@@ -58,6 +58,8 @@ def test_plate_goal_is_projected_with_preopened_constraint():
     assert payload["goals"][0]["id"] == "goal.object-in-receptacle"
     assert "ends up inside" in payload["goals"][0]["text"]
     assert payload["constraints"][0]["id"] == "constraint.target-preopened"
+    assert payload["constraints"][0]["text"].endswith("is already open at the start.")
+    assert "does not require changing" not in payload["constraints"][0]["text"]
     assert meta["goal"]["relation"] == "in"
 
 
@@ -110,6 +112,18 @@ def test_fact_shape_is_strict():
         build_task_request(document, source_sha256=SOURCE,
                            facts=[{"id": "x", "value": 1.0, "unit": "m",
                                    "requirement_ids": ["goal.object-on-object"]}])
+
+
+def test_fact_requirement_ids_must_be_a_string_list():
+    document = stack_request()
+    fact = {"id": "block.size_m", "value": 0.047, "unit": "m", "purpose": "task_success",
+            "origin": "provided", "basis": "host measurement",
+            "requirement_ids": None}
+    with pytest.raises(ValueError, match="requirement_ids"):
+        build_task_request(document, source_sha256=SOURCE, facts=[fact])
+    fact["requirement_ids"] = "goal.object-on-object"
+    with pytest.raises(ValueError, match="requirement_ids"):
+        build_task_request(document, source_sha256=SOURCE, facts=[fact])
 
 
 def test_unknown_goal_fields_are_rejected_by_the_request_profile():

@@ -140,7 +140,8 @@ def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], sce
     变体 = 视角 × 材质组 × 灯光组。`fps` 给出时所有视角按它渲染，否则物理视角取相机的 `fps`、虚拟视角取参数表。
     """
     validate_variants(config)
-    check(render.get("engine") == render_spec.ENGINE, f"request render.engine must be {render_spec.ENGINE!r}")
+    engine = render.get("engine")
+    check(engine in render_spec.ENGINES, f"request render.engine must be one of {render_spec.ENGINES}")
     cameras = {c["camera_id"]: c for c in scene_graph["cameras"]}
     material_sets = config["material_sets"][:render["materials"]]
     light_sets = config["light_sets"][:render["lights"]]
@@ -150,6 +151,11 @@ def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], sce
     check(len(light_sets) == render["lights"],
           f"request asks for {render['lights']} light variants; the table has "
           f"{len(config['light_sets'])}. Pass --variants with this task's appearance table")
+
+    if engine == render_spec.NEWTON_ENGINE:
+        check(len(material_sets) == 1 and not material_sets[0]["members"] and len(light_sets) == 1,
+              "Newton Warp requires one asset-material set and one default lighting set")
+        light_sets = [{"set_id": "l0", "members": []}]
 
     views = []
     for view_id in render["views"]:
@@ -171,7 +177,7 @@ def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], sce
         "schema": render_spec.SCHEMA,
         "episode": dict(episode_ref),
         "scene_graph": dict(scene_graph_ref),
-        "engine": render_spec.ENGINE,
+        "engine": engine,
         "views": views,
         "materials": [dict(m) for m in config["materials"] if m["material_id"] in used_materials],
         "lights": [dict(light) for light in config["lights"] if light["light_id"] in used_lights],
@@ -329,7 +335,7 @@ def manifest(*, spec_ref: Mapping[str, str], spec: Mapping[str, Any], engine: Ma
             frame_map.append(entry)
     document = {"schema": render_spec.MANIFEST_SCHEMA, "render_spec": dict(spec_ref),
                 "episode": dict(spec["episode"]), "scene_graph": dict(spec["scene_graph"]),
-                "engine": {"name": render_spec.ENGINE, **engine},
+                "engine": {"name": spec["engine"], **engine},
                 "streams": [dict(s) for s in streams], "frame_map": frame_map, "state_playback": dict(playback)}
     render_spec.validate_manifest(document, spec)
     return document

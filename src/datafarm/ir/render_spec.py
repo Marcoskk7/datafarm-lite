@@ -15,6 +15,8 @@ from datafarm.kernel.io import is_finite_number
 SCHEMA = "datafarm.render-spec/1"
 MANIFEST_SCHEMA = "datafarm.render-manifest/1"
 ENGINE = "isaac_rtx"
+NEWTON_ENGINE = "newton_warp"
+ENGINES = (ENGINE, NEWTON_ENGINE)
 LIGHT_TYPES = ("dome", "distant", "sphere")
 FRAME_STATUS = ("ok", "missing", "error")
 PLAYBACK_STATUS = ("verified", "failed", "unverified")
@@ -53,7 +55,7 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
     require(document, ("schema", "episode", "scene_graph", "engine", "views", "materials", "lights", "variants",
                        "output"), "render spec")
     check(document["schema"] == SCHEMA, f"render spec schema must be {SCHEMA}")
-    check(document["engine"] == ENGINE, f"render spec engine must be {ENGINE!r}")
+    check(document["engine"] in ENGINES, f"render spec engine must be one of {ENGINES}")
     portable(document, "render spec")
     ref(document["episode"], "episode")
     ref(document["scene_graph"], "scene_graph")
@@ -119,7 +121,11 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
                   f"{where}.{key} must list distinct known ids")
         slots = [materials[m]["slot"] for m in variant["material_set"]]
         check(len(set(slots)) == len(slots), f"{where}: two materials override the same slot")
-        check(bool(variant["light_set"]), f"{where}.light_set must be non-empty: the scene graph has no lights")
+        if document["engine"] == NEWTON_ENGINE:
+            check(not variant["material_set"] and not variant["light_set"],
+                  f"{where}: Newton Warp uses asset materials and its default lighting")
+        else:
+            check(bool(variant["light_set"]), f"{where}.light_set must be non-empty: the scene graph has no lights")
 
     output = document["output"]
     check(isinstance(output, Mapping) and output.get("format") == "mp4" and output.get("codec") == "h264",
@@ -146,9 +152,12 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
     for key in ("render_spec", "episode", "scene_graph"):
         ref(document[key], key)
     engine = document["engine"]
-    check(isinstance(engine, Mapping) and engine.get("name") == ENGINE
-          and all(isinstance(engine.get(k), str) and engine[k] for k in ("isaac_sim", "isaac_lab")),
-          "engine must be {name: 'isaac_rtx', isaac_sim, isaac_lab}")
+    check(isinstance(engine, Mapping) and engine.get("name") in ENGINES, "unknown manifest engine")
+    version_keys = ("isaac_sim", "isaac_lab") if engine["name"] == ENGINE else ("newton", "isaac_lab")
+    check(all(isinstance(engine.get(k), str) and engine[k] for k in version_keys),
+          f"manifest engine {engine['name']} requires versions {version_keys}")
+    if spec is not None:
+        check(engine["name"] == spec["engine"], "manifest engine differs from the RenderSpec")
 
     streams = _unique(document["streams"], "variant_id", "streams")
     for variant_id, stream in streams.items():

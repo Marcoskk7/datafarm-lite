@@ -398,7 +398,7 @@ def build_scene_graph(*, spec: Mapping[str, Any], nodes: Sequence[Mapping[str, A
                       records: Mapping[str, Mapping[str, Any]], record_refs: Mapping[str, Mapping[str, str]],
                       descriptor: Mapping[str, Any], asset_bundle: Mapping[str, str], ledger: Mapping[str, str],
                       runtime_profile: Mapping[str, str], reach: Mapping[str, Any], settle: Mapping[str, Any],
-                      penetration: Mapping[str, Any]) -> dict[str, Any]:
+                      penetration: Mapping[str, Any], backend=None) -> dict[str, Any]:
     robot = spec["robot"]
     reach_summary = {"checked": reach["checked"], "ok": reach["ok"], "notes": reach["notes"]}
     tcp = model_tcp(descriptor, robot["tcp_link"])
@@ -431,7 +431,7 @@ def build_scene_graph(*, spec: Mapping[str, Any], nodes: Sequence[Mapping[str, A
         "collision_groups": spec["collision_groups"],
         "physics_parameter_ledger": dict(ledger),
         "runtime_profile": dict(runtime_profile),
-        "backend": dict(scene_graph.BACKEND),
+        "backend": dict(scene_graph.BACKEND if backend is None else backend),
         "checks": {"settle": dict(settle), "penetration": dict(penetration), "reachability": dict(reach_summary)},
     }
     scene_graph.validate(document)
