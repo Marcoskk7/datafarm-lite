@@ -10,7 +10,7 @@ from datafarm.expert.manifest import build_manifest, diff_manifests
 from datafarm.kernel.io import sha256_json as model_digest
 from .execution import audit_source, run_source
 from .protocol import (BUILD_SCHEMA, CONTRACT_SCHEMA, JudgeError, check, file_sha, identifier,
-                       private_fields, sha, validate_candidate, validate_cases)
+                       private_fields, sha, validate_candidate, validate_cases, validate_episode)
 
 
 def ref(path, kind, media='application/json'):
@@ -67,7 +67,7 @@ def test_cases(source, contract, scene, cases):
     return reports
 
 
-def reviewed_cases(review, candidate):
+def reviewed_cases(review, candidate, contract):
     check(isinstance(review, dict) and set(review) == {'verdict', 'condition_checks', 'independent_cases', 'issues'},
           'Invalid independent review')
     check(review['verdict'] in ('pass', 'revise', 'needs_input'), 'Unknown review verdict')
@@ -81,12 +81,27 @@ def reviewed_cases(review, candidate):
               for k in ('faithful', 'thresholds_supported', 'observables_sufficient')), 'Review attestation incomplete')
     cases = []
     for case in review['independent_cases']:
-        cases.append(dict(id=case['id'], episode=json.loads(case['episode_json']),
-                          expected_outcome=case['expected_outcome'], violates=case['violates']))
+        case_id = identifier(case['id'])
+        try:
+            episode = json.loads(case['episode_json'])
+        except (ValueError, TypeError) as exc:
+            raise JudgeError(f'Invalid independent case {case_id}: episode_json is not JSON') from exc
+        cases.append(dict(id=case_id, episode=episode, expected_outcome=case['expected_outcome'],
+                          violates=case['violates']))
     validate_cases(cases)
     if review['verdict'] == 'pass':
         check({'success', 'failure'} <= {c['expected_outcome'] for c in cases},
               'Independent review requires positive and negative cases')
+        for case in cases:
+            # Error and aborted controls can intentionally omit measured evidence.
+            if case['expected_outcome'] in ('success', 'failure'):
+                try:
+                    validate_episode(case['episode'], contract)
+                    termination = case['episode'].get('termination', {})
+                    check(isinstance(termination, dict), 'Episode termination must be an object')
+                    check(termination.get('status') != 'aborted', 'Physical control cannot be aborted')
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    raise JudgeError(f'Invalid independent case {case["id"]}: {exc}') from exc
     return cases
 
 
@@ -300,7 +315,7 @@ class JudgeCompiler:
                     r_sessions = reviewer.get('receipt', {}).get('sessions', [])
                     check(len(a_sessions) == len(r_sessions) == 1 and not set(a_sessions) & set(r_sessions),
                           'Author/reviewer must be separate fresh executions')
-                    independent = reviewed_cases(review, candidate)
+                    independent = reviewed_cases(review, candidate, contract)
                     if review['verdict'] == 'needs_input':
                         state.update(status='needs_input', missing_inputs=review['issues'])
                         write_json(state_path, state)
@@ -313,7 +328,10 @@ class JudgeCompiler:
                     check(ids == covered, 'Every condition needs a labeled negative control')
                     all_reports = test_cases(candidate['source'], contract, inputs['scene'], combined)
                     immutable_json(folder / 'all-tests.json', all_reports)
-                    check(all(r['passed'] for r in all_reports), 'Independent case mismatch')
+                    bad = [r for r in all_reports if not r['passed']]
+                    check(not bad, 'Independent case mismatch: ' + '; '.join(
+                        f'{r["id"]} expected={r["expected"]} actual={r["result"]["outcome"]}'
+                        for r in bad))
                     state.update(freeze(folder, candidate, contract, inputs, author, reviewer,
                                         all_reports, combined, dependencies))
                     state['attempts'].append(dict(version=number, status='frozen', candidate_sha256=sha(candidate)))

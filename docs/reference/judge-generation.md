@@ -78,6 +78,13 @@ The provider config accepts the same keys as the CaP Codex config (`work_root`, 
 `reasoning_effort`, `timeout_s`); the composition root additionally accepts an explicit `gateway` environment-name
 binding as documented in [FYP gateway](fyp-gateway.md). Unknown keys and embedded credentials are rejected. Existing
 programmatic injection through `datafarm.entry.judge_cli.build_provider(config, gateway=...)` remains available.
+
+Independent success/failure fixtures must be complete judge episodes, with explicit SI units and the world
+frame at the episode root. Each state_trace record also carries its required units and frame. The compiler rejects malformed
+physical fixtures before testing the candidate on them and identifies the fixture by ID. Explicit error and
+aborted controls may intentionally be incomplete. A valid fixture that the candidate misclassifies is reported
+separately with the expected and actual outcomes. Neither failure can produce a freeze.
+
 Each configured author/reviewer uses a separate transport scope and CLI session; transport/source/model/config
 fingerprints enter the build identity, while private keys and endpoint strings do not enter task artifacts.
 
