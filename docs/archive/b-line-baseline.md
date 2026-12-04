@@ -38,7 +38,7 @@ The user explicitly asked in this conversation to "cancel this probe and directl
 
 ## B-line continuation path
 
-The interface review is based on the [B-line interface design](reference/b-control-interfaces.md) (2026-11-14, `b-control/0.1.0-draft`). It contains the A/B handoff fields, coordinate and time conventions, Robot API, Judge, Episode, replay/HDF5 and a hand-written protocol example; the implementation status of each module is judged by its actual test evidence. Scene collision keeps the existing asset/entity/collision-group fields.
+The interface review is based on the [B-line interface design](../reference/b-control-interfaces.md) (2026-11-14, `b-control/0.1.0-draft`). It contains the A/B handoff fields, coordinate and time conventions, Robot API, Judge, Episode, replay/HDF5 and a hand-written protocol example; the implementation status of each module is judged by its actual test evidence. Scene collision keeps the existing asset/entity/collision-group fields.
 
 1. Fix the SceneGraph handoff fields with the A line, and the units, frames, quaternions, time and joint semantics for Judge/Episode.
 2. In the fixed Isaac Lab 3.0 environment, reuse `IsaacLab-3.0/validated_usd/airbot_single/robot.usda` and `robot_profiles.py` to implement the Robot API directly: reset, observation, end-effector control, gripper, stepping and contact reading, and connect it to the A-line scene.
