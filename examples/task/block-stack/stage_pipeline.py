@@ -108,16 +108,25 @@ def cmd_judge_build(work: Path) -> int:
     graph = store.load(ArtifactRef.from_dict(scene_ref))
     public = store.load(ArtifactRef.from_dict(plan["public_task_refs"][0]))
     binding = source_binding(store, entry["task_ref"], scene_ref)
+    episode_ref = load(work / "dev" / "episode-ref.json")["episode_ref"]
     episode = load(work / "dev" / "episode.json")
     payload = episode["payload"]
     labels = load(REPO / "examples/task/block-stack/labels.json")
-    label = labels["episodes"].get("dev-seed-0", "success")
+    if labels.get("schema") != "datafarm.block-stack-labels/2":
+        raise ValueError("labels.json must be datafarm.block-stack-labels/2 (keyed by episode sha256)")
+    # An operator label belongs to one recorded episode; a new dev rollout needs its own entry.
+    entry_label = labels["episodes"].get(episode_ref["sha256"])
+    if entry_label is None:
+        print(f"no operator label for dev episode {episode_ref['sha256']}; add it to labels.json", file=sys.stderr)
+        return 2
+    label = entry_label["label"]
     cases = [{"id": "dev.recorded.1", "episode": project_episode(payload),
               "expected_outcome": label, "violates": []}]
     observations = observation_spec(payload, public, binding)
     judge = work / "judge"
     judge.mkdir(parents=True, exist_ok=True)
-    write(judge / "case-sources.json", {"dev.recorded.1": {"label": label,
+    write(judge / "case-sources.json", {"dev.recorded.1": {"label": label, "episode_sha256": episode_ref["sha256"],
+                                                           "label_basis": entry_label["basis"],
                                                            "termination": payload["termination"]}})
     for name, value in (("task", task_doc), ("scene", graph), ("observations", observations)):
         write(judge / f"input-{name}.json", value)
