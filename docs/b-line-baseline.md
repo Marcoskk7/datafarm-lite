@@ -1,5 +1,7 @@
 # B-line development baseline
 
+> Historical record (archived 2026-12-05). The early A/B ownership split no longer applies: anyone may change any module directly, without a cross-line review. "A line" / "B line" below are history labels, not ownership.
+
 Updated: 2026-11-13 (Asia/Shanghai).
 
 User requirement: continue development from the new branch a teammate pushed to GitHub.
