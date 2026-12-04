@@ -421,3 +421,31 @@ directory the release omits):
   the master, so a driven finger fights the mimic (the same issue PR #42 fixes in B);
 - validated profile + solver options only (master 6000/35, passive fingers):
   passes all phases (arm error 3.2e-3 rad, FK error < 1e-7 m).
+
+## Release robot-assets-20261203 and run-1203 (2026-12-04)
+
+`robot-assets-20261203` is the 20261113 package with only `robot_profiles.py`
+changed (AIRBOT assets on Newton/MJWarp: `enable_multiccd=True`, elliptic cone,
+`impratio=10`), plus the matching `profile_sha256` and `MIGRATION_CHANGES.md`
+row. Archive sha256 `6e1817f8c209246116701da954946c620410b71325d77b34eb29b5d6ea6ba4ae`,
+19,299,793 bytes, 126 files. `validate_robot.py` passes for `airbot_single` (10
+phases), `airbot_dual` (16) and `dualxarm` (14). A local rebuild from the
+20261113 archive plus the three changed files is byte-identical to the lab30
+package, and the archive downloaded from the release matches.
+
+Runner config `e2e.run-1203.json` (from `e2e.manual.json`): source `85fe7fa`
+(`repo-85fe7fa`, `git archive`), robot package `robot_assets_isaaclab3_validated_20261203`,
+work `run-1203`.
+
+| Stage | Result |
+| --- | --- |
+| request, scene, refs, task-request, capabilities | ok; scene re-prepared and checked on the 1203 package |
+| task-plan | attempt 1: `spawn_error` (`with_env.sh` not executable in git; fixed in `ee72596`). Attempts 2-3: local 503 before any upstream call; the copied `codex-provider.json` pointed `work_root` at `run-manual/provider`, whose gateway budget belongs to another call identity. Kept as `task/plan.failed-1`, `task/plan.failed-2`. Attempt 4 with `run-1203/provider`: complete, 1 upstream request, `gpt-6.1-sol` |
+| dev-rollout | ok: `EXPERT_RETURNED`; episode `d08aa609a65bfa49a11ac8f9b6aa678f407a27c7467263641b4fbfdd7aca3e2e`; cube on the base (0.0645 m above it, 3.0 mm xy, tilt 0.05 deg, 4 mm/s), no finger contact at the end |
+
+Operator labels are now keyed by Episode IR sha256 (`labels.json`
+`datafarm.block-stack-labels/2`); judge-build refuses a dev episode without an
+entry. A one-variant review render of the dev episode (head and third-person,
+`run-1203/dev-review/`, state playback verified) shows the grasp, lift, transfer
+and the stacked cubes in the head view; the third-person camera is too far for
+the cubes to be legible.
