@@ -10,7 +10,7 @@ review and freezing is the expert-harness started for the restricted author. The
 The orchestrating agent configures the adapter; no human fills it in by hand.
 
 Simulation-native branches can generate the judge with `python -m datafarm.entry.judge_cli` from the task, scene and
-actual observation spec supplied by orchestration / the A line: it freezes automatically only after the author, the
+actual observation spec supplied by orchestration / scene assembly: it freezes automatically only after the author, the
 independent reviewer and the host positive/negative cases all pass. The frozen content is bound through the
 TaskContract source reference, SHA-256 and condition list, and plugs directly into adapter/1 via
 `verifier.judge_bundle` and the existing ManifestGuard. CaP receives only the public task projection and cannot read

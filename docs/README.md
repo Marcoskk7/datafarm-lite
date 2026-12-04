@@ -7,6 +7,8 @@ Start with [quickstart](quickstart.md), [deployment](deployment.md) and [archite
 
 One note per component. Each states what the code guarantees and what it does not, with its records, entry points and configuration.
 
+"A line" / "B line" in these notes and in code docstrings are history labels for pipeline stages from the early two-person split (archived 2026-12-05). They do not mark ownership: any module may be changed directly.
+
 | Component | Note | Code |
 |---|---|---|
 | Capability layer, context compiler, instruction audit, source pinning | [capability-layer](reference/capability-layer.md) | `src/datafarm/instructions.py`, `tools/audit_instruction_layers.py`, `src/datafarm/evolution/integration.py` |
