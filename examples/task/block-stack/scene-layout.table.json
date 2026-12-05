@@ -1,0 +1,242 @@
+{
+ "schema": "datafarm.scene-layout/1",
+ "scene_id": "scene.stack_nvidia_cube_table_airbot",
+ "assets": [
+  {
+   "asset_id": "object.table_stainless",
+   "role": "background",
+   "simready": "table_metal_stainless_a03",
+   "body": "kinematic"
+  },
+  {
+   "asset_id": "asset.cube_base",
+   "role": "background",
+   "simready": "primitives_cube_nvidia_a01",
+   "body": "rigid"
+  },
+  {
+   "asset_id": "asset.cube",
+   "role": "task_object",
+   "simready": "primitives_cube_nvidia_a01",
+   "body": "rigid"
+  }
+ ],
+ "nodes": [
+  {
+   "node_id": "object.table",
+   "asset_id": "object.table_stainless",
+   "semantic_tag": "table",
+   "xy_m": [
+    0.0,
+    0.0
+   ],
+   "yaw_deg": 0,
+   "on": "floor"
+  },
+  {
+   "node_id": "object.cube_base",
+   "asset_id": "asset.cube_base",
+   "semantic_tag": "cube",
+   "xy_m": [
+    0.6,
+    0.05
+   ],
+   "yaw_deg": 0,
+   "on": "object.table"
+  },
+  {
+   "node_id": "object.cube",
+   "asset_id": "asset.cube",
+   "semantic_tag": "cube",
+   "xy_m": [
+    0.6,
+    -0.1
+   ],
+   "yaw_deg": 0,
+   "on": "object.table",
+   "randomization": {
+    "position_jitter_m": 0.01,
+    "yaw_range_deg": [
+     -10,
+     10
+    ]
+   }
+  }
+ ],
+ "robot": {
+  "node_id": "robot.airbot",
+  "asset_id": "robot.airbot_g2_left",
+  "package_asset": "airbot_single",
+  "on": "object.table",
+  "mount": {
+   "edge": "+x",
+   "along_m": -0.2
+  },
+  "arms": [
+   "left"
+  ],
+  "gripper": "g2",
+  "tcp_link": "left_end_link",
+  "tcp_frame_id": "tcp.left",
+  "tool_approach_axis": "x",
+  "limit_margin_rad": 0.05
+ },
+ "cameras": [
+  {
+   "camera_id": "camera.head",
+   "kind": "physical",
+   "mount": "robot.airbot",
+   "offset": {
+    "frame_id": "robot.airbot",
+    "position_m": [
+     -0.1,
+     -0.2785,
+     0.6951
+    ],
+    "quaternion_xyzw": [
+     -0.65524,
+     0.65524,
+     -0.265821,
+     0.265821
+    ]
+   },
+   "intrinsics": {
+    "fx": 260.77164,
+    "fy": 260.77164,
+    "cx": 326.01288,
+    "cy": 179.18658,
+    "width": 640,
+    "height": 360
+   },
+   "optical_frame": {
+    "convention": "opencv"
+   },
+   "distortion": {
+    "model": "none",
+    "coefficients": []
+   },
+   "fps": 10
+  },
+  {
+   "camera_id": "camera.left_wrist",
+   "kind": "physical",
+   "mount": "robot.airbot",
+   "link": "left_end_link",
+   "offset": {
+    "frame_id": "left_end_link",
+    "position_m": [
+     -0.135822,
+     0.033154,
+     0.09359
+    ],
+    "quaternion_xyzw": [
+     -0.58811,
+     0.583655,
+     -0.396417,
+     0.395381
+    ]
+   },
+   "intrinsics": {
+    "fx": 607.06732,
+    "fy": 606.77435,
+    "cx": 322.66602,
+    "cy": 253.66576,
+    "width": 640,
+    "height": 480
+   },
+   "optical_frame": {
+    "convention": "opencv"
+   },
+   "distortion": {
+    "model": "none",
+    "coefficients": []
+   },
+   "fps": 10
+  }
+ ],
+ "reach_targets": [
+  {
+   "name": "cube_grasp",
+   "node": "object.cube",
+   "local_m": [
+    0,
+    0,
+    0.04
+   ]
+  },
+  {
+   "name": "cube_grasp_above",
+   "node": "object.cube",
+   "local_m": [
+    0,
+    0,
+    0.14
+   ]
+  },
+  {
+   "name": "cube_stack_release",
+   "node": "object.cube_base",
+   "local_m": [
+    0,
+    0,
+    0.1
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "name": "cube_on_cube",
+   "asset_id": "asset.cube",
+   "node": "object.cube_base",
+   "local_m": [
+    0,
+    0,
+    0.085
+   ],
+   "expect_rest_z_min_m": 0.925,
+   "expect_rest_z_max_m": 0.945
+  }
+ ],
+ "collision_groups": {
+  "robot_self": {
+   "entities": [
+    "robot.airbot"
+   ],
+   "contact_with": [],
+   "forbidden_with": [
+    "robot.airbot"
+   ]
+  },
+  "task_contact": {
+   "entities": [
+    "object.cube"
+   ],
+   "contact_with": [
+    "object.cube_base",
+    "robot.airbot",
+    "object.table"
+   ],
+   "forbidden_with": []
+  },
+  "base_support": {
+   "entities": [
+    "object.cube_base"
+   ],
+   "contact_with": [
+    "object.cube",
+    "robot.airbot",
+    "object.table"
+   ],
+   "forbidden_with": []
+  },
+  "environment": {
+   "entities": [
+    "object.table"
+   ],
+   "contact_with": [],
+   "forbidden_with": [
+    "robot.airbot"
+   ]
+  }
+ }
+}

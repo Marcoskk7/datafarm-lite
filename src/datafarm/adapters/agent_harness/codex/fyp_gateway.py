@@ -77,7 +77,15 @@ def normalize_request(raw, *, model, output_tokens, allow_tools):
         raise ValueError('Tool calls/results are forbidden for structured roles')
     if any(not isinstance(t, dict) or t.get('type') not in ('function', 'custom') for t in tools):
         raise ValueError('Only client-executed function/custom tools are supported')
+    input_value = raw['input']
+    if isinstance(input_value, list):
+        # Codex sends its server-managed tool namespace as an `additional_tools`
+        # input item; the FYP gateway closes the connection on it. Client tools
+        # stay in `tools`; server-managed input is never forwarded.
+        input_value = [item for item in input_value
+                       if not (isinstance(item, dict) and item.get('type') == 'additional_tools')]
     value = {k: v for k, v in raw.items() if k in SEMANTIC_FIELDS}
+    value['input'] = input_value
     if not allow_tools:
         value['tool_choice'] = 'none'
     if 'max_output_tokens' in value:

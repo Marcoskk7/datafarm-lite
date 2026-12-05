@@ -1,0 +1,130 @@
+{
+ "schema": "datafarm.isaac-render-variants/1",
+ "notes": "Fixed appearance table for the block-stack example. The cube slot is the scene semantic tag cube; material_sets[0] keeps the NVIDIA asset materials.",
+ "materials": [
+  {
+   "material_id": "cube.nvidia_blue",
+   "slot": "cube",
+   "params": {
+    "base_color": [
+     0.92,
+     0.91,
+     0.88
+    ],
+    "metallic": 0.0,
+    "roughness": 0.25
+   }
+  }
+ ],
+ "material_sets": [
+  {
+   "set_id": "m0",
+   "members": []
+  },
+  {
+   "set_id": "m1",
+   "members": [
+    "cube.nvidia_blue"
+   ]
+  }
+ ],
+ "lights": [
+  {
+   "light_id": "dome.neutral",
+   "type": "dome",
+   "intensity": 800.0,
+   "color_temperature": 6500
+  },
+  {
+   "light_id": "key.neutral",
+   "type": "distant",
+   "intensity": 2500.0,
+   "color_temperature": 6500,
+   "pose": {
+    "frame_id": "world",
+    "position_m": [
+     0.0,
+     0.0,
+     3.0
+    ],
+    "quaternion_xyzw": [
+     0.19509,
+     0.0,
+     0.0,
+     0.980785
+    ]
+   }
+  },
+  {
+   "light_id": "dome.warm",
+   "type": "dome",
+   "intensity": 500.0,
+   "color_temperature": 3200
+  },
+  {
+   "light_id": "lamp.warm",
+   "type": "sphere",
+   "intensity": 60000.0,
+   "color_temperature": 3000,
+   "radius_m": 0.1,
+   "pose": {
+    "frame_id": "world",
+    "position_m": [
+     0.5,
+     -0.8,
+     2.0
+    ],
+    "quaternion_xyzw": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   }
+  }
+ ],
+ "light_sets": [
+  {
+   "set_id": "l0",
+   "members": [
+    "dome.neutral",
+    "key.neutral"
+   ]
+  },
+  {
+   "set_id": "l1",
+   "members": [
+    "dome.warm",
+    "lamp.warm"
+   ]
+  }
+ ],
+ "virtual_views": {
+  "third_person": {
+   "eye_m": [
+    0.26,
+    -0.65,
+    0.42
+   ],
+   "target_m": [
+    0.26,
+    -0.1,
+    0.07
+   ],
+   "fps": 10,
+   "intrinsics": {
+    "fx": 420.0,
+    "fy": 420.0,
+    "cx": 320.0,
+    "cy": 240.0,
+    "width": 640,
+    "height": 480
+   }
+  }
+ },
+ "output": {
+  "format": "mp4",
+  "codec": "h264",
+  "crf": 18
+ }
+}

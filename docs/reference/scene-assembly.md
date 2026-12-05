@@ -70,7 +70,7 @@ python tools/simready.py fetch D00001 --dest /data/simready-cache \
 
 ```bash
 python tools/scene_assemble.py prepare --spec examples/scene/plate-drawer-airbot.json \
-    --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261113 --work WORK
+    --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261203 --work WORK
 python tools/scene_assemble.py plan  --spec ... --work WORK          # 只需 numpy；改布局时在这一步迭代
 python tools/scene_assemble.py check --spec ... --work WORK --headless  # Isaac Lab 3.0 Python
 ```
@@ -116,7 +116,7 @@ python tools/scene_assemble.py check --spec ... --work WORK --headless  # Isaac 
 
 ```bash
 python tools/verify_a_line.py --spec examples/scene/plate-drawer-airbot.json \
-    --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261113 \
+    --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261203 \
     --tests-python /path/to/pytest-venv/bin/python --work WORK
 ```
 
@@ -131,7 +131,7 @@ python tools/verify_a_line.py --spec examples/scene/plate-drawer-airbot.json \
 ```bash
 cp configs/scene-author.template.json my-agent.json   # 选后端、模型、每轮墙钟与预算
 python tools/scene_author.py --request request.yaml --work WORK \
-    --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261113 \
+    --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261203 \
     --agent-config my-agent.json --max-rounds 5 --prepare-python /path/to/isaac/python
 ```
 

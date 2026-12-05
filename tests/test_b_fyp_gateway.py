@@ -371,3 +371,25 @@ def test_gateway_forces_no_server_storage_without_changing_input():
     assert normalized["store"] is False
     assert normalized["input"] == raw["input"]
     assert raw["store"] is True
+
+
+def test_gateway_drops_server_managed_additional_tools_input():
+    from datafarm.adapters.agent_harness.codex.fyp_gateway import normalize_request
+
+    raw = {
+        "model": "test-model",
+        "stream": True,
+        "input": [
+            {"type": "additional_tools", "role": "developer",
+             "tools": [{"type": "namespace", "name": "functions", "tools": []}]},
+            {"type": "message", "role": "user", "content": "offline"},
+        ],
+        "tools": [],
+    }
+    normalized, removed = normalize_request(
+        raw, model="test-model", output_tokens=20, allow_tools=False
+    )
+    assert removed == []
+    assert normalized["input"] == [raw["input"][1]]
+    assert normalized["tool_choice"] == "none"
+    assert raw["input"][0]["type"] == "additional_tools"
