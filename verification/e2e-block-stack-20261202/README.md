@@ -449,3 +449,24 @@ entry. A one-variant review render of the dev episode (head and third-person,
 `run-1203/dev-review/`, state playback verified) shows the grasp, lift, transfer
 and the stacked cubes in the head view; the third-person camera is too far for
 the cubes to be legible.
+
+## run-1203b and the label input change (2026-12-04 to 2026-12-06)
+
+Labels written into the repository changed the source pin, so the run that
+recorded the labelled episode could not be resumed. `run-1203b` (source
+`9912ba1`) reran from scratch: request through dev-rollout ok (task-plan: 1
+upstream request, `gpt-6.1-sol`); dev episode
+`f5e8cba3615b8905209ec72e3d50f0bbd793567d00fd6a99e4c6947dc86b2249` stacks
+(`EXPERT_RETURNED`, cube 0.0641 m above the base, 1.8 mm xy). Its review render
+(`run-1203b/dev-review/`, head and the reframed third-person view) was reviewed
+by the operator and labelled success.
+
+`8bbe922` makes operator labels a run input: judge-build reads the file named by
+the config's `labels` variable (`--labels`), the runner hashes it into the
+judge-build stage identity, and `labels.json` is the record.
+
+The lab30 instance ended before `run-1203c` (source `8bbe922`) started; the
+upload of the source delta failed with the connection closed. Persistent
+evidence (`run-1203`, `run-1203b`, the 20261203 robot package, Tailscale state)
+lives on the private volume `/opt/data/private/isaaclab`. Judge freeze,
+acceptance, Judge evaluation, render, HDF5 export and gate have not run.
