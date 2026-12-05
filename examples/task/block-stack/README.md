@@ -16,7 +16,7 @@ This is the first task example for the cross-A/B e2e runner. The task is
 | `facts.json` | Host-measured cube geometry/mass parameters for the task request. |
 | `motion.json`, `budgets.json` | Capability builder inputs. |
 | `appearance.v1.json` | Isaac RTX material/light variants; the `cube` slot. |
-| `labels.json` | Operator labels keyed by the recorded Episode IR sha256; judge-build refuses a dev episode without an entry. |
+| `labels.json` | Record of operator labels keyed by the recorded Episode IR sha256. judge-build reads the file named by the config's `labels` variable (`--labels`), a run input outside the source pin, and refuses a dev episode without an entry. |
 | `plan_task_stage.py`, `dev_rollout_stage.py`, `stage_pipeline.py`, `request_stage.py` | Task-output glue for the runner stages. |
 | `manual_scene_stage.py` | Fallback scene stage: runs `scene_assemble.py prepare/plan/check` on the hand-authored NVIDIA layout and writes the report `refs` reads, with `source: manual-layout`. |
 | `e2e.json` | Runner config with the full stage table (deployment-local lab30 paths). |

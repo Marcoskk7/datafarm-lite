@@ -17,7 +17,8 @@
   "sentence": "stack the cube on the other cube",
   "hf_endpoint": "https://hf-mirror.com",
   "codex_provider_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/codex-provider.json",
-  "request_llm_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/request-llm.json"
+  "request_llm_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/request-llm.json",
+  "labels": "/opt/data/private/isaaclab/e2e-block-stack-20261202/repo/examples/task/block-stack/labels.json"
  },
  "stages": [
   {
@@ -193,14 +194,16 @@
     "{repo}/examples/task/block-stack/stage_pipeline.py",
     "judge-build",
     "--work",
-    "{work}"
+    "{work}",
+    "--labels",
+    "{labels}"
    ],
    "inputs": [
     "task/task-table.json",
     "task/plan-result.json",
     "refs/scene.json",
     "dev/episode.json",
-    "{repo}/examples/task/block-stack/labels.json"
+    "{labels}"
    ],
    "outputs": [
     "judge/build-result.json",

@@ -7,6 +7,7 @@
   "b4d154172f3b1faeca857d5ab9a7ca4d6f65ad3a47e23af6ea2ec90f6f707371": {"label": "failure", "attempt": "dev-seed0h", "basis": "approach rejected before cube contact (RUNTIME_ERROR)"},
   "63cd4ba58edffc1f5f2fa3e4e3a8e590ab9e0cbccd5bfc45c1e856894c902a4e": {"label": "failure", "attempt": "dev-seed0i", "basis": "approach rejected before cube contact (RUNTIME_ERROR)"},
   "ec6f12b58b718a238c09b93ef99094fe9726fc60943f6827913408c2e7e1bb97": {"label": "failure", "attempt": "dev-side-0", "basis": "side variant blocked before cube contact (RUNTIME_ERROR)"},
-  "d08aa609a65bfa49a11ac8f9b6aa678f407a27c7467263641b4fbfdd7aca3e2e": {"label": "success", "attempt": "run-1203 dev seed 0", "basis": "operator reviewed the head/third-person render (run-1203/dev-review): grasp, lift, transfer and release onto the base; trace: cube 0.0645 m above the base, 3.0 mm xy, tilt 0.05 deg, no finger contact at the end"}
+  "d08aa609a65bfa49a11ac8f9b6aa678f407a27c7467263641b4fbfdd7aca3e2e": {"label": "success", "attempt": "run-1203 dev seed 0", "basis": "operator reviewed the head/third-person render (run-1203/dev-review): grasp, lift, transfer and release onto the base; trace: cube 0.0645 m above the base, 3.0 mm xy, tilt 0.05 deg, no finger contact at the end"},
+  "f5e8cba3615b8905209ec72e3d50f0bbd793567d00fd6a99e4c6947dc86b2249": {"label": "success", "attempt": "run-1203b dev seed 0", "basis": "operator reviewed the head and workspace third-person render (run-1203b/dev-review): grasp, lift, transfer and release onto the base; trace: cube 0.0641 m above the base, 1.8 mm xy"}
  }
 }

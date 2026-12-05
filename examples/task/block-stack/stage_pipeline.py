@@ -90,7 +90,7 @@ def cmd_dev(work: Path, seed: int) -> int:
                                    "--output-dir", str(work / "dev")])
 
 
-def cmd_judge_build(work: Path) -> int:
+def cmd_judge_build(work: Path, labels_path: Path) -> int:
     from datafarm.entry.judge_cli import build_provider
     from datafarm.judge.compiler import JudgeCompiler
     from datafarm.judge.contract_binding import bind_contract, observation_spec, source_binding
@@ -111,13 +111,16 @@ def cmd_judge_build(work: Path) -> int:
     episode_ref = load(work / "dev" / "episode-ref.json")["episode_ref"]
     episode = load(work / "dev" / "episode.json")
     payload = episode["payload"]
-    labels = load(REPO / "examples/task/block-stack/labels.json")
+    # Operator labels are a run input, not source: writing one must not change the source pin
+    # (that would invalidate the run that recorded the episode). The runner hashes the file
+    # into this stage's identity.
+    labels = load(labels_path)
     if labels.get("schema") != "datafarm.block-stack-labels/2":
-        raise ValueError("labels.json must be datafarm.block-stack-labels/2 (keyed by episode sha256)")
+        raise ValueError(f"{labels_path} must be datafarm.block-stack-labels/2 (keyed by episode sha256)")
     # An operator label belongs to one recorded episode; a new dev rollout needs its own entry.
     entry_label = labels["episodes"].get(episode_ref["sha256"])
     if entry_label is None:
-        print(f"no operator label for dev episode {episode_ref['sha256']}; add it to labels.json", file=sys.stderr)
+        print(f"no operator label for dev episode {episode_ref['sha256']}; add it to {labels_path}", file=sys.stderr)
         return 2
     label = entry_label["label"]
     cases = [{"id": "dev.recorded.1", "episode": project_episode(payload),
@@ -254,18 +257,18 @@ def cmd_gate(work: Path) -> int:
 
 
 COMMANDS = {
-    "refs": lambda work, seed: cmd_refs(work),
-    "capabilities": lambda work, seed: cmd_capabilities(work),
-    "task-plan": lambda work, seed: cmd_task_plan(work),
-    "dev": lambda work, seed: cmd_dev(work, seed),
-    "judge-build": lambda work, seed: cmd_judge_build(work),
-    "accept-config": lambda work, seed: cmd_accept_config(work),
-    "accept": lambda work, seed: cmd_accept(work, seed),
-    "judge-eval": lambda work, seed: cmd_judge_eval(work),
-    "render-spec": lambda work, seed: cmd_render_spec(work),
-    "render": lambda work, seed: cmd_render(work),
-    "export": lambda work, seed: cmd_export(work),
-    "gate": lambda work, seed: cmd_gate(work),
+    "refs": lambda args: cmd_refs(args.work),
+    "capabilities": lambda args: cmd_capabilities(args.work),
+    "task-plan": lambda args: cmd_task_plan(args.work),
+    "dev": lambda args: cmd_dev(args.work, args.seed),
+    "judge-build": lambda args: cmd_judge_build(args.work, args.labels),
+    "accept-config": lambda args: cmd_accept_config(args.work),
+    "accept": lambda args: cmd_accept(args.work, args.seed),
+    "judge-eval": lambda args: cmd_judge_eval(args.work),
+    "render-spec": lambda args: cmd_render_spec(args.work),
+    "render": lambda args: cmd_render(args.work),
+    "export": lambda args: cmd_export(args.work),
+    "gate": lambda args: cmd_gate(args.work),
 }
 
 
@@ -274,8 +277,12 @@ def main(argv=None) -> int:
     parser.add_argument("stage", choices=sorted(COMMANDS))
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--labels", type=Path, help="operator labels (judge-build); a run input, not source")
     args = parser.parse_args(argv)
-    return COMMANDS[args.stage](args.work.resolve(), args.seed)
+    if args.stage == "judge-build" and args.labels is None:
+        parser.error("judge-build requires --labels")
+    args.work = args.work.resolve()
+    return COMMANDS[args.stage](args)
 
 
 if __name__ == "__main__":
