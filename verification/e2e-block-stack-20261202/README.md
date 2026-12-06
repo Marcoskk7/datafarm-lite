@@ -504,3 +504,63 @@ grasp to release:
 
 The asset-level torsional-friction change (`condim=4`) is not needed for this
 task and was not released.
+
+## Judge freeze and first full chain to gate: run-1206 (2026-12-06)
+
+`run-1203d` reached the Judge and stopped there five times. Each stop was a separate
+defect, fixed in this order and kept as `judge.failed-*` / `provider/judge-build.failed-*`
+in that run:
+
+| Stop | Cause | Fix |
+| --- | --- | --- |
+| Judge model calls recorded `incomplete` | the Codex CLI closes its socket after `response.completed` while upstream still streams; the gateway hit `BrokenPipeError` (Judge answers ~138 KB, task-plan 27 KB never did) | `c399d7e`: on early client close, keep reading and checking upstream; completion is judged upstream |
+| `needs_input`: episode exceeds 32 MiB worker input | a 7.7k-step trace projects to ~131 MiB and parses into ~1.1 GiB | `fb3eb24`: worker defaults 256 MiB input / 3072 MiB memory, bounded env overrides |
+| independent cases rejected: source binding differs | the reviewer never saw the episode's top-level layout and guessed one; two authors read null contact ends as possibly the cube | `197c65f`: reviewer input carries the real layout; null ends defined |
+| independent cases rejected: empty `robot.joint_names` | a full case (rest window needs 61+ steps of ~8 KB) cannot fit a 12k-token reviewer output | `48d7cfa`: reviewer writes keyframes; `judge/keyframes.py` expands them on the recorded first state and the host validates the result like a recorded episode |
+| accept rollout refused to start | accept-config wrote `judge_freeze` as `{bundle, sha256}`; `scene_job` requires `{directory, sha256}` | `be550e3` |
+
+Hot-patching the source tree of `run-1203d` mixed source versions, so the chain was run
+again from a clean tree: `repo-be550e3` (a `git archive` of `be550e3`), work
+`run-1206`, config `e2e.run-1206.json` (same stages as `run-1203d`; only run id, work and
+repo paths differ). The first launch stopped at task-plan because `WORK/codex-provider.json`
+had not been copied into the new work directory (README requirement, no model call made);
+after copying it with `work_root` moved to `run-1206`, the run completed:
+
+| Stage | Result | Wall time |
+| --- | --- | --- |
+| request, scene, refs, task-request, capabilities | ok (first launch) | 1.5 min |
+| task-plan | ok, FYP gateway | 27 s |
+| dev-rollout | ok, episode `ee1bbcf9` | 15.7 min |
+| dev-label | `success` (auto, `stack.*` thresholds from facts.json) | 2 s |
+| judge-build | frozen on candidate 1, freeze `8c4fe6ff` | 7.7 min |
+| accept-config | ok | 1 s |
+| accept-rollout | ok, episode `2b1e991b`, 7718 states, `EXPERT_RETURNED` | 16.4 min |
+| judge-eval | `success`, `STACK_SATISFIED` | 2 min |
+| render-spec, render | ok, 8 videos (head / third_person × 2 materials × 2 lights), 64.3 s, 1930 frames | 9 min |
+| export | `accept/episode.h5`, sha256 `675c6593`, 76 MB | 44 s |
+| gate | `pass` | 2.6 min |
+
+Judge build: author 3100 and reviewer 1494 output tokens, both receipts `complete`. Review
+verdict `pass` with two keyframe cases (60 steps each): `released_resting_stack`
+(success) and `inverted_moving_cube_at_robot_without_base_contact` (failure, violates all
+seven conditions). All three cases (dev + 2 independent) scored as labelled, deterministic
+on repeat.
+
+Accept verdict metrics: relative root z 0.06442 m (target 0.0645, error 0.08 mm), xy
+offset 1.2 mm, tilt 0.0015 rad, 4 cube-base contacts with deepest -0.30 mm, 0 robot-cube
+contacts, rest max speed 0.0097 m/s over the full 0.5 s window.
+
+Gate checks, all true: `episode_document_intact`, `episode_trace_complete`,
+`judge_bundle_verified`, `judge_reevaluated_success`, `judge_matches_recorded`,
+`render_manifest_intact`, `state_playback_verified`, `hdf5_valid_bitexact`,
+`hdf5_bound_to_episode`.
+
+Visual check of `third_person.m0.l0.mp4` at 5/15/25/35/45/64 s: the cube is picked from
+beside the base, carried, set on it and released; the gripper lifts clear and the stack
+stands at the end.
+
+Not established by this run: action replay (`action_replay: unverified` in the
+episode ref), any rate across seeds (one accept seed), and the dev label is the
+operator-approved MVP auto label, not an operator review. Output is synthetic simulation
+data, not real-ready data. The branch head `69b1d34` adds a merge of `origin/main` after
+`be550e3`; `run-1206` ran `be550e3`.
