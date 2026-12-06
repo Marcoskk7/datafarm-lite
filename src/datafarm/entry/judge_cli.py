@@ -11,13 +11,17 @@ import json
 from pathlib import Path
 
 from datafarm.adapters.agent_harness.codex import structured
-from datafarm.cap.io import read_json, write_json
+from datafarm.cap.io import write_json
 from datafarm.judge.compiler import JudgeCompiler, evaluate_bundle, verify_bundle
 from datafarm.judge.integration import attach_adapter
-from datafarm.judge.protocol import build_input, file_sha
+from datafarm.judge.protocol import build_input, file_sha, strict_json_loads
 from datafarm.judge.provider import JudgeCodexProvider
 from datafarm.entry.codex_gateway import bind_gateway
 from datafarm.kernel.io import sha256_json
+
+
+def read_json(path):
+    return strict_json_loads(Path(path).read_bytes())
 
 
 def build_provider(config, *, gateway=None) -> JudgeCodexProvider:
@@ -39,6 +43,7 @@ def main(argv=None) -> int:
     build = subs.add_parser('build')
     for flag in ('task', 'scene', 'observations', 'cases', 'provider-config', 'work'):
         build.add_argument('--' + flag, type=Path, required=True)
+    build.add_argument('--case-scene-root', type=Path, help='Explicit root for source-bound case scenes')
     build.add_argument('--dependencies', type=Path, help='Host mapping of dependency names to local files')
     build.add_argument('--max-candidates', type=int, default=3)
     for command in ('evaluate', 'verify', 'attach'):
@@ -47,6 +52,7 @@ def main(argv=None) -> int:
         child.add_argument('--freeze-sha256', required=True)
         if command == 'evaluate':
             child.add_argument('--episode', type=Path, required=True)
+            child.add_argument('--host-scene', type=Path, help='Host measurements; frozen constants immutable')
             child.add_argument('--output', type=Path, required=True)
         if command == 'attach':
             child.add_argument('--adapter', type=Path, required=True)
@@ -93,11 +99,12 @@ def main(argv=None) -> int:
             if args.dependencies:
                 deps.update(read_json(args.dependencies))
             provider = build_provider(read_json(args.provider_config))
-            result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps)
+            result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result['status'] == 'frozen' else 2
         if args.command == 'evaluate':
-            result = evaluate_bundle(args.bundle, read_json(args.episode), args.freeze_sha256)
+            result = evaluate_bundle(args.bundle, read_json(args.episode), args.freeze_sha256,
+                                     host_scene=read_json(args.host_scene) if args.host_scene else None)
             write_json(args.output, result)
             # error/aborted 也要持久化结构化结果，由 harness 区分计数，不能转换成 false。
             return 0
