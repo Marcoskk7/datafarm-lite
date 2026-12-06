@@ -139,21 +139,26 @@ def agent_safe_holdout_summary(results: Mapping[str, Any] | None) -> dict[str, A
 _MEASUREMENT_KEYS = frozenset({"pid", "expert_bytes", "submit_tries", "sim_exit", "gpus"})
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+class _Members(list):
+    """A decoded JSON object kept as its ordered (key, value) pairs, duplicates included."""
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> _Members:
     keys = [k for k, _ in pairs]
     if len(set(keys)) != len(keys):
         raise ValueError("duplicate JSON object member")
-    return dict(pairs)
+    return _Members(pairs)
 
 
 def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
                         measured_files: Iterable[str] = ()) -> None:
     """Refuse a handoff directory that names a holdout seed.
 
-    Every file is matched on bare numbers, except harness ledgers named in ``measured_files``
-    (relative to ``directory``): those are parsed so integers under harness measurement keys
-    (a process id equal to a seed, say) are not mistaken for a leak. Agent-authored files get
-    no exemption, and a ledger with duplicate JSON keys falls back to the text scan."""
+    Every file other than a harness ledger is matched on bare numbers, and JSON(L) files are
+    also decoded (escapes, every duplicate member) and matched value by value. Harness ledgers
+    named in ``measured_files`` (relative to ``directory``) are decoded instead, so integers
+    under harness measurement keys (a process id equal to a seed, say) are not mistaken for a
+    leak; a ledger with duplicate keys or invalid JSON falls back to the raw text scan."""
 
     values = set(int(s) for s in seeds)
     if not values:
@@ -164,37 +169,45 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
         match = pattern.search(text)
         return match.group(1) if match else None
 
-    def in_json(node: Any, key: str = "") -> str | None:
+    def in_json(node: Any, key: str = "", exempt: bool = True) -> str | None:
         if isinstance(node, str):
             return in_text(node)
         if isinstance(node, int) and not isinstance(node, bool):
-            return str(node) if node in values and key not in _MEASUREMENT_KEYS else None
-        items = node.items() if isinstance(node, dict) else ((key, v) for v in node) \
-            if isinstance(node, list) else ()
-        for k, v in items:
-            found = (in_text(k) if isinstance(node, dict) else None) or in_json(v, k)
-            if found:
-                return found
+            return str(node) if node in values and not (exempt and key in _MEASUREMENT_KEYS) else None
+        if isinstance(node, _Members):
+            for k, v in node:
+                found = in_text(k) or in_json(v, k, exempt)
+                if found:
+                    return found
+        elif isinstance(node, list):
+            for v in node:
+                found = in_json(v, key, exempt)
+                if found:
+                    return found
         return None
 
-    def parse(text: str, suffix: str) -> Any:
+    def parse(text: str, suffix: str, hook) -> Any:
         if suffix == ".jsonl":
-            return [json.loads(line, object_pairs_hook=_unique_object) for line in text.splitlines() if line.strip()]
-        return json.loads(text, object_pairs_hook=_unique_object)
+            return [json.loads(line, object_pairs_hook=hook) for line in text.splitlines() if line.strip()]
+        return json.loads(text, object_pairs_hook=hook)
 
     measured = {directory / name for name in measured_files}
     for path in sorted(directory.rglob("*")):
         if not (path.is_file() and path.suffix in (".md", ".json", ".jsonl", ".txt", ".py")):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        found = None
         if path in measured and path.suffix in (".json", ".jsonl"):
             try:
-                found = in_json(parse(text, path.suffix))
+                found = in_json(parse(text, path.suffix, _unique_object))
             except ValueError:
                 found = in_text(text)
         else:
             found = in_text(text)
+            if not found and path.suffix in (".json", ".jsonl"):
+                try:
+                    found = in_json(parse(text, path.suffix, _Members), exempt=False)
+                except ValueError:
+                    pass  # not JSON: the raw scan above is the whole check
         if found:
             raise HarnessError(f"handoff file {path.name} contains holdout seed value {found}; "
                                "refusing to hand it to the next agent")
