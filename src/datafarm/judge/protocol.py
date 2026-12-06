@@ -227,3 +227,38 @@ def strict_json_loads(raw):
     value = json.loads(raw, object_pairs_hook=unique)
     finite_tree(value)
     return value
+
+
+def validate_composition(inputs, runtime_scene):
+    """Bind a verifier observation policy without changing checked physics graph."""
+    finite_tree(runtime_scene)
+    private_fields(runtime_scene)
+    check(isinstance(runtime_scene, dict), 'Runtime scene must be object')
+    graph = inputs['scene']
+    from datafarm.kernel.io import sha256_json
+    anchor = sha256_json(graph)
+    check(runtime_scene.get('source_scene_graph_sha256') == anchor and
+          runtime_scene.get('source_graph') == graph, 'Runtime checked graph binding differs')
+    check(runtime_scene.get('scene_id') == graph['scene_id'], 'Runtime scene identity differs')
+    check(isinstance(runtime_scene.get('host_numeric_policy'), dict), 'Runtime numeric policy missing')
+    for key in ('geometry_trust', 'hard_attestation'):
+        header = runtime_scene.get(key)
+        check(isinstance(header, dict) and isinstance(header.get('policy_id'), str) and
+              bool(header['policy_id']) and header.get('source_episode_sha256') is None,
+              'Runtime baseline header invalid')
+    check(runtime_scene['hard_attestation'].get('hard_results') is None and
+          type(runtime_scene['hard_attestation'].get('executed_substep_count')) is int and
+          runtime_scene['hard_attestation']['executed_substep_count'] == 0 and
+          runtime_scene.get('trusted_geometry_samples') is None,
+          'Runtime baseline contains episode measurements')
+    return dict(schema_version='judge-scene-composition/1', graph_sha256=anchor,
+                runtime_scene_sha256=sha(runtime_scene), runtime_scene=deepcopy(runtime_scene))
+
+
+def validate_composition_record(inputs, record):
+    check(isinstance(record, dict) and set(record) ==
+          {'schema_version','graph_sha256','runtime_scene_sha256','runtime_scene'},
+          'Invalid composition record inventory')
+    check(validate_composition(inputs, record['runtime_scene']) == record,
+          'Composition version or digest differs')
+    return record['runtime_scene']
