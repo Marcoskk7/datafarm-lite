@@ -28,6 +28,11 @@ from datafarm.kernel.io import read_json, sha256_bytes, sha256_file, utc_now
 
 BUNDLE_SCHEMA = "datafarm.expert-harness.handoff/1"
 DEFAULT_COPY = ("REPORT.md", "NOTES.md")
+# Files the harness writes into a handoff; agent workspace files may not take these names.
+HARNESS_FILES = frozenset({"expert.py", "attempts.jsonl", "bundle.json",
+                           "next-brief.preview.md", "next-brief.lint.json"})
+# Harness ledgers whose measurement keys may hold any integer.
+MEASURED_FILES = ("attempts.jsonl",)
 
 
 def _calls_summary(paths: RoundPaths) -> dict[str, Any]:
@@ -134,11 +139,21 @@ def agent_safe_holdout_summary(results: Mapping[str, Any] | None) -> dict[str, A
 _MEASUREMENT_KEYS = frozenset({"pid", "expert_bytes", "submit_tries", "sim_exit", "gpus"})
 
 
-def assert_no_seed_leak(directory: Path, seeds: Iterable[int]) -> None:
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    keys = [k for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError("duplicate JSON object member")
+    return dict(pairs)
+
+
+def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
+                        measured_files: Iterable[str] = ()) -> None:
     """Refuse a handoff directory that names a holdout seed.
 
-    Text files are matched on bare numbers. JSON(L) is parsed so that integers under harness
-    measurement keys (a process id equal to a seed, say) are not mistaken for a leak."""
+    Every file is matched on bare numbers, except harness ledgers named in ``measured_files``
+    (relative to ``directory``): those are parsed so integers under harness measurement keys
+    (a process id equal to a seed, say) are not mistaken for a leak. Agent-authored files get
+    no exemption, and a ledger with duplicate JSON keys falls back to the text scan."""
 
     values = set(int(s) for s in seeds)
     if not values:
@@ -162,15 +177,23 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int]) -> None:
                 return found
         return None
 
+    def parse(text: str, suffix: str) -> Any:
+        if suffix == ".jsonl":
+            return [json.loads(line, object_pairs_hook=_unique_object) for line in text.splitlines() if line.strip()]
+        return json.loads(text, object_pairs_hook=_unique_object)
+
+    measured = {directory / name for name in measured_files}
     for path in sorted(directory.rglob("*")):
         if not (path.is_file() and path.suffix in (".md", ".json", ".jsonl", ".txt", ".py")):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        try:
-            found = in_json([json.loads(line) for line in text.splitlines() if line.strip()]) \
-                if path.suffix == ".jsonl" else in_json(json.loads(text)) if path.suffix == ".json" \
-                else in_text(text)
-        except ValueError:
+        found = None
+        if path in measured and path.suffix in (".json", ".jsonl"):
+            try:
+                found = in_json(parse(text, path.suffix))
+            except ValueError:
+                found = in_text(text)
+        else:
             found = in_text(text)
         if found:
             raise HarnessError(f"handoff file {path.name} contains holdout seed value {found}; "
@@ -254,6 +277,9 @@ def build_handoff(paths: RoundPaths, adapter: TaskAdapter, out_dir: str | Path, 
                   "class": frozen_sub["expert_class"], "file": "expert.py"}
     skipped = []
     for name in (copy_files or adapter.section("handoff").get("copy_workspace_files", DEFAULT_COPY)):
+        if Path(name).name in HARNESS_FILES:
+            skipped.append({"file": name, "reason": "name is reserved for a harness-written file"})
+            continue
         try:
             data = read_regular_nofollow(paths.workspace, name, max_bytes=2_000_000)
         except (UnsafePathError, OSError) as exc:
@@ -287,7 +313,8 @@ def build_handoff(paths: RoundPaths, adapter: TaskAdapter, out_dir: str | Path, 
     }
     atomic_write_json(out / "bundle.json", bundle, mode=0o444)
     if paths.holdout_seeds.exists():
-        assert_no_seed_leak(out, [s.seed for s in load_holdout_seeds(paths.holdout_seeds)])
+        assert_no_seed_leak(out, [s.seed for s in load_holdout_seeds(paths.holdout_seeds)],
+                            measured_files=MEASURED_FILES)
     write_next_brief(out, adapter, bundle)
     return bundle
 

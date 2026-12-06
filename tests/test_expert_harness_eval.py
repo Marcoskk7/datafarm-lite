@@ -177,11 +177,44 @@ class HandoffLibraryTests(unittest.TestCase):
         seed = HOLDOUT[0]
         ledger = self.tmp / "attempts.jsonl"
         ledger.write_text(json.dumps({"seed": 1, "receipt": {"pid": seed}, "expert_bytes": seed}) + "\n")
-        assert_no_seed_leak(self.tmp, [seed])
+        assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
         for record in ({"seed": seed}, {"note": f"try {seed}"}, {"hypothesis": [seed]}):
             ledger.write_text(json.dumps(record) + "\n")
             with self.assertRaises(HarnessError, msg=record):
-                assert_no_seed_leak(self.tmp, [seed])
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+
+    def test_measurement_keys_are_exempt_only_in_harness_files(self) -> None:
+        # An agent file copied through copy_files cannot hide a seed under a measurement key.
+        seed = HOLDOUT[0]
+        (self.tmp / "notes.json").write_text(json.dumps({"pid": seed}))
+        with self.assertRaises(HarnessError):
+            assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+        with self.assertRaises(HarnessError):
+            assert_no_seed_leak(self.tmp, [seed])
+
+    def test_duplicate_json_keys_cannot_mask_a_seed(self) -> None:
+        # json.loads keeps the last duplicate; the earlier value must still be scanned.
+        seed = HOLDOUT[0]
+        ledger = self.tmp / "attempts.jsonl"
+        for text in (f'{{"seed": {seed}, "seed": 1}}\n', f'{{"note": "{seed}", "note": "x"}}\n'):
+            ledger.write_text(text)
+            with self.assertRaises(HarnessError, msg=text):
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+
+    def test_bundle_refuses_agent_json_with_seed_under_measurement_key(self) -> None:
+        adapter, paths = finished_round(self.tmp, self.clock)
+        (paths.workspace / "notes.json").write_text(json.dumps({"pid": HOLDOUT[1]}))
+        with self.assertRaises(HarnessError):
+            build_handoff(paths, adapter, self.tmp / "handoff", clock=self.clock,
+                          copy_files=["REPORT.md", "notes.json"])
+
+    def test_bundle_does_not_let_an_agent_file_replace_the_harness_ledger(self) -> None:
+        adapter, paths = finished_round(self.tmp, self.clock)
+        (paths.workspace / "attempts.jsonl").write_text(json.dumps({"pid": HOLDOUT[1]}) + "\n")
+        bundle = build_handoff(paths, adapter, self.tmp / "handoff", clock=self.clock,
+                               copy_files=["REPORT.md", "attempts.jsonl"])
+        self.assertIn("attempts.jsonl", [s["file"] for s in bundle["skipped_files"]])
+        self.assertEqual((self.tmp / "handoff" / "attempts.jsonl").read_bytes(), paths.attempts.read_bytes())
 
 class SuiteTests(unittest.TestCase):
     def test_estimators(self) -> None:
