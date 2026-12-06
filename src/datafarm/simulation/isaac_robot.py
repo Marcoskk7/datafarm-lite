@@ -136,13 +136,43 @@ class IsaacRobotAPI:
         if not set(targets).issubset(self.binding['position_driven_joints']):
             raise BindingError('CAPABILITY_UNAVAILABLE: no active position drive')
         import torch
-        names = list(targets)
+        staged = dict(targets) | self._mimic_follower_targets(targets)
+        names = list(staged)
         # 使用具名映射，不能假定 URDF 中的关节顺序与运行时张量列顺序相同。
         ids = [self.binding['joint_index'][n] for n in names]
         q = tensor(self.robot.data.joint_pos)
-        values = torch.tensor([[targets[n] for n in names]], device=q.device, dtype=q.dtype)
+        values = torch.tensor([[staged[n] for n in names]], device=q.device, dtype=q.dtype)
         self.robot.actuators.target_command.set_position_index(value=values.contiguous(), joint_ids=ids)
         return dict(status='staged', targets=targets)
+
+    def _mimic_follower_targets(self, targets):
+        """为带主动驱动（stiffness > 0）的 mimic 从关节按 multiplier*源 + offset 生成目标。
+
+        资产给从关节配了驱动时，若只下发主关节，从关节驱动会一直拉向旧目标并与 mimic 约束对抗；
+        无驱动的从关节仍参与依赖链求值，但由 mimic 约束带动，不下发目标。
+        结果按有效限位裁剪，支持经过无驱动中间节点的多级 mimic 链。
+        """
+        stiffness = self.binding['runtime_parameters']['joint_stiffness']
+        if stiffness is None:
+            return {}
+        index = self.binding['joint_index']
+        followers = {j['name']: j['mimic'] for j in self.binding['descriptor']['joints']
+                     if j['mimic'] is not None and j['name'] in index}
+        resolved = dict(targets)
+        pending = {n: m for n, m in followers.items() if n not in targets}
+        while True:
+            ready = {n: m for n, m in pending.items() if m['joint'] in resolved}
+            if not ready:
+                break
+            for name, mimic in ready.items():
+                value = mimic['multiplier'] * resolved[mimic['joint']] + mimic['offset']
+                limits = self.binding['effective_position_limits'].get(name)
+                if limits is not None:
+                    value = min(max(value, limits[0]), limits[1])
+                resolved[name] = value
+                del pending[name]
+        return {n: v for n, v in resolved.items()
+                if n not in targets and stiffness[index[n]] > 0}
 
     def set_gripper(self, width_m):
         """将目标开度换算为独立主关节位置，经同一位置目标入口下发。"""

@@ -80,6 +80,13 @@ The provider config accepts the same keys as the CaP Codex config (`work_root`, 
 `reasoning_effort`, `timeout_s`); the composition root additionally accepts an explicit `gateway` environment-name
 binding as documented in [FYP gateway](fyp-gateway.md). Unknown keys and embedded credentials are rejected. Existing
 programmatic injection through `datafarm.entry.judge_cli.build_provider(config, gateway=...)` remains available.
+
+Independent success/failure fixtures must be complete judge episodes, with explicit SI units and the world
+frame at the episode root. Each state_trace record also carries its required units and frame. The compiler rejects malformed
+physical fixtures before testing the candidate on them and identifies the fixture by ID. Explicit error and
+aborted controls may intentionally be incomplete. A valid fixture that the candidate misclassifies is reported
+separately with the expected and actual outcomes. Neither failure can produce a freeze.
+
 Each configured author/reviewer uses a separate transport scope and CLI session; transport/source/model/config
 fingerprints enter the build identity, while private keys and endpoint strings do not enter task artifacts.
 
@@ -153,3 +160,31 @@ A's existing rendering tools and source files are unchanged here. Their older
 `setup.joint_names`, state shape and playback calls still need an A-owned
 consumer update. State-driven rendering and action-driven physics replay are
 separate checks; this branch does not claim GPU/render validation.
+
+## Explicit verifier runtime-scene composition
+
+`build --runtime-scene <policy.json>` optionally binds a separate verifier
+observation policy to the original checked SceneGraph. `--scene` and the
+observation source reference still identify the unmodified checked graph.
+The runtime document must contain that exact graph as `source_graph`, its
+canonical digest as `source_scene_graph_sha256`, a matching `scene_id`, a
+`host_numeric_policy` object and empty baseline observation channels:
+`geometry_trust.source_episode_sha256=null`,
+`hard_attestation.source_episode_sha256=null`, `hard_results=null`,
+`executed_substep_count=0` and `trusted_geometry_samples=null`. Both attestation
+headers require a nonempty fixed `policy_id`.
+
+The complete runtime document is included in the build identity and both fresh
+model-role inputs, saved in `composition.json` and the frozen `scene.json`, and
+reconstructed during `verify_bundle`. The contract keeps the original checked
+scene reference separately from the runtime scene and composition digests.
+Changing either source invalidates resume/verification; a dependency file alone
+cannot activate runtime policy, and an existing freeze must never be rewritten.
+
+The policy is an observation/verifier layer, not permission to alter physics,
+assets, geometry or initial state without matched scene checks. Its task-specific
+numeric semantics require independent review and a trusted source-bound host.
+Runtime evaluation retains the existing mutable-channel whitelist, fixed
+attestation headers and canonical Episode binding. Production composition cases
+cannot replace frozen policy constants or headers. Offline fixture builds remain
+`ready_for_cap=false`; these plumbing tests are not physical task acceptance.

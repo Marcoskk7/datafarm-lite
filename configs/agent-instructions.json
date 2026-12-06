@@ -73,7 +73,9 @@
       ]
     },
     "scene-author": {
-      "skills": [],
+      "skills": [
+        "robot-airbot-g2"
+      ],
       "documents": [
         "docs/ir/request.md",
         "docs/ir/scene-layout.md"

@@ -32,7 +32,7 @@ No existing B-line algorithm or contract implementation changes. The runner reus
 | Rendering | `tools/render_episode.py spec` / `render` |
 | HDF5 export | `python -m datafarm.entry.episode_export` |
 
-Four shared components are new and need B-line review before merge:
+Four shared components are new:
 
 1. `datafarm.task.to_task` — strict `datafarm.request/1` to
    `datafarm.task-request/1` normalizer.
@@ -237,7 +237,7 @@ stays robot-agnostic; its preflight rejects a robot whose facts are incomplete.
 ## Delivery plan
 
 1. `docs/e2e-runner` — this note.
-2. `feat/e2e-shared` — the four shared components and CPU tests; B-line review.
+2. `feat/e2e-shared` — the four shared components and CPU tests.
 3. `feat/e2e-runner` — the orchestrator, resume, manifest and approval handling.
 4. `test/e2e-block-stack-verification` — example task inputs and the lab30 run record.
 

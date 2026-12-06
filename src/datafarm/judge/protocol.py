@@ -111,6 +111,14 @@ def validate_cases(cases):
         check(case.get('expected_outcome') in ('success', 'failure', 'error', 'aborted'), 'Invalid case label')
         check(isinstance(case.get('episode'), dict), 'Case episode missing')
         check(isinstance(case.get('violates', []), list), 'Case violates must be a list')
+        check(not ('scene_metadata' in case and 'scene_metadata_ref' in case), 'Ambiguous case scene')
+        if 'scene_metadata' in case:
+            check(isinstance(case['scene_metadata'], dict), 'Case scene must be an object')
+        if 'scene_metadata_ref' in case:
+            ref = case['scene_metadata_ref']
+            check(isinstance(ref, dict) and set(ref) == {'path', 'sha256'}, 'Invalid case scene reference')
+            text(ref['path'])
+            check(isinstance(ref['sha256'], str) and re.fullmatch(r'[0-9a-f]{64}', ref['sha256']), 'Invalid case scene digest')
     check(len(set(ids)) == len(ids), 'Duplicate case IDs')
     finite_tree(cases)
 
@@ -200,3 +208,57 @@ def validate_result(value, contract):
     # 任务谓词与指标来自生成程序；终止/截断等协议元信息由宿主统一包装，不能交给
     # 模型的自定义包装函数决定。这里不修改任何测量值或谓词真假。
     return result(preds, value['metrics'], value['reason_code'])
+
+
+def validate_scene_binding(episode, scene):
+    """Source identity only; does not replace validate_episode or authenticate host."""
+    graph = scene.get('source_scene_graph_sha256')
+    if graph is not None:
+        check(episode.get('scene_ref', {}).get('sha256') == graph, 'Episode/case scene source mismatch')
+
+def strict_json_loads(raw):
+    """Reject ambiguous duplicate keys at every nesting level."""
+    def unique(pairs):
+        out = {}
+        for key, value in pairs:
+            check(key not in out, 'Duplicate JSON key: ' + key)
+            out[key] = value
+        return out
+    value = json.loads(raw, object_pairs_hook=unique)
+    finite_tree(value)
+    return value
+
+
+def validate_composition(inputs, runtime_scene):
+    """Bind a verifier observation policy without changing checked physics graph."""
+    finite_tree(runtime_scene)
+    private_fields(runtime_scene)
+    check(isinstance(runtime_scene, dict), 'Runtime scene must be object')
+    graph = inputs['scene']
+    from datafarm.kernel.io import sha256_json
+    anchor = sha256_json(graph)
+    check(runtime_scene.get('source_scene_graph_sha256') == anchor and
+          runtime_scene.get('source_graph') == graph, 'Runtime checked graph binding differs')
+    check(runtime_scene.get('scene_id') == graph['scene_id'], 'Runtime scene identity differs')
+    check(isinstance(runtime_scene.get('host_numeric_policy'), dict), 'Runtime numeric policy missing')
+    for key in ('geometry_trust', 'hard_attestation'):
+        header = runtime_scene.get(key)
+        check(isinstance(header, dict) and isinstance(header.get('policy_id'), str) and
+              bool(header['policy_id']) and header.get('source_episode_sha256') is None,
+              'Runtime baseline header invalid')
+    check(runtime_scene['hard_attestation'].get('hard_results') is None and
+          type(runtime_scene['hard_attestation'].get('executed_substep_count')) is int and
+          runtime_scene['hard_attestation']['executed_substep_count'] == 0 and
+          runtime_scene.get('trusted_geometry_samples') is None,
+          'Runtime baseline contains episode measurements')
+    return dict(schema_version='judge-scene-composition/1', graph_sha256=anchor,
+                runtime_scene_sha256=sha(runtime_scene), runtime_scene=deepcopy(runtime_scene))
+
+
+def validate_composition_record(inputs, record):
+    check(isinstance(record, dict) and set(record) ==
+          {'schema_version','graph_sha256','runtime_scene_sha256','runtime_scene'},
+          'Invalid composition record inventory')
+    check(validate_composition(inputs, record['runtime_scene']) == record,
+          'Composition version or digest differs')
+    return record['runtime_scene']
