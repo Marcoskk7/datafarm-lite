@@ -195,7 +195,8 @@ def cmd_accept_config(work: Path) -> int:
         "task_contract_ref": contract,
         "expert_budget": {"timeout_s": 900, "max_calls": 1000},
         "expert_runtime": runtime,
-        "judge_freeze": freeze,
+        # scene_job checks this exact {directory, sha256} shape against the bound contract.
+        "judge_freeze": {"directory": freeze["bundle"], "sha256": freeze["sha256"]},
         "launcher_args": ["--headless"],
     }
     write(work / "accept" / "accept-config.json", config)
