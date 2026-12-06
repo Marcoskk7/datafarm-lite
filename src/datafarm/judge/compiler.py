@@ -11,7 +11,7 @@ from datafarm.expert.manifest import build_manifest, diff_manifests
 from datafarm.kernel.io import sha256_json as model_digest
 from .execution import audit_source, run_source
 from .protocol import (BUILD_SCHEMA, CONTRACT_SCHEMA, JudgeError, check, file_sha, identifier,
-                       private_fields, sha, validate_candidate, validate_cases, validate_episode, validate_scene_binding, strict_json_loads)
+                       private_fields, sha, validate_candidate, validate_cases, validate_episode, validate_scene_binding, strict_json_loads, validate_composition, validate_composition_record)
 
 
 def read_json(path):
@@ -36,17 +36,19 @@ def public_task(inputs):
     return validate_public_task(inputs['observations']['public_task'])
 
 
-def model_inputs(inputs):
+def model_inputs(inputs, composition=None):
     """模型只需任务与状态规格；完整开发轨迹留给宿主，避免上下文膨胀和样例记忆。"""
     value = {k: deepcopy(v) for k, v in inputs.items() if k != 'development_cases'}
     value['development_case_summary'] = [dict(id=c['id'], expected_outcome=c['expected_outcome'],
         violates=c.get('violates', []), state_count=len(c['episode'].get('state_trace', [])),
         scene_binding={'embedded_sha256': sha(c['scene_metadata'])} if 'scene_metadata' in c else c.get('scene_metadata_ref'))
         for c in inputs['development_cases']]
+    if composition is not None:
+        value['scene_composition'] = deepcopy(composition)
     return value
 
 
-def contract_for(candidate, inputs, identity):
+def contract_for(candidate, inputs, identity, composition=None):
     contract = dict(schema_version=CONTRACT_SCHEMA, task_id=inputs['task']['task_id'],
                 task_version=inputs['task']['task_version'], freeze_id=identity,
                 requirements=deepcopy(inputs['task']['requirements']), conditions=deepcopy(candidate['conditions']),
@@ -54,6 +56,10 @@ def contract_for(candidate, inputs, identity):
                 required_capabilities=candidate['required_capabilities'][:],
                 observations=deepcopy(inputs['observations']), scene_sha256=sha(inputs['scene']),
                 public_task=public_task(inputs))
+    if composition is not None:
+        runtime = validate_composition_record(inputs, composition)
+        contract['scene_sha256'] = sha(runtime)
+        contract['scene_composition_sha256'] = sha(composition)
     contract['source_binding'] = deepcopy(inputs['observations']['source_binding'])
     return contract
 
@@ -190,7 +196,7 @@ def runtime_dependencies():
         'ir/execution_outcome.py')]
 
 
-def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies, *, dependency_pins=None, dependency_snapshots=None):
+def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies, *, dependency_pins=None, dependency_snapshots=None, composition=None):
     """所有门槛通过后生成最终包；freeze.json 是外部 adapter 固定的内容锚点。"""
     dependency_pins = dependency_pins if dependency_pins is not None else {k: file_sha(v) for k, v in dependencies.items()}
     dependency_snapshots = dependency_snapshots if dependency_snapshots is not None else snapshot_dependencies(dependencies, dependency_pins)
@@ -210,13 +216,17 @@ def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases
         frozen = read_json(bundle / 'freeze.json')
         return dict(status='frozen', ready_for_cap=frozen['ready_for_cap'], bundle=str(bundle.resolve()),
                     freeze_ref=ref(bundle / 'freeze.json', 'judge-freeze'), task_contract_ref=frozen['task_contract_ref'])
+    if composition is not None:
+        validate_composition_record(inputs, composition)
     bundle.mkdir(exist_ok=True)
+    if composition is not None:
+        immutable_json(bundle / 'composition.json', composition)
     source = candidate['source'].replace('\r\n', '\n').encode('utf-8')
     if (bundle / 'judge.py').exists():
         check((bundle / 'judge.py').read_bytes() == source, 'Persisted judge source changed')
     else:
         write_source(bundle / 'judge.py', candidate['source'])
-    for name, value in [('conditions', candidate['conditions']), ('input', inputs), ('scene', inputs['scene']),
+    for name, value in [('conditions', candidate['conditions']), ('input', inputs), ('scene', composition['runtime_scene'] if composition is not None else inputs['scene']),
                         ('cases', cases), ('validation', reports), ('author-execution', author),
                         ('reviewer-execution', reviewer), ('review', read_json(folder / 'review.json'))]:
         immutable_json(bundle / (name + '.json'), value)
@@ -282,7 +292,12 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
                      conditions=contract['conditions'], thresholds=list(contract['thresholds'].values()),
                      required_capabilities=contract['required_capabilities'], missing_inputs=[])
     check(not validate_candidate(candidate, inputs), 'Frozen Judge has unsupported capabilities')
-    expected = contract_for(candidate, inputs, frozen['freeze_id'])
+    composition_path = bundle / 'composition.json'
+    composition = read_json(composition_path) if composition_path.exists() else None
+    check(('scene_composition_sha256' in contract) == (composition is not None), 'Composition mode differs')
+    selected_scene = validate_composition_record(inputs, composition) if composition is not None else inputs['scene']
+    check(read_json(bundle / 'scene.json') == selected_scene, 'Frozen runtime scene differs')
+    expected = contract_for(candidate, inputs, frozen['freeze_id'], composition)
     check(all(contract.get(k) == v for k, v in expected.items()), 'Frozen contract semantics differ from input')
     check(contract.get('ready_for_cap') is frozen['ready_for_cap'], 'Frozen readiness differs')
     check(file_sha(bundle / 'task-contract.json') == frozen['task_contract_ref']['sha256'], 'TaskContract changed')
@@ -352,13 +367,15 @@ class JudgeCompiler:
         write_json(path, ledger)
         return value, execution
 
-    def build(self, inputs, work, dependencies=None, *, scene_root=None):
+    def build(self, inputs, work, dependencies=None, *, scene_root=None, runtime_scene=None):
         dependencies = {k: Path(v).resolve(strict=True) for k, v in (dependencies or {}).items()}
         check(inputs.get('schema_version') == BUILD_SCHEMA, 'Unsupported build input version')
         from .protocol import build_input
         check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases']) == inputs,
               'Build input normalization changed or missing')
         private_fields(inputs)
+        composition = validate_composition(inputs, runtime_scene) if runtime_scene is not None else None
+        selected_scene = composition['runtime_scene'] if composition is not None else inputs['scene']
         development_cases, scene_dependencies = resolve_case_scenes(inputs['development_cases'], inputs['scene'], scene_root)
         check(not set(dependencies) & set(scene_dependencies), 'Case dependency name collision')
         dependencies.update(scene_dependencies)
@@ -368,11 +385,14 @@ class JudgeCompiler:
                 expected = case['scene_metadata_ref']['sha256']
                 check(dependency_pins['case-scene-' + expected] == expected, 'Original case scene pin changed before identity')
         dependency_snapshots = snapshot_dependencies(dependencies, dependency_pins)
-        identity = sha(dict(inputs=inputs, policy={'max_candidates': self.max_candidates},
+        identity_fields = dict(inputs=inputs, policy={'max_candidates': self.max_candidates},
                             provider=getattr(self.provider, 'fingerprint', type(self.provider).__qualname__),
                             dependencies=dependency_pins,
                             implementation={str(p.relative_to(Path(__file__).resolve().parent.parent)): file_sha(p)
-                                            for p in runtime_dependencies()}))
+                                            for p in runtime_dependencies()})
+        if composition is not None:
+            identity_fields['composition'] = composition
+        identity = sha(identity_fields)
         work = Path(work)
         work.mkdir(parents=True, exist_ok=True)
         # 原子锁避免两个构建器并发写入同一候选；崩溃残留锁必须检查后显式恢复。
@@ -398,7 +418,7 @@ class JudgeCompiler:
                 folder = work / f'candidate-{number:02}'
                 folder.mkdir(exist_ok=True)
                 try:
-                    author_request = dict(inputs=model_inputs(inputs), candidate_version=number, revision_feedback=feedback)
+                    author_request = dict(inputs=model_inputs(inputs, composition), candidate_version=number, revision_feedback=feedback)
                     candidate, author = self._complete(work, 'judge_author', author_request)
                     immutable_json(folder / 'candidate.json', candidate)
                     immutable_json(folder / 'author-execution.json', author)
@@ -410,13 +430,13 @@ class JudgeCompiler:
                         write_json(state_path, state)
                         return state
                     audit_source(candidate['source'])
-                    contract = contract_for(candidate, inputs, identity)
-                    reports = test_cases(candidate['source'], contract, inputs['scene'], development_cases)
+                    contract = contract_for(candidate, inputs, identity, composition)
+                    reports = test_cases(candidate['source'], contract, selected_scene, development_cases)
                     immutable_json(folder / 'host-tests.json', reports)
                     check(all(r['passed'] for r in reports), 'Host case mismatch')
                     # reviewer 只看当前候选和原输入，不传作者会话、解释或上一版修订历史。
                     review, reviewer = self._complete(work, 'judge_reviewer',
-                        dict(inputs=model_inputs(inputs), candidate=candidate, host_tests=reports))
+                        dict(inputs=model_inputs(inputs, composition), candidate=candidate, host_tests=reports))
                     immutable_json(folder / 'review.json', review)
                     immutable_json(folder / 'reviewer-execution.json', reviewer)
                     check(reviewer.get('role') == 'judge_reviewer', 'Wrong reviewer execution role')
@@ -435,7 +455,14 @@ class JudgeCompiler:
                     ids = {c['id'] for c in candidate['conditions']}
                     covered = {v for c in combined if c['expected_outcome'] == 'failure' for v in c.get('violates', [])}
                     check(ids == covered, 'Every condition needs a labeled negative control')
-                    all_reports = test_cases(candidate['source'], contract, inputs['scene'], combined)
+                    if composition is not None and author['kind'] == reviewer['kind'] == 'codex_cli':
+                        mutable = {'geometry_trust','hard_attestation','trusted_geometry_samples','solved_samples','solver_geometry_samples'}
+                        for case in combined:
+                            selected = case.get('scene_metadata', selected_scene)
+                            check({k:v for k,v in selected.items() if k not in mutable} == {k:v for k,v in selected_scene.items() if k not in mutable}, 'Production case changed runtime policy constants')
+                            for key, varying in [('geometry_trust', {'source_episode_sha256'}), ('hard_attestation', {'source_episode_sha256','hard_results','executed_substep_count'})]:
+                                check({k:v for k,v in selected.get(key,{}).items() if k not in varying} == {k:v for k,v in selected_scene.get(key,{}).items() if k not in varying}, 'Production case changed runtime header')
+                    all_reports = test_cases(candidate['source'], contract, selected_scene, combined)
                     immutable_json(folder / 'all-tests.json', all_reports)
                     bad = [r for r in all_reports if not r['passed']]
                     check(not bad, 'Independent case mismatch: ' + '; '.join(
@@ -444,7 +471,7 @@ class JudgeCompiler:
                     verify_dependency_pins(dependencies, dependency_pins)
                     state.update(freeze(folder, candidate, contract, inputs, author, reviewer,
                                         all_reports, combined, dependencies, dependency_pins=dependency_pins,
-                                        dependency_snapshots=dependency_snapshots))
+                                        dependency_snapshots=dependency_snapshots, composition=composition))
                     state['attempts'].append(dict(version=number, status='frozen', candidate_sha256=sha(candidate)))
                     write_json(state_path, state)
                     return state

@@ -43,6 +43,7 @@ def main(argv=None) -> int:
     build = subs.add_parser('build')
     for flag in ('task', 'scene', 'observations', 'cases', 'provider-config', 'work'):
         build.add_argument('--' + flag, type=Path, required=True)
+    build.add_argument('--runtime-scene', type=Path, help='Explicit checked-graph-bound verifier runtime policy')
     build.add_argument('--case-scene-root', type=Path, help='Explicit root for source-bound case scenes')
     build.add_argument('--dependencies', type=Path, help='Host mapping of dependency names to local files')
     build.add_argument('--max-candidates', type=int, default=3)
@@ -98,8 +99,10 @@ def main(argv=None) -> int:
             deps = {'input-' + k: getattr(args, k) for k in ('task', 'scene', 'observations', 'cases')}
             if args.dependencies:
                 deps.update(read_json(args.dependencies))
+            if args.runtime_scene:
+                deps['input-runtime-scene'] = args.runtime_scene
             provider = build_provider(read_json(args.provider_config))
-            result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root)
+            result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result['status'] == 'frozen' else 2
         if args.command == 'evaluate':
