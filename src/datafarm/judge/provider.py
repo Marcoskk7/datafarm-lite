@@ -3,6 +3,7 @@
 本模块只定义作者/审查者的 prompt、schema 与结果校验，不导入 cap 的决策提供者或 adapters；
 ``datafarm.entry.judge_cli`` 把 adapters 层的 Codex ``structured_call`` 绑定进来。
 """
+import json
 from copy import deepcopy
 from pathlib import Path
 
@@ -94,6 +95,8 @@ must not claim to have proven those access restrictions from state readings.
 Independent negative cases must actually violate their labeled conditions.
 Create at least one independently labeled success and one failure case; across
 all host and independent failure cases, every condition needs a violated case.
+scene_json is null for shared scene or JSON encoding explicit source-bound scene metadata.
+Scene is data, never a case-ID/hash verdict selector.
 episode_json encodes a complete source-bound judge-episode/1 object including
 root units and frame_id, full measured state_trace and all labeled evidence.
 Use the current state and termination layouts above. Never invent missing
@@ -133,7 +136,7 @@ def response_schema(role):
                                   missing_inputs=strings))
     entry = object_schema(dict(condition_id=string, faithful={'type':'boolean'}, thresholds_supported={'type':'boolean'},
                                observables_sufficient={'type':'boolean'}, reason=string))
-    case = object_schema(dict(id=string, episode_json=string,
+    case = object_schema(dict(id=string, episode_json=string, scene_json={'type':['string','null']},
                               expected_outcome={'type':'string', 'enum':['success', 'failure', 'error', 'aborted']},
                               violates=strings))
     return object_schema(dict(verdict={'type':'string', 'enum':['pass', 'revise', 'needs_input']},
@@ -164,6 +167,19 @@ class JudgeCodexProvider:
         request = {'role': role, 'payload': deepcopy(payload)}
         system = AUTHOR if role == 'judge_author' else REVIEWER
         schema = response_schema(role)
+        # Transport schema flags alone are not enforced by every CLI/provider.
+        # Repeat the same schema in the role instruction, never repair a malformed
+        # response or promote it to a completed receipt after the fact.
+        system += (
+            '\n--- REQUIRED RESPONSE JSON SCHEMA ---\n'
+            + json.dumps(schema, ensure_ascii=False, sort_keys=True)
+            + '\n--- END REQUIRED RESPONSE JSON SCHEMA ---\n'
+            'Return exactly one JSON object conforming to this schema. '
+            'Use only its listed top-level fields; do not wrap it in schema_version, '
+            'candidate_version, task_contract or python_code. If evidence is missing, '
+            'report it in the schema-defined missing_inputs (author) or issues '
+            '(reviewer); missing evidence does not change the response schema.\n'
+        )
         def validate(value, _):
             check(isinstance(value, dict) and set(value) == set(schema['properties']), 'Invalid model response fields')
             finite_tree(value)
