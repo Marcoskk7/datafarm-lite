@@ -2,6 +2,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 import unittest
+import unittest.mock
 
 from datafarm.simulation.robot_binding import (
     BindingError, bind_robot, discover_urdf, gripper_target, validate_targets,
@@ -151,6 +152,65 @@ class LiveBoundaryTests(unittest.TestCase):
         robot.data.joint_pos = FakeTensor([[0,0,0],[0,0,0]])
         with self.assertRaisesRegex(BindingError, 'one environment'):
             IsaacRobotAPI(robot, discover_urdf(SOURCE))
+
+    def test_driven_mimic_follower_tracks_its_master(self):
+        # 从关节自带驱动时必须随主关节下发目标，否则驱动拉回旧目标、与 mimic 约束对抗。
+        staged = []
+        robot = self.robot()
+        robot.data.joint_stiffness = FakeTensor([[100, 100, 100]])
+        robot.actuators = SimpleNamespace(target_command=SimpleNamespace(
+            set_position_index=lambda value, joint_ids: staged.append(dict(zip(joint_ids, value[0])))))
+        fake_torch = SimpleNamespace(tensor=lambda rows, **_: SimpleNamespace(contiguous=lambda: rows, rows=rows))
+        robot.data.joint_pos = SimpleNamespace(device=None, dtype=None, detach=lambda: robot.data.joint_pos,
+                                               cpu=lambda: robot.data.joint_pos, tolist=lambda: [[.01, .02, .3]],
+                                               shape=(1, 3))
+        api = IsaacRobotAPI(robot, discover_urdf(SOURCE))
+        with unittest.mock.patch.dict('sys.modules', torch=fake_torch):
+            api.set_joint_targets({'master_joint': .04})
+            api.set_joint_targets({'master_joint': .1})
+            api.set_joint_targets({'arm_joint': .2})
+        finger, master, arm = 0, 1, 2
+        self.assertEqual(staged[0], {master: .04, finger: .02})
+        self.assertEqual(staged[1], {master: .1, finger: .05})  # 0.5*0.1 落在上限 0.05
+        self.assertEqual(staged[2], {arm: .2})
+
+        robot.data.joint_stiffness = FakeTensor([[0, 100, 100]])
+        staged.clear()
+        api = IsaacRobotAPI(robot, discover_urdf(SOURCE))
+        with unittest.mock.patch.dict('sys.modules', torch=fake_torch):
+            api.set_joint_targets({'master_joint': .04})
+        self.assertEqual(staged, [{master: .04}])  # 无驱动的从关节交给 mimic 约束
+
+
+    def test_mimic_chain_resolves_through_passive_intermediate(self):
+        api = object.__new__(IsaacRobotAPI)
+        # Deliberately reverse descriptor order and runtime index order.
+        api.binding = {
+            'joint_index': {'driven': 0, 'passive': 1, 'master': 2},
+            'runtime_parameters': {'joint_stiffness': [100, 0, 100]},
+            'descriptor': {'joints': [
+                {'name': 'driven', 'mimic': {'joint': 'passive', 'multiplier': 2, 'offset': 0}},
+                {'name': 'passive', 'mimic': {'joint': 'master', 'multiplier': .5, 'offset': 0}},
+                {'name': 'master', 'mimic': None}]},
+            'effective_position_limits': {'passive': [-1, 1], 'driven': [-1, 1]}}
+        self.assertEqual(api._mimic_follower_targets({'master': .4}), {'driven': .4})
+        self.assertEqual(api._mimic_follower_targets({'unrelated': .4}), {})
+        api.binding['runtime_parameters']['joint_stiffness'][0] = 0
+        self.assertEqual(api._mimic_follower_targets({'master': .4}), {})
+
+    def test_mimic_chain_negative_multiplier_offset_and_limits(self):
+        api = object.__new__(IsaacRobotAPI)
+        api.binding = {
+            'joint_index': {'master': 0, 'passive': 1, 'driven': 2},
+            'runtime_parameters': {'joint_stiffness': [100, 0, 100]},
+            'descriptor': {'joints': [
+                {'name': 'passive', 'mimic': {'joint': 'master', 'multiplier': -.5, 'offset': .1}},
+                {'name': 'driven', 'mimic': {'joint': 'passive', 'multiplier': -2, 'offset': .2}}]},
+            'effective_position_limits': {'passive': [-1, 1], 'driven': [0, .3]}}
+        self.assertAlmostEqual(api._mimic_follower_targets({'master': .2})['driven'], .2)
+        self.assertEqual(api._mimic_follower_targets({'master': .4}), {'driven': .3})
+        api.binding['runtime_parameters']['joint_stiffness'] = None
+        self.assertEqual(api._mimic_follower_targets({'master': .2}), {})
 
 
 if __name__ == '__main__':
