@@ -39,7 +39,7 @@ from datafarm.kernel.identifiers import logical_id
 SCHEMA = "datafarm.e2e-run/1"
 PLAN_SCHEMA = "datafarm.e2e-plan/1"
 IDENTITY_SCHEMA = "datafarm.e2e-stage-identity/1"
-RUNNER_VERSION = "2"
+RUNNER_VERSION = "3"
 # Command arguments naming an existing file with one of these suffixes are hashed into
 # the stage identity: the stage scripts and configs themselves, not interpreters.
 COMMAND_FILE_SUFFIXES = {".py", ".sh", ".json", ".yaml", ".yml", ".toml"}
@@ -221,11 +221,19 @@ def _input_evidence(stage: Stage, context: dict[str, str], work: Path, *,
     return evidence
 
 
-def _command_file_evidence(command: list[str]) -> list[dict[str, str]]:
+def _command_file_evidence(command: list[str], work: Path) -> list[dict[str, str]]:
+    """Hash the scripts/configs a command names, outside the work directory.
+
+    Files inside `work` are run data: declared inputs are hashed separately, and a
+    stage's own outputs (named in its command) must not change its identity once they
+    exist.
+    """
+    root = work.resolve()
     evidence = []
     for item in command:
         path = Path(item)
-        if path.suffix in COMMAND_FILE_SUFFIXES and path.is_file():
+        if (path.suffix in COMMAND_FILE_SUFFIXES and path.is_file()
+                and not path.resolve().is_relative_to(root)):
             evidence.append({"path": item, "sha256": sha256_file(path)})
     return evidence
 
@@ -238,7 +246,7 @@ def stage_identity(stage: Stage, context: dict[str, str], work: Path, *,
         "runner_version": RUNNER_VERSION,
         "id": stage.id,
         "command": command,
-        "command_files": _command_file_evidence(command),
+        "command_files": _command_file_evidence(command, work),
         "cwd": str(_cwd(stage, context, work)) if stage.cwd else None,
         "env": {key: _resolve(value, context) for key, value in stage.env.items()},
         "inputs": _input_evidence(stage, context, work, allow_missing=allow_missing),

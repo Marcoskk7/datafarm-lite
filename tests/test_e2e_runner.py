@@ -197,6 +197,18 @@ def test_source_pin_change_alone_reruns_nothing(tmp_path):
     assert manifest(tmp_path)["source_pin"] == {"repo_commit": "b"}
 
 
+def test_a_stage_naming_its_own_output_file_still_resumes(tmp_path):
+    script = tmp_path / "make.py"
+    script.write_text("import sys, pathlib; p = pathlib.Path(sys.argv[1]); "
+                      "p.write_text((p.read_text() if p.exists() else '') + 'x')", encoding="utf-8")
+    path = config_path(tmp_path, [{"id": "one", "command": [PY, str(script), "{work}/out.json"],
+                                   "outputs": ["out.json"]}])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert statuses(manifest(tmp_path)) == [("one", "skipped")]
+    assert (tmp_path / "work" / "out.json").read_text() == "x"
+
+
 def test_edited_stage_script_reruns_that_stage_and_downstream_only(tmp_path):
     (tmp_path / "work").mkdir()
     scripts = {}
