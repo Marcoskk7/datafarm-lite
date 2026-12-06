@@ -19,8 +19,16 @@ def robot_delivery(package: Path, asset: str) -> dict:
 
 def robot_layer_files(package: Path, asset: str) -> dict[str, str]:
     """该资产自己的 USD 层 `{member: sha256}`；顶层的 `layer_sha256` 不属于任何资产。"""
+    return dict(robot_delivery(package, asset).get("layer_sha256") or {})
+
+
+def verified_robot_layer_files(package: Path, asset: str) -> dict[str, str]:
+    """Verify declared layer bytes before prepare consumes the package.
+
+    Keep robot_layer_files as metadata-only for discovery and incomplete packages.
+    """
     package = Path(package).resolve(strict=True)
-    layers = dict(robot_delivery(package, asset).get("layer_sha256") or {})
+    layers = robot_layer_files(package, asset)
     for member, expected in layers.items():
         relative = Path(member)
         if relative.is_absolute() or ".." in relative.parts:
