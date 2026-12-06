@@ -141,7 +141,14 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
               "expected_outcome": label, "violates": []}]
     observations = observation_spec(payload, public, binding)
     judge = work / "judge"
-    judge.mkdir(parents=True, exist_ok=True)
+    # The compiler binds its build folder to one input identity and refuses a changed one.
+    # A rerun (new dev episode, labels or task) keeps the earlier attempt as judge.previous-<n>.
+    if judge.exists():
+        index = 1
+        while (work / f"judge.previous-{index}").exists():
+            index += 1
+        os.replace(judge, work / f"judge.previous-{index}")
+    judge.mkdir(parents=True)
     write(judge / "case-sources.json", {"dev.recorded.1": {"label": label, "episode_sha256": episode_ref["sha256"],
                                                            "label_basis": entry_label["basis"],
                                                            "termination": payload["termination"]}})
