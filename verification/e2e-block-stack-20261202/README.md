@@ -470,3 +470,37 @@ upload of the source delta failed with the connection closed. Persistent
 evidence (`run-1203`, `run-1203b`, the 20261203 robot package, Tailscale state)
 lives on the private volume `/opt/data/private/isaaclab`. Judge freeze,
 acceptance, Judge evaluation, render, HDF5 export and gate have not run.
+
+## Floor mount without clamp hardware, and carry sway (2026-12-06)
+
+Operator review of `run-1203c` dev episode `bb1a5351` confirmed the stack but
+flagged two problems: the cube sways during the carry, and the robot still shows
+its C-clamp mounting hardware. Neither episode `bb1a5351` nor `f5e8cba3` is used
+for acceptance.
+
+- Clamp: hardware removal (`d118150`) only applies with `"mount_style":
+  "tabletop"`; the layout used an explicit `base_pose` at z 0.28 m with no
+  support. The layout now places the robot on the floor (`on: floor`,
+  `mount_style: tabletop`, `xy_m [0.3, 0.13]`, `yaw_deg -90`). `robot_base_pose`
+  raised `KeyError: 'floor'` for a floor-mounted robot; it now uses z = 0 like
+  floor nodes. Scene check on lab30 (`padfix/floor-scene`): base z 0.001 m,
+  `mount_plate_link`, `mount_plate_link_black` and `mount_plate_link_screw_black`
+  deactivated, 3/3 reach targets (errors below 0.5 mm).
+- Sway: the cube rotated about the pad axis (shallow grip, `condim=3`, no
+  torsional friction). The expert now closes to 0.050 (was 0.056), carries in
+  2 cm moves at 1 cm/s with a settle hold after each, and lowers in 2 cm steps
+  with a hold after each. The approach ladder stops at `APPROACH_Z` above the
+  floor instead of a fixed 0.30 m drop from the home pose (the floor mount lowered
+  the home pose; the first floor trial drove the TCP to the floor:
+  `LOCAL_IK_NONCONVERGENCE`).
+
+`padfix/sway.py` measures the held cube's rotation relative to the TCP from
+grasp to release:
+
+| Episode | Scene | Max in-hand rotation | Cube angular speed p95 / max | Final xy error |
+| --- | --- | --- | --- | --- |
+| `bb1a5351` (run-1203c) | base_pose z 0.28, clamp shown | 31.4 deg | 1.44 / 6.05 rad/s | 4.6 mm |
+| `1c66f06c` (`padfix/dev-floor2`) | floor, clamp removed | 2.0 deg | 0.19 / 1.51 rad/s | 1.7 mm |
+
+The asset-level torsional-friction change (`condim=4`) is not needed for this
+task and was not released.

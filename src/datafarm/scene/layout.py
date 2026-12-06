@@ -308,7 +308,9 @@ def robot_base_pose(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
     collision = records[robot["asset_id"]]["collision"]
     if "base_support_z_m" not in collision or "base_mount" not in collision:
         mounts.raise_without_calibration(robot["asset_id"])
-    z = support_tops(nodes, records)[robot["on"]] + SUPPORT_CLEARANCE_M - float(collision["base_support_z_m"])
+    # `on: "floor"` is the z=0 base plane, as for nodes (see resolve_nodes); it is not a node.
+    support_top = 0.0 if robot["on"] == "floor" else support_tops(nodes, records)[robot["on"]]
+    z = support_top + SUPPORT_CLEARANCE_M - float(collision["base_support_z_m"])
     if collision["base_mount"]["kind"] == "edge_clamp":
         x, y, yaw = _edge_clamp_xy(robot, nodes, records, collision)
     else:

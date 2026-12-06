@@ -21,10 +21,11 @@ The class is policy-compliant: no decorators, no *args/**kwargs, only `import ma
 import math
 
 GRIP_OPEN = 0.070  # 2.3 mm/side over the 64.663 mm cube; the finger stops at 0.0366 leave 1.6 mm for the slow approach
-GRIP_CLOSE = 0.056  # shallow grip: finger target 0.028 gives ~2 N/pad at ~2 mm penetration (flat pad contact)
+GRIP_CLOSE = 0.050  # finger target 0.025: ~7 mm total squeeze; the 0.056 grip let the cube rotate about the pad axis in the carry
 CUBE_H = 0.064663
 STACK_TOP = 0.058743  # base collision-hull top: the stacked cube's origin rest height
 CARRY_TCP_Z = 0.16
+APPROACH_Z = 0.10  # TCP height above the floor where the gripper opens over the cube
 GRASP_Z = (0.030, 0.018, 0.042)  # TCP heights above the cube origin; the lift check picks one
 PLAN_CUBE = [0.22, -0.10, 0.0]
 PLAN_BASE = [0.30, -0.10, 0.0]
@@ -100,21 +101,25 @@ class TaskExpert:
         bx, by = cube[0], cube[1]
         obs = robot.observe()["robot"]
         start = obs["tcp"]["position_m"]
-        # The e2e stack expert's descent: the first 5 cm step also performs the
-        # orientation change (a pure rotation at the home pose has no local IK
-        # solution), then 1 cm Cartesian steps clear the wrist limits. The grip
-        # stays at mid-travel (see above) for this fast motion.
+        # The first 5 cm step also performs the orientation change (a pure
+        # rotation at the home pose has no local IK solution); 1 cm Cartesian
+        # steps then clear the wrist limits down to the approach height. The
+        # ladder is bounded by the scene (APPROACH_Z above the floor), not by a
+        # fixed drop from the home pose: the home TCP height depends on how the
+        # robot is mounted. The grip stays at mid-travel (see above).
         if not safe_move([start[0], start[1], start[2] - 0.05], linear=0.25, angular=1.0, tol=0.02):
             raise RuntimeError("descent ladder JOINT_LIMIT at first step")
-        for k in range(1, 26):
-            if not safe_move([start[0], start[1], start[2] - 0.05 - 0.01 * k], linear=0.25, angular=1.0, tol=0.02):
-                raise RuntimeError("descent ladder JOINT_LIMIT at step " + str(k))
-        if not safe_move([bx, by, start[2] - 0.30], linear=0.25, angular=1.0, tol=0.02):
+        z = start[2] - 0.05
+        while z - 0.01 >= APPROACH_Z - 1e-9:
+            z -= 0.01
+            if not safe_move([start[0], start[1], z], linear=0.25, angular=1.0, tol=0.02):
+                raise RuntimeError("descent ladder JOINT_LIMIT at z " + str(round(z, 3)))
+        if not safe_move([bx, by, max(z, APPROACH_Z)], linear=0.25, angular=1.0, tol=0.02):
             raise RuntimeError("lateral approach JOINT_LIMIT")
         # Approach to 10 cm above the cube at mid-travel grip, then open and make
         # the final descent at 0.02 m/s: a full-speed move leaves the soft mimic
         # fingers oscillating into a stop when the arm settles.
-        if not safe_move([bx, by, 0.10], linear=0.10, angular=0.8, tol=0.02):
+        if not safe_move([bx, by, APPROACH_Z], linear=0.10, angular=0.8, tol=0.02):
             raise RuntimeError("approach descent JOINT_LIMIT")
         open_grip()
         held = None
@@ -158,18 +163,35 @@ class TaskExpert:
         off = [cu[i] - st["robot"]["tcp"]["position_m"][i] for i in range(2)]
         off_z = st["robot"]["tcp"]["position_m"][2] - cu[2]
         above = [base[0] - off[0], base[1] - off[1], CARRY_TCP_Z]
-        # Two halves: each transfer move gets the full 600-step budget that a
-        # single 8 cm lateral move can exhaust near the reach edge.
         mid = [(bx + above[0]) / 2.0, (by + above[1]) / 2.0, CARRY_TCP_Z]
-        move(mid, linear=0.02, tol=0.01)
-        move(above, linear=0.02, tol=0.008)
+
+        def settle():
+            p = robot.observe()["robot"]["tcp"]["position_m"]
+            move(p, linear=0.01, tol=0.004, steps=120)
+
+        # A held cube pivots about the axis between the pads, and each start and
+        # stop of a move swings it. Short 2 cm moves at 1 cm/s, each followed by a
+        # settle hold, keep the swing from building up and stay inside the
+        # 600-step move budget near the reach edge.
+        def carry_to(goal, tol):
+            here = robot.observe()["robot"]["tcp"]["position_m"]
+            dx, dy = goal[0] - here[0], goal[1] - here[1]
+            n = max(1, int(math.ceil(math.hypot(dx, dy) / 0.02)))
+            for k in range(1, n + 1):
+                move([here[0] + dx * k / n, here[1] + dy * k / n, goal[2]], linear=0.01,
+                     tol=tol if k == n else 0.01)
+                settle()
+
+        settle()
+        carry_to(mid, 0.01)
+        carry_to(above, 0.008)
         release = [base[0] - off[0], base[1] - off[1], base[2] + STACK_TOP + off_z + 0.004]
-        # The loaded descent tracks at ~8 mm/s; 2 cm steps keep each move inside
-        # its 600-step budget (a single 6 cm descent timed out at 4.5 cm).
+        # Lower in 2 cm steps with a settle hold after each, for the same reason.
         z = CARRY_TCP_Z
         while z - release[2] > 0.02:
             z -= 0.02
-            move([release[0], release[1], z], linear=0.02, tol=0.008)
+            move([release[0], release[1], z], linear=0.01, tol=0.008)
+            settle()
         move(release, linear=0.02, tol=0.004)
         open_grip()
         move(above, linear=0.05, tol=0.01)
