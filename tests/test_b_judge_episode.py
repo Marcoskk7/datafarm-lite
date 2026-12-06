@@ -3,6 +3,7 @@
 Author/reviewer are scripted fixtures, not model independence evidence.
 """
 
+import json
 from pathlib import Path
 from copy import deepcopy
 import pytest
@@ -155,7 +156,14 @@ def test_request_task_normalization():
         )
 
 
-def test_one_freeze_binding_and_evaluation(tmp_path):
+@pytest.mark.parametrize("fault,reason", [
+    (None, None),
+    ("missing_units", "Invalid independent case independent.good"),
+    ("bad_json", "episode_json is not JSON"),
+    ("aborted", "Physical control cannot be aborted"),
+    ("wrong_label", "independent.good expected=success actual=failure"),
+])
+def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason, scene_mutation_phase=0):
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.task.planning import compile_table
     from datafarm.cap.public_task import project_public_task
@@ -220,6 +228,11 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
     assert field in obs["available_fields"]
     inputs = build_input(task, store.load(ArtifactRef.from_dict(scene)), obs, [])
     ids = [r["id"] for r in inputs["task"]["requirements"]]
+    if scene_mutation_phase:
+        from datafarm.judge.protocol import file_sha
+        case_scene_path = tmp_path / 'case-scene.json'
+        case_scene_path.write_text(json.dumps(inputs['scene']), encoding='utf-8')
+        case_scene_reference = {'path': case_scene_path.name, 'sha256': file_sha(case_scene_path)}
     candidate = {
         "source": "def evaluate(episode, task_contract, scene_metadata):\n    return result({r['id']: episode['state_trace'][-1]['entities'][episode['node_ids'][-1]]['position_m'][0] == 0 for r in task_contract['conditions']}, {}, 'measured')",
         "conditions": [
@@ -252,6 +265,28 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
     negative = deepcopy(positive)
     negative["state_trace"][-1]["entities"][goal_node]["position_m"][0] = 1
 
+    if scene_mutation_phase:
+        inputs['development_cases'] = [{'id':'host.scene', 'episode':positive,
+            'expected_outcome':'success', 'violates':[], 'scene_metadata_ref':case_scene_reference}]
+        import datafarm.judge.compiler as compiler_module
+        actual_test_cases = compiler_module.test_cases
+        phases = []
+        def mutation_test_cases(*args, **kwargs):
+            result = actual_test_cases(*args, **kwargs)
+            phases.append(len(phases)+1)
+            if len(phases) == scene_mutation_phase:
+                case_scene_path.write_text(json.dumps({'changed':True}), encoding='utf-8')
+            return result
+        monkeypatch.setattr(compiler_module, 'test_cases', mutation_test_cases)
+    review_positive = deepcopy(negative if fault == "wrong_label" else positive)
+    if fault == "missing_units":
+        del review_positive["units"]
+    if fault == "aborted":
+        review_positive["termination"]["status"] = "aborted"
+    review_json = "{" if fault == "bad_json" else json.dumps(review_positive)
+    incomplete = deepcopy(positive)
+    del incomplete["units"]
+
     class Provider:
         fingerprint = "local-current-one-fixture"
         same_session = False
@@ -276,8 +311,14 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
                     "independent_cases": [
                         {
                             "id": "independent.good",
-                            "episode_json": __import__("json").dumps(positive),
+                            "episode_json": review_json,
                             "expected_outcome": "success",
+                            "violates": [],
+                        },
+                        {
+                            "id": "independent.error",
+                            "episode_json": json.dumps(incomplete),
+                            "expected_outcome": "error",
                             "violates": [],
                         },
                         {
@@ -311,9 +352,32 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
                 "events_sha256": "a" * 64,
             }
 
-    result = JudgeCompiler(Provider(), max_candidates=1).build(
-        inputs, tmp_path / "judge-work"
-    )
+    from datafarm.entry import judge_cli
+
+    monkeypatch.setattr(judge_cli, "build_provider", lambda config: Provider())
+    work = tmp_path / "judge-work"
+    args = ["build", "--work", str(work), "--max-candidates", "1"]
+    for name, value in {"task": task, "scene": store.load(ArtifactRef.from_dict(scene)),
+                        "observations": obs, "cases": inputs["development_cases"], "provider-config": {}}.items():
+        path = tmp_path / (name + ".json")
+        path.write_text(json.dumps(value), encoding="utf-8")
+        args.extend(["--" + name, str(path)])
+    if scene_mutation_phase:
+        args.extend(['--case-scene-root', str(tmp_path)])
+    code = judge_cli.main(args)
+    result = json.loads((work / "build.json").read_text(encoding="utf-8"))
+    if scene_mutation_phase > 0:
+        assert code == 2 and result['status'] == 'validation_failed', result
+        assert 'Dependency differs from original pin' in result['attempts'][0]['reason']
+        assert not (work/'candidate-01/frozen/freeze.json').exists()
+        assert len(phases) == 2
+        return
+    if reason:
+        assert code == 2 and result["status"] == "validation_failed", result
+        assert reason in result["attempts"][0]["reason"]
+        assert (work / "candidate-01" / "all-tests.json").exists() == (fault == "wrong_label")
+        return
+    assert code == 0, result
     assert result["status"] == "frozen", result
     bundle = Path(result["bundle"])
     anchor = result["freeze_ref"]["sha256"]
@@ -333,6 +397,12 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
         store, ep.to_dict(), ref.to_dict(), bundle, anchor, allow_fixture=True
     )
     assert receipt["result"]["outcome"] == "success", receipt
+    if scene_mutation_phase == -1:
+        from datafarm.judge.compiler import verify_bundle
+        verify_bundle(bundle, anchor, allow_fixture=True)
+        copied = bundle / 'dependencies' / ('case-scene-' + case_scene_reference['sha256'])
+        assert copied.read_bytes() == case_scene_path.read_bytes()
+        return
     # A changed runtime implementation must never reuse this frozen source version.
     from datafarm.judge.compiler import verify_bundle
 
@@ -483,3 +553,12 @@ def test_execution_metadata_cannot_fake_completion(field):
     ep["termination"][field] = "true" if field == "trace_complete" else "aborted"
     with pytest.raises(ValueError):
         validate_input(ep, c)
+
+
+@pytest.mark.parametrize('phase', [1, 2])
+def test_case_scene_mutation_real_build_phases(tmp_path, monkeypatch, phase):
+    test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, None, None, scene_mutation_phase=phase)
+
+
+def test_explicit_case_scene_real_fixture_freeze(tmp_path, monkeypatch):
+    test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, None, None, scene_mutation_phase=-1)

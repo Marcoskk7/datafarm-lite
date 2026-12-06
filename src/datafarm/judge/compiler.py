@@ -1,16 +1,21 @@
 """通用 Judge 构建器：候选生成 → 宿主检查 → 独立审查 → 自动冻结。"""
 from copy import deepcopy
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
 
-from datafarm.cap.io import read_json, write_json, write_source
+from datafarm.cap.io import write_json, write_source
 from datafarm.expert.manifest import build_manifest, diff_manifests
 from datafarm.kernel.io import sha256_json as model_digest
 from .execution import audit_source, run_source
 from .protocol import (BUILD_SCHEMA, CONTRACT_SCHEMA, JudgeError, check, file_sha, identifier,
-                       private_fields, sha, validate_candidate, validate_cases)
+                       private_fields, sha, validate_candidate, validate_cases, validate_episode, validate_scene_binding, strict_json_loads)
+
+
+def read_json(path):
+    return strict_json_loads(Path(path).read_bytes())
 
 
 def ref(path, kind, media='application/json'):
@@ -35,7 +40,8 @@ def model_inputs(inputs):
     """模型只需任务与状态规格；完整开发轨迹留给宿主，避免上下文膨胀和样例记忆。"""
     value = {k: deepcopy(v) for k, v in inputs.items() if k != 'development_cases'}
     value['development_case_summary'] = [dict(id=c['id'], expected_outcome=c['expected_outcome'],
-        violates=c.get('violates', []), state_count=len(c['episode'].get('state_trace', [])))
+        violates=c.get('violates', []), state_count=len(c['episode'].get('state_trace', [])),
+        scene_binding={'embedded_sha256': sha(c['scene_metadata'])} if 'scene_metadata' in c else c.get('scene_metadata_ref'))
         for c in inputs['development_cases']]
     return value
 
@@ -52,11 +58,62 @@ def contract_for(candidate, inputs, identity):
     return contract
 
 
-def test_cases(source, contract, scene, cases):
+def verify_dependency_pins(dependencies, pins):
+    check(set(dependencies) == set(pins), 'Dependency pin inventory mismatch')
+    for name, path in dependencies.items():
+        check(file_sha(path) == pins[name], 'Dependency differs from original pin: ' + name)
+
+
+def snapshot_dependencies(dependencies, pins):
+    """Verified immutable bytes; original hashes must never be recomputed as new truth."""
+    verify_dependency_pins(dependencies, pins)
+    snapshots = {}
+    for name, path in dependencies.items():
+        raw = path.read_bytes()
+        check(hashlib.sha256(raw).hexdigest() == pins[name], 'Dependency changed while reading snapshot')
+        snapshots[name] = raw
+    verify_dependency_pins(dependencies, pins)
+    return snapshots
+
+
+def resolve_case_scenes(cases, default_scene, scene_root=None):
+    """Materialize verified ref bytes once; retain refs for freeze dependency inventory."""
+    validate_cases(cases)
+    resolved, dependencies = [], {}
+    for case in cases:
+        row = deepcopy(case)
+        if 'scene_metadata_ref' in row:
+            reference = row['scene_metadata_ref']
+            check(scene_root is not None, 'Case scene reference requires explicit host scene_root')
+            root = Path(scene_root).resolve(strict=True)
+            name = reference['path']
+            check(not Path(name).is_absolute() and '..' not in Path(name.replace('\\', '/')).parts,
+                  'Unsafe case scene path')
+            path = (root / name).resolve(strict=True)
+            check(path.is_relative_to(root) and path.is_file(), 'Case scene outside host root')
+            raw = path.read_bytes()
+            check(hashlib.sha256(raw).hexdigest() == reference['sha256'], 'Case scene digest changed')
+            row['scene_metadata'] = strict_json_loads(raw)
+            check(file_sha(path) == reference['sha256'], 'Case scene changed during snapshot read')
+            check(isinstance(row['scene_metadata'], dict), 'Case scene must be object')
+            dependencies['case-scene-' + reference['sha256']] = path
+            # Ref stays in original inputs/dependencies; materialized case has unambiguous scene.
+            row.pop('scene_metadata_ref')
+        selected = row.get('scene_metadata', default_scene)
+        private_fields(selected)
+        if 'scene_metadata' in row:
+            validate_scene_binding(row['episode'], selected)
+        resolved.append(row)
+    return resolved, dependencies
+
+
+def test_cases(source, contract, scene, cases, *, scene_root=None):
+    cases, _ = resolve_case_scenes(cases, scene, scene_root)
     reports = []
     for case in cases:
-        verdict = run_source(source, case['episode'], contract, scene)
-        repeated = run_source(source, case['episode'], contract, scene)
+        selected = case.get('scene_metadata', scene)
+        verdict = run_source(source, case['episode'], contract, selected)
+        repeated = run_source(source, case['episode'], contract, selected)
         expected = case['expected_outcome']
         # 反例不仅要总体失败，还须真实触发所标注的那个条件，避免伪造覆盖。
         violations = case.get('violates', [])
@@ -67,7 +124,7 @@ def test_cases(source, contract, scene, cases):
     return reports
 
 
-def reviewed_cases(review, candidate):
+def reviewed_cases(review, candidate, contract):
     check(isinstance(review, dict) and set(review) == {'verdict', 'condition_checks', 'independent_cases', 'issues'},
           'Invalid independent review')
     check(review['verdict'] in ('pass', 'revise', 'needs_input'), 'Unknown review verdict')
@@ -81,12 +138,32 @@ def reviewed_cases(review, candidate):
               for k in ('faithful', 'thresholds_supported', 'observables_sufficient')), 'Review attestation incomplete')
     cases = []
     for case in review['independent_cases']:
-        cases.append(dict(id=case['id'], episode=json.loads(case['episode_json']),
-                          expected_outcome=case['expected_outcome'], violates=case['violates']))
+        case_id = identifier(case['id'])
+        try:
+            episode = strict_json_loads(case['episode_json'])
+        except (ValueError, TypeError) as exc:
+            raise JudgeError(f'Invalid independent case {case_id}: episode_json is not JSON') from exc
+        row = dict(id=case_id, episode=episode, expected_outcome=case['expected_outcome'], violates=case['violates'])
+        if case.get('scene_json') is not None:
+            row['scene_metadata'] = strict_json_loads(case['scene_json'])
+            check(isinstance(row['scene_metadata'], dict), 'Independent scene must be an object')
+            private_fields(row['scene_metadata'])
+            validate_scene_binding(episode, row['scene_metadata'])
+        cases.append(row)
     validate_cases(cases)
     if review['verdict'] == 'pass':
         check({'success', 'failure'} <= {c['expected_outcome'] for c in cases},
               'Independent review requires positive and negative cases')
+        for case in cases:
+            # Error and aborted controls can intentionally omit measured evidence.
+            if case['expected_outcome'] in ('success', 'failure'):
+                try:
+                    validate_episode(case['episode'], contract)
+                    termination = case['episode'].get('termination', {})
+                    check(isinstance(termination, dict), 'Episode termination must be an object')
+                    check(termination.get('status') != 'aborted', 'Physical control cannot be aborted')
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    raise JudgeError(f'Invalid independent case {case["id"]}: {exc}') from exc
     return cases
 
 
@@ -113,8 +190,11 @@ def runtime_dependencies():
         'ir/execution_outcome.py')]
 
 
-def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies):
+def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies, *, dependency_pins=None, dependency_snapshots=None):
     """所有门槛通过后生成最终包；freeze.json 是外部 adapter 固定的内容锚点。"""
+    dependency_pins = dependency_pins if dependency_pins is not None else {k: file_sha(v) for k, v in dependencies.items()}
+    dependency_snapshots = dependency_snapshots if dependency_snapshots is not None else snapshot_dependencies(dependencies, dependency_pins)
+    verify_dependency_pins(dependencies, dependency_pins)
     bundle = folder / 'frozen'
     production = author['kind'] == reviewer['kind'] == 'codex_cli'
     if production:
@@ -150,10 +230,15 @@ def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases
         identifier(name)
         target = bundle / 'dependencies' / name
         target.parent.mkdir(exist_ok=True)
+        expected = dependency_pins[name]
+        check(file_sha(path) == expected, 'Dependency changed before freeze copy')
+        raw = dependency_snapshots[name]
+        check(hashlib.sha256(raw).hexdigest() == expected, 'Dependency snapshot differs from original pin')
         if target.exists():
-            check(file_sha(target) == file_sha(path), 'Persisted dependency changed')
+            check(file_sha(target) == expected, 'Persisted dependency changed')
         else:
-            shutil.copyfile(path, target)
+            target.write_bytes(raw)
+        check(file_sha(target) == expected and file_sha(path) == expected, 'Dependency changed at freeze copy boundary')
         copied.append(target.resolve())
     # 原始部署依赖也必须保护：只验证包内副本会漏掉运行中实际使用的资产被替换。
     protected = sorted(p.resolve() for p in bundle.iterdir() if p.is_file()) + copied + list(dependencies.values()) + runtime_dependencies()
@@ -161,7 +246,11 @@ def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases
     check(all(v['kind'] == 'file' for v in baseline['entries'].values()), 'Frozen dependency missing or not regular')
     frozen = dict(schema_version='judge-freeze/1', freeze_id=contract['freeze_id'],
                   ready_for_cap=production, manifest=baseline, task_contract_ref=ref(bundle / 'task-contract.json', 'task-contract'))
+    verify_dependency_pins(dependencies, dependency_pins)
+    for name, path in dependencies.items():
+        check(baseline['entries'][str(path.resolve())]['sha256'] == dependency_pins[name], 'Manifest dependency differs from original pin')
     write_json(bundle / 'freeze.json', frozen)
+    verify_dependency_pins(dependencies, dependency_pins)
     return dict(status='frozen', ready_for_cap=production, bundle=str(bundle.resolve()),
                 freeze_ref=ref(bundle / 'freeze.json', 'judge-freeze'), task_contract_ref=frozen['task_contract_ref'])
 
@@ -201,12 +290,38 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
     return contract
 
 
-def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=False):
+def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=False, host_scene=None):
     # 内容异常不是合法任务失败，应直接拒绝使用这个冻结版本。
     contract = verify_bundle(bundle, expected_sha256, allow_fixture=allow_fixture)
     bundle = Path(bundle)
-    return run_source((bundle / 'judge.py').read_text(encoding='utf-8'), episode,
-                      contract, read_json(bundle / 'scene.json'))
+    scene = read_json(bundle / 'scene.json')
+    if host_scene is not None:
+        check(isinstance(host_scene, dict), 'Runtime host scene must be an object')
+        graph = scene.get('source_scene_graph_sha256', contract['source_binding']['scene_ref']['sha256'])
+        runtime_graph = host_scene.get('source_scene_graph_sha256', contract['source_binding']['scene_ref']['sha256'])
+        check(graph is not None and runtime_graph == graph,
+              'Runtime host scene differs from frozen source scene')
+        # Only host observation records may vary. Geometry constants, algorithms,
+        # limits, mass, frames and every other frozen field remain byte-canonical equal.
+        mutable = {'geometry_trust', 'hard_attestation', 'solved_samples',
+                   'solver_geometry_samples', 'trusted_geometry_samples'}
+        check({k: v for k, v in host_scene.items() if k not in mutable} ==
+              {k: v for k, v in scene.items() if k not in mutable},
+              'Runtime host scene changed frozen constants')
+        for key, varying in (
+                ('geometry_trust', {'source_episode_sha256'}),
+                ('hard_attestation', {'source_episode_sha256', 'hard_results', 'executed_substep_count'})):
+            frozen_header = {k: v for k, v in scene.get(key, {}).items() if k not in varying}
+            runtime_header = {k: v for k, v in host_scene.get(key, {}).items() if k not in varying}
+            check(runtime_header == frozen_header, 'Runtime host scene changed frozen attestation policy')
+        validate_scene_binding(episode, host_scene)
+        digest = sha(episode)
+        for key in ('geometry_trust', 'hard_attestation'):
+            check(host_scene.get(key, {}).get('source_episode_sha256') == digest,
+                  'Runtime host scene not bound to current canonical episode')
+        private_fields(host_scene)
+        scene = host_scene
+    return run_source((bundle / 'judge.py').read_text(encoding='utf-8'), episode, contract, scene)
 
 
 class JudgeCompiler:
@@ -237,16 +352,25 @@ class JudgeCompiler:
         write_json(path, ledger)
         return value, execution
 
-    def build(self, inputs, work, dependencies=None):
+    def build(self, inputs, work, dependencies=None, *, scene_root=None):
         dependencies = {k: Path(v).resolve(strict=True) for k, v in (dependencies or {}).items()}
         check(inputs.get('schema_version') == BUILD_SCHEMA, 'Unsupported build input version')
         from .protocol import build_input
         check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases']) == inputs,
               'Build input normalization changed or missing')
         private_fields(inputs)
+        development_cases, scene_dependencies = resolve_case_scenes(inputs['development_cases'], inputs['scene'], scene_root)
+        check(not set(dependencies) & set(scene_dependencies), 'Case dependency name collision')
+        dependencies.update(scene_dependencies)
+        dependency_pins = {k: file_sha(v) for k, v in dependencies.items()}
+        for case in inputs['development_cases']:
+            if 'scene_metadata_ref' in case:
+                expected = case['scene_metadata_ref']['sha256']
+                check(dependency_pins['case-scene-' + expected] == expected, 'Original case scene pin changed before identity')
+        dependency_snapshots = snapshot_dependencies(dependencies, dependency_pins)
         identity = sha(dict(inputs=inputs, policy={'max_candidates': self.max_candidates},
                             provider=getattr(self.provider, 'fingerprint', type(self.provider).__qualname__),
-                            dependencies={k: file_sha(v) for k, v in dependencies.items()},
+                            dependencies=dependency_pins,
                             implementation={str(p.relative_to(Path(__file__).resolve().parent.parent)): file_sha(p)
                                             for p in runtime_dependencies()}))
         work = Path(work)
@@ -287,7 +411,7 @@ class JudgeCompiler:
                         return state
                     audit_source(candidate['source'])
                     contract = contract_for(candidate, inputs, identity)
-                    reports = test_cases(candidate['source'], contract, inputs['scene'], inputs['development_cases'])
+                    reports = test_cases(candidate['source'], contract, inputs['scene'], development_cases)
                     immutable_json(folder / 'host-tests.json', reports)
                     check(all(r['passed'] for r in reports), 'Host case mismatch')
                     # reviewer 只看当前候选和原输入，不传作者会话、解释或上一版修订历史。
@@ -300,22 +424,27 @@ class JudgeCompiler:
                     r_sessions = reviewer.get('receipt', {}).get('sessions', [])
                     check(len(a_sessions) == len(r_sessions) == 1 and not set(a_sessions) & set(r_sessions),
                           'Author/reviewer must be separate fresh executions')
-                    independent = reviewed_cases(review, candidate)
+                    independent = reviewed_cases(review, candidate, contract)
                     if review['verdict'] == 'needs_input':
                         state.update(status='needs_input', missing_inputs=review['issues'])
                         write_json(state_path, state)
                         return state
                     check(review['verdict'] == 'pass', 'Independent review requested revision: ' + '; '.join(review['issues']))
-                    combined = inputs['development_cases'] + independent
+                    combined = development_cases + independent
                     validate_cases(combined)
                     ids = {c['id'] for c in candidate['conditions']}
                     covered = {v for c in combined if c['expected_outcome'] == 'failure' for v in c.get('violates', [])}
                     check(ids == covered, 'Every condition needs a labeled negative control')
                     all_reports = test_cases(candidate['source'], contract, inputs['scene'], combined)
                     immutable_json(folder / 'all-tests.json', all_reports)
-                    check(all(r['passed'] for r in all_reports), 'Independent case mismatch')
+                    bad = [r for r in all_reports if not r['passed']]
+                    check(not bad, 'Independent case mismatch: ' + '; '.join(
+                        f'{r["id"]} expected={r["expected"]} actual={r["result"]["outcome"]}'
+                        for r in bad))
+                    verify_dependency_pins(dependencies, dependency_pins)
                     state.update(freeze(folder, candidate, contract, inputs, author, reviewer,
-                                        all_reports, combined, dependencies))
+                                        all_reports, combined, dependencies, dependency_pins=dependency_pins,
+                                        dependency_snapshots=dependency_snapshots))
                     state['attempts'].append(dict(version=number, status='frozen', candidate_sha256=sha(candidate)))
                     write_json(state_path, state)
                     return state

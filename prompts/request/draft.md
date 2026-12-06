@@ -13,6 +13,10 @@ those defaults.
   `put the plate into the open drawer`. Translate it if the sentence is in another language.
 - `scene.objects`: always present. Every physical object the task needs, including the surface the
   task object starts on.
+- `scene.goal`: when the sentence states where the task object ends up, add
+  `{relation, subject, object}`. `relation` is `in` for containers and `on` for stacking or placing
+  on a surface. `subject` is the `task_object` id; `object` is the target id. Use `on` for a base
+  block or other jointless support, and give that base the role `background`.
 - `scene.setting`: only when the sentence names a place (kitchen, office, workshop).
 - `episodes`, `seeds`, `cameras`, `render`, `robot`, `dataset`, `request_id`: only when the sentence
   gives them explicitly ("50 episodes", "only the head camera", "3 lighting variants").
@@ -26,8 +30,10 @@ more than one identical object.
 - `category`: a snake_case noun for the kind of object, e.g. `plate`, `table`, `drawer_cabinet`, `mug`.
 - `role`, exactly one of:
   - `task_object`: the object the robot moves. At least one object has this role.
-  - `receptacle`: the object the task object goes into or onto (drawer, box, shelf, tray).
-  - `background`: everything else the scene needs, such as the table the task object starts on.
+  - `receptacle`: the container the task object goes into (drawer, box, shelf, tray) and that has a
+    moving part. A jointless support used only as a stacking base is `background`, not `receptacle`.
+  - `background`: everything else the scene needs, such as the table the task object starts on or a
+    base block the task object is stacked on.
 
 ## Constraints
 
@@ -62,7 +68,8 @@ Sentence: `put the plate with a raised rim into the open drawer`
        "constraints": {"joint": "prismatic", "joint_state": "open", "support": "floor"}},
       {"object_id": "object.plate", "category": "plate", "role": "task_object",
        "constraints": {"shape": "raised_rim", "support": "object.table"}}
-    ]
+    ],
+    "goal": {"relation": "in", "subject": "object.plate", "object": "object.cabinet"}
   }
 }
 ```

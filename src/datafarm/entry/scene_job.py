@@ -32,78 +32,85 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         from datafarm.adapters.sandbox.scene_proot import MAX_SCENE_EXPERT_TIMEOUT_S, runtime_record
         runtime_metadata = runtime_record(runtime)
     resources = dict(factory(deepcopy(config), seed=seed))
-    if 'measured_speed_policy' in config:
-        from datafarm.simulation.tcp_control import ControlProfile
-        profile = resources['control_profile']
-        if isinstance(profile, dict):
-            profile = ControlProfile.from_dict(profile)
-        resources['control_profile'] = replace(profile, measured_speed_policy=config['measured_speed_policy'])
-    store = resources['store']
-    portable = resources.get('task_contract_ref')
-    frozen = config.get('judge_freeze')
-    if runtime is not None:
-        if (not isinstance(frozen,dict) or set(frozen) != {'directory','sha256'} or portable is None):
-            raise ValueError('PRoot scene job requires an external live Judge freeze and contract')
-    def verify_authority():
-        if runtime_metadata is not None:
-            from datafarm.adapters.sandbox.scene_proot import runtime_record
-            if runtime_record(runtime) != runtime_metadata:
-                raise ValueError('PRoot execution runtime changed during job')
-        if frozen is not None:
-            from datafarm.judge.contract_binding import verify_contract
-            verify_contract(store, portable, task_ref=resources['task_ref'], scene_ref=resources['scene_ref'],
-                            bundle=frozen['directory'], anchor=frozen['sha256'])
-    verify_authority()
-    expected = resources['store'].load_bytes(ArtifactRef.from_dict(resources['expert_ref']))
-    if expert_file.read_bytes() != expected:
-        raise ValueError('snapshot expert differs from pinned source')
-    budget = resources.pop('expert_budget')
-    if (not isinstance(budget,dict) or set(budget) != {'timeout_s','max_calls'} or
-            type(budget['timeout_s']) not in (int,float) or not math.isfinite(budget['timeout_s']) or
-            not 0 < budget['timeout_s'] <= 3600 or type(budget['max_calls']) is not int or
-            not 1 <= budget['max_calls'] <= 100000):
-        raise ValueError('explicit expert wall/call budgets required')
-    if runtime is not None and budget['timeout_s'] > MAX_SCENE_EXPERT_TIMEOUT_S:
-        raise ValueError(f'PRoot expert timeout exceeds {MAX_SCENE_EXPERT_TIMEOUT_S} seconds')
-    upstream_cancel = resources.get('cancelled')
-    if upstream_cancel is not None and not callable(upstream_cancel):
-        raise ValueError('cancellation probe must be callable')
-    deadline = time.monotonic()+budget['timeout_s']
-    def cancelled():
-        value = upstream_cancel() if upstream_cancel is not None else False
-        if type(value) is not bool:
-            raise ValueError('cancellation probe must return bool')
-        return time.monotonic() >= deadline or value
-    resources['cancelled'] = cancelled
-    def executor(actions, source):
-        if source != expert_file.read_bytes():
-            raise ValueError('snapshot changed before execution')
-        remaining = deadline-time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError('expert wall budget exhausted')
+    close = resources.pop('close', None)
+    if close is not None and not callable(close):
+        raise ValueError('factory close hook must be callable')
+    try:
+        if 'measured_speed_policy' in config:
+            from datafarm.simulation.tcp_control import ControlProfile
+            profile = resources['control_profile']
+            if isinstance(profile, dict):
+                profile = ControlProfile.from_dict(profile)
+            resources['control_profile'] = replace(profile, measured_speed_policy=config['measured_speed_policy'])
+        store = resources['store']
+        portable = resources.get('task_contract_ref')
+        frozen = config.get('judge_freeze')
+        if runtime is not None:
+            if (not isinstance(frozen,dict) or set(frozen) != {'directory','sha256'} or portable is None):
+                raise ValueError('PRoot scene job requires an external live Judge freeze and contract')
+        def verify_authority():
+            if runtime_metadata is not None:
+                from datafarm.adapters.sandbox.scene_proot import runtime_record
+                if runtime_record(runtime) != runtime_metadata:
+                    raise ValueError('PRoot execution runtime changed during job')
+            if frozen is not None:
+                from datafarm.judge.contract_binding import verify_contract
+                verify_contract(store, portable, task_ref=resources['task_ref'], scene_ref=resources['scene_ref'],
+                                bundle=frozen['directory'], anchor=frozen['sha256'])
         verify_authority()
-        try:
-            run_expert(expert_file, actions, timeout_s=remaining, max_calls=budget['max_calls'],
-                       class_name=class_name, runtime=runtime, expected_source=expected,
-                       execution_deadline=deadline)
-        finally:
-            if expert_file.read_bytes() != expected:
-                raise ValueError('pinned expert source changed during execution')
+        expected = resources['store'].load_bytes(ArtifactRef.from_dict(resources['expert_ref']))
+        if expert_file.read_bytes() != expected:
+            raise ValueError('snapshot expert differs from pinned source')
+        budget = resources.pop('expert_budget')
+        if (not isinstance(budget,dict) or set(budget) != {'timeout_s','max_calls'} or
+                type(budget['timeout_s']) not in (int,float) or not math.isfinite(budget['timeout_s']) or
+                not 0 < budget['timeout_s'] <= 3600 or type(budget['max_calls']) is not int or
+                not 1 <= budget['max_calls'] <= 100000):
+            raise ValueError('explicit expert wall/call budgets required')
+        if runtime is not None and budget['timeout_s'] > MAX_SCENE_EXPERT_TIMEOUT_S:
+            raise ValueError(f'PRoot expert timeout exceeds {MAX_SCENE_EXPERT_TIMEOUT_S} seconds')
+        upstream_cancel = resources.get('cancelled')
+        if upstream_cancel is not None and not callable(upstream_cancel):
+            raise ValueError('cancellation probe must be callable')
+        deadline = time.monotonic()+budget['timeout_s']
+        def cancelled():
+            value = upstream_cancel() if upstream_cancel is not None else False
+            if type(value) is not bool:
+                raise ValueError('cancellation probe must return bool')
+            return time.monotonic() >= deadline or value
+        resources['cancelled'] = cancelled
+        def executor(actions, source):
+            if source != expert_file.read_bytes():
+                raise ValueError('snapshot changed before execution')
+            remaining = deadline-time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('expert wall budget exhausted')
             verify_authority()
-    if runtime_metadata is not None:
-        resources['execution_runtime'] = runtime_metadata
-    trace = []
-    result = record_scene_episode(**resources, expert=None, expert_executor=executor,
-                                  attempt_id=attempt_id, primitive_trace=trace)
-    # Detect changed authority even when the recorder returns a partial/error Episode.
-    verify_authority()
-    if expert_file.read_bytes() != expected:
-        raise ValueError('pinned expert source changed during recording')
-    output.mkdir(parents=True)
-    atomic_write_bytes(output / 'primitive.jsonl', b''.join(canonical_json_bytes(row) + b'\n' for row in trace))
-    atomic_write_json(output/'episode-ref.json',result)
-    atomic_write_json(output/'initial-state.json',{'valid':result.get('episode_ref') is not None,'family':config['family']})
-    return result
+            try:
+                run_expert(expert_file, actions, timeout_s=remaining, max_calls=budget['max_calls'],
+                           class_name=class_name, runtime=runtime, expected_source=expected,
+                           execution_deadline=deadline)
+            finally:
+                if expert_file.read_bytes() != expected:
+                    raise ValueError('pinned expert source changed during execution')
+                verify_authority()
+        if runtime_metadata is not None:
+            resources['execution_runtime'] = runtime_metadata
+        trace = []
+        result = record_scene_episode(**resources, expert=None, expert_executor=executor,
+                                      attempt_id=attempt_id, primitive_trace=trace)
+        # Detect changed authority even when the recorder returns a partial/error Episode.
+        verify_authority()
+        if expert_file.read_bytes() != expected:
+            raise ValueError('pinned expert source changed during recording')
+        output.mkdir(parents=True)
+        atomic_write_bytes(output / 'primitive.jsonl', b''.join(canonical_json_bytes(row) + b'\n' for row in trace))
+        atomic_write_json(output/'episode-ref.json',result)
+        atomic_write_json(output/'initial-state.json',{'valid':result.get('episode_ref') is not None,'family':config['family']})
+        return result
+    finally:
+        if close is not None:
+            close()
 
 
 def main(argv=None):

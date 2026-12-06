@@ -113,7 +113,7 @@
 
 `tools/render_episode.py spec --episode` 直接读 B 线录制输出的 `episode-ref.json`：顶层 `episode_ref`（兼容旧的 `episode`）；引用为 null 时带上 B 线的 `reason_code` 报错。场景只按 Episode 的 `setup.scene_ref` 加载，工作目录的 `check.json`（若有）和 RenderSpec 的 `scene_graph` 都必须等于它；`prepared.json` 解析出的资产记录和节点表必须与 `setup.asset_refs`、`setup.node_ids` 一致。`spec` 和 `render` 两步都做这项核对，不一致时在加载 Isaac 之前报错。原始 Episode 不改，`frame_map` 只留在 RenderManifest。
 
-120 Hz 控制、30 fps 渲染时，第 i 帧对应 `state_trace[4i]`，第 i 帧到第 i+1 帧之间的动作是 `actions[4i:4i+4]`；按帧号切片动作由 B 线导出完成。
+120 Hz 控制、30 fps 渲染时，第 i 帧对应 `state_trace[4i]`，第 i 帧到第 i+1 帧之间的动作是 `actions[4i:4i+4]`；按帧号切片动作由 HDF5 导出完成。
 
 ## 约定
 

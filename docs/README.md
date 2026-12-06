@@ -7,6 +7,8 @@ Start with [quickstart](quickstart.md), [deployment](deployment.md) and [archite
 
 One note per component. Each states what the code guarantees and what it does not, with its records, entry points and configuration.
 
+"A line" / "B line" in these notes and in code docstrings are history labels for pipeline stages from the early two-person split (archived 2026-12-05). They do not mark ownership: any module may be changed directly.
+
 | Component | Note | Code |
 |---|---|---|
 | Capability layer, context compiler, instruction audit, source pinning | [capability-layer](reference/capability-layer.md) | `src/datafarm/instructions.py`, `tools/audit_instruction_layers.py`, `src/datafarm/evolution/integration.py` |
@@ -25,6 +27,7 @@ One note per component. Each states what the code guarantees and what it does no
 | A/B interface IR: asset record, scene graph, task contract, episode, render spec | [ir](ir/README.md) | AssetRecord and SceneGraph validators in `src/datafarm/ir/`; the other documents are not implemented yet |
 | A line 1a: one sentence → `request.yaml` via one structured LLM call, defaults and provenance | [request-drafting](reference/request-drafting.md) | `tools/request_draft.py`, `src/datafarm/request/`, `src/datafarm/adapters/llm/` |
 | A line: SimReady retrieval, collision prep, layout, reachability, Isaac Lab scene checks, agent-authored layouts | [scene-assembly](reference/scene-assembly.md) | `tools/simready.py`, `tools/scene_assemble.py`, `tools/scene_author.py`, `src/datafarm/scene/`, `src/datafarm/adapters/assets/` |
+| End-to-end runner: config-driven stages through episode, Judge, render, HDF5 and an independent gate | [e2e-runner](reference/e2e-runner.md) | `src/datafarm/entry/e2e.py`, `tools/e2e.py`; example task and green run are PR 3 |
 | Robot API auto-discovery, semantic config and Isaac Lab instance binding | [robot-auto-binding](reference/robot-auto-binding.md) | `simulation/robot_binding.py`, `simulation/isaac_robot.py`, `tools/discover_robot.py` |
 | Model-generated task judge, independent review and freeze | [judge-generation](reference/judge-generation.md) | `src/datafarm/judge/`, `src/datafarm/entry/judge_cli.py`; plugs into adapter/1 |
 | Explicit deployment FYP Responses transport | [fyp-gateway](reference/fyp-gateway.md) | Codex adapter and entry composition; no bundled credentials |
