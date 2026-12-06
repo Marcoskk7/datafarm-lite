@@ -58,9 +58,13 @@ existing documents:
 - **Thin subprocess orchestration.** Each stage is a command with a declared
   interpreter/environment. CPU stages and Isaac stages may use different Pythons.
   The runner reads only declared outputs; it does not import stage logic.
-- **Content-addressed stages.** A stage identity is the SHA-256 of its declared
-  inputs, its stage configuration and the source pin. A stage is skipped when its
-  output exists and the identity matches. `--force` reruns it.
+- **Content-addressed stages.** A stage identity is the SHA-256 of what the stage
+  consumes: its declared inputs, its stage configuration, and the content of the
+  script/config files named in its command. The source pin is recorded in the
+  manifest but is not part of any identity, so an unrelated source change reruns
+  nothing. A stage is skipped when its output exists and the identity matches;
+  before a stage reruns, its previous outputs move to `stages/<id>/previous-<n>/`.
+  `--force` reruns it.
 - **Stop on first failure.** A failed stage keeps its inputs, outputs, logs, exit
   code and diagnostics. The runner does not retry automatically; `--force` or an
   explicit `--retry-stage` starts a new attempt with a new attempt ID. A stage
@@ -145,7 +149,9 @@ stages with a command and declared outputs:
   and any top-level `variables`. The runner also sets `E2E_WORK`, `E2E_STAGE` and
   `E2E_RUN_ID` in the stage environment.
 - Outputs must resolve inside `work`. A stage identity covers the resolved command,
-  cwd, environment, input hashes, output list, timeout and source pin. A stage is
+  the content of command arguments that name an existing `.py`/`.sh`/`.json`/`.yaml`/`.toml`
+  file, cwd, environment, input hashes, output list and timeout. Code a stage imports
+  is not tracked: declare it as an input or use `--retry-stage`. A stage is
   skipped when its `identity.json` matches and every recorded output still hashes
   the same; `--force` reruns, `--retry-stage NAME` reruns that stage and all later
   stages.

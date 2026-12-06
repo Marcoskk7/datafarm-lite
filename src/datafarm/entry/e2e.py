@@ -5,6 +5,14 @@ inputs and outputs. The runner owns ordering, content-addressed resume, logs and
 the evidence manifest; it does not import stage logic and does not certify task
 success or admission.
 
+A stage's identity covers what that stage consumes: its resolved command, cwd,
+environment, timeout, declared input files, and the content of script/config files
+named in its command. The config's `source_pin` is recorded in the manifest but is
+not part of any stage identity, so an unrelated source change does not rerun
+finished stages. Code a stage imports is not tracked; declare it as an input or use
+`--retry-stage`. Before a stage reruns, its previous declared outputs are moved to
+`stages/<id>/previous-<n>/`.
+
     python -m datafarm.entry.e2e run --config e2e.json --work runs/e2e-1 \\
         [--stop-after export] [--force] [--retry-stage task-plan] \\
         [--dry-run] [--approve-model] [--sentence TEXT | --request PATH]
@@ -31,7 +39,10 @@ from datafarm.kernel.identifiers import logical_id
 SCHEMA = "datafarm.e2e-run/1"
 PLAN_SCHEMA = "datafarm.e2e-plan/1"
 IDENTITY_SCHEMA = "datafarm.e2e-stage-identity/1"
-RUNNER_VERSION = "1"
+RUNNER_VERSION = "2"
+# Command arguments naming an existing file with one of these suffixes are hashed into
+# the stage identity: the stage scripts and configs themselves, not interpreters.
+COMMAND_FILE_SUFFIXES = {".py", ".sh", ".json", ".yaml", ".yml", ".toml"}
 STAGE_KEYS = {"id", "description", "command", "cwd", "env", "inputs", "outputs",
               "timeout_s", "requires_approval"}
 CONFIG_KEYS = {"schema", "run_id", "work", "stages", "source_pin", "variables"}
@@ -210,22 +221,49 @@ def _input_evidence(stage: Stage, context: dict[str, str], work: Path, *,
     return evidence
 
 
-def stage_identity(stage: Stage, context: dict[str, str], work: Path, *, source_pin: Any,
+def _command_file_evidence(command: list[str]) -> list[dict[str, str]]:
+    evidence = []
+    for item in command:
+        path = Path(item)
+        if path.suffix in COMMAND_FILE_SUFFIXES and path.is_file():
+            evidence.append({"path": item, "sha256": sha256_file(path)})
+    return evidence
+
+
+def stage_identity(stage: Stage, context: dict[str, str], work: Path, *,
                    allow_missing: bool = False) -> str:
+    command = [_resolve(item, context) for item in stage.command]
     payload = {
         "schema": IDENTITY_SCHEMA,
         "runner_version": RUNNER_VERSION,
         "id": stage.id,
-        "command": [_resolve(item, context) for item in stage.command],
+        "command": command,
+        "command_files": _command_file_evidence(command),
         "cwd": str(_cwd(stage, context, work)) if stage.cwd else None,
         "env": {key: _resolve(value, context) for key, value in stage.env.items()},
         "inputs": _input_evidence(stage, context, work, allow_missing=allow_missing),
         "outputs": list(stage.outputs),
         "timeout_s": stage.timeout_s,
         "requires_approval": stage.requires_approval,
-        "source_pin": source_pin,
     }
     return sha256_json(payload)
+
+
+def _set_aside(stage_dir: Path, outputs: list[Path], work: Path) -> str | None:
+    """Move a stage's existing declared outputs out of the way before it reruns."""
+    present = [path for path in outputs if path.exists()]
+    if not present:
+        return None
+    index = 1
+    while (stage_dir / f"previous-{index}").exists():
+        index += 1
+    target = stage_dir / f"previous-{index}"
+    root = work.resolve()
+    for path in present:
+        destination = target / path.relative_to(root)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(path, destination)
+    return str(target)
 
 
 def _recorded(stage_dir: Path) -> dict[str, Any] | None:
@@ -285,13 +323,14 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
     stage_dir.mkdir(parents=True, exist_ok=True)
     context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_file)
     outputs = _output_paths(stage, context, work)
-    identity = stage_identity(stage, context, work, source_pin=config.source_pin)
+    identity = stage_identity(stage, context, work)
     _write_json(stage_dir / "command.json", _command_record(stage, context, work))
     if not force:
         recorded = _can_skip(stage_dir, identity, outputs, work)
         if recorded is not None:
             return {"id": stage.id, "status": "skipped", "identity": identity,
                     "outputs": recorded["outputs"], "requires_approval": stage.requires_approval}
+    previous = _set_aside(stage_dir, outputs, work)
     stdout, stderr = stage_dir / "stdout.log", stage_dir / "stderr.log"
     cwd = _cwd(stage, context, work)
     if not cwd.is_dir():
@@ -326,7 +365,8 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
                 reason = "timeout"
     finished = _now()
     failure = {"schema": IDENTITY_SCHEMA, "id": stage.id, "identity": identity, "exit_code": code,
-               "reason": reason, "started_at": started, "finished_at": finished}
+               "reason": reason, "started_at": started, "finished_at": finished,
+               "previous_outputs": previous}
     if code != 0:
         _write_json(stage_dir / "failure.json", failure)
         return {"id": stage.id, "status": "failed", "identity": identity, "exit_code": code,
@@ -344,9 +384,10 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
     _write_json(stage_dir / "identity.json", {"schema": IDENTITY_SCHEMA, "id": stage.id,
                                               "identity": identity, "outputs": evidence,
                                               "exit_code": code, "started_at": started,
-                                              "finished_at": finished})
+                                              "finished_at": finished, "previous_outputs": previous})
     return {"id": stage.id, "status": "ok", "identity": identity, "exit_code": code,
             "outputs": evidence, "started_at": started, "finished_at": finished,
+            "previous_outputs": previous,
             "stdout": str(stdout), "stderr": str(stderr), "requires_approval": stage.requires_approval}
 
 
@@ -378,7 +419,7 @@ def build_plan(config: Config, work: Path, *, stop_after: str | None, force: boo
     for index, stage in enumerate(config.stages):
         context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_file)
         outputs = _output_paths(stage, context, work)
-        identity = stage_identity(stage, context, work, source_pin=config.source_pin, allow_missing=True)
+        identity = stage_identity(stage, context, work, allow_missing=True)
         skip = None if stage.id in forced else _can_skip(work / "stages" / stage.id, identity, outputs, work)
         stages.append({
             "id": stage.id,
@@ -422,8 +463,7 @@ def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
         for stage in config.stages:
             context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_path)
             try:
-                identity = stage_identity(stage, context, work, source_pin=config.source_pin,
-                                          allow_missing=True)
+                identity = stage_identity(stage, context, work, allow_missing=True)
                 outputs = _output_paths(stage, context, work)
             except E2EConfigError:
                 continue
@@ -462,6 +502,7 @@ def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
             break
     manifest = {"schema": SCHEMA, "run_id": config.run_id, "work": str(work),
                 "runner_version": RUNNER_VERSION, "approve_model": approve_model,
+                "source_pin": config.source_pin,
                 "started_at": started, "finished_at": _now(), "result": result, "stages": results}
     _write_json(work / "e2e-run.json", manifest)
     print(json.dumps({"result": result, "stages": [{"id": r["id"], "status": r["status"]}

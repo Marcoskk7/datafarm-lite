@@ -13,10 +13,11 @@ This is the first task example for the cross-A/B e2e runner. The task is
 | `scene-layout.json` | Fallback accepted layout (a fallback, not the scene-author output). |
 | `expert.py`, `expert_side.py` | Hand-written block-stack experts (`TaskExpert.run(self, robot)`; no decorators), adapted from the e2e `expert_stack.py`; not Codex or CaP output. |
 | `control-profile.json` | TCP/gripper profile for this expert (200 calls, speed policy `report`, 1 µm numerical measured-joint slop). |
-| `facts.json` | Host-measured cube geometry/mass parameters for the task request. |
+| `facts.json` | Host-measured cube parameters and the operator-approved (2026-12-06) `stack.*` acceptance thresholds for the task request. |
 | `motion.json`, `budgets.json` | Capability builder inputs. |
 | `appearance.v1.json` | Isaac RTX material/light variants; the `cube` slot. |
-| `labels.json` | Record of operator labels keyed by the recorded Episode IR sha256. judge-build reads the file named by the config's `labels` variable (`--labels`), a run input outside the source pin, and refuses a dev episode without an entry. |
+| `labels.json` | Record of operator labels keyed by Episode IR sha256 (earlier runs). |
+| `auto_label.py` | `dev-label` stage (MVP shortcut, operator-approved 2026-12-06): labels the dev episode from the `stack.*` thresholds and writes `WORK/dev/labels.json`, which judge-build reads. The Judge implements the same thresholds, so the dev case is not independent evidence; the review model, its own cases and the operator's review of the acceptance render remain. Real deliveries go back to operator labels. |
 | `plan_task_stage.py`, `dev_rollout_stage.py`, `stage_pipeline.py`, `request_stage.py` | Task-output glue for the runner stages. |
 | `manual_scene_stage.py` | Fallback scene stage: runs `scene_assemble.py prepare/plan/check` on the hand-authored NVIDIA layout and writes the report `refs` reads, with `source: manual-layout`. |
 | `e2e.json` | Runner config with the full stage table (deployment-local lab30 paths). |
@@ -67,8 +68,12 @@ judge-build) use the server Codex through the repository's FYP gateway:
   server Tailscale proxy env
   (`/opt/data/private/isaaclab/tailscale/proxy.env`), prepends
   `/home/isaac/node/bin`, and defaults `FYP_PROXY_URL=http://127.0.0.1:1055`.
-- `codex-provider.json` (`work_root`, `executable`, `model`, `gateway`) is
-  deployment-local; no credential value is committed.
+- `WORK/codex-provider.json` (`executable`, `model`, `gateway`) is
+  deployment-local; no credential value is committed. Each model stage
+  (task-plan, judge-build) copies it with its own `work_root`
+  (`WORK/provider/<stage>`): the gateway budget, including its one-hour
+  deadline, is per stage, so an operator review between the two stages cannot
+  expire judge-build's window. The file's own `work_root` is not used.
 - The Codex CLI needs no `codex login`: `bind_gateway`/`FypGateway` injects an
   ephemeral key for the structured call.
 

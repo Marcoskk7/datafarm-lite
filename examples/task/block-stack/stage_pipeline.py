@@ -60,13 +60,27 @@ def cmd_capabilities(work: Path) -> int:
     return 0
 
 
+def stage_provider_config(work: Path, stage: str) -> Path:
+    """Per-stage copy of the run's provider config with its own `work_root`.
+
+    The FYP gateway budget (requests, output tokens, a one-hour deadline) lives under
+    `work_root`. Sharing one across stages lets an operator review between task-plan and
+    judge-build outlive the window, and the later stage is refused before any request.
+    """
+    config = load(work / "codex-provider.json")
+    config["work_root"] = str(work / "provider" / stage)
+    path = work / "provider" / f"{stage}.codex-provider.json"
+    write(path, config)
+    return path
+
+
 def cmd_task_plan(work: Path) -> int:
     import plan_task_stage
     info = scene_info(work)
     os.environ["SCENE_PREP"] = info["prepared"]
     os.environ["TASK_DIR"] = str(work / "task")
     os.environ["PLAN_OUT"] = "plan"
-    os.environ["CODEX_PROVIDER_CONFIG"] = str(work / "codex-provider.json")
+    os.environ["CODEX_PROVIDER_CONFIG"] = str(stage_provider_config(work, "task-plan"))
     return plan_task_stage.main()
 
 
@@ -134,7 +148,7 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     for name, value in (("task", task_doc), ("scene", graph), ("observations", observations)):
         write(judge / f"input-{name}.json", value)
     inputs = build_input(task_doc, graph, observations, cases)
-    provider_config = load(work / "codex-provider.json")
+    provider_config = load(stage_provider_config(work, "judge-build"))
     os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
     provider = build_provider(provider_config)
     deps = {"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")}

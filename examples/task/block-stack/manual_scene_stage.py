@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -59,12 +60,21 @@ def main(argv=None) -> int:
     parser.add_argument("--probe-s", type=float, default=TOLERANCES["probe_s"])
     args = parser.parse_args(argv)
     work = args.work.resolve()
-    if (work / "scene-authoring-report.json").exists():
-        parser.exit(2, "scene-authoring-report.json exists; the scene stage never overwrites\n")
     work.mkdir(parents=True, exist_ok=True)
+    prepared = work / "prepared"
+    # A rerun (changed layout, request or package) keeps the previous scene: the e2e runner
+    # moves the declared report/layout aside, and this stage moves its working tree aside.
+    if prepared.exists() or (work / "scene-authoring-report.json").exists():
+        index = 1
+        while (work / f"previous-{index}").exists():
+            index += 1
+        old = work / f"previous-{index}"
+        old.mkdir()
+        for name in ("prepared", "scene-authoring-report.json", "scene-layout.json"):
+            if (work / name).exists():
+                os.replace(work / name, old / name)
     layout = work / "scene-layout.json"
     shutil.copyfile(args.layout, layout)
-    prepared = work / "prepared"
     spec = ["--spec", str(layout), "--work", str(prepared)]
     run([args.prepare_python, str(TOOL), "prepare", *spec, "--cache", str(args.cache),
          "--robot-package", str(args.robot_package)], env_script=None, what="prepare")

@@ -17,8 +17,7 @@
   "sentence": "stack the cube on the other cube",
   "hf_endpoint": "https://hf-mirror.com",
   "codex_provider_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/codex-provider.json",
-  "request_llm_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/request-llm.json",
-  "labels": "/opt/data/private/isaaclab/e2e-block-stack-20261202/repo/examples/task/block-stack/labels.json"
+  "request_llm_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/request-llm.json"
  },
  "stages": [
   {
@@ -187,6 +186,31 @@
    "timeout_s": 1800
   },
   {
+   "id": "dev-label",
+   "description": "MVP: label the dev episode from the task request stack.* thresholds (operator-approved shortcut)",
+   "command": [
+    "{cpu_python}",
+    "{repo}/examples/task/block-stack/auto_label.py",
+    "--episode",
+    "{work}/dev/episode.json",
+    "--episode-ref",
+    "{work}/dev/episode-ref.json",
+    "--task-request",
+    "{work}/task/task-request.yaml",
+    "--output",
+    "{work}/dev/labels.json"
+   ],
+   "inputs": [
+    "dev/episode.json",
+    "dev/episode-ref.json",
+    "task/task-request.yaml"
+   ],
+   "outputs": [
+    "dev/labels.json"
+   ],
+   "timeout_s": 300
+  },
+  {
    "id": "judge-build",
    "command": [
     "{repo}/examples/task/block-stack/with_env.sh",
@@ -196,14 +220,14 @@
     "--work",
     "{work}",
     "--labels",
-    "{labels}"
+    "{work}/dev/labels.json"
    ],
    "inputs": [
     "task/task-table.json",
     "task/plan-result.json",
     "refs/scene.json",
     "dev/episode.json",
-    "{labels}"
+    "dev/labels.json"
    ],
    "outputs": [
     "judge/build-result.json",

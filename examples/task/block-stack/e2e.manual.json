@@ -12,8 +12,7 @@
   "isaac_python": "/home/isaac/IsaacLab30/.venv/bin/python",
   "env_script": "/home/isaac/isaaclab30_env.sh",
   "cache": "/opt/data/private/isaaclab/simready-cache",
-  "robot_package": "/opt/data/private/isaaclab/a-scene/runtime/robot_assets_isaaclab3_validated_20261203",
-  "labels": "/opt/data/private/isaaclab/e2e-block-stack-20261202/repo/examples/task/block-stack/labels.json"
+  "robot_package": "/opt/data/private/isaaclab/a-scene/runtime/robot_assets_isaaclab3_validated_20261203"
  },
  "stages": [
   {
@@ -174,6 +173,31 @@
    "timeout_s": 1800
   },
   {
+   "id": "dev-label",
+   "description": "MVP: label the dev episode from the task request stack.* thresholds (operator-approved shortcut)",
+   "command": [
+    "{cpu_python}",
+    "{repo}/examples/task/block-stack/auto_label.py",
+    "--episode",
+    "{work}/dev/episode.json",
+    "--episode-ref",
+    "{work}/dev/episode-ref.json",
+    "--task-request",
+    "{work}/task/task-request.yaml",
+    "--output",
+    "{work}/dev/labels.json"
+   ],
+   "inputs": [
+    "dev/episode.json",
+    "dev/episode-ref.json",
+    "task/task-request.yaml"
+   ],
+   "outputs": [
+    "dev/labels.json"
+   ],
+   "timeout_s": 300
+  },
+  {
    "id": "judge-build",
    "command": [
     "{repo}/examples/task/block-stack/with_env.sh",
@@ -183,14 +207,14 @@
     "--work",
     "{work}",
     "--labels",
-    "{labels}"
+    "{work}/dev/labels.json"
    ],
    "inputs": [
     "task/task-table.json",
     "task/plan-result.json",
     "refs/scene.json",
     "dev/episode.json",
-    "{labels}"
+    "dev/labels.json"
    ],
    "outputs": [
     "judge/build-result.json",

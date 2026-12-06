@@ -80,7 +80,8 @@ def test_resume_skips_unchanged_and_force_reruns(tmp_path):
     assert (tmp_path / "work" / "counter.txt").read_text() == "x"
     assert statuses(manifest(tmp_path)) == [("one", "skipped")]
     assert e2e.main(["run", "--config", str(path), "--force"]) == 0
-    assert (tmp_path / "work" / "counter.txt").read_text() == "xx"
+    # The rerun starts without the previous output (moved to stages/one/previous-1).
+    assert (tmp_path / "work" / "counter.txt").read_text() == "x"
     assert statuses(manifest(tmp_path)) == [("one", "ok")]
 
 
@@ -185,6 +186,43 @@ def test_retry_stage_forces_it_and_downstream_only(tmp_path):
     assert e2e.main(["run", "--config", str(path)]) == 0
     assert e2e.main(["run", "--config", str(path), "--retry-stage", "two"]) == 0
     assert statuses(manifest(tmp_path)) == [("one", "skipped"), ("two", "ok"), ("three", "ok")]
+
+
+def test_source_pin_change_alone_reruns_nothing(tmp_path):
+    stages = [stage("one", append_code("counter.txt"), outputs=["counter.txt"])]
+    assert e2e.main(["run", "--config", str(config_path(tmp_path, stages, source_pin={"repo_commit": "a"}))]) == 0
+    assert e2e.main(["run", "--config", str(config_path(tmp_path, stages, source_pin={"repo_commit": "b"}))]) == 0
+    assert statuses(manifest(tmp_path)) == [("one", "skipped")]
+    assert (tmp_path / "work" / "counter.txt").read_text() == "x"
+    assert manifest(tmp_path)["source_pin"] == {"repo_commit": "b"}
+
+
+def test_edited_stage_script_reruns_that_stage_and_downstream_only(tmp_path):
+    (tmp_path / "work").mkdir()
+    scripts = {}
+    for name in ("one", "two", "three"):
+        scripts[name] = tmp_path / f"{name}.py"
+        scripts[name].write_text(append_code(f"{name}.txt"), encoding="utf-8")
+    stages = [{"id": name, "command": [PY, str(scripts[name])], "outputs": [f"{name}.txt"],
+               "inputs": [] if name == "one" else [f"{prev}.txt"]}
+              for name, prev in (("one", None), ("two", "one"), ("three", "two"))]
+    path = config_path(tmp_path, stages)
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    scripts["two"].write_text(append_code("two.txt") + "  # edited", encoding="utf-8")
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    # three reruns only if two's output changed; append_code from scratch rewrites the same bytes.
+    assert statuses(manifest(tmp_path)) == [("one", "skipped"), ("two", "ok"), ("three", "skipped")]
+    assert (tmp_path / "work" / "one.txt").read_text() == "x"
+
+
+def test_rerun_moves_previous_outputs_aside(tmp_path):
+    path = config_path(tmp_path, [stage("one", append_code("counter.txt"), outputs=["counter.txt"])])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    assert e2e.main(["run", "--config", str(path), "--force"]) == 0
+    previous = tmp_path / "work" / "stages" / "one" / "previous-1" / "counter.txt"
+    assert previous.read_text() == "x"
+    assert (tmp_path / "work" / "counter.txt").read_text() == "x"  # the rerun started from no output
+    assert manifest(tmp_path)["stages"][0]["previous_outputs"] == str(previous.parent)
 
 
 def test_sentence_is_written_before_stages(tmp_path):
