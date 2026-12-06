@@ -62,7 +62,12 @@ def execute(payload):
 
 if __name__ == '__main__':
     try:
-        payload = json.loads(sys.stdin.buffer.read(32*1024*1024+1))
+        from datafarm.judge.execution import worker_limits
+        max_input, _ = worker_limits()
+        raw = sys.stdin.buffer.read(max_input + 1)
+        if len(raw) > max_input:
+            raise ValueError('Worker input exceeds limit')
+        payload = json.loads(raw)
         response = {'ok': True, 'result': execute(payload)}
     except Exception as exc:
         response = {'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)[:500]}

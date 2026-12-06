@@ -3,7 +3,7 @@
 
     # 1. pxr (+coacd) Python, e.g. the Isaac Lab venv: inspect assets, build collision wrappers, AssetRecords
     python tools/scene_assemble.py prepare --spec examples/scene/plate-drawer-airbot.json \
-        --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261113 --work WORK
+        --cache /data/simready-cache --robot-package /data/robot_assets_isaaclab3_validated_20261203 --work WORK
     # 2. any Python with numpy: resolve layout and check arm reachability (fast; iterate on the spec here)
     python tools/scene_assemble.py plan --spec ... --work WORK
     # 3. Isaac Lab 3.0 Python: settle, penetration and placement probes, then write the SceneGraph
@@ -107,7 +107,7 @@ def prepare(args) -> int:
           f"support face z {mount['support_face_z_m']}", flush=True)
     record = asset_records.robot_record(
         asset_id=robot['asset_id'], descriptor=descriptor, urdf_ref=urdf_ref, usd_ref=usd_ref, license='unknown',
-        retrieved_at=args.robot_retrieved_at, uri=f"local:robot_assets_isaaclab3_validated_20261113/{robot['package_asset']}",
+        retrieved_at=args.robot_retrieved_at, uri=f"local:{package.resolve().name}/{robot['package_asset']}",
         base_collision=base_collision, mount=mount)
     prepared['assets'][robot['asset_id']] = {'record': None, 'body': 'robot',
                                              'package': str(package.resolve()), 'package_asset': robot['package_asset']}

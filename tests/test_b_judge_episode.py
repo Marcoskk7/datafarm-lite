@@ -101,6 +101,49 @@ def test_worker_current_one():
     assert v["outcome"] == "success", v
 
 
+def test_worker_input_limit_is_configurable_and_enforced(monkeypatch):
+    p = data()
+    c = contract(p)
+    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'measured')"
+    episode = project_episode(p)
+    # A long trace well past the old fixed 32 MiB input passes under the default limit.
+    padding = {"pad": "x" * (40 * 1024 * 1024)}
+    big = {**episode, "events": [*episode["events"], padding]}
+    assert run_source(source, big, c, {})["outcome"] == "success"
+    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "16")
+    monkeypatch.setenv("DATAFARM_JUDGE_MEMORY_MIB", "256")
+    refused = run_source(source, big, c, {})
+    assert refused["outcome"] == "error" and "16 MiB worker input limit" in refused["reason_code"]
+    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "4096")  # out of range is refused, not applied
+    assert "Invalid judge worker input limit" in run_source(source, episode, c, {})["reason_code"]
+
+
+def test_keyframe_case_expands_to_a_valid_source_bound_episode():
+    # The reviewer writes keyframes; the host fills the format from the recorded first state.
+    from datafarm.judge.keyframes import expand_case
+    from datafarm.judge.protocol import JudgeError
+    p = data()
+    template = project_episode(p)
+    node = template["node_ids"][-1]
+    first = template["state_trace"][0]["entities"][node]
+    lifted = [first["position_m"][0], first["position_m"][1], first["position_m"][2] + 0.5]
+    spec = {"steps": 6, "keyframes": [{"control_step": 0},
+                                      {"control_step": 3, "entities": {node: {"position_m": lifted}}}]}
+    episode = expand_case(json.dumps(spec), template)
+    validate_input(episode, contract(p))
+    states = episode["state_trace"]
+    assert len(states) == 7 and len(episode["actions"]) == 6
+    assert [s["entities"][node]["position_m"] for s in states[2:5]] == [first["position_m"], lifted, lifted]
+    for name, link in first["links"].items():
+        moved = states[6]["entities"][node]["links"][name]["position_m"]
+        assert [round(b - a, 9) for a, b in zip(link["position_m"], moved)] == [0, 0, 0.5]
+    for bad in ({"steps": 2, "keyframes": [{"control_step": 3}]},
+                {"steps": 2, "keyframes": [{"control_step": 0, "entities": {"object.ghost": {}}}]},
+                {"steps": 2, "keyframes": [{"control_step": 1}, {"control_step": 1}]}):
+        with pytest.raises(JudgeError):
+            expand_case(json.dumps(bad), template)
+
+
 def test_missing_sensor_error():
     p = data()
     c = contract(p)
@@ -226,7 +269,9 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
     obs = observation_spec(p, public, binding)
     field = evidence_path(["state_trace", "entities", goal_node, "position_m"])
     assert field in obs["available_fields"]
-    inputs = build_input(task, store.load(ArtifactRef.from_dict(scene)), obs, [])
+    dev_case = {"id": "dev.recorded", "expected_outcome": "success", "violates": [],
+                "episode": project_episode(p)}
+    inputs = build_input(task, store.load(ArtifactRef.from_dict(scene)), obs, [dev_case])
     ids = [r["id"] for r in inputs["task"]["requirements"]]
     if scene_mutation_phase:
         from datafarm.judge.protocol import file_sha
@@ -262,8 +307,12 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
         "missing_inputs": [],
     }
     positive = project_episode(p)
+    moved = list(positive["state_trace"][0]["entities"][goal_node]["position_m"])
+    moved[0] = 1
     negative = deepcopy(positive)
     negative["state_trace"][-1]["entities"][goal_node]["position_m"][0] = 1
+    bad = {"steps": 1, "keyframes": [{"control_step": 0},
+                                     {"control_step": 1, "entities": {goal_node: {"position_m": moved}}}]}
 
     if scene_mutation_phase:
         inputs['development_cases'] = [{'id':'host.scene', 'episode':positive,
@@ -323,7 +372,7 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
                         },
                         {
                             "id": "independent.bad",
-                            "episode_json": __import__("json").dumps(negative),
+                            "keyframes_json": __import__("json").dumps(bad),
                             "expected_outcome": "failure",
                             "violates": ids,
                         },

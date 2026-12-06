@@ -138,6 +138,14 @@ class LayoutTests(unittest.TestCase):
         base = layout.robot_base_pose(SPEC, list(nodes.values()), self.records)
         self.assertAlmostEqual(base["position_m"][2], table_z + 0.05 + layout.SUPPORT_CLEARANCE_M + 0.02)
 
+    def test_surface_mounted_robot_rests_on_the_floor(self):
+        spec = deepcopy(SPEC)
+        spec["robot"].update(on="floor", xy_m=[-0.6, 0.0], yaw_deg=-90)
+        nodes = layout.resolve_nodes(spec, self.records)
+        base = layout.robot_base_pose(spec, nodes, self.records)
+        self.assertEqual(base["position_m"], [-0.6, 0.0, round(layout.SUPPORT_CLEARANCE_M + 0.02, 6)])
+        self.assertTrue(layout.footprint_check(spec, nodes, self.records)["ok"])
+
     def test_robot_on_support_without_mount_calibration_is_an_error(self):
         self.records["robot.toy"]["collision"] = {"kind": "mesh"}
         with self.assertRaisesRegex(IRError, "base_support_z_m"):

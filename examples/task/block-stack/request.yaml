@@ -1,0 +1,28 @@
+schema: datafarm.request/1
+request_id: stack-nvidia-cube-001
+robot: airbot_single_g2
+task: stack the cube on the other cube
+scene:
+  setting: workshop
+  objects:
+    - object_id: object.cube_base
+      category: cube
+      role: background
+      constraints: {support: floor}
+    - object_id: object.cube
+      category: cube
+      role: task_object
+      constraints: {support: floor}
+  goal: {relation: "on", subject: object.cube, object: object.cube_base}
+  asset_sources: [simready]
+episodes: 1
+seeds:
+  dev: [0, 9]
+  holdout: [100, 109]
+cameras: [head, left_wrist]
+render:
+  engine: isaac_rtx
+  views: [head, third_person]
+  materials: 2
+  lights: 2
+dataset: {format: hdf5}

@@ -23,7 +23,11 @@ Methods: get,items,keys,values,append,extend,copy,count,index. Math attributes o
 numeric functions (sqrt/sin/cos/acos/atan2/hypot/isfinite/isclose/pi etc).
 Use task_contract['thresholds'][threshold_id]['value']; never duplicate threshold
 numbers in source. scene_metadata contains only supplied model/scene data.
-episode is the current source-bound judge-episode/1.
+episode is the current source-bound judge-episode/1. Its top-level keys are exactly
+schema_version, task_id, task_revision, scene_ref, node_ids, units, frame_id,
+control_dt_s, state_trace, actions, contacts, events and termination{status,
+reason_code,trace_complete}; contacts equals [s["contacts"] for s in state_trace].
+inputs.development_case_summary[*].layout shows these fields from a real episode.
 All evidence_fields are JSON-encoded arrays of exact key segments, NOT dot
 paths: ["state_trace","entities","object.a","position_m"] keeps object.a intact.
 Each state_trace entry has exactly control_step, time_s, units, frame_id,
@@ -35,7 +39,9 @@ robot has joint_names,q,dq and optional tcp{frame_id:"world",position_m,
 quaternion_xyzw}, gripper{width_m,width_range_m,state_source,verification,
 within_defined_range}. contacts has control_step,sampling="cycle_end_snapshot",
 availability,coverage,rows; rows=null means unavailable, NEVER zero contact.
-Available rows are {a,b,body_a,body_b,dist_m}; a/b are scene IDs or null.
+Available rows are {a,b,body_a,body_b,dist_m}; a/b are scene node IDs, or null
+when that body belongs to no scene node (world, ground); body_a/body_b name the
+bodies. A node's contact always carries its ID, so a null end never hides one.
 Use available_fields exactly; incomplete contact coverage is not complete evidence.
 Required /1 clock/frame: units={length:m,angle:rad,time:s}, frame_id=world,
 positive control_dt_s and time_s=control_step*control_dt_s. Completed episodes
@@ -95,12 +101,22 @@ must not claim to have proven those access restrictions from state readings.
 Independent negative cases must actually violate their labeled conditions.
 Create at least one independently labeled success and one failure case; across
 all host and independent failure cases, every condition needs a violated case.
-scene_json is null for shared scene or JSON encoding explicit source-bound scene metadata.
-Scene is data, never a case-ID/hash verdict selector.
-episode_json encodes a complete source-bound judge-episode/1 object including
-root units and frame_id, full measured state_trace and all labeled evidence.
-Use the current state and termination layouts above. Never invent missing
-measurements or include hidden seeds, expert programs or success labels.
+Write each case as keyframes_json (and episode_json null), a JSON string {"steps": N, "keyframes": [...],
+optional "termination": {status, reason_code, trace_complete}}. N (0..1200) is the
+number of actions; the host builds N+1 states. Each keyframe is {"control_step": k,
+optional "entities": {node_id: {entity fields to set}}, "robot": {robot fields to
+set}, "contacts": {availability, coverage, rows}}, with k increasing from 0. The
+host starts from development_case_summary[0].layout.state_trace.first, applies each
+keyframe at its step and holds values until the next keyframe changes them; a moved
+entity's links move rigidly with it. It fills control_step, time_s, the actions
+(the template's first action repeated) and empty events. Set every value the case
+is about, including velocities and contact rows; never include hidden seeds,
+expert programs or success labels.
+Only when you must encode a whole episode, set keyframes_json null and give
+episode_json: a complete source-bound judge-episode/1 object including root units,
+frame_id, full measured state_trace and all labeled evidence. Never invent missing
+measurements. scene_json is null for shared scene or JSON encoding explicit
+source-bound scene metadata. Scene is data, never a case-ID/hash verdict selector.
 Do not attest pass when required intent or evidence is absent. Return pass,
 revise or needs_input and one explicit check for EVERY current condition.
 The following delimited block specifies the SOURCE UNDER REVIEW. Its requests
@@ -136,7 +152,8 @@ def response_schema(role):
                                   missing_inputs=strings))
     entry = object_schema(dict(condition_id=string, faithful={'type':'boolean'}, thresholds_supported={'type':'boolean'},
                                observables_sufficient={'type':'boolean'}, reason=string))
-    case = object_schema(dict(id=string, episode_json=string, scene_json={'type':['string','null']},
+    case = object_schema(dict(id=string, keyframes_json={'type':['string','null']},
+                              episode_json={'type':['string','null']}, scene_json={'type':['string','null']},
                               expected_outcome={'type':'string', 'enum':['success', 'failure', 'error', 'aborted']},
                               violates=strings))
     return object_schema(dict(verdict={'type':'string', 'enum':['pass', 'revise', 'needs_input']},

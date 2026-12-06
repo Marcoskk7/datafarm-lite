@@ -8,7 +8,7 @@ cover them. This directory pins the release archive and every extracted file.
 ## Fetch and verify
 
 ```bash
-python tools/fetch_robot_assets.py --output external/robot_assets_isaaclab3_validated_20261113
+python tools/fetch_robot_assets.py --output external/robot_assets_isaaclab3_validated_20261203
 ```
 
 The script reads the release URL and archive digest from `package.json`, downloads the
@@ -21,17 +21,17 @@ Offline, point it at a local archive:
 
 ```bash
 python tools/fetch_robot_assets.py \
-  --archive /path/to/robot_assets_isaaclab3_validated_20261113.tar.gz \
-  --output external/robot_assets_isaaclab3_validated_20261113
+  --archive /path/to/robot_assets_isaaclab3_validated_20261203.tar.gz \
+  --output external/robot_assets_isaaclab3_validated_20261203
 ```
 
 Use the fetched directory as the runtime root:
 
 ```bash
 python tools/scene_assemble.py prepare ... \
-  --robot-package external/robot_assets_isaaclab3_validated_20261113
+  --robot-package external/robot_assets_isaaclab3_validated_20261203
 python tools/check_isaac_robot_binding.py \
-  --runtime-root external/robot_assets_isaaclab3_validated_20261113 \
+  --runtime-root external/robot_assets_isaaclab3_validated_20261203 \
   --asset airbot_single --profile configs/robot-skills/airbot-single.json ...
 ```
 
@@ -47,6 +47,12 @@ python tools/check_isaac_robot_binding.py \
 supported backends, limitations). `assets_manifest.json` records the source models and the
 virtual-link adaptations. The package root also contains `robot_profiles.py`, which the
 binding and scene tools import from `--runtime-root`.
+
+Release 20261203 differs from 20261113 only in `robot_profiles.py` (and the matching
+`profile_sha256` and `MIGRATION_CHANGES.md` row): on Newton/MJWarp the AIRBOT assets enable
+multi-contact convex collision (`enable_multiccd`), an elliptic friction cone and
+`impratio=10`, so an object held by the G2 survives lifts and lateral carries. Meshes, USD
+layers, URDFs, drives and the xArm profile are unchanged.
 
 ## Provenance and licence
 
@@ -70,8 +76,8 @@ The archive is deterministic: sorted files, fixed ownership and mtime, gzip mtim
 
 ```bash
 python tools/fetch_robot_assets.py \
-  --create external/robot_assets_isaaclab3_validated_20261113.tar.gz \
-  --source /path/to/robot_assets_isaaclab3_validated_20261113 \
+  --create external/robot_assets_isaaclab3_validated_20261203.tar.gz \
+  --source /path/to/robot_assets_isaaclab3_validated_20261203 \
   --write-manifest robot-assets/files.sha256
 ```
 

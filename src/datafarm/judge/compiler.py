@@ -12,6 +12,7 @@ from datafarm.kernel.io import sha256_json as model_digest
 from .execution import audit_source, run_source
 from .protocol import (BUILD_SCHEMA, CONTRACT_SCHEMA, JudgeError, check, file_sha, identifier,
                        private_fields, sha, validate_candidate, validate_cases, validate_episode, validate_scene_binding, strict_json_loads, validate_composition, validate_composition_record)
+from .keyframes import expand_case
 
 
 def read_json(path):
@@ -37,15 +38,30 @@ def public_task(inputs):
 
 
 def model_inputs(inputs, composition=None):
-    """模型只需任务与状态规格；完整开发轨迹留给宿主，避免上下文膨胀和样例记忆。"""
+    """模型只需任务与状态规格；完整开发轨迹留给宿主，避免上下文膨胀和样例记忆。
+
+    Each summary carries the episode's exact top-level fields and its first state and action,
+    so independent cases are written in the real layout rather than guessed from prose."""
     value = {k: deepcopy(v) for k, v in inputs.items() if k != 'development_cases'}
     value['development_case_summary'] = [dict(id=c['id'], expected_outcome=c['expected_outcome'],
         violates=c.get('violates', []), state_count=len(c['episode'].get('state_trace', [])),
+        layout=episode_layout(c['episode']),
         scene_binding={'embedded_sha256': sha(c['scene_metadata'])} if 'scene_metadata' in c else c.get('scene_metadata_ref'))
         for c in inputs['development_cases']]
     if composition is not None:
         value['scene_composition'] = deepcopy(composition)
     return value
+
+
+def episode_layout(episode):
+    """Top-level fields verbatim; trajectory arrays reduced to their length and first entry."""
+    out = {}
+    for key, item in episode.items():
+        if isinstance(item, list) and key != 'node_ids':
+            out[key] = dict(length=len(item), first=deepcopy(item[0]) if item else None)
+        else:
+            out[key] = deepcopy(item)
+    return out
 
 
 def contract_for(candidate, inputs, identity, composition=None):
@@ -130,7 +146,7 @@ def test_cases(source, contract, scene, cases, *, scene_root=None):
     return reports
 
 
-def reviewed_cases(review, candidate, contract):
+def reviewed_cases(review, candidate, contract, template=None):
     check(isinstance(review, dict) and set(review) == {'verdict', 'condition_checks', 'independent_cases', 'issues'},
           'Invalid independent review')
     check(review['verdict'] in ('pass', 'revise', 'needs_input'), 'Unknown review verdict')
@@ -145,10 +161,17 @@ def reviewed_cases(review, candidate, contract):
     cases = []
     for case in review['independent_cases']:
         case_id = identifier(case['id'])
-        try:
-            episode = strict_json_loads(case['episode_json'])
-        except (ValueError, TypeError) as exc:
-            raise JudgeError(f'Invalid independent case {case_id}: episode_json is not JSON') from exc
+        keyframes, episode_text = case.get('keyframes_json'), case.get('episode_json')
+        check((keyframes is None) != (episode_text is None),
+              f'Independent case {case_id} needs exactly one of keyframes_json or episode_json')
+        if keyframes is not None:
+            check(template is not None, 'Keyframe cases need a recorded development episode as template')
+            episode = expand_case(keyframes, template)
+        else:
+            try:
+                episode = strict_json_loads(episode_text)
+            except (ValueError, TypeError) as exc:
+                raise JudgeError(f'Invalid independent case {case_id}: episode_json is not JSON') from exc
         row = dict(id=case_id, episode=episode, expected_outcome=case['expected_outcome'], violates=case['violates'])
         if case.get('scene_json') is not None:
             row['scene_metadata'] = strict_json_loads(case['scene_json'])
@@ -444,7 +467,8 @@ class JudgeCompiler:
                     r_sessions = reviewer.get('receipt', {}).get('sessions', [])
                     check(len(a_sessions) == len(r_sessions) == 1 and not set(a_sessions) & set(r_sessions),
                           'Author/reviewer must be separate fresh executions')
-                    independent = reviewed_cases(review, candidate, contract)
+                    template = inputs['development_cases'][0]['episode'] if inputs['development_cases'] else None
+                    independent = reviewed_cases(review, candidate, contract, template)
                     if review['verdict'] == 'needs_input':
                         state.update(status='needs_input', missing_inputs=review['issues'])
                         write_json(state_path, state)
