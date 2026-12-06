@@ -100,6 +100,23 @@ def test_worker_current_one():
     assert v["outcome"] == "success", v
 
 
+def test_worker_input_limit_is_configurable_and_enforced(monkeypatch):
+    p = data()
+    c = contract(p)
+    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'measured')"
+    episode = project_episode(p)
+    # A long trace well past the old fixed 32 MiB input passes under the default limit.
+    padding = {"pad": "x" * (40 * 1024 * 1024)}
+    big = {**episode, "events": [*episode["events"], padding]}
+    assert run_source(source, big, c, {})["outcome"] == "success"
+    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "16")
+    monkeypatch.setenv("DATAFARM_JUDGE_MEMORY_MIB", "256")
+    refused = run_source(source, big, c, {})
+    assert refused["outcome"] == "error" and "16 MiB worker input limit" in refused["reason_code"]
+    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "4096")  # out of range is refused, not applied
+    assert "Invalid judge worker input limit" in run_source(source, episode, c, {})["reason_code"]
+
+
 def test_missing_sensor_error():
     p = data()
     c = contract(p)

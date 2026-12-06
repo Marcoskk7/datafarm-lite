@@ -36,7 +36,9 @@ and metrics. Raw predicate values and measurements are kept as they are.
 
 Generated source may only use functions, arithmetic, conditionals/loops, containers and restricted `math` calls. It
 has no file, network, reflection, dynamic-execution or simulator capability. The host first audits a closed-set AST,
-then runs the source in a separate Python subprocess with a default limit of 256 MiB memory and 10 s wall time, using
+then runs the source in a separate Python subprocess with default limits of 256 MiB input, 3072 MiB memory and
+10 s wall time (input and memory are set by `DATAFARM_JUDGE_MAX_INPUT_MIB` / `DATAFARM_JUDGE_MEMORY_MIB`, bounded to
+16-1024 MiB and 256-8192 MiB with memory at least four times input; a 7.7k-step full-scene episode is ~131 MiB), using
 rlimit on POSIX and a Job Object on Windows. Execution is refused if the resource limits cannot be installed. This is a
 restricted Python subset, not a general sandbox for arbitrary Python.
 
