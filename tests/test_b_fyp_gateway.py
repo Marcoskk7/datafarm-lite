@@ -246,6 +246,59 @@ def test_stream_and_finalization_negatives(tmp_path, monkeypatch, case):
     )
 
 
+@pytest.mark.parametrize("upstream_completes", [True, False])
+def test_client_closing_after_completion_keeps_upstream_judgement(tmp_path, monkeypatch, upstream_completes):
+    """The Codex CLI closes its connection once it has the completion event while upstream
+    still streams trailing events (observed live: BrokenPipeError at ~138 KB). Completion is
+    judged on the upstream stream; a client that leaves early does not turn a completed
+    response into a pending one, and does not rescue an incomplete one."""
+    import io, socket, time, urllib.request
+    from email.message import Message
+    from datafarm.adapters.agent_harness.codex import fyp_gateway as module
+
+    done = {"type": "response.completed", "response": {"model": "test-model", "status": "completed",
+                                                      "usage": {"output_tokens": 1}}}
+    head = b"data: " + json.dumps({"type": "response.output_text.delta", "delta": "x"}).encode() + b"\n\n"
+    trailing = b"".join(b"data: " + json.dumps({"type": "response.output_text.done", "pad": "y" * 4000}).encode()
+                        + b"\n\n" for _ in range(200))  # ~800 KB, beyond any socket buffer
+    body = head + (b"data: " + json.dumps(done).encode() + b"\n\n" if upstream_completes else b"") + trailing
+
+    class Response:
+        status = 200
+
+        def __init__(self):
+            self.data = io.BytesIO(body)
+            self.headers = Message()
+            self.headers["Content-Type"] = "text/event-stream"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def read1(self, n):
+            time.sleep(0.0005)
+            return self.data.read(n)
+
+    monkeypatch.setattr(module, "build_opener", lambda *a: SimpleNamespace(open=lambda *a, **k: Response()))
+    g = FypGateway(base_url="https://test.invalid/v1", api_key="fyp_offline", model="test-model",
+                   budget_root=tmp_path / "budget", timeout_s=20)
+    with g.scope(30, f"early-close-{upstream_completes}") as t:
+        port = int(t.base.split(":")[2].split("/")[0])
+        payload = json.dumps({"model": "test-model", "input": "test", "stream": True}).encode()
+        sock = socket.create_connection(("127.0.0.1", port))
+        sock.sendall(b"POST /v1/responses HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + t.client_key.encode()
+                     + b"\r\nContent-Type: application/json\r\nContent-Length: " + str(len(payload)).encode()
+                     + b"\r\n\r\n" + payload)
+        sock.recv(4096)  # headers and the first chunk, then leave like the CLI does
+        sock.close()
+        t.wait_finished()
+    expected = "complete" if upstream_completes else "pending"
+    assert g.budget._read()["reservations"][0]["status"] == expected
+    assert t.records[0].get("client_closed_early") is True
+
+
 def test_actual_cli_gateway_receipt_and_no_respend(tmp_path, monkeypatch):
     import io, urllib.request
     from email.message import Message

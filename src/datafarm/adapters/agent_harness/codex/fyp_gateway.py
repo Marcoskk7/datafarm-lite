@@ -297,6 +297,11 @@ class LoopbackTransport:
                         self.end_headers()
                         sent = True
                         total, pending, complete = 0, b'', False
+                        # The CLI may close its connection as soon as it has the completion
+                        # event while upstream still streams trailing events. Stop relaying
+                        # then, but keep reading and validating upstream: completion is
+                        # judged on the upstream stream, not on the local client.
+                        client_open = True
                         while not transport._closing.is_set():
                             if time.time() >= deadline:
                                 raise TimeoutError('Run deadline')
@@ -341,8 +346,13 @@ class LoopbackTransport:
                                         record['usage'] = usage
                                     if event.get('type') in ('error', 'response.failed', 'response.incomplete'):
                                         raise ValueError('Upstream failed/incomplete event')
-                            self.wfile.write(f'{len(chunk):X}\r\n'.encode() + chunk + b'\r\n')
-                            self.wfile.flush()
+                            if client_open:
+                                try:
+                                    self.wfile.write(f'{len(chunk):X}\r\n'.encode() + chunk + b'\r\n')
+                                    self.wfile.flush()
+                                except (BrokenPipeError, ConnectionResetError):
+                                    client_open = False
+                                    record['client_closed_early'] = True
                         if pending.strip():
                             raise ValueError('Unterminated SSE data')
                         if time.time() >= deadline:
@@ -350,8 +360,12 @@ class LoopbackTransport:
                         if not complete or not record['actual_model'] or transport._closing.is_set():
                             raise ConnectionError('Incomplete upstream stream or model evidence')
                         record.update(status='complete', response_bytes=total)
-                        self.wfile.write(b'0\r\n\r\n')
-                        self.wfile.flush()
+                        if client_open:
+                            try:
+                                self.wfile.write(b'0\r\n\r\n')
+                                self.wfile.flush()
+                            except (BrokenPipeError, ConnectionResetError):
+                                record['client_closed_early'] = True
                         self.close_connection = True
                 except HTTPError as exc:
                     record.update(status='rejected', http_status=exc.code)
