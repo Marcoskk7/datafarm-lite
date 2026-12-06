@@ -202,6 +202,18 @@ class HandoffLibraryTests(unittest.TestCase):
             with self.assertRaises(HarnessError, msg=text):
                 assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
 
+    def test_malformed_agent_json_is_refused(self) -> None:
+        # A bad line would skip the decoded scan and let an escaped seed on another line through.
+        seed = HOLDOUT[0]
+        digits = "".join(f"\\u{ord(c):04x}" for c in str(seed))
+        for name, text in (("notes.jsonl", f'{{"note": "{digits}"}}\n{{broken\n'),
+                           ("notes.json", f'{{"note": "{digits}",')):
+            path = self.tmp / name
+            path.write_text(text)
+            with self.assertRaises(HarnessError, msg=text):
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+            path.unlink()
+
     def test_duplicate_json_keys_cannot_mask_a_seed(self) -> None:
         # json.loads keeps the last duplicate; the earlier value must still be scanned.
         seed = HOLDOUT[0]

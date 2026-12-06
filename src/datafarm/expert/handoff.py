@@ -158,7 +158,8 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
     also decoded (escapes, every duplicate member) and matched value by value. Harness ledgers
     named in ``measured_files`` (relative to ``directory``) are decoded instead, so integers
     under harness measurement keys (a process id equal to a seed, say) are not mistaken for a
-    leak; a ledger with duplicate keys or invalid JSON falls back to the raw text scan."""
+    leak; a ledger with duplicate keys or invalid JSON falls back to the raw text scan. An
+    agent JSON(L) file that does not decode is refused."""
 
     values = set(int(s) for s in seeds)
     if not values:
@@ -206,8 +207,10 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
             if not found and path.suffix in (".json", ".jsonl"):
                 try:
                     found = in_json(parse(text, path.suffix, _Members), exempt=False)
-                except ValueError:
-                    pass  # not JSON: the raw scan above is the whole check
+                except ValueError as exc:
+                    # Fail closed: an undecodable agent file could hide an escaped seed.
+                    raise HarnessError(f"handoff file {path.name} is not valid JSON; refusing to "
+                                       "hand it to the next agent") from exc
         if found:
             raise HarnessError(f"handoff file {path.name} contains holdout seed value {found}; "
                                "refusing to hand it to the next agent")
