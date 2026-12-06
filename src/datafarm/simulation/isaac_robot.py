@@ -149,14 +149,15 @@ class IsaacRobotAPI:
         """为带主动驱动（stiffness > 0）的 mimic 从关节按 multiplier*源 + offset 生成目标。
 
         资产给从关节配了驱动时，若只下发主关节，从关节驱动会一直拉向旧目标并与 mimic 约束对抗；
-        无驱动的从关节由 mimic 约束带动，不下发目标。结果按有效限位裁剪，支持多级 mimic 链。
+        无驱动的从关节仍参与依赖链求值，但由 mimic 约束带动，不下发目标。
+        结果按有效限位裁剪，支持经过无驱动中间节点的多级 mimic 链。
         """
         stiffness = self.binding['runtime_parameters']['joint_stiffness']
         if stiffness is None:
             return {}
         index = self.binding['joint_index']
         followers = {j['name']: j['mimic'] for j in self.binding['descriptor']['joints']
-                     if j['mimic'] is not None and j['name'] in index and stiffness[index[j['name']]] > 0}
+                     if j['mimic'] is not None and j['name'] in index}
         resolved = dict(targets)
         pending = {n: m for n, m in followers.items() if n not in targets}
         while True:
@@ -170,7 +171,8 @@ class IsaacRobotAPI:
                     value = min(max(value, limits[0]), limits[1])
                 resolved[name] = value
                 del pending[name]
-        return {n: v for n, v in resolved.items() if n not in targets}
+        return {n: v for n, v in resolved.items()
+                if n not in targets and stiffness[index[n]] > 0}
 
     def set_gripper(self, width_m):
         """将目标开度换算为独立主关节位置，经同一位置目标入口下发。"""

@@ -182,5 +182,36 @@ class LiveBoundaryTests(unittest.TestCase):
         self.assertEqual(staged, [{master: .04}])  # 无驱动的从关节交给 mimic 约束
 
 
+    def test_mimic_chain_resolves_through_passive_intermediate(self):
+        api = object.__new__(IsaacRobotAPI)
+        # Deliberately reverse descriptor order and runtime index order.
+        api.binding = {
+            'joint_index': {'driven': 0, 'passive': 1, 'master': 2},
+            'runtime_parameters': {'joint_stiffness': [100, 0, 100]},
+            'descriptor': {'joints': [
+                {'name': 'driven', 'mimic': {'joint': 'passive', 'multiplier': 2, 'offset': 0}},
+                {'name': 'passive', 'mimic': {'joint': 'master', 'multiplier': .5, 'offset': 0}},
+                {'name': 'master', 'mimic': None}]},
+            'effective_position_limits': {'passive': [-1, 1], 'driven': [-1, 1]}}
+        self.assertEqual(api._mimic_follower_targets({'master': .4}), {'driven': .4})
+        self.assertEqual(api._mimic_follower_targets({'unrelated': .4}), {})
+        api.binding['runtime_parameters']['joint_stiffness'][0] = 0
+        self.assertEqual(api._mimic_follower_targets({'master': .4}), {})
+
+    def test_mimic_chain_negative_multiplier_offset_and_limits(self):
+        api = object.__new__(IsaacRobotAPI)
+        api.binding = {
+            'joint_index': {'master': 0, 'passive': 1, 'driven': 2},
+            'runtime_parameters': {'joint_stiffness': [100, 0, 100]},
+            'descriptor': {'joints': [
+                {'name': 'passive', 'mimic': {'joint': 'master', 'multiplier': -.5, 'offset': .1}},
+                {'name': 'driven', 'mimic': {'joint': 'passive', 'multiplier': -2, 'offset': .2}}]},
+            'effective_position_limits': {'passive': [-1, 1], 'driven': [0, .3]}}
+        self.assertAlmostEqual(api._mimic_follower_targets({'master': .2})['driven'], .2)
+        self.assertEqual(api._mimic_follower_targets({'master': .4}), {'driven': .3})
+        api.binding['runtime_parameters']['joint_stiffness'] = None
+        self.assertEqual(api._mimic_follower_targets({'master': .2}), {})
+
+
 if __name__ == '__main__':
     unittest.main()
