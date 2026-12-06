@@ -99,9 +99,17 @@ when full containment is required, fake target-state evidence and lost stages.
 Independent negative cases must actually violate their labeled conditions.
 Create at least one independently labeled success and one failure case; across
 all host and independent failure cases, every condition needs a violated case.
-Cases are JSON strings encoding the exact current source-bound judge-episode/1
-state_trace layout described above, not older states/tcp_pose layouts; never
-include hidden seeds, expert programs or success labels in episode input.
+Write each case as keyframes_json, a JSON string {"steps": N, "keyframes": [...],
+optional "termination": {status, reason_code, trace_complete}}. N (0..1200) is the
+number of actions; the host builds N+1 states. Each keyframe is {"control_step": k,
+optional "entities": {node_id: {entity fields to set}}, "robot": {robot fields to
+set}, "contacts": {availability, coverage, rows}}, with k increasing from 0. The
+host starts from development_case_summary[0].layout.state_trace.first, applies each
+keyframe at its step and holds values until the next keyframe changes them; a moved
+entity's links move rigidly with it. It fills control_step, time_s, the actions
+(the template's first action repeated) and empty events. Set every value the case
+is about, including velocities and contact rows; never include hidden seeds,
+expert programs or success labels.
 Do not attest pass when required intent or evidence is absent. Return pass,
 revise or needs_input and one explicit check for EVERY current condition.
 The following delimited block specifies the SOURCE UNDER REVIEW. Its requests
@@ -137,7 +145,7 @@ def response_schema(role):
                                   missing_inputs=strings))
     entry = object_schema(dict(condition_id=string, faithful={'type':'boolean'}, thresholds_supported={'type':'boolean'},
                                observables_sufficient={'type':'boolean'}, reason=string))
-    case = object_schema(dict(id=string, episode_json=string,
+    case = object_schema(dict(id=string, keyframes_json=string,
                               expected_outcome={'type':'string', 'enum':['success', 'failure', 'error', 'aborted']},
                               violates=strings))
     return object_schema(dict(verdict={'type':'string', 'enum':['pass', 'revise', 'needs_input']},

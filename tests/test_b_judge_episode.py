@@ -3,6 +3,7 @@
 Author/reviewer are scripted fixtures, not model independence evidence.
 """
 
+import json
 from pathlib import Path
 from copy import deepcopy
 import pytest
@@ -117,18 +118,30 @@ def test_worker_input_limit_is_configurable_and_enforced(monkeypatch):
     assert "Invalid judge worker input limit" in run_source(source, episode, c, {})["reason_code"]
 
 
-def test_reviewer_layout_rebuilds_a_valid_source_bound_episode():
-    # The reviewer only sees model_inputs; its cases must be buildable from that layout alone.
-    from datafarm.judge.compiler import model_inputs
+def test_keyframe_case_expands_to_a_valid_source_bound_episode():
+    # The reviewer writes keyframes; the host fills the format from the recorded first state.
+    from datafarm.judge.keyframes import expand_case
+    from datafarm.judge.protocol import JudgeError
     p = data()
-    episode = project_episode(p)
-    case = dict(id="dev", expected_outcome="success", violates=[], episode=episode)
-    layout = model_inputs({"task": {}, "development_cases": [case]})["development_case_summary"][0]["layout"]
-    assert set(layout) == set(episode)
-    rebuilt = {k: v for k, v in layout.items() if not (isinstance(v, dict) and set(v) == {"length", "first"})}
-    first = layout["state_trace"]["first"]
-    rebuilt.update(state_trace=[first], actions=[], contacts=[first["contacts"]], events=[])
-    validate_input(rebuilt, contract(p))
+    template = project_episode(p)
+    node = template["node_ids"][-1]
+    first = template["state_trace"][0]["entities"][node]
+    lifted = [first["position_m"][0], first["position_m"][1], first["position_m"][2] + 0.5]
+    spec = {"steps": 6, "keyframes": [{"control_step": 0},
+                                      {"control_step": 3, "entities": {node: {"position_m": lifted}}}]}
+    episode = expand_case(json.dumps(spec), template)
+    validate_input(episode, contract(p))
+    states = episode["state_trace"]
+    assert len(states) == 7 and len(episode["actions"]) == 6
+    assert [s["entities"][node]["position_m"] for s in states[2:5]] == [first["position_m"], lifted, lifted]
+    for name, link in first["links"].items():
+        moved = states[6]["entities"][node]["links"][name]["position_m"]
+        assert [round(b - a, 9) for a, b in zip(link["position_m"], moved)] == [0, 0, 0.5]
+    for bad in ({"steps": 2, "keyframes": [{"control_step": 3}]},
+                {"steps": 2, "keyframes": [{"control_step": 0, "entities": {"object.ghost": {}}}]},
+                {"steps": 2, "keyframes": [{"control_step": 1}, {"control_step": 1}]}):
+        with pytest.raises(JudgeError):
+            expand_case(json.dumps(bad), template)
 
 
 def test_missing_sensor_error():
@@ -249,7 +262,9 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
     obs = observation_spec(p, public, binding)
     field = evidence_path(["state_trace", "entities", goal_node, "position_m"])
     assert field in obs["available_fields"]
-    inputs = build_input(task, store.load(ArtifactRef.from_dict(scene)), obs, [])
+    dev_case = {"id": "dev.recorded", "expected_outcome": "success", "violates": [],
+                "episode": project_episode(p)}
+    inputs = build_input(task, store.load(ArtifactRef.from_dict(scene)), obs, [dev_case])
     ids = [r["id"] for r in inputs["task"]["requirements"]]
     candidate = {
         "source": "def evaluate(episode, task_contract, scene_metadata):\n    return result({r['id']: episode['state_trace'][-1]['entities'][episode['node_ids'][-1]]['position_m'][0] == 0 for r in task_contract['conditions']}, {}, 'measured')",
@@ -280,8 +295,11 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
         "missing_inputs": [],
     }
     positive = project_episode(p)
-    negative = deepcopy(positive)
-    negative["state_trace"][-1]["entities"][goal_node]["position_m"][0] = 1
+    moved = list(positive["state_trace"][0]["entities"][goal_node]["position_m"])
+    moved[0] = 1
+    good = {"steps": 1, "keyframes": [{"control_step": 0}]}
+    bad = {"steps": 1, "keyframes": [{"control_step": 0},
+                                     {"control_step": 1, "entities": {goal_node: {"position_m": moved}}}]}
 
     class Provider:
         fingerprint = "local-current-one-fixture"
@@ -307,13 +325,13 @@ def test_one_freeze_binding_and_evaluation(tmp_path):
                     "independent_cases": [
                         {
                             "id": "independent.good",
-                            "episode_json": __import__("json").dumps(positive),
+                            "keyframes_json": __import__("json").dumps(good),
                             "expected_outcome": "success",
                             "violates": [],
                         },
                         {
                             "id": "independent.bad",
-                            "episode_json": __import__("json").dumps(negative),
+                            "keyframes_json": __import__("json").dumps(bad),
                             "expected_outcome": "failure",
                             "violates": ids,
                         },

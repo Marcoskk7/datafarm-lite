@@ -11,6 +11,7 @@ from datafarm.kernel.io import sha256_json as model_digest
 from .execution import audit_source, run_source
 from .protocol import (BUILD_SCHEMA, CONTRACT_SCHEMA, JudgeError, check, file_sha, identifier,
                        private_fields, sha, validate_candidate, validate_cases)
+from .keyframes import expand_case
 
 
 def ref(path, kind, media='application/json'):
@@ -81,7 +82,7 @@ def test_cases(source, contract, scene, cases):
     return reports
 
 
-def reviewed_cases(review, candidate):
+def reviewed_cases(review, candidate, inputs):
     check(isinstance(review, dict) and set(review) == {'verdict', 'condition_checks', 'independent_cases', 'issues'},
           'Invalid independent review')
     check(review['verdict'] in ('pass', 'revise', 'needs_input'), 'Unknown review verdict')
@@ -94,8 +95,10 @@ def reviewed_cases(review, candidate):
         check(not review['issues'] and all(c.get(k) is True for c in checks
               for k in ('faithful', 'thresholds_supported', 'observables_sufficient')), 'Review attestation incomplete')
     cases = []
+    check(inputs['development_cases'], 'Keyframe cases need a recorded development episode as template')
+    template = inputs['development_cases'][0]['episode']
     for case in review['independent_cases']:
-        cases.append(dict(id=case['id'], episode=json.loads(case['episode_json']),
+        cases.append(dict(id=case['id'], episode=expand_case(case['keyframes_json'], template),
                           expected_outcome=case['expected_outcome'], violates=case['violates']))
     validate_cases(cases)
     if review['verdict'] == 'pass':
@@ -314,7 +317,7 @@ class JudgeCompiler:
                     r_sessions = reviewer.get('receipt', {}).get('sessions', [])
                     check(len(a_sessions) == len(r_sessions) == 1 and not set(a_sessions) & set(r_sessions),
                           'Author/reviewer must be separate fresh executions')
-                    independent = reviewed_cases(review, candidate)
+                    independent = reviewed_cases(review, candidate, inputs)
                     if review['verdict'] == 'needs_input':
                         state.update(status='needs_input', missing_inputs=review['issues'])
                         write_json(state_path, state)
