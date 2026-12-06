@@ -130,18 +130,51 @@ def agent_safe_holdout_summary(results: Mapping[str, Any] | None) -> dict[str, A
     }
 
 
+# Harness-measured integers that can coincide with a seed value; never agent-written.
+_MEASUREMENT_KEYS = frozenset({"pid", "expert_bytes", "submit_tries", "sim_exit", "gpus"})
+
+
 def assert_no_seed_leak(directory: Path, seeds: Iterable[int]) -> None:
-    values = sorted(set(int(s) for s in seeds))
+    """Refuse a handoff directory that names a holdout seed.
+
+    Text files are matched on bare numbers. JSON(L) is parsed so that integers under harness
+    measurement keys (a process id equal to a seed, say) are not mistaken for a leak."""
+
+    values = set(int(s) for s in seeds)
     if not values:
         return
-    pattern = re.compile(r"(?<![\w.])(" + "|".join(str(v) for v in values) + r")(?![\w.])")
+    pattern = re.compile(r"(?<![\w.])(" + "|".join(str(v) for v in sorted(values)) + r")(?![\w.])")
+
+    def in_text(text: str) -> str | None:
+        match = pattern.search(text)
+        return match.group(1) if match else None
+
+    def in_json(node: Any, key: str = "") -> str | None:
+        if isinstance(node, str):
+            return in_text(node)
+        if isinstance(node, int) and not isinstance(node, bool):
+            return str(node) if node in values and key not in _MEASUREMENT_KEYS else None
+        items = node.items() if isinstance(node, dict) else ((key, v) for v in node) \
+            if isinstance(node, list) else ()
+        for k, v in items:
+            found = (in_text(k) if isinstance(node, dict) else None) or in_json(v, k)
+            if found:
+                return found
+        return None
+
     for path in sorted(directory.rglob("*")):
-        if path.is_file() and path.suffix in (".md", ".json", ".jsonl", ".txt", ".py"):
-            text = path.read_text(encoding="utf-8", errors="replace")
-            match = pattern.search(text)
-            if match:
-                raise HarnessError(f"handoff file {path.name} contains holdout seed value {match.group(1)}; "
-                                   "refusing to hand it to the next agent")
+        if not (path.is_file() and path.suffix in (".md", ".json", ".jsonl", ".txt", ".py")):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        try:
+            found = in_json([json.loads(line) for line in text.splitlines() if line.strip()]) \
+                if path.suffix == ".jsonl" else in_json(json.loads(text)) if path.suffix == ".json" \
+                else in_text(text)
+        except ValueError:
+            found = in_text(text)
+        if found:
+            raise HarnessError(f"handoff file {path.name} contains holdout seed value {found}; "
+                               "refusing to hand it to the next agent")
 
 
 def handoff_markdown(bundle: Mapping[str, Any], *, handoff_dir: str = "handoff-in") -> str:
