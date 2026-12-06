@@ -117,6 +117,20 @@ def test_worker_input_limit_is_configurable_and_enforced(monkeypatch):
     assert "Invalid judge worker input limit" in run_source(source, episode, c, {})["reason_code"]
 
 
+def test_reviewer_layout_rebuilds_a_valid_source_bound_episode():
+    # The reviewer only sees model_inputs; its cases must be buildable from that layout alone.
+    from datafarm.judge.compiler import model_inputs
+    p = data()
+    episode = project_episode(p)
+    case = dict(id="dev", expected_outcome="success", violates=[], episode=episode)
+    layout = model_inputs({"task": {}, "development_cases": [case]})["development_case_summary"][0]["layout"]
+    assert set(layout) == set(episode)
+    rebuilt = {k: v for k, v in layout.items() if not (isinstance(v, dict) and set(v) == {"length", "first"})}
+    first = layout["state_trace"]["first"]
+    rebuilt.update(state_trace=[first], actions=[], contacts=[first["contacts"]], events=[])
+    validate_input(rebuilt, contract(p))
+
+
 def test_missing_sensor_error():
     p = data()
     c = contract(p)

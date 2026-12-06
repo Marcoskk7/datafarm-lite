@@ -22,7 +22,11 @@ Methods: get,items,keys,values,append,extend,copy,count,index. Math attributes o
 numeric functions (sqrt/sin/cos/acos/atan2/hypot/isfinite/isclose/pi etc).
 Use task_contract['thresholds'][threshold_id]['value']; never duplicate threshold
 numbers in source. scene_metadata contains only supplied model/scene data.
-episode is the current source-bound judge-episode/1.
+episode is the current source-bound judge-episode/1. Its top-level keys are exactly
+schema_version, task_id, task_revision, scene_ref, node_ids, units, frame_id,
+control_dt_s, state_trace, actions, contacts, events and termination{status,
+reason_code,trace_complete}; contacts equals [s["contacts"] for s in state_trace].
+inputs.development_case_summary[*].layout shows these fields from a real episode.
 All evidence_fields are JSON-encoded arrays of exact key segments, NOT dot
 paths: ["state_trace","entities","object.a","position_m"] keeps object.a intact.
 Each state_trace entry has exactly control_step, time_s, units, frame_id,
@@ -34,7 +38,9 @@ robot has joint_names,q,dq and optional tcp{frame_id:"world",position_m,
 quaternion_xyzw}, gripper{width_m,width_range_m,state_source,verification,
 within_defined_range}. contacts has control_step,sampling="cycle_end_snapshot",
 availability,coverage,rows; rows=null means unavailable, NEVER zero contact.
-Available rows are {a,b,body_a,body_b,dist_m}; a/b are scene IDs or null.
+Available rows are {a,b,body_a,body_b,dist_m}; a/b are scene node IDs, or null
+when that body belongs to no scene node (world, ground); body_a/body_b name the
+bodies. A node's contact always carries its ID, so a null end never hides one.
 Use available_fields exactly; incomplete contact coverage is not complete evidence.
 Required /1 clock/frame: units={length:m,angle:rad,time:s}, frame_id=world,
 positive control_dt_s and time_s=control_step*control_dt_s. Completed episodes

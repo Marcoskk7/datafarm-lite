@@ -32,12 +32,26 @@ def public_task(inputs):
 
 
 def model_inputs(inputs):
-    """模型只需任务与状态规格；完整开发轨迹留给宿主，避免上下文膨胀和样例记忆。"""
+    """模型只需任务与状态规格；完整开发轨迹留给宿主，避免上下文膨胀和样例记忆。
+
+    Each summary carries the episode's exact top-level fields and its first state and action,
+    so independent cases are written in the real layout rather than guessed from prose."""
     value = {k: deepcopy(v) for k, v in inputs.items() if k != 'development_cases'}
     value['development_case_summary'] = [dict(id=c['id'], expected_outcome=c['expected_outcome'],
-        violates=c.get('violates', []), state_count=len(c['episode'].get('state_trace', [])))
-        for c in inputs['development_cases']]
+        violates=c.get('violates', []), state_count=len(c['episode'].get('state_trace', [])),
+        layout=episode_layout(c['episode'])) for c in inputs['development_cases']]
     return value
+
+
+def episode_layout(episode):
+    """Top-level fields verbatim; trajectory arrays reduced to their length and first entry."""
+    out = {}
+    for key, item in episode.items():
+        if isinstance(item, list) and key != 'node_ids':
+            out[key] = dict(length=len(item), first=deepcopy(item[0]) if item else None)
+        else:
+            out[key] = deepcopy(item)
+    return out
 
 
 def contract_for(candidate, inputs, identity):
