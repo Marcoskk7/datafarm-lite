@@ -469,6 +469,8 @@ def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
     skip_ids: set[str] = set()
     if not force:
         for stage in config.stages:
+            if stage.id in forced:
+                continue  # --retry-stage reruns it, so it still needs approval
             context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_path)
             try:
                 identity = stage_identity(stage, context, work, allow_missing=True)

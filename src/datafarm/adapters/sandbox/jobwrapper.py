@@ -58,6 +58,11 @@ XH_BASE={shlex.quote(base)}
 XH_PROOT={shlex.quote(proot_bin)}
 XH_PROOT_ROOT="${{XH_PROOT_ROOT:-$(dirname "${{XH_EMPTY:-.xh-empty}}")/.xh-proot-root}}"
 XH_EMPTY_DIR="${{XH_EMPTY_DIR:-$(dirname "${{XH_EMPTY:-.xh-empty}}")/.xh-empty-dir}}"
+# PRoot binds are writable: give each guest target its own empty dir so masks never share a channel.
+xh_proot_empty() {{
+  local d="$XH_EMPTY_DIR/$(printf '%s' "$1" | cksum | tr ' ' '-')"
+  mkdir -p "$d" && printf '%s' "$d"
+}}
 xh_op() {{
   local kind="$1" p="$2"
   case "$XH_BACKEND:$kind" in
@@ -69,11 +74,8 @@ xh_op() {{
       elif [ -e "$p" ]; then XH_ARGS+=(--ro-bind "$XH_EMPTY" "$p"); fi ;;
     proot:ro) [ -e "$p" ] && XH_ARGS+=(-b "$p") ;;
     proot:rw) [ -e "$p" ] && XH_ARGS+=(-b "$p") ;;
-    proot:tmpfs)
-      if [ -d "$p" ] && [ ! -L "$p" ]; then XH_ARGS+=(-b "$XH_EMPTY_DIR:$p")
-      elif [ -e "$p" ]; then XH_ARGS+=(-b "$XH_EMPTY:$p"); fi ;;
-    proot:mask)
-      if [ -d "$p" ] && [ ! -L "$p" ]; then XH_ARGS+=(-b "$XH_EMPTY_DIR:$p")
+    proot:tmpfs|proot:mask)
+      if [ -d "$p" ] && [ ! -L "$p" ]; then XH_ARGS+=(-b "$(xh_proot_empty "$p"):$p")
       elif [ -e "$p" ]; then XH_ARGS+=(-b "$XH_EMPTY:$p"); fi ;;
     unshare:ro) [ -e "$p" ] && XH_MOUNTS+="mount --bind '$p' '$p' && mount -o remount,bind,ro '$p'"$'\\n' ;;
     unshare:rw) [ -e "$p" ] && XH_MOUNTS+="mount --bind '$p' '$p' && mount -o remount,bind,rw '$p'"$'\\n' ;;
@@ -122,7 +124,7 @@ xh_sandboxed() {{
       for b in {system_ro}; do [ -e "$b" ] && XH_ARGS+=(-b "$b"); done
       XH_ARGS+=(-b /dev -b /proc)
     fi
-    {"" if not private_tmp else 'XH_ARGS+=(-b "$XH_EMPTY_DIR:/tmp")'}
+    {"" if not private_tmp else 'XH_ARGS+=(-b "$(xh_proot_empty /tmp):/tmp")'}
     xh_collect
     XH_ARGS+=(-w "$cwd")
     {f'XH_ARGS+=({run_as_opt})' if run_as else ''}

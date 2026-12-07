@@ -135,6 +135,14 @@ def test_approval_is_required_before_any_stage(tmp_path):
     assert manifest(tmp_path)["approve_model"] is True
 
 
+def test_retry_stage_of_approved_stage_needs_approval_again(tmp_path):
+    path = config_path(tmp_path, [stage("one", append_code("one.txt"), requires_approval=True)])
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    assert e2e.main(["run", "--config", str(path), "--retry-stage", "one"]) == 2
+    assert manifest(tmp_path)["approval_required_for"] == ["one"]
+    assert (tmp_path / "work" / "one.txt").read_text() == "x"
+
+
 def test_missing_declared_output_fails(tmp_path):
     path = config_path(tmp_path, [stage("one", "pass", outputs=["missing.txt"])])
     assert e2e.main(["run", "--config", str(path)]) == 1
