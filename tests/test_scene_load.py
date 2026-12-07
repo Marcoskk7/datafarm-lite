@@ -162,6 +162,26 @@ class SceneLoadTests(unittest.TestCase):
             scene_runtime.initialize(simulation, object(), resolved, reset=reset, settle_steps=0)
             apply_initial_state.assert_called_once()
 
+    def test_isaac_runtime_rejects_frame_local_poses_and_applies_robot_joint_state(self):
+        from datafarm.adapters.sim import isaac_scene
+
+        world = {"node_id": "object.plate", "pose": {"frame_id": "world", "position_m": [1, 2, 0.5],
+                                                     "quaternion_xyzw": [0, 0, 0, 1]}}
+        self.assertEqual(isaac_scene._world_pose(world), ((1, 2, 0.5), (0, 0, 0, 1)))
+        local = deepcopy(world)
+        local["pose"]["frame_id"] = "object.table"
+        with self.assertRaisesRegex(ValueError, "is not 'world'"):
+            isaac_scene._world_pose(local)
+
+        resolved = self.load()
+        robot = next(n for n in resolved["graph"]["nodes"] if n["semantic_tag"] == "robot")
+        simulation = SimpleNamespace(physics_manager=SimpleNamespace(_num_substeps=None))
+        with patch.object(scene_runtime.isaac_scene, "apply_initial_state"), \
+                patch.object(scene_runtime.isaac_scene, "apply_robot_joint_state") as robot_state:
+            scene_runtime.initialize(simulation, object(), resolved, reset=Mock(), settle_steps=0)
+        robot_state.assert_called_once()
+        self.assertEqual(robot_state.call_args.args[2]["node_id"], robot["node_id"])
+
     def test_changed_collision_wrapper_is_rejected(self):
         Path(self.prepared["assets"]["object.cabinet_a"]["wrapper"]).write_bytes(b"#usda 1.0 rebuilt")
         with self.assertRaisesRegex(ValueError, "asset bundle bytes changed"):
