@@ -245,3 +245,11 @@ class RotationReadbackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_render_failure_exits_through_the_kit_context():
+    # launch_simulation 只把块内 SystemExit 的状态交给 launcher.close；块内 return 1 会让进程以 0 退出
+    import inspect
+    source = inspect.getsource(_tool())
+    block = source[source.index("with launch_simulation(launch_cfg, launcher_args):"):source.index("def _finish(")]
+    assert "raise SystemExit(code)" in block

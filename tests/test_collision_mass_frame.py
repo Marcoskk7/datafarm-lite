@@ -48,3 +48,18 @@ def test_collision_wrapper_preserves_single_coincident_mass_frame(tmp_path, pare
     assert disabled.GetMassAttr().Get() == 0
     assert disabled.GetDiagonalInertiaAttr().Get() == Gf.Vec3f(0)
     assert (root / "asset.usda").read_bytes() == source
+
+
+def test_mass_only_mass_api_ignores_schema_fallbacks():
+    pytest.importorskip("pxr")
+    from pxr import Usd, UsdGeom, UsdPhysics
+    from datafarm.adapters.sim import usd_assets
+    stage = Usd.Stage.CreateInMemory()
+    body = UsdGeom.Xform.Define(stage, "/Body").GetPrim()
+    UsdPhysics.MassAPI.Apply(body).CreateMassAttr(2)
+    props = usd_assets._mass_properties(body, UsdPhysics)
+    # 未写入的 COM / 惯量 / 主轴是 schema 回退值（-inf、0、零四元数），不能当作 usd-physics 数据
+    assert props["mass_kg"] == 2
+    assert props["center_of_mass_m"] is None
+    assert props["diagonal_inertia_kg_m2"] is None
+    assert props["properties_source"] is None

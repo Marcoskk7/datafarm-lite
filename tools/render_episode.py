@@ -208,8 +208,12 @@ def render(args) -> int:
             print(f"group m={group['material_set']} l={group['light_set']}: {len(wanted)} steps, "
                   f"{len(variants)} variants in {time.time() - started:.1f}s", flush=True)
         # Kit 关闭时会直接结束进程，所以清单必须在 launch_simulation 上下文里写完。
-        return _finish(args, store=store, spec_ref=spec_ref, spec_doc=spec_doc, streams=streams, frames=frames,
+        # launch_simulation 只把块内的 SystemExit 状态交给 launcher.close(exit_code)；普通 return 会以 0 退出。
+        code = _finish(args, store=store, spec_ref=spec_ref, spec_doc=spec_doc, streams=streams, frames=frames,
                        worst=worst, out_dir=out_dir)
+        if code:
+            raise SystemExit(code)
+        return code
 
 
 def _finish(args, *, store, spec_ref, spec_doc, streams, frames, worst, out_dir) -> int:

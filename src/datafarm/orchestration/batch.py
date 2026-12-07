@@ -893,8 +893,16 @@ class BatchSupervisor:
             state["counters"]["capacity_waits"] = state["counters"].get("capacity_waits", 0) + 1
         else:
             state["counters"]["crashes"] += 1
-        if poll.cost:
-            state["counters"]["cost"] += float(poll.cost)
+        if poll.cost is not None:
+            cost = poll.cost
+            # 与 _finished 同一校验：NaN/负数会让成本上限永远不触发
+            if (isinstance(cost, bool) or not isinstance(cost, (int, float))
+                    or not math.isfinite(cost) or cost < 0):
+                self._event("cost_error", item=item, error=_short(f"invalid crash cost {cost!r}"))
+                self.request_stop(f"invalid crash cost for {item}; spend is unknown", PAUSED_COST_UNKNOWN,
+                                  {"item": item, "launch_id": rec.get("launch_id"), "error": f"invalid crash cost {cost!r}"})
+            else:
+                state["counters"]["cost"] += float(cost)
         rec["crash_log"] = (rec["crash_log"] + [{
             "attempt": rec["attempt"], "try": rec["tries"], "kind": poll.kind,
             "detail": _short(detail), "at": iso(now), "launched": launched,

@@ -112,7 +112,9 @@ class SceneMeasurements:
             if name in seen or name not in frames:
                 raise ValueError("frame not observable")
             frame = frames[name]
-            return {"frame_id": "world", **compose(resolve(frame["parent_frame_id"], seen | {name}), frame["pose"])}
+            # scene_graph 允许 parent 为 null，与 render/plan.py 一致视为挂在 world 上
+            parent = frame["parent_frame_id"] or "world"
+            return {"frame_id": "world", **compose(resolve(parent, seen | {name}), frame["pose"])}
         return resolve(frame_id, set())
 
     def projection_camera_ids(self):

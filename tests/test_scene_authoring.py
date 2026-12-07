@@ -531,3 +531,12 @@ def test_contact_body_labels_are_portable_scene_refs(tmp_path):
     stored = store.put_json("scene.check-evidence", {"penetration": penetration_summary(
         [{**row, "body_a": body_ref(table), "body_b": body_ref(block)}], 0.003)})
     assert store.load(stored)["penetration"]["max_depth_m"] == 0.004
+
+
+def test_asset_set_key_changes_with_robot_mount_style():
+    from datafarm.scene.authoring import asset_set_key
+    layout = deepcopy(GOOD)
+    tabletop = deepcopy(layout)
+    tabletop["robot"]["mount_style"] = "tabletop"
+    # scene_assemble 按 mount_style 生成不同的机器人记录，缓存键必须区分
+    assert asset_set_key(layout) != asset_set_key(tabletop)

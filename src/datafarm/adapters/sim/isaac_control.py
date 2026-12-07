@@ -178,6 +178,9 @@ class IsaacControlHost:
             self.api._stage_joint_targets(targets)
             self.command_pending = True
             return dict(status="staged", targets=targets, stepped=False, physical_stop_verified=False)
+        except BindingError:
+            # 实测位置越过限位时目标被拒绝、未暂存任何指令：宿主状态未变，与 MuJoCo 一致不判不健康
+            return dict(status="unavailable", reason_code="JOINT_LIMIT", stepped=False)
         except Exception:
             self.healthy = False
             return dict(status="error", reason_code="HOLD_ERROR", stepped=False)

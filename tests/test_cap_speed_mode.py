@@ -300,6 +300,20 @@ class SpeedModeTests(unittest.TestCase):
         self.assertEqual(events[0]["applied"], requested)
         self.assertEqual(events[-1]["applied"], {"arm_joint": readback["arm_joint"]})
 
+    def test_hold_rejected_beyond_limit_keeps_host_healthy(self):
+        from datafarm.adapters.sim.isaac_control import IsaacControlHost
+        from datafarm.simulation.robot_binding import BindingError
+
+        def reject(targets):
+            raise BindingError("Target exceeds authored position limit: arm_joint")
+        robot = SimpleNamespace(write_data_to_sim=lambda: None, update=lambda dt: None)
+        api = SimpleNamespace(robot=robot, _stage_joint_targets=reject, binding={"joint_index": {"arm_joint": 0}},
+                              observe=lambda: {"q": [1.0001]}, _motion_lock=Lock())
+        host = IsaacControlHost(api, SimpleNamespace(get_physics_dt=lambda: .1, step=lambda render: None))
+        self.assertEqual(host.hold(["arm_joint"])["reason_code"], "JOINT_LIMIT")
+        self.assertTrue(host.healthy)
+        self.assertFalse(host.command_pending)
+
     def test_report_does_not_bypass_passive_position_or_nonfinite(self):
         s=service('report');obs=s.host.observe();obs['q'][0]=-.001
         with self.assertRaisesRegex(ControlFault,'JOINT_LIMIT'):s._state(obs,s._joint_speeds)

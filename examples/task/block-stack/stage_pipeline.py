@@ -10,7 +10,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -141,20 +140,23 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
               "expected_outcome": label, "violates": []}]
     observations = observation_spec(payload, public, binding)
     judge = work / "judge"
-    # The compiler binds its build folder to one input identity and refuses a changed one.
-    # A rerun (new dev episode, labels or task) keeps the earlier attempt as judge.previous-<n>.
-    if judge.exists():
+    inputs = build_input(task_doc, graph, observations, cases)
+    case_sources = {"dev.recorded.1": {"label": label, "episode_sha256": episode_ref["sha256"],
+                                       "label_basis": entry_label["basis"], "termination": payload["termination"]}}
+    files = {"case-sources.json": case_sources, "input-task.json": task_doc, "input-scene.json": graph,
+             "input-observations.json": observations}
+    # The compiler binds its build folder to one input identity and resumes it (a frozen or
+    # partly built judge is not paid for again). Only changed inputs (new dev episode, labels
+    # or task) set the earlier attempt aside as judge.previous-<n>.
+    if judge.exists() and not _same_judge_inputs(judge, files):
         index = 1
         while (work / f"judge.previous-{index}").exists():
             index += 1
         os.replace(judge, work / f"judge.previous-{index}")
-    judge.mkdir(parents=True)
-    write(judge / "case-sources.json", {"dev.recorded.1": {"label": label, "episode_sha256": episode_ref["sha256"],
-                                                           "label_basis": entry_label["basis"],
-                                                           "termination": payload["termination"]}})
-    for name, value in (("task", task_doc), ("scene", graph), ("observations", observations)):
-        write(judge / f"input-{name}.json", value)
-    inputs = build_input(task_doc, graph, observations, cases)
+    judge.mkdir(parents=True, exist_ok=True)
+    for name, value in files.items():
+        if not (judge / name).exists():
+            write(judge / name, value)
     provider_config = load(stage_provider_config(work, "judge-build"))
     os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
     provider = build_provider(provider_config)
@@ -172,6 +174,24 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     return 0
 
 
+def _same_judge_inputs(judge: Path, files: dict) -> bool:
+    for name, value in files.items():
+        path = judge / name
+        if not path.is_file() or load(path) != json.loads(json.dumps(value, sort_keys=True)):
+            return False
+    return True
+
+
+# Defaults are the lab30 PlatforMAX layout; another deployment sets these in the stage env.
+RUNTIME_ENV = {
+    "executable": ("BLOCK_STACK_PROOT", "/home/isaac/tools/proot/bin/proot"),
+    "python": ("BLOCK_STACK_EXPERT_PYTHON",
+               "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12"),
+    "stdlib": ("BLOCK_STACK_EXPERT_STDLIB",
+               "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12"),
+}
+
+
 def cmd_accept_config(work: Path) -> int:
     from datafarm.adapters.sandbox.scene_proot import validate_runtime
     info = scene_info(work)
@@ -179,12 +199,8 @@ def cmd_accept_config(work: Path) -> int:
     entry = table["tasks"][0]
     contract = load(work / "judge" / "task-contract-ref.json")
     freeze = load(work / "judge" / "freeze.json")
-    runtime = {
-        "mode": "proot", "acknowledge_weak_isolation": True,
-        "executable": "/home/isaac/tools/proot/bin/proot",
-        "python": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12",
-        "stdlib": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12",
-    }
+    runtime = {"mode": "proot", "acknowledge_weak_isolation": True}
+    runtime.update({key: os.environ.get(name) or default for key, (name, default) in RUNTIME_ENV.items()})
     validate_runtime(runtime)
     config = {
         "family": "block-stack", "store": info["store"], "prepared": info["prepared"],
@@ -210,7 +226,11 @@ def cmd_accept(work: Path, seed: int) -> int:
     config = work / "accept" / "accept-config.json"
     output = work / "accept" / "rollout"
     if output.exists():
-        shutil.rmtree(output)
+        # Keep the earlier attempt's evidence (episode ref, worker logs) next to the new one.
+        index = 1
+        while (output.parent / f"rollout.previous-{index}").exists():
+            index += 1
+        os.replace(output, output.parent / f"rollout.previous-{index}")
     return scene_job.main([
         "--factory", str(factory), "--factory-sha256", sha256_file(factory),
         "--config", str(config), "--config-sha256", sha256_file(config),
@@ -232,6 +252,10 @@ def cmd_judge_eval(work: Path) -> int:
                                   freeze["bundle"], freeze["sha256"])
     write(work / "accept" / "verdict.json", receipt["result"])
     write(work / "accept" / "judge-receipt.json", receipt)
+    result = receipt["result"]
+    if result.get("outcome") != "success" or result.get("success") is not True:
+        print(f"judge verdict is {result.get('outcome')!r}; not rendering or exporting this episode", file=sys.stderr)
+        return 2
     return 0
 
 

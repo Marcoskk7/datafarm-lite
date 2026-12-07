@@ -530,6 +530,15 @@ class StopRuleTests(BatchTestCase):
         self.assertEqual(supervisor.item("a")["state"], ADMITTED)
         self.assertEqual(len(world.launches), 1)
 
+    def test_invalid_crash_cost_pauses_instead_of_poisoning_the_counter(self) -> None:
+        world = World(default=("pass", 10.0))
+        world.poll_hook = lambda job: (Poll("crashed", detail="boom", cost=float("nan"))
+                                       if world.clock() >= job["end"] else None)
+        supervisor = self.make(world, ["a", "b"], policy(max_concurrency=1, max_total_cost=1.0))
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        self.assertEqual(supervisor.summary()["counters"]["cost"], 0.0)
+        self.assertTrue(self.events("cost_error"))
+
     def test_item_exhaustion_is_complete_with_gaps(self) -> None:
         world = World({"b": [("reject", 30.0, "integrity")] * 10})
         supervisor = self.make(world, ["a", "b", "c"], policy(max_attempts_per_item=3))

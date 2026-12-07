@@ -200,7 +200,8 @@ def build(args: argparse.Namespace) -> None:
         info.update({"total_episodes": count, "total_frames": total_frames, "splits": {"train": f"0:{count}"}, "total_chunks": 1})
         write_json(meta / "info.json", info)
         write_jsonl(meta / "episodes.jsonl", episodes)
-        shutil.copy2(args.template_root / "meta" / "tasks.jsonl", meta / "tasks.jsonl")
+        # 每帧 task_index=0：tasks.jsonl 必须把 0 映射到本次 --task，不能沿用模板里的句子
+        write_jsonl(meta / "tasks.jsonl", [{"task_index": 0, "task": args.task}])
         write_jsonl(meta / "episodes_stats.jsonl", episode_stats)
 
         admission = {
