@@ -1167,6 +1167,8 @@ class BatchSupervisor:
         if provider["down"] and not provider["half_open"]:
             return
         recs = state["item_state"]
+        if any(rec.get("crash_cost_unknown") for rec in recs.values()):
+            return  # 某次崩溃的花费还没读到：成本上限无从判断，不派发新尝试（poll 结果是 unknown 时也一样）
         in_flight = sum(rec["state"] in IN_FLIGHT for rec in recs.values())
         capacity = self.policy.max_concurrency - in_flight
         if capacity <= 0:
