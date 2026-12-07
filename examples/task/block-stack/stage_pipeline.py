@@ -145,19 +145,18 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
                                        "label_basis": entry_label["basis"], "termination": payload["termination"]}}
     files = {"case-sources.json": case_sources, "input-task.json": task_doc, "input-scene.json": graph,
              "input-observations.json": observations}
-    # The compiler binds its build folder to one input identity and resumes it (a frozen or
-    # partly built judge is not paid for again). Only changed inputs (new dev episode, labels
-    # or task) set the earlier attempt aside as judge.previous-<n>.
-    if judge.exists() and not _same_judge_inputs(judge, files):
+    provider_config = load(stage_provider_config(work, "judge-build"))
+    # A frozen judge with unchanged inputs and provider is reused, not paid for again; any other
+    # earlier attempt is set aside as judge.previous-<n>.
+    if judge.exists() and not _same_judge_inputs(judge, files, provider_config):
         index = 1
         while (work / f"judge.previous-{index}").exists():
             index += 1
         os.replace(judge, work / f"judge.previous-{index}")
     judge.mkdir(parents=True, exist_ok=True)
-    for name, value in files.items():
+    for name, value in {**files, "provider-config.json": provider_config}.items():
         if not (judge / name).exists():
             write(judge / name, value)
-    provider_config = load(stage_provider_config(work, "judge-build"))
     os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
     provider = build_provider(provider_config)
     deps = {"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")}
@@ -174,33 +173,45 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     return 0
 
 
-def _same_judge_inputs(judge: Path, files: dict) -> bool:
-    for name, value in files.items():
+def _same_judge_inputs(judge: Path, files: dict, provider_config: dict) -> bool:
+    """Reuse only a frozen build with the same inputs and provider config.
+
+    The compiler refuses a changed identity (e.g. another provider model); an exhausted build would
+    collide with its own candidate folders and an interrupted one leaves a stale build lock, so
+    anything else starts in a fresh directory (the old one is kept as judge.previous-<n>).
+    """
+    expected = {**files, "provider-config.json": provider_config}
+    for name, value in expected.items():
         path = judge / name
-        if not path.is_file() or load(path) != json.loads(json.dumps(value, sort_keys=True)):
-            return False
-    return True
+        try:
+            if not path.is_file() or load(path) != json.loads(json.dumps(value, sort_keys=True)):
+                return False
+        except json.JSONDecodeError:
+            return False  # a write interrupted mid-file: treat as changed and set the attempt aside
+    try:
+        return load(judge / "build" / "build.json").get("status") == "frozen"
+    except (OSError, json.JSONDecodeError):
+        return False
 
 
-# Defaults are the lab30 PlatforMAX layout; another deployment sets these in the stage env.
-RUNTIME_ENV = {
-    "executable": ("BLOCK_STACK_PROOT", "/home/isaac/tools/proot/bin/proot"),
-    "python": ("BLOCK_STACK_EXPERT_PYTHON",
-               "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12"),
-    "stdlib": ("BLOCK_STACK_EXPERT_STDLIB",
-               "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12"),
+# Defaults are the lab30 PlatforMAX layout. Another deployment passes --proot/--expert-python/
+# --expert-stdlib in the e2e stage command, which is part of the stage identity, so a change reruns it.
+RUNTIME_DEFAULTS = {
+    "executable": "/home/isaac/tools/proot/bin/proot",
+    "python": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12",
+    "stdlib": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12",
 }
 
 
-def cmd_accept_config(work: Path) -> int:
+def cmd_accept_config(work: Path, runtime_paths: dict | None = None) -> int:
     from datafarm.adapters.sandbox.scene_proot import validate_runtime
     info = scene_info(work)
     table = load(work / "task" / "task-table.json")
     entry = table["tasks"][0]
     contract = load(work / "judge" / "task-contract-ref.json")
     freeze = load(work / "judge" / "freeze.json")
-    runtime = {"mode": "proot", "acknowledge_weak_isolation": True}
-    runtime.update({key: os.environ.get(name) or default for key, (name, default) in RUNTIME_ENV.items()})
+    runtime = {"mode": "proot", "acknowledge_weak_isolation": True,
+               **{key: (runtime_paths or {}).get(key) or default for key, default in RUNTIME_DEFAULTS.items()}}
     validate_runtime(runtime)
     config = {
         "family": "block-stack", "store": info["store"], "prepared": info["prepared"],
@@ -308,7 +319,9 @@ COMMANDS = {
     "task-plan": lambda args: cmd_task_plan(args.work),
     "dev": lambda args: cmd_dev(args.work, args.seed),
     "judge-build": lambda args: cmd_judge_build(args.work, args.labels),
-    "accept-config": lambda args: cmd_accept_config(args.work),
+    "accept-config": lambda args: cmd_accept_config(args.work, {"executable": args.proot,
+                                                                "python": args.expert_python,
+                                                                "stdlib": args.expert_stdlib}),
     "accept": lambda args: cmd_accept(args.work, args.seed),
     "judge-eval": lambda args: cmd_judge_eval(args.work),
     "render-spec": lambda args: cmd_render_spec(args.work),
@@ -324,6 +337,9 @@ def main(argv=None) -> int:
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--labels", type=Path, help="operator labels (judge-build); a run input, not source")
+    parser.add_argument("--proot", help="accept-config: PRoot executable (default: lab30 path)")
+    parser.add_argument("--expert-python", help="accept-config: expert Python (default: lab30 path)")
+    parser.add_argument("--expert-stdlib", help="accept-config: expert stdlib directory (default: lab30 path)")
     args = parser.parse_args(argv)
     if args.stage == "judge-build" and args.labels is None:
         parser.error("judge-build requires --labels")

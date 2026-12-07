@@ -63,3 +63,17 @@ def test_mass_only_mass_api_ignores_schema_fallbacks():
     assert props["center_of_mass_m"] is None
     assert props["diagonal_inertia_kg_m2"] is None
     assert props["properties_source"] is None
+
+
+def test_authored_center_of_mass_without_inertia_is_rejected():
+    pytest.importorskip("pxr")
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+    from datafarm.adapters.sim import usd_assets
+    stage = Usd.Stage.CreateInMemory()
+    body = UsdGeom.Xform.Define(stage, "/Body").GetPrim()
+    mass = UsdPhysics.MassAPI.Apply(body)
+    mass.CreateMassAttr(2)
+    mass.CreateCenterOfMassAttr(Gf.Vec3f(.1, 0, 0))
+    # 聚合碰撞体会用聚合质心覆盖写入的质心，因此拒绝这种半写的 MassAPI
+    with pytest.raises(ValueError, match="centerOfMass without diagonalInertia"):
+        usd_assets._mass_properties(body, UsdPhysics)

@@ -197,7 +197,8 @@ def build(args: argparse.Namespace) -> None:
 
         meta = args.target_root / "meta"
         info = dict(template_info)
-        info.update({"total_episodes": count, "total_frames": total_frames, "splits": {"train": f"0:{count}"}, "total_chunks": 1})
+        info.update({"total_episodes": count, "total_frames": total_frames, "total_tasks": 1,
+                     "splits": {"train": f"0:{count}"}, "total_chunks": 1})
         write_json(meta / "info.json", info)
         write_jsonl(meta / "episodes.jsonl", episodes)
         # 每帧 task_index=0：tasks.jsonl 必须把 0 映射到本次 --task，不能沿用模板里的句子

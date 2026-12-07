@@ -226,6 +226,10 @@ def _mass_properties(prim, UsdPhysics) -> dict[str, Any]:
         properties["mass_kg"] = float(mass) if mass else None
         center_attr, diagonal_attr = api.GetCenterOfMassAttr(), api.GetDiagonalInertiaAttr()
         # Get() 会返回 schema 回退值（COM -inf、惯量 0、主轴 0 四元数）：只认真正写入的值
+        if center_attr.HasAuthoredValue() and not diagonal_attr.HasAuthoredValue():
+            # 只写了质心没写惯量：聚合碰撞体会用聚合质心覆盖它，不静默改写，直接拒绝
+            raise ValueError(f"{prim_ref(prim.GetPath())}: MassAPI authors centerOfMass without "
+                             "diagonalInertia; author both or neither")
         if center_attr.HasAuthoredValue() and diagonal_attr.HasAuthoredValue():
             axes_attr = api.GetPrincipalAxesAttr()
             axes = _quat_xyzw(axes_attr.Get()) if axes_attr.HasAuthoredValue() else None

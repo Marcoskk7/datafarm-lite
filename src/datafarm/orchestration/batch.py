@@ -889,20 +889,24 @@ class BatchSupervisor:
                *, launched: bool = True) -> None:
         state = self._state
         detail = poll.detail or "crashed without a result"
+        cost = poll.cost
+        # 与 _finished 同一校验：NaN/负数会让成本上限永远不触发。无效时保留这次尝试和句柄，
+        # resume 后重新 poll、重新读成本，在此之前不会派发新尝试。
+        if cost is not None and (isinstance(cost, bool) or not isinstance(cost, (int, float))
+                                 or not math.isfinite(cost) or cost < 0):
+            error = f"invalid crash cost {cost!r}; expected a finite non-negative number"
+            self._event("cost_error", item=item, error=_short(error))
+            rec["last"] = {"kind": "cost_unknown", "detail": _short(error)}
+            self.request_stop(f"cost for crashed attempt {item} is unknown: {error}", PAUSED_COST_UNKNOWN,
+                              {"item": item, "launch_id": rec["launch_id"], "error": _short(error)})
+            self._touch(item)
+            return
         if poll.kind == "capacity":
             state["counters"]["capacity_waits"] = state["counters"].get("capacity_waits", 0) + 1
         else:
             state["counters"]["crashes"] += 1
-        if poll.cost is not None:
-            cost = poll.cost
-            # 与 _finished 同一校验：NaN/负数会让成本上限永远不触发
-            if (isinstance(cost, bool) or not isinstance(cost, (int, float))
-                    or not math.isfinite(cost) or cost < 0):
-                self._event("cost_error", item=item, error=_short(f"invalid crash cost {cost!r}"))
-                self.request_stop(f"invalid crash cost for {item}; spend is unknown", PAUSED_COST_UNKNOWN,
-                                  {"item": item, "launch_id": rec.get("launch_id"), "error": f"invalid crash cost {cost!r}"})
-            else:
-                state["counters"]["cost"] += float(cost)
+        if cost is not None:
+            state["counters"]["cost"] += float(cost)
         rec["crash_log"] = (rec["crash_log"] + [{
             "attempt": rec["attempt"], "try": rec["tries"], "kind": poll.kind,
             "detail": _short(detail), "at": iso(now), "launched": launched,

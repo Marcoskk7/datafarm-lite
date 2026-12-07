@@ -45,16 +45,26 @@ def test_judge_eval_exit_follows_the_verdict(pipeline, tmp_path, monkeypatch, re
     assert json.loads((tmp_path / "accept" / "verdict.json").read_text()) == result
 
 
-def test_same_judge_inputs_resume_and_changed_inputs_set_aside(pipeline, tmp_path):
+def test_only_a_frozen_unchanged_judge_build_is_reused(pipeline, tmp_path):
     judge = tmp_path / "judge"
     files = {"input-task.json": {"a": 1}, "case-sources.json": {"x": {"label": "success"}}}
-    for name, value in files.items():
+    provider = {"model": "m1"}
+    for name, value in {**files, "provider-config.json": provider}.items():
         pipeline.write(judge / name, value)
-    assert pipeline._same_judge_inputs(judge, files)
-    assert not pipeline._same_judge_inputs(judge, {**files, "case-sources.json": {"x": {"label": "failure"}}})
+    pipeline.write(judge / "build" / "build.json", {"status": "frozen"})
+    assert pipeline._same_judge_inputs(judge, files, provider)
+    assert not pipeline._same_judge_inputs(judge, {**files, "case-sources.json": {"x": {"label": "failure"}}},
+                                           provider)
+    assert not pipeline._same_judge_inputs(judge, files, {"model": "m2"})  # provider changes compiler identity
+    for status in ("validation_failed", "building"):  # exhausted or interrupted builds start fresh
+        pipeline.write(judge / "build" / "build.json", {"status": status})
+        assert not pipeline._same_judge_inputs(judge, files, provider)
+    pipeline.write(judge / "build" / "build.json", {"status": "frozen"})
+    (judge / "input-task.json").write_text('{"a": ')  # interrupted write
+    assert not pipeline._same_judge_inputs(judge, files, provider)
 
 
-def test_accept_config_runtime_paths_come_from_the_environment(pipeline, tmp_path, monkeypatch):
+def test_accept_config_runtime_paths_come_from_the_stage_command(pipeline, tmp_path, monkeypatch):
     for name, value in (("refs/scene.json", {"store": "s", "prepared": "p", "scene_ref": {}}),
                         ("task/task-table.json", {"tasks": [{"task_ref": {}}]}),
                         ("judge/task-contract-ref.json", {}), ("judge/freeze.json", {"bundle": "b", "sha256": "c"})):
@@ -62,11 +72,10 @@ def test_accept_config_runtime_paths_come_from_the_environment(pipeline, tmp_pat
     import datafarm.adapters.sandbox.scene_proot as scene_proot
     seen = []
     monkeypatch.setattr(scene_proot, "validate_runtime", seen.append)
-    monkeypatch.setenv("BLOCK_STACK_PROOT", "/elsewhere/proot")
-    monkeypatch.setenv("BLOCK_STACK_EXPERT_PYTHON", "/elsewhere/python3")
-    monkeypatch.delenv("BLOCK_STACK_EXPERT_STDLIB", raising=False)
-    assert pipeline.cmd_accept_config(tmp_path) == 0
+    # 路径走命令行，属于 e2e 阶段身份的一部分：换路径会让阶段重跑
+    assert pipeline.main(["accept-config", "--work", str(tmp_path), "--proot", "/elsewhere/proot",
+                          "--expert-python", "/elsewhere/python3"]) == 0
     runtime = json.loads((tmp_path / "accept" / "accept-config.json").read_text())["expert_runtime"]
     assert runtime["executable"] == "/elsewhere/proot" and runtime["python"] == "/elsewhere/python3"
-    assert runtime["stdlib"] == pipeline.RUNTIME_ENV["stdlib"][1]
+    assert runtime["stdlib"] == pipeline.RUNTIME_DEFAULTS["stdlib"]
     assert seen == [runtime]

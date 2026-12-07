@@ -530,14 +530,22 @@ class StopRuleTests(BatchTestCase):
         self.assertEqual(supervisor.item("a")["state"], ADMITTED)
         self.assertEqual(len(world.launches), 1)
 
-    def test_invalid_crash_cost_pauses_instead_of_poisoning_the_counter(self) -> None:
+    def test_invalid_crash_cost_keeps_the_attempt_until_its_cost_is_read(self) -> None:
         world = World(default=("pass", 10.0))
-        world.poll_hook = lambda job: (Poll("crashed", detail="boom", cost=float("nan"))
+        report = {"cost": float("nan")}
+        world.poll_hook = lambda job: (Poll("crashed", detail="boom", cost=report["cost"])
                                        if world.clock() >= job["end"] else None)
         supervisor = self.make(world, ["a", "b"], policy(max_concurrency=1, max_total_cost=1.0))
         self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
         self.assertEqual(supervisor.summary()["counters"]["cost"], 0.0)
         self.assertTrue(self.events("cost_error"))
+        self.assertEqual(len(world.launches), 1)
+        # 成本证据修好后 resume 重新读同一次尝试的成本，并计入上限
+        report["cost"] = 1.0
+        supervisor.acknowledge("fixed provider cost evidence")
+        self.assertEqual(supervisor.run(), STOPPED_COST_CAP)
+        self.assertEqual(supervisor.summary()["counters"]["cost"], 1.0)
+        self.assertEqual(len(world.launches), 1)
 
     def test_item_exhaustion_is_complete_with_gaps(self) -> None:
         world = World({"b": [("reject", 30.0, "integrity")] * 10})

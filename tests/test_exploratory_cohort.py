@@ -68,3 +68,4 @@ def test_tasks_jsonl_comes_from_the_task_argument():
     source = inspect.getsource(pi05_build)
     assert '"tasks.jsonl", [{"task_index": 0, "task": args.task}]' in source
     assert 'template_root / "meta" / "tasks.jsonl"' not in source
+    assert '"total_tasks": 1' in source  # info.json 与单行 tasks.jsonl 一致
