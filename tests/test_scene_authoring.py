@@ -531,3 +531,51 @@ def test_contact_body_labels_are_portable_scene_refs(tmp_path):
     stored = store.put_json("scene.check-evidence", {"penetration": penetration_summary(
         [{**row, "body_a": body_ref(table), "body_b": body_ref(block)}], 0.003)})
     assert store.load(stored)["penetration"]["max_depth_m"] == 0.004
+
+
+def test_author_never_sees_holdout_seeds_in_prompt_or_workspace(tmp_path):
+    agent = ScriptedAgent([GOOD])
+    run(tmp_path, agent, max_rounds=1)
+    workspace_request = (tmp_path / "work" / "workspace" / "request.yaml").read_text(encoding="utf-8")
+    for text in (agent.prompts[0], workspace_request):
+        assert "holdout:" not in text and "1000" not in text and "1019" not in text
+    assert "dev:" in workspace_request  # the dev split stays visible to the author
+
+
+def test_asset_preflight_rejects_path_like_simready_names():
+    from datafarm.scene.authoring import asset_set_key
+
+    for bad in ("/producer-writable/fake", "../escape", "a/b"):
+        layout = deepcopy(GOOD)
+        layout["assets"][0]["simready"] = bad
+        with pytest.raises(ValueError, match="not a SimReady asset name"):
+            asset_set_key(layout)
+    from datafarm.adapters.assets.simready import ASSET_NAME
+    from datafarm.scene.authoring import SIMREADY_NAME
+    assert SIMREADY_NAME.pattern == ASSET_NAME.pattern  # one grammar for preflight and fetcher
+
+
+def test_check_env_script_keeps_the_selected_interpreter(tmp_path, monkeypatch):
+    import subprocess
+    from datafarm.entry import scene_author_cli
+
+    seen = {}
+    real_run = subprocess.run
+
+    def fake_run(argv, **kwargs):
+        seen["argv"] = argv
+        raise subprocess.TimeoutExpired(argv, 0)
+
+    monkeypatch.setattr(scene_author_cli.subprocess, "run", fake_run)
+    tolerances = {k: 1 for k in ("settle_s", "probe_s", "drift_tol", "speed_tol", "joint_tol_active",
+                                 "joint_tol_passive", "penetration_tol", "nconmax", "njmax")}
+    check = scene_author_cli.check_with_tool(python="/opt/isaac/python", tools=ROOT / "tools",
+                                             env_script="/opt/isaac/env.sh", timeout_s=1, tolerances=tolerances)
+    with pytest.raises(Exception):
+        check(tmp_path / "layout.json", tmp_path)
+    script = seen["argv"][2]
+    # bash -c SCRIPT $0 $1...: $0 is the env script, so "$@" must start with the interpreter.
+    assert seen["argv"][3] == "/opt/isaac/env.sh" and seen["argv"][4] == "/opt/isaac/python"
+    assert "shift" not in script
+    out = real_run(["bash", "-c", script, "/dev/null", "echo", "kept"], capture_output=True, text=True)
+    assert out.stdout.strip() == "kept"
