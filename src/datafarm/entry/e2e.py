@@ -17,7 +17,7 @@ finished stages. Code a stage imports is not tracked; declare it as an input or 
         [--stop-after export] [--force] [--retry-stage task-plan] \\
         [--dry-run] [--approve-model] [--sentence TEXT | --request PATH]
 
-Exit codes: 0 completed/stopped/dry-run, 1 a stage failed, 2 config/usage/approval.
+Exit codes: 0 completed/stopped/dry-run, 1 a stage failed, 2 config/usage/approval/prerequisites.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ RUNNER_VERSION = "3"
 # the stage identity: the stage scripts and configs themselves, not interpreters.
 COMMAND_FILE_SUFFIXES = {".py", ".sh", ".json", ".yaml", ".yml", ".toml"}
 STAGE_KEYS = {"id", "description", "command", "cwd", "env", "inputs", "outputs",
-              "timeout_s", "requires_approval"}
+              "timeout_s", "requires_approval", "prerequisites"}
 CONFIG_KEYS = {"schema", "run_id", "work", "stages", "source_pin", "variables"}
 PLACEHOLDERS = ("work", "stage", "run_id", "sentence_file", "request_file")
 
@@ -64,6 +64,8 @@ class Stage:
     timeout_s: float | None = None
     requires_approval: bool = False
     description: str = ""
+    prerequisite_files: tuple[str, ...] = ()
+    prerequisite_env: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -167,9 +169,14 @@ def _stage(value: Any, index: int) -> Stage:
     if type(approval) is not bool:
         raise E2EConfigError(f"{stage_id}.requires_approval must be boolean")
     description = _string(value.get("description", ""), f"{stage_id}.description", allow_empty=True)
+    prerequisites = value.get("prerequisites", {})
+    if not isinstance(prerequisites, dict) or set(prerequisites) - {"files", "env"}:
+        raise E2EConfigError(f"{stage_id}.prerequisites must be an object with only files and env")
+    files = _string_list(prerequisites.get("files", []), f"{stage_id}.prerequisites.files", allow_empty=True)
+    names = _string_list(prerequisites.get("env", []), f"{stage_id}.prerequisites.env", allow_empty=True)
     return Stage(id=stage_id, command=command, outputs=outputs, inputs=inputs, cwd=cwd,
                  env=dict(env), timeout_s=timeout, requires_approval=approval,
-                 description=description)
+                 description=description, prerequisite_files=files, prerequisite_env=names)
 
 
 def _context(config: Config, stage: Stage, work: Path, *, sentence_file: Path | None,
@@ -446,6 +453,27 @@ def build_plan(config: Config, work: Path, *, stop_after: str | None, force: boo
             "stages": stages}
 
 
+def _check_prerequisites(config: Config, work: Path, plan: dict[str, Any], *,
+                         sentence_file: Path | None, request_file: Path | None) -> None:
+    missing = []
+    # 只枚举环境变量名，不读取值；已完成或停止范围外的阶段不检查。
+    inherited_names = set(os.environ)
+    for stage, planned in zip(config.stages, plan["stages"]):
+        if planned["would_skip"] or planned["after_stop"]:
+            continue
+        context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_file)
+        for item in stage.prerequisite_files:
+            path = _resolve_path(item, context, work)
+            if not path.is_file():
+                missing.append(f"{stage.id}: file {path}")
+        names = inherited_names | stage.env.keys() | {"E2E_WORK", "E2E_STAGE", "E2E_RUN_ID"}
+        for name in stage.prerequisite_env:
+            if name not in names:
+                missing.append(f"{stage.id}: env {name}")
+    if missing:
+        raise E2EConfigError("missing stage prerequisites:\n" + "\n".join(f"- {item}" for item in missing))
+
+
 def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
         retry_stage: str | None, approve_model: bool, sentence: str | None,
         request_path: Path | None, dry_run: bool) -> int:
@@ -460,25 +488,15 @@ def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
         sentence_file.write_text(sentence, encoding="utf-8")
     stop = _stop_index(config, stop_after)
     forced = _force_set(config, force=force, retry_stage=retry_stage)
+    plan = build_plan(config, work, stop_after=stop_after, force=force, retry_stage=retry_stage,
+                      sentence_file=sentence_file, request_file=request_path)
+    _check_prerequisites(config, work, plan, sentence_file=sentence_file, request_file=request_path)
     if dry_run:
-        plan = build_plan(config, work, stop_after=stop_after, force=force, retry_stage=retry_stage,
-                          sentence_file=sentence_file, request_file=request_path)
         _write_json(work / "e2e-plan.json", plan)
         print(json.dumps(plan, indent=1, sort_keys=True))
         return 0
-    skip_ids: set[str] = set()
-    if not force:
-        for stage in config.stages:
-            context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_path)
-            try:
-                identity = stage_identity(stage, context, work, allow_missing=True)
-                outputs = _output_paths(stage, context, work)
-            except E2EConfigError:
-                continue
-            if _can_skip(work / "stages" / stage.id, identity, outputs, work):
-                skip_ids.add(stage.id)
-    requires = [stage.id for index, stage in enumerate(config.stages)
-                if index <= stop and stage.requires_approval and stage.id not in skip_ids]
+    requires = [stage["id"] for stage in plan["stages"]
+                if not stage["after_stop"] and stage["requires_approval"] and not stage["would_skip"]]
     if requires and not approve_model:
         manifest = {"schema": SCHEMA, "run_id": config.run_id, "work": str(work),
                     "runner_version": RUNNER_VERSION, "approve_model": False,
