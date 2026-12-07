@@ -540,6 +540,11 @@ class StopRuleTests(BatchTestCase):
         self.assertEqual(supervisor.summary()["counters"]["cost"], 0.0)
         self.assertTrue(self.events("cost_error"))
         self.assertEqual(len(world.launches), 1)
+        # 确认后若仍没有成本（None），继续暂停，不清理这次尝试、不派发新尝试
+        report["cost"] = None
+        supervisor.acknowledge("cost evidence still missing")
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        self.assertEqual(len(world.launches), 1)
         # 成本证据修好后 resume 重新读同一次尝试的成本，并计入上限
         report["cost"] = 1.0
         supervisor.acknowledge("fixed provider cost evidence")

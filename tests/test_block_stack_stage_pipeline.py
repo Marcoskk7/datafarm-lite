@@ -48,20 +48,40 @@ def test_judge_eval_exit_follows_the_verdict(pipeline, tmp_path, monkeypatch, re
 def test_only_a_frozen_unchanged_judge_build_is_reused(pipeline, tmp_path):
     judge = tmp_path / "judge"
     files = {"input-task.json": {"a": 1}, "case-sources.json": {"x": {"label": "success"}}}
-    provider = {"model": "m1"}
-    for name, value in {**files, "provider-config.json": provider}.items():
+    for name, value in files.items():
         pipeline.write(judge / name, value)
     pipeline.write(judge / "build" / "build.json", {"status": "frozen"})
-    assert pipeline._same_judge_inputs(judge, files, provider)
-    assert not pipeline._same_judge_inputs(judge, {**files, "case-sources.json": {"x": {"label": "failure"}}},
-                                           provider)
-    assert not pipeline._same_judge_inputs(judge, files, {"model": "m2"})  # provider changes compiler identity
+    assert pipeline._reusable_judge(judge, files)
+    assert not pipeline._reusable_judge(judge, {**files, "case-sources.json": {"x": {"label": "failure"}}})
     for status in ("validation_failed", "building"):  # exhausted or interrupted builds start fresh
         pipeline.write(judge / "build" / "build.json", {"status": status})
-        assert not pipeline._same_judge_inputs(judge, files, provider)
+        assert not pipeline._reusable_judge(judge, files)
     pipeline.write(judge / "build" / "build.json", {"status": "frozen"})
     (judge / "input-task.json").write_text('{"a": ')  # interrupted write
-    assert not pipeline._same_judge_inputs(judge, files, provider)
+    assert not pipeline._reusable_judge(judge, files)
+
+
+def test_compiler_identity_change_sets_the_frozen_build_aside(pipeline, tmp_path):
+    from datafarm.judge.protocol import JudgeError
+    judge = tmp_path / "judge"
+    files = {"input-task.json": {"a": 1}, "input-scene.json": {}, "input-observations.json": {}}
+    for name, value in files.items():
+        pipeline.write(judge / name, value)
+    pipeline.write(judge / "build" / "build.json", {"status": "frozen"})
+    calls = []
+
+    def build(deps):
+        calls.append(deps)
+        if len(calls) == 1:  # 输入没变但提供方指纹/编译器源码变了：compiler 拒绝复用
+            raise JudgeError("Build inputs/code changed; create a new task version/work directory")
+        return {"status": "frozen"}
+    assert pipeline._build_judge(tmp_path, judge, files, build, JudgeError) == {"status": "frozen"}
+    assert len(calls) == 2
+    assert (tmp_path / "judge.previous-1" / "build" / "build.json").is_file()
+    assert (judge / "input-task.json").is_file()
+    other = JudgeError("Build locked; inspect active process")
+    with pytest.raises(JudgeError, match="locked"):
+        pipeline._build_judge(tmp_path, judge, files, lambda deps: (_ for _ in ()).throw(other), JudgeError)
 
 
 def test_accept_config_runtime_paths_come_from_the_stage_command(pipeline, tmp_path, monkeypatch):

@@ -108,7 +108,7 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     from datafarm.judge.compiler import JudgeCompiler
     from datafarm.judge.contract_binding import bind_contract, observation_spec, source_binding
     from datafarm.judge.episode_input import project_episode
-    from datafarm.judge.protocol import build_input
+    from datafarm.judge.protocol import JudgeError, build_input
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.kernel.store import ArtifactStore
     info = scene_info(work)
@@ -146,21 +146,11 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     files = {"case-sources.json": case_sources, "input-task.json": task_doc, "input-scene.json": graph,
              "input-observations.json": observations}
     provider_config = load(stage_provider_config(work, "judge-build"))
-    # A frozen judge with unchanged inputs and provider is reused, not paid for again; any other
-    # earlier attempt is set aside as judge.previous-<n>.
-    if judge.exists() and not _same_judge_inputs(judge, files, provider_config):
-        index = 1
-        while (work / f"judge.previous-{index}").exists():
-            index += 1
-        os.replace(judge, work / f"judge.previous-{index}")
-    judge.mkdir(parents=True, exist_ok=True)
-    for name, value in {**files, "provider-config.json": provider_config}.items():
-        if not (judge / name).exists():
-            write(judge / name, value)
     os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
     provider = build_provider(provider_config)
-    deps = {"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")}
-    result = JudgeCompiler(provider, max_candidates=3).build(inputs, judge / "build", deps)
+    compiler = JudgeCompiler(provider, max_candidates=3)
+    result = _build_judge(work, judge, files,
+                          lambda deps: compiler.build(inputs, judge / "build", deps), JudgeError)
     write(judge / "build-result.json", result)
     if result.get("status") != "frozen":
         return 2
@@ -173,15 +163,13 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     return 0
 
 
-def _same_judge_inputs(judge: Path, files: dict, provider_config: dict) -> bool:
-    """Reuse only a frozen build with the same inputs and provider config.
+def _reusable_judge(judge: Path, files: dict) -> bool:
+    """Keep a frozen build whose inputs are unchanged; the compiler checks the rest of its identity.
 
-    The compiler refuses a changed identity (e.g. another provider model); an exhausted build would
-    collide with its own candidate folders and an interrupted one leaves a stale build lock, so
-    anything else starts in a fresh directory (the old one is kept as judge.previous-<n>).
+    An exhausted build would collide with its own candidate folders and an interrupted one leaves a
+    stale build lock, so anything not frozen (or with changed/malformed inputs) starts fresh.
     """
-    expected = {**files, "provider-config.json": provider_config}
-    for name, value in expected.items():
+    for name, value in files.items():
         path = judge / name
         try:
             if not path.is_file() or load(path) != json.loads(json.dumps(value, sort_keys=True)):
@@ -192,6 +180,38 @@ def _same_judge_inputs(judge: Path, files: dict, provider_config: dict) -> bool:
         return load(judge / "build" / "build.json").get("status") == "frozen"
     except (OSError, json.JSONDecodeError):
         return False
+
+
+def _set_aside(work: Path, judge: Path) -> None:
+    index = 1
+    while (work / f"judge.previous-{index}").exists():
+        index += 1
+    os.replace(judge, work / f"judge.previous-{index}")
+
+
+def _build_judge(work: Path, judge: Path, files: dict, build, identity_error) -> dict:
+    """Reuse a frozen judge with unchanged inputs; set every other earlier attempt aside.
+
+    The compiler checks its full identity (provider fingerprint, compiler source) against a reused
+    build and refuses a change; that build is then kept as judge.previous-<n> and compiled afresh.
+    """
+    if judge.exists() and not _reusable_judge(judge, files):
+        _set_aside(work, judge)
+
+    def attempt() -> dict:
+        judge.mkdir(parents=True, exist_ok=True)
+        for name, value in files.items():
+            if not (judge / name).exists():
+                write(judge / name, value)
+        return build({"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")})
+
+    try:
+        return attempt()
+    except identity_error as exc:
+        if "Build inputs/code changed" not in str(exc):
+            raise
+        _set_aside(work, judge)
+        return attempt()
 
 
 # Defaults are the lab30 PlatforMAX layout. Another deployment passes --proot/--expert-python/
