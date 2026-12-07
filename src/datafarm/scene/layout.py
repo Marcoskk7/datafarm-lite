@@ -16,12 +16,18 @@ from typing import Any
 import numpy as np
 
 from datafarm.ir import scene_graph
-from datafarm.ir.common import IRError, check, identifier
+from datafarm.ir.common import IRError, check, identifier, pose
 from datafarm.kernel.schema import is_absolute_filesystem_path
 from datafarm.scene import kinematics, mounts
 
 LAYOUT_SCHEMA = "datafarm.scene-layout/1"
 SUPPORT_CLEARANCE_M = 0.001
+BASE_POSE_CONTRACT = (
+    'robot.base_pose requires exactly {"frame_id": "world", "position_m": [x, y, z], '
+    '"quaternion_xyzw": [x, y, z, w]}; position_m is 3 finite numbers in metres, '
+    'quaternion_xyzw is a unit quaternion of 4 finite numbers in [x, y, z, w] order; '
+    'unknown fields are rejected, not renamed'
+)
 
 PRIM_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 ANCHOR_BODY_EXAMPLE = "RootNode/Geometry/body_01_obj_00"
@@ -298,10 +304,22 @@ def robot_base_pose(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
     显式 `base_pose` 仍然原样使用（验证/回放等手写场景）。
     """
     robot = spec["robot"]
-    if robot.get("mount_style") == "tabletop":
+    if "base_pose" in robot:
+        try:
+            value = robot["base_pose"]
+            check(isinstance(value, Mapping), "robot.base_pose must be a Pose object")
+            unknown = sorted(set(value) - {"frame_id", "position_m", "quaternion_xyzw"})
+            check(not unknown, f"robot.base_pose has unknown fields {unknown}")
+            pose(value, "robot.base_pose")
+            check(value["frame_id"] == "world", 'robot.base_pose.frame_id must be "world"')
+        except IRError as exc:
+            raise IRError(f"{exc}; expected: {BASE_POSE_CONTRACT}") from None
+    if robot.get("mount_style") == "tabletop" or robot.get("on") == "floor":
         collision = records[robot["asset_id"]]["collision"]
         check(collision.get("base_mount", {}).get("kind") == "surface",
-              f"{robot['node_id']}: rerun prepare with mount_style=tabletop before planning")
+              f"{robot['node_id']}: floor/tabletop mounting requires a clamp-free surface record "
+              f"(collision.base_mount.kind='surface'), with no C-clamp hardware; "
+              f"set robot.mount_style='tabletop' and rerun prepare before planning")
     if "base_pose" in robot:
         return dict(robot["base_pose"])
     check("on" in robot, f"{robot['node_id']}: give `on` (support node) or an explicit `base_pose`")

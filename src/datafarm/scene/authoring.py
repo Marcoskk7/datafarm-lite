@@ -84,7 +84,7 @@ RunCheck = Callable[[Path, Path], CheckResult]
 
 
 def asset_set_key(layout: Mapping[str, Any]) -> str:
-    """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`。
+    """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`/`mount_style`。
 
     布局形状不对（缺 `assets`/`robot` 或字段）时抛 `ValueError`，调用方把它当诊断。
     """
@@ -104,8 +104,11 @@ def asset_set_key(layout: Mapping[str, Any]) -> str:
     for key in ("asset_id", "package_asset"):
         if not isinstance(robot.get(key), str):
             raise ValueError(f"layout robot.{key} must be a string")
-    return sha256_json({"assets": sorted(entries, key=lambda e: e["asset_id"]),
-                        "robot": {"asset_id": robot["asset_id"], "package_asset": robot["package_asset"]}})
+    robot_fields = {"asset_id": robot["asset_id"], "package_asset": robot["package_asset"]}
+    # 安装样式会改变 prepare 的夹具几何和标定；不改变原有无样式场景的缓存键。
+    if robot.get("mount_style") is not None:
+        robot_fields["mount_style"] = robot["mount_style"]
+    return sha256_json({"assets": sorted(entries, key=lambda e: e["asset_id"]), "robot": robot_fields})
 
 
 def _read_layout(path: Path) -> tuple[bytes | None, dict[str, Any] | None, list[str]]:
@@ -229,7 +232,7 @@ def check_diagnostics(document: Mapping[str, Any]) -> list[str]:
 
 def round_prompt(*, instructions: str, request_text: str, round_index: int, max_rounds: int,
                  workspace: Path, simready_command: str, previous: Mapping[str, Any] | None,
-                 docs_root: Path | None = None) -> str:
+                 docs_root: Path | None = None, guidance_text: str = "") -> str:
     """一轮的完整 prompt。上一轮的诊断原样逐行附上；第一轮没有诊断。
 
     `docs_root` 非空时（agent 在 OS 沙箱里跑）点名仓库文件的只读快照：仓库本体在 guest 里不存在。
@@ -241,6 +244,7 @@ def round_prompt(*, instructions: str, request_text: str, round_index: int, max_
         feedback = (f"Round {previous['round']} was NOT accepted. Host diagnostics, one per line:\n"
                     + "\n".join(f"- {line}" for line in lines)
                     + f"\nYour previous file is still at {LAYOUT_FILE}; edit it to fix every line above.")
+    guidance = f"<task-guidance>\n{guidance_text}\n</task-guidance>\n\n" if guidance_text else ""
     docs = "" if docs_root is None else (
         f"The repository itself is not present; the repository files you may read are a read-only snapshot at "
         f"{docs_root}; the IR documents are under it.\n")
@@ -255,6 +259,15 @@ def round_prompt(*, instructions: str, request_text: str, round_index: int, max_
         f"last prepared asset set), {HOST_DIR}/plan.json (last plan: resolved poses, footprint, reachability), "
         f"{HOST_DIR}/last-attempt.json (last host verdict). They are absent until the host has produced them.\n"
         f"The request is also at {workspace / 'request.yaml'}.\n\n"
+        f"Pose contract: {scene_layout.BASE_POSE_CONTRACT}.\n"
+        f"For a surface-mounted robot prefer on + xy_m (metres) + yaw_deg (degrees); "
+        f"the host derives height from the prepared mount calibration. "
+        f"An explicit base_pose overrides on/xy_m/mount, so do not use it to bypass task mounting requirements.\n"
+        f'Mount contract: for floor mounting use on: "floor"; for a clamp-free mount use mount_style: "tabletop". '
+        f"Tabletop describes a surface mount, not a requirement to place the robot on a table. "
+        f"Prepare removes C-clamp hardware and must return collision.base_mount.kind='surface'; "
+        f"rerun prepare if the record still has an edge clamp. Use edge-clamp mounts only on support edges.\n\n"
+        f"{guidance}"
         f"<request>\n{request_text}</request>\n\n"
         f"{feedback}\n"
     )
@@ -282,7 +295,7 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
                   max_rounds: int, run_agent: RunAgent, prepare_assets: PrepareAssets,
                   load_descriptor: LoadDescriptor, run_check: RunCheck | None = None,
                   kinematic_only: bool = False, simready_command: str = "python tools/simready.py",
-                  docs_root: Path | None = None) -> AuthoringResult:
+                  docs_root: Path | None = None, guidance_text: str = "") -> AuthoringResult:
     """跑到接受或 `max_rounds` 轮为止；已有 `attempts.jsonl` 时从下一轮续跑，已接受则直接返回。
 
     `run_agent(round, prompt, workspace)` 运行一次 agent 会话；`prepare_assets(layout_path, prep_dir)`
@@ -324,6 +337,7 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
                 round_index=round_index, max_rounds=max_rounds, request=request,
                 request_text=request_bytes.decode("utf-8"), work=work, workspace=workspace, rules=rules,
                 instructions=instructions, simready_command=simready_command, docs_root=docs_root,
+                guidance_text=guidance_text,
                 previous=attempts[-1] if attempts else None, prepared=prepared, run_agent=run_agent,
                 prepare_assets=prepare_assets, load_descriptor=load_descriptor, run_check=run_check,
                 kinematic_only=kinematic_only)
@@ -352,7 +366,7 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
 
 def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text: str, work: Path,
                workspace: Path, rules: Mapping[str, Any], instructions: str, simready_command: str,
-               docs_root: Path | None, previous: Mapping[str, Any] | None,
+               docs_root: Path | None, guidance_text: str, previous: Mapping[str, Any] | None,
                prepared: dict[str, Mapping[str, Mapping[str, Any]]],
                run_agent: RunAgent, prepare_assets: PrepareAssets, load_descriptor: LoadDescriptor,
                run_check: RunCheck | None, kinematic_only: bool
@@ -361,7 +375,7 @@ def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text:
     attempt_dir.mkdir(parents=True, exist_ok=True)
     prompt = round_prompt(instructions=instructions, request_text=request_text, round_index=round_index,
                           max_rounds=max_rounds, workspace=workspace, simready_command=simready_command,
-                          previous=previous, docs_root=docs_root)
+                          previous=previous, docs_root=docs_root, guidance_text=guidance_text)
     atomic_write_bytes(attempt_dir / "prompt.txt", prompt.encode("utf-8"))
     started_at = utc_now()
     turn = run_agent(round_index, prompt, workspace)

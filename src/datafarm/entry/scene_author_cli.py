@@ -299,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache", type=Path, required=True, help="SimReady fetch cache used by prepare")
     parser.add_argument("--robot-package", type=Path, required=True)
     parser.add_argument("--agent-config", type=Path, required=True, help="see configs/scene-author.template.json")
+    parser.add_argument("--guidance", type=Path, help="task-scoped scene requirements included in every round prompt")
     parser.add_argument("--max-rounds", type=int, default=5)
     parser.add_argument("--rules", type=Path, default=repository_root() / "configs" / "scene-roles.json")
     parser.add_argument("--prepare-python", default=sys.executable,
@@ -321,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.backend == "mujoco_native" and not args.kinematic_only and args.mujoco_config is None:
         parser.error("--backend mujoco_native requires --mujoco-config for physics qualification")
     try:
+        guidance_text = args.guidance.read_text(encoding="utf-8") if args.guidance else ""
         config, prices = load_config(args.agent_config)
         rules = load_role_rules(args.rules)
         backend = make_agent_backend(config["agent"], prices)
@@ -378,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
         kinematic_only=args.kinematic_only,
         simready_command=f"{sandbox.simready_command} --endpoint {args.endpoint}",
         # 沙箱里仓库本体不可见：agent 只能读 WORK/sandbox/repo 下的快照，prompt 里点名它。
-        docs_root=None if sandbox.mode == "none" else sandbox.snapshot)
+        docs_root=None if sandbox.mode == "none" else sandbox.snapshot, guidance_text=guidance_text)
     print(json.dumps({"accepted": result.accepted, "report": str(result.report_path),
                       "layout": None if result.layout_path is None else str(result.layout_path),
                       "rounds": result.report["rounds"], "stop_reason": result.report["stop_reason"],

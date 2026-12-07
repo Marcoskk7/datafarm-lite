@@ -14,7 +14,7 @@
   "cache": "/opt/data/private/isaaclab/simready-cache",
   "robot_package": "/opt/data/private/isaaclab/a-scene/runtime/robot_assets_isaaclab3_validated_20261203",
   "scene_agent_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/scene-author.json",
-  "sentence": "stack the cube on the other cube",
+  "sentence": "Stack one NVIDIA cube on top of another NVIDIA cube on the floor with the AIRBOT single-arm G2 robot.",
   "hf_endpoint": "https://hf-mirror.com",
   "codex_provider_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/codex-provider.json",
   "request_llm_config": "/opt/data/private/isaaclab/e2e-block-stack-20261202/run/request-llm.json"
@@ -45,6 +45,7 @@
   {
    "id": "scene",
    "command": [
+    "{repo}/examples/task/block-stack/with_env.sh",
     "{cpu_python}",
     "{repo}/tools/scene_author.py",
     "--request",
@@ -57,6 +58,8 @@
     "{robot_package}",
     "--agent-config",
     "{scene_agent_config}",
+    "--guidance",
+    "{repo}/examples/task/block-stack/scene-author.md",
     "--max-rounds",
     "5",
     "--endpoint",
@@ -69,7 +72,8 @@
     "{env_script}"
    ],
    "inputs": [
-    "request.yaml"
+    "request.yaml",
+    "{repo}/examples/task/block-stack/scene-author.md"
    ],
    "outputs": [
     "scene/scene-authoring-report.json",
