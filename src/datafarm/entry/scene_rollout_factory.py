@@ -18,6 +18,7 @@ ALLOWED = {
     "family", "store", "prepared", "scene_ref", "task_ref", "expert", "control_profile",
     "settle_steps", "max_bytes", "expert_budget", "task_contract_ref", "launcher_args",
     "expert_runtime", "judge_freeze", "measured_speed_policy",
+    "expert_snapshot",  # 由 scene_job 注入：本次尝试的 broker 快照；存在时它就是被 pin 的 expert
 }
 REQUIRED = {"family", "store", "prepared", "scene_ref", "task_ref", "expert", "control_profile",
             "settle_steps", "max_bytes", "expert_budget"}
@@ -42,6 +43,8 @@ def validate_config(config: Any) -> dict[str, Any]:
     for key in ("store", "prepared"):
         _path(config[key], key, directory=True)
     _path(config["expert"], "expert")
+    if config.get("expert_snapshot") is not None:
+        _path(config["expert_snapshot"], "expert_snapshot")
     if not isinstance(config["scene_ref"], dict) or not isinstance(config["task_ref"], dict):
         raise ValueError("scene_ref and task_ref must be ArtifactRef objects")
     if type(config["settle_steps"]) is not int or config["settle_steps"] < 0:
@@ -90,7 +93,9 @@ def create_resources(config: dict[str, Any], *, seed: int) -> dict[str, Any]:
     package = Path(prepared["assets"][robot_node["asset_id"]]["package"])
     sys.path.insert(0, str(package))
     descriptor = robot_descriptor(package, runtime["robot_profile"])[0]
-    expert_ref = store.put_bytes("expert.source", Path(config["expert"]).resolve().read_bytes(),
+    # 每次尝试 pin broker 给的快照字节（候选 expert 迭代）；直接调用时回退到配置里的基线 expert。
+    expert_source = config.get("expert_snapshot") or config["expert"]
+    expert_ref = store.put_bytes("expert.source", Path(expert_source).resolve().read_bytes(),
                                  media_type="text/x-python")
 
     import warp as wp
@@ -101,6 +106,7 @@ def create_resources(config: dict[str, Any], *, seed: int) -> dict[str, Any]:
     sim_cfg = make_simulation_cfg(runtime["robot_profile"], "newton_mjwarp")
     sim_cfg.physics.solver_cfg.nconmax = runtime["solver"]["nconmax"]
     sim_cfg.physics.solver_cfg.njmax = runtime["solver"]["njmax"]
+    scene_runtime.configure_solver_substeps(sim_cfg, runtime)
     stack = ExitStack()
     atexit.register(stack.close)
     stack.enter_context(launch_simulation(sim_cfg, _launcher(config.get("launcher_args", ["--headless"]))))
