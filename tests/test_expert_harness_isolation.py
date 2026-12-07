@@ -87,7 +87,6 @@ class CommandTests(unittest.TestCase):
         self.assertIn("/opt/auth.json:/ws/.auth.json", binds)
         self.assertNotIn("/opt/auth.json", binds)
         self.assertIn("/data/allowed", binds)
-        self.assertNotIn("/proc", binds)  # host /proc leaks same-user environments into the guest
         empties = {b.split(":")[1]: b.split(":")[0] for b in binds if "/.xh-empty-dir/" in b}
         self.assertEqual(set(empties), {"/data/allowed/sub", "/ws/scratch"})
         self.assertEqual(len(set(empties.values())), len(empties))

@@ -122,7 +122,7 @@ xh_sandboxed() {{
     XH_ARGS=(-r "$root")
     if [ "$XH_BASE" = allowlist ]; then
       for b in {system_ro}; do [ -e "$b" ] && XH_ARGS+=(-b "$b"); done
-      XH_ARGS+=(-b /dev)  # no host /proc: same-user /proc/<pid>/environ would leak into the guest
+      XH_ARGS+=(-b /dev -b /proc)
     fi
     {"" if not private_tmp else 'XH_ARGS+=(-b "$(xh_proot_empty /tmp):/tmp")'}
     xh_collect

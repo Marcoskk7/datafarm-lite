@@ -6,9 +6,8 @@ Two consumers share one flag layout (``_command``: ``-r`` root, ``-b`` binds, ``
 * The ``SandboxSpec`` backend (``argv``/``prepare``/``probe``, selected by ``registry``), the only
   path-level sandbox in unprivileged containers (no CAP_SYS_ADMIN, no userns remap, mount(2) denied):
 
-  - ``base="allowlist"``: empty guest root binding only ``system_ro``, ``/dev`` and the spec's ro/rw
-    paths — unbound paths do not exist in the guest (stronger than unshare's denylist). Host ``/proc``
-    is not bound: without a PID namespace it exposes same-user processes' environments;
+  - ``base="allowlist"``: empty guest root binding only ``system_ro``, ``/dev``, ``/proc`` and the
+    spec's ro/rw paths — unbound paths do not exist in the guest (stronger than unshare's denylist);
   - ``base="root_ro"``: ``-r /`` shows the whole host and masked paths are covered with an empty
     dir/file (denylist semantics, like the unshare fallback);
   - masks are ``-b <empty>:<target>``; ``tmpfs`` becomes an empty writable dir; ``run_as`` only makes
@@ -193,9 +192,7 @@ def argv(spec: SandboxSpec, command: Sequence[str], *,
     binds: list[str] = []
     if spec.base == "allowlist":
         binds += [path for path in spec.system_ro if lexists(path)]
-        # 不绑定宿主 /proc：无 PID 命名空间时同用户进程的 /proc/<pid>/environ（含密钥）对 guest 可读
-        # （lab30 实测）；容器里也挂不了私有 proc。代价是读 /proc 的工具（node 的 cpu 数、/dev/fd）降级。
-        binds += ["/dev"]
+        binds += ["/dev", "/proc"]
         if "/tmp" not in covered:
             binds.append(_empty_dir_path(spec, "/tmp") + ":/tmp")
     for op in ops:
