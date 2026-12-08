@@ -171,3 +171,17 @@ def test_gate_rejects_missing_episode_artifact(tmp_path, monkeypatch):
     (tmp_path / "store" / "sha256" / ref.sha256[:2] / (ref.sha256 + ".json")).unlink()
     with pytest.raises(Exception):
         run_gate(**common)
+
+
+def test_gate_accepts_the_extra_frames_of_an_image_export(tmp_path, monkeypatch):
+    import h5py
+
+    common, _, _, hdf5 = fixture(tmp_path, monkeypatch)
+    with h5py.File(hdf5, "r+") as handle:
+        handle.create_dataset("frames/camera.head/head.m0.l0/frame_index", data=[0])
+        handle["meta"].attrs["export_schema"] = "datafarm.episode-hdf5/2"
+    result = run_gate(**common)
+    assert result["checks"]["hdf5_valid_bitexact"] is True
+    with h5py.File(hdf5, "r+") as handle:
+        handle["state/time_s"][1] = 999.0  # the shared state datasets are still checked bit-exactly
+    assert run_gate(**common)["checks"]["hdf5_valid_bitexact"] is False

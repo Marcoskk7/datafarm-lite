@@ -20,6 +20,16 @@ def prim_name(node_id: str) -> str:
     return "".join(part.capitalize() for part in node_id.replace("-", "_").replace(".", "_").split("_"))
 
 
+def _world_pose(node: Mapping[str, Any]) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """Isaac 的 init_state 是世界位姿；非 world 坐标系的节点位姿在这里拒绝，不能当世界位姿直接生成。"""
+    pose = node["pose"]
+    frame = pose.get("frame_id", "world")
+    if frame != "world":
+        raise ValueError(f"{node['node_id']}: pose.frame_id {frame!r} is not 'world'; "
+                         "the Isaac runtime only spawns world-frame node poses")
+    return tuple(pose["position_m"]), tuple(pose["quaternion_xyzw"])
+
+
 def build_scene_cfg(*, nodes: Sequence[Mapping[str, Any]], assets: Mapping[str, Mapping[str, Any]],
                     wrappers: Mapping[str, str], robot_cfg, robot_node: Mapping[str, Any], drawer_damping: float):
     """`assets[asset_id]["body"]` ∈ kinematic / rigid / articulation；`wrappers[asset_id]` 是碰撞包装层 USD。
@@ -39,8 +49,7 @@ def build_scene_cfg(*, nodes: Sequence[Mapping[str, Any]], assets: Mapping[str, 
     }
     for node in nodes:
         spec = assets[node["asset_id"]]
-        pos = tuple(node["pose"]["position_m"])
-        rot = tuple(node["pose"]["quaternion_xyzw"])
+        pos, rot = _world_pose(node)
         path = "{ENV_REGEX_NS}/" + prim_name(node["node_id"])
         usd = wrappers[node["asset_id"]]
         if spec["body"] == "articulation":
@@ -58,11 +67,11 @@ def build_scene_cfg(*, nodes: Sequence[Mapping[str, Any]], assets: Mapping[str, 
                 prim_path=path, spawn=sim_utils.UsdFileCfg(usd_path=usd, rigid_props=rigid),
                 init_state=RigidObjectCfg.InitialStateCfg(pos=pos, rot=rot))
     robot_usd = wrappers.get(robot_node["asset_id"])
+    robot_pos, robot_rot = _world_pose(robot_node)
     fields[robot_node["node_id"]] = robot_cfg.replace(
         prim_path="{ENV_REGEX_NS}/" + prim_name(robot_node["node_id"]),
         **({"spawn": robot_cfg.spawn.replace(usd_path=robot_usd)} if robot_usd else {}),
-        init_state=robot_cfg.init_state.replace(pos=tuple(robot_node["pose"]["position_m"]),
-                                                rot=tuple(robot_node["pose"]["quaternion_xyzw"])))
+        init_state=robot_cfg.init_state.replace(pos=robot_pos, rot=robot_rot))
     keyed = {key.replace(".", "__"): value for key, value in fields.items()}
     cls = configclass(type("SceneCfg", (InteractiveSceneCfg,), {"__annotations__": {k: type(v) for k, v in keyed.items()},
                                                                 **keyed}))
@@ -177,6 +186,37 @@ def _step(sim, scene, steps: int) -> None:
 
 def _row(tensor) -> list[float]:
     return [round(float(v), 6) for v in tensor[0].tolist()]
+
+
+def apply_robot_joint_state(sim, scene, robot_node: Mapping[str, Any]) -> dict[str, float]:
+    """把机器人节点声明的 `joint_state` 写进仿真并读回核对；未声明时保持包内默认关节值。
+
+    包内 robot_cfg 的 init_state 只带默认关节；场景声明的机器人初始关节必须由主机在 reset 后显式写入。
+    """
+    declared = dict(robot_node.get("joint_state") or {})
+    if not declared:
+        return {}
+    import torch
+    handle = entity(scene, robot_node["node_id"])
+    names = list(handle.joint_names)
+    unknown = sorted(set(declared) - set(names))
+    if unknown:
+        raise ValueError(f"{robot_node['node_id']}: joint_state names unknown joints {unknown}")
+    target = handle.data.joint_pos.torch.clone()
+    for name, value in declared.items():
+        target[:, names.index(name)] = float(value)
+    handle.write_joint_position_to_sim_index(position=target)
+    handle.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(target))
+    handle.set_joint_position_target_index(target=target)
+    scene.write_data_to_sim()
+    sim.forward()
+    scene.update(sim.get_physics_dt())
+    readback = _row(handle.data.joint_pos.torch)
+    for name, value in declared.items():
+        got = readback[names.index(name)]
+        if abs(got - value) > 1e-4:
+            raise RuntimeError(f"{robot_node['node_id']}.{name}: wrote {value}, simulator reads {got}")
+    return {name: readback[names.index(name)] for name in declared}
 
 
 def apply_initial_state(sim, scene, *, nodes: Sequence[Mapping[str, Any]],

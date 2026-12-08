@@ -211,7 +211,7 @@ def check_with_tool(*, python: str, tools: Path, env_script: str | None, timeout
         if backend == "mujoco_native":
             argv += ["--backend", backend, "--mujoco-config", str(mujoco_config)]
         if env_script:
-            argv = ["bash", "-c", 'source "$0" || exit $?; shift; exec "$@"', env_script, *argv]
+            argv = ["bash", "-c", 'source "$0" || exit $?; exec "$@"', env_script, *argv]
         check_path = prep_dir / "check.json"
         check_path.unlink(missing_ok=True)  # never read a previous round's evidence
         try:

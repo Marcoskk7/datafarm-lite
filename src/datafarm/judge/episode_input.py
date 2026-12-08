@@ -26,6 +26,7 @@ def path_exists(value, encoded):
         if isinstance(obj, list):
             return bool(obj) and all(visit(v, segments) for v in obj)
         if isinstance(obj, dict) and (obj.get("availability") == "unavailable" or
+                obj.get("profile") == "episode-measurements/1" and obj.get("coverage") != "complete" or
                 segments[0] == "rows" and obj.get("coverage") != "complete"):
             return False
         return isinstance(obj, dict) and segments[0] in obj and visit(obj[segments[0]], segments[1:])
@@ -40,6 +41,11 @@ def project_episode(payload):
              "frame_id":"world", "control_dt_s": setup["control_dt_s"], "state_trace": deepcopy(payload["state_trace"]),
              "actions": deepcopy(payload["actions"]), "contacts": deepcopy(payload["contacts"]),
              "events": deepcopy(payload["events"]), "termination": deepcopy(payload["termination"]), "node_ids": deepcopy(setup["node_ids"])}
+    if "episode_measurements" in payload:
+        from datafarm.kernel.io import sha256_json
+        value["episode_id"] = setup["episode_id"]
+        value["episode_measurements"] = deepcopy(payload["episode_measurements"])
+        value["episode_measurements_sha256"] = sha256_json(value["episode_measurements"])
     canonical_json_bytes(value)
     return value
 
@@ -47,6 +53,18 @@ def project_episode(payload):
 def validate_input(value, contract):
     if value.get("schema_version") != PROFILE or contract.get("schema_version") != "task-contract/1":
         raise ValueError("current Judge Episode/contract /1 required")
+    if "episode_measurements" in value:
+        from datafarm.kernel.io import sha256_json
+        from datafarm.kernel.episode_measurements import trace_digest
+        measurement = value["episode_measurements"]
+        binding = measurement.get("source_binding", {})
+        from datafarm.kernel.episode_measurements import validate_sample_clock
+        validate_sample_clock(measurement, len(value["actions"]), value["control_dt_s"])
+        if (sha256_json(measurement) != value.get("episode_measurements_sha256") or
+                binding.get("episode_id") != value.get("episode_id") or
+                binding.get("scene_ref") != value.get("scene_ref") or
+                measurement.get("trace_sha256") != trace_digest(value)):
+            raise ValueError("projected measurement binding differs")
     validate_observation_spec(contract["observations"])
     if contract["source_binding"] != contract["observations"]["source_binding"]:
         raise ValueError("contract observation source differs")
@@ -145,6 +163,11 @@ def validate_observation_spec(value):
     public = validate_public_task(value["public_task"])
     if public["task_id"] != binding["task_id"] or public["task_revision"] != binding["task_revision"] or public["request_sha256"] != binding["request_ref"]["sha256"]:
         raise ValueError("public task source differs")
+    known_nodes = set(binding["node_ids"])
+    if any(role["node_id"] not in known_nodes for role in public["roles"]):
+        raise ValueError("public task role differs from source scene nodes")
+    if any(joint["node_id"] not in known_nodes for joint in public["joint_facts"]):
+        raise ValueError("public joint fact differs from source scene nodes")
     for key in ("available_fields","capabilities"):
         if not isinstance(value[key],list) or any(not isinstance(v,str) or not v for v in value[key]) or len(set(value[key]))!=len(value[key]):
             raise ValueError("unique observation fields/capabilities required")
@@ -157,7 +180,7 @@ def validate_observation_spec(value):
         except (TypeError, ValueError):
             raise ValueError("structured evidence path required") from None
         evidence_path(parts)
-        if parts[0] not in ("state_trace","contacts"):
+        if parts[0] not in ("state_trace","contacts","episode_measurements"):
             raise ValueError("measurement evidence only; targets/termination are not score authority")
     canonical_json_bytes(value)
     return deepcopy(value)

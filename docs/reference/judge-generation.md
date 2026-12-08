@@ -188,3 +188,5 @@ Runtime evaluation retains the existing mutable-channel whitelist, fixed
 attestation headers and canonical Episode binding. Production composition cases
 cannot replace frozen policy constants or headers. Offline fixture builds remain
 `ready_for_cap=false`; these plumbing tests are not physical task acceptance.
+
+Diagnostic observation contracts also require every public role and joint-fact node to belong to the source-bound SceneGraph node set. Matching outer task IDs alone does not authorize unrelated fixture semantics. A diagnostic consumer must derive its public task from the actual source task, retain failed-execution classification, and never label diagnostic execution as freeze or production admission.

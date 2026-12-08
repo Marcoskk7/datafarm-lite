@@ -123,17 +123,17 @@ def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]
         if (folder / "proposal.json").is_file() and not (folder / "proposal.json").is_symlink():
             recovered = validate_proposal(read_json(folder / "proposal.json"), context)
         elif call is None:
-            from datafarm.adapters.agent_harness.task_plan import SYSTEM
+            from datafarm.adapters.agent_harness.task_plan import ROLE, SYSTEM
             from datafarm.adapters.agent_harness.codex import structured
             from datafarm.kernel.io import sha256_text
             from datafarm.task.planning import proposal_schema
 
             caller_sha = sha256_text(Path(importlib.import_module("datafarm.adapters.agent_harness.task_plan").__file__)
                                      .read_text(encoding="utf-8"))
-            port_identity = sha256_json({"request": context, "schema": proposal_schema(context), "system": SYSTEM,
-                "output_tokens": output_tokens, "config": provider.config,
-                "provider_source": {"structured": sha256_json(Path(structured.__file__).read_text(encoding="utf-8")),
-                                    "caller": caller_sha}})
+            # TaskPlanProvider 不经网关调用，传输指纹为 None；与 structured_call 用同一身份函数
+            port_identity = structured.call_identity(context, schema=proposal_schema(context), system=SYSTEM,
+                output_tokens=output_tokens, config=provider.config, source_digest=caller_sha, role=ROLE,
+                transport_fingerprint=None)
             receipt_dir = Path(config["work_root"]) / port_identity
             if (not (receipt_dir / "decision.json").is_file()
                     or read_json(receipt_dir / "receipt.json").get("status") != "complete"):

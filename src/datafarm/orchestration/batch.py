@@ -808,10 +808,18 @@ class BatchSupervisor:
                     {"item": item, "launch_id": rec["launch_id"], "error": _short(cost_error)})
                 self._touch(item)
                 return  # 保留结果和 try；resume 时在验证前重新读取 cost
+            if cost is None and rec.get("crash_cost_unknown"):
+                # 这次尝试先报过无效的崩溃成本：完成时也必须给出有效成本，不能按 0 记账
+                self.request_stop(f"cost for attempt {item} is still unknown after an invalid crash report",
+                                  PAUSED_COST_UNKNOWN, {"item": item, "launch_id": rec["launch_id"],
+                                                        "error": "finished without cost evidence"})
+                self._touch(item)
+                return
             amount = float(cost) if cost is not None else 0.0
             state["counters"]["cost"] += amount
             rec["attempt_cost"] = amount
             rec["cost_recorded"] = True
+            rec.pop("crash_cost_unknown", None)
             state["counters"]["finished"] += 1
             self._provider_evidence_up(item, now)
         try:
@@ -889,12 +897,29 @@ class BatchSupervisor:
                *, launched: bool = True) -> None:
         state = self._state
         detail = poll.detail or "crashed without a result"
+        cost = poll.cost
+        # 与 _finished 同一校验：NaN/负数会让成本上限永远不触发。无效时保留这次尝试和句柄，
+        # resume 后重新 poll、重新读成本，在此之前不会派发新尝试。一旦报过无效成本，
+        # 之后没给成本（None）也不算数：直到读到有效成本才清理这次尝试。
+        invalid = cost is not None and (isinstance(cost, bool) or not isinstance(cost, (int, float))
+                                        or not math.isfinite(cost) or cost < 0)
+        if invalid or (cost is None and rec.get("crash_cost_unknown")):
+            rec["crash_cost_unknown"] = True
+            error = (f"invalid crash cost {cost!r}; expected a finite non-negative number" if invalid
+                     else "crash cost is still missing after an invalid report")
+            self._event("cost_error", item=item, error=_short(error))
+            rec["last"] = {"kind": "cost_unknown", "detail": _short(error)}
+            self.request_stop(f"cost for crashed attempt {item} is unknown: {error}", PAUSED_COST_UNKNOWN,
+                              {"item": item, "launch_id": rec["launch_id"], "error": _short(error)})
+            self._touch(item)
+            return
         if poll.kind == "capacity":
             state["counters"]["capacity_waits"] = state["counters"].get("capacity_waits", 0) + 1
         else:
             state["counters"]["crashes"] += 1
-        if poll.cost:
-            state["counters"]["cost"] += float(poll.cost)
+        if cost is not None:
+            state["counters"]["cost"] += float(cost)
+        rec.pop("crash_cost_unknown", None)
         rec["crash_log"] = (rec["crash_log"] + [{
             "attempt": rec["attempt"], "try": rec["tries"], "kind": poll.kind,
             "detail": _short(detail), "at": iso(now), "launched": launched,
@@ -1150,6 +1175,8 @@ class BatchSupervisor:
         if provider["down"] and not provider["half_open"]:
             return
         recs = state["item_state"]
+        if any(rec.get("crash_cost_unknown") for rec in recs.values()):
+            return  # 某次崩溃的花费还没读到：成本上限无从判断，不派发新尝试（poll 结果是 unknown 时也一样）
         in_flight = sum(rec["state"] in IN_FLIGHT for rec in recs.values())
         capacity = self.policy.max_concurrency - in_flight
         if capacity <= 0:

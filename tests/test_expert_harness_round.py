@@ -278,3 +278,19 @@ class LoopTests(RoundFixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_rollout_masks_hide_the_auto_bound_judge_and_its_build_workspace(tmp_path, monkeypatch):
+    """A frozen judge bound via verifier.judge_bundle is masked in rollouts even if not listed as protected."""
+    from datafarm.expert import round as round_module
+    import datafarm.judge.integration as integration
+
+    adapter = write_adapter(tmp_path / "task")
+    build = tmp_path / "judge-work"
+    bundle = build / "candidate-01" / "frozen"
+    bundle.mkdir(parents=True)
+    adapter.verifier["judge_bundle"] = {"directory": str(bundle), "sha256": "f" * 64}
+    monkeypatch.setattr(integration, "adapter_bundle", lambda a: (bundle, {}))
+    masks = round_module.rollout_masks(adapter, RoundPaths(tmp_path / "round"))
+    assert str(bundle) in masks and str(build) in masks  # candidate.json source copies sit under build/
+    assert set(adapter.judge_private_paths()) <= set(adapter.protected_paths())
