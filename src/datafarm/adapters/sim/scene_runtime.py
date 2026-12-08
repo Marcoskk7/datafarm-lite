@@ -163,6 +163,8 @@ def initialize(simulation, scene, resolved, *, reset, settle_steps):
     verify_solver_substeps(simulation, resolved.get("runtime_profile", {}))
     nodes = [n for n in resolved["graph"]["nodes"] if n["semantic_tag"] != "robot"]
     isaac_scene.apply_initial_state(simulation, scene, nodes=nodes, assets=resolved["specs"])
+    for robot in (n for n in resolved["graph"]["nodes"] if n["semantic_tag"] == "robot"):
+        isaac_scene.apply_robot_joint_state(simulation, scene, robot)
     for _ in range(settle_steps):
         scene.write_data_to_sim()
         simulation.step(render=False)
