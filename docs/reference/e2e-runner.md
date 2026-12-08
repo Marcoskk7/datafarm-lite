@@ -303,3 +303,10 @@ stays robot-agnostic; its preflight rejects a robot whose facts are incomplete.
 - [Robot API auto-binding](robot-auto-binding.md)
 - [B-line robot skills](b-robot-skills.md)
 - [Episode HDF5 export](b-control-interfaces.md#8-hdf5-export-conventions)
+
+Pending predecessor outputs propagate through declared `inputs` before preflight
+and approval. A completed consumer whose inputs may be rewritten is checked too,
+including transitive consumers. Unrelated completed stages and stages after
+`--stop-after` remain excluded. This is conservative: if a predecessor writes the
+same bytes, execution may still skip the consumer after rechecking its hashes.
+Declare dependencies in `inputs`; undeclared imported files are not inferred.

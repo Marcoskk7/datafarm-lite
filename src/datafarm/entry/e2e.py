@@ -443,11 +443,21 @@ def build_plan(config: Config, work: Path, *, stop_after: str | None, force: boo
     stop = _stop_index(config, stop_after)
     forced = _force_set(config, force=force, retry_stage=retry_stage)
     stages = []
+    pending_outputs: set[Path] = set()
     for index, stage in enumerate(config.stages):
         context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_file)
         outputs = _output_paths(stage, context, work)
         identity = stage_identity(stage, context, work, allow_missing=True)
         skip = None if stage.id in forced else _can_skip(work / "stages" / stage.id, identity, outputs, work)
+        # A predecessor can change inputs even while its OLD output still matches the
+        # completed consumer. Plan prospective execution for preflight AND approval;
+        # run_stage will still recheck exact hashes and may skip unchanged outputs.
+        consumes_pending = any(_resolve_path(item, context, work).resolve() in pending_outputs
+                               for item in stage.inputs)
+        if consumes_pending:
+            skip = None
+        if index <= stop and not skip:
+            pending_outputs.update(path.resolve() for path in outputs)
         stages.append({
             "id": stage.id,
             "description": stage.description,

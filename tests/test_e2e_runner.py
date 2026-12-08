@@ -446,3 +446,53 @@ def test_interrupt_kills_the_stage_process_group(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         e2e.main(["run", "--config", str(path)])
     assert len(killed) == 1
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_preflight_includes_transitive_consumers_of_pending_outputs(tmp_path, capsys, dry_run):
+    source = tmp_path / "source.txt"
+    source.write_text("before")
+    required = tmp_path / "required.json"
+    required.write_text("{}")
+    path = config_path(tmp_path, [
+        stage("one", f"import pathlib, os; pathlib.Path(os.environ['E2E_WORK'], 'one.txt').write_text(pathlib.Path({str(source)!r}).read_text())", inputs=[str(source)]),
+        stage("two", read_write_code("one.txt", "two.txt"), inputs=["one.txt"]),
+        stage("three", read_write_code("two.txt", "three.txt"), inputs=["two.txt"],
+              prerequisites={"files": [str(required)]}),
+        stage("unrelated", write_code("unrelated.txt", "untouched"), prerequisites={"files": [str(required)]}),
+    ])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    source.write_text("after")
+    required.unlink()
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path)] + (["--dry-run"] if dry_run else []))
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "three: file" in message and "unrelated: file" not in message
+    assert (tmp_path / "work" / "one.txt").read_text() == "before"
+    # A stopped consumer is not part of the prospective execution scope.
+    assert e2e.main(["run", "--config", str(path), "--stop-after", "two"]) == 0
+
+
+def test_approval_includes_downstream_invalidated_by_pending_input(tmp_path):
+    source = tmp_path / "source.txt"
+    source.write_text("before")
+    path = config_path(tmp_path, [
+        stage("one", f"import pathlib, os; pathlib.Path(os.environ['E2E_WORK'], 'one.txt').write_text(pathlib.Path({str(source)!r}).read_text())", inputs=[str(source)]),
+        stage("two", read_write_code("one.txt", "two.txt"), inputs=["one.txt"], requires_approval=True),
+    ])
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    source.write_text("after")
+    assert e2e.main(["run", "--config", str(path)]) == 2
+    assert manifest(tmp_path)["approval_required_for"] == ["two"]
+    assert (tmp_path / "work" / "one.txt").read_text() == "before"
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    assert (tmp_path / "work" / "two.txt").read_text() == "after"
+
+
+def test_retry_stage_still_needs_approval_when_old_output_matches(tmp_path):
+    path = config_path(tmp_path, [stage("model", write_code("model.txt", "same"), requires_approval=True)])
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    assert e2e.main(["run", "--config", str(path), "--retry-stage", "model"]) == 2
+    assert manifest(tmp_path)["approval_required_for"] == ["model"]
