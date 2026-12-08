@@ -171,6 +171,21 @@ def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], sce
                       "pose": look_at(virtual["eye_m"], virtual["target_m"]),
                       "intrinsics": dict(virtual["intrinsics"])})
 
+    near_clips = config.get("near_clip_m_by_view", {})
+    check(isinstance(near_clips, Mapping), "near_clip_m_by_view must map view ids to distances in metres")
+    for view_id, near in near_clips.items():
+        check(isinstance(view_id, str) and is_finite_number(near) and
+              0 < near < render_spec.FAR_CLIP_M,
+              "near_clip_m_by_view requires finite positive metre distances below the far plane")
+    known_views = set(config["virtual_views"]) | {
+        camera_id.removeprefix(CAMERA_PREFIX) for camera_id in cameras if camera_id.startswith(CAMERA_PREFIX)
+    }
+    check(set(near_clips) <= known_views, "near_clip_m_by_view names an unknown view")
+    for view in views:
+        view_id = view["view_id"]
+        if view_id in near_clips:
+            view["near_clip_m"] = near_clips[view_id]
+
     used_materials = {m for s in material_sets for m in s["members"]}
     used_lights = {light for s in light_sets for light in s["members"]}
     spec = {

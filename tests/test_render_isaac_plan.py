@@ -75,6 +75,41 @@ class RenderSpecTest(unittest.TestCase):
         base = next(v for v in document["variants"] if v["variant_id"] == "head.m0.l0")
         self.assertEqual(base["material_set"], [], "m0 keeps the asset materials")
 
+    def test_near_clip_is_bound_to_the_requested_rtx_view(self):
+        request = {"engine": "isaac_rtx", "views": ["head", "left_wrist"], "materials": 1, "lights": 1}
+        config = {**CONFIG, "near_clip_m_by_view": {"left_wrist": 0.045}}
+        document = plan.build_spec(render=request, scene_graph=graph(), scene_graph_ref=REF,
+                                   episode_ref=REF, config=config)
+        self.assertNotIn("near_clip_m", document["views"][0])
+        self.assertEqual(document["views"][1]["near_clip_m"], 0.045)
+        with self.assertRaisesRegex(IRError, "Newton Warp does not apply a near plane"):
+            plan.build_spec(render={**request, "engine": "newton_warp"}, scene_graph=graph(), scene_graph_ref=REF,
+                            episode_ref=REF, config=config)
+        document["views"][1]["near_clip_m"] = 0
+        with self.assertRaisesRegex(IRError, "near_clip_m must be positive"):
+            render_spec.validate(document, graph())
+
+    def test_near_clip_rejects_invalid_values_even_for_unselected_views(self):
+        request = {"engine": "isaac_rtx", "views": ["head"], "materials": 1, "lights": 1}
+        for value in (True, False, 0, -1, float("nan"), float("inf"), 1e6, "0.04", None):
+            with self.subTest(value=value), self.assertRaises(IRError):
+                plan.build_spec(render=request, scene_graph=graph(), scene_graph_ref=REF,
+                                episode_ref=REF, config={**CONFIG, "near_clip_m_by_view": {"left_wrist": value}})
+        with self.assertRaisesRegex(IRError, "unknown view"):
+            plan.build_spec(render=request, scene_graph=graph(), scene_graph_ref=REF,
+                            episode_ref=REF, config={**CONFIG, "near_clip_m_by_view": {"typo": 0.05}})
+
+    def test_near_clip_virtual_view_and_direct_ir_validation(self):
+        document = plan.build_spec(render={"engine": "isaac_rtx", "views": ["third_person"],
+                                          "materials": 1, "lights": 1},
+                                   scene_graph=graph(), scene_graph_ref=REF, episode_ref=REF,
+                                   config={**CONFIG, "near_clip_m_by_view": {"third_person": 0.02}})
+        self.assertEqual(document["views"][0]["near_clip_m"], 0.02)
+        for value in (True, 0, -1, float("nan"), float("inf"), 1e6, "0.04"):
+            document["views"][0]["near_clip_m"] = value
+            with self.subTest(value=value), self.assertRaises(IRError):
+                render_spec.validate(document, graph())
+
     def test_request_cannot_ask_for_more_variants_or_unknown_views_than_exist(self):
         with self.assertRaisesRegex(IRError, "3 material variants.*--variants"):
             spec(materials=3)
