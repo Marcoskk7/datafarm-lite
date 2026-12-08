@@ -446,3 +446,40 @@ def test_gateway_drops_server_managed_additional_tools_input():
     assert normalized["input"] == [raw["input"][1]]
     assert normalized["tool_choice"] == "none"
     assert raw["input"][0]["type"] == "additional_tools"
+
+
+def test_task_plan_recovery_identity_matches_the_structured_call_folder(tmp_path):
+    from datafarm.adapters.agent_harness import task_plan
+    from datafarm.kernel.io import sha256_text
+    from datafarm.task import planning
+
+    cfg = {"work_root": str(tmp_path / "calls"), "executable": fake_cli(tmp_path)}
+    context = {"data": "plan"}
+    schema = {"type": "object"}
+    seen = {}
+
+    def call(request, **kwargs):
+        kwargs.pop("validator")
+        value, folder = structured.structured_call(request, validator=lambda v, r: v, with_folder=True, **kwargs)
+        seen["folder"] = folder
+        return value
+
+    original = planning.proposal_schema
+    task_plan.proposal_schema = lambda ctx: schema
+    try:
+        task_plan.TaskPlanProvider(cfg, call=call).propose(context)
+    finally:
+        task_plan.proposal_schema = original
+    caller = sha256_text(Path(task_plan.__file__).read_text(encoding="utf-8"))
+    # entry/task_plan.py 的崩溃恢复用这条身份去找已完成的决策目录
+    identity = structured.call_identity(context, schema=schema, system=task_plan.SYSTEM, output_tokens=5000,
+                                        config=structured.validate_config(cfg), source_digest=caller,
+                                        role=task_plan.ROLE, transport_fingerprint=None)
+    assert seen["folder"].name == identity
+
+
+def test_task_plan_recovery_uses_the_shared_identity():
+    import inspect
+    from datafarm.entry import task_plan as entry
+    source = inspect.getsource(entry.plan_request)
+    assert "structured.call_identity(" in source and "role=ROLE" in source

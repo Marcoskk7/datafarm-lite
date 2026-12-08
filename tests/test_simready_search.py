@@ -240,6 +240,16 @@ class ExternalFetchTests(unittest.TestCase):
         self.assertNotIn(LICENSE, manifest["metadata_files"])
         self.assertIn(f"datasets/{PALATIAL}/tree/{OTHER}/D00001", manifest["source_uri"])
 
+    def test_undeclared_bom_digest_is_recorded_as_unverified(self):
+        manifest = client(FakeServer(files=self.files)).fetch("D00001", self.tmp, dataset=PALATIAL, revision=OTHER)
+        self.assertTrue(manifest["bom_verified_against_packaging"])
+        packaging = json.loads(self.files[f"D00001/{PACKAGING}"])
+        packaging["metadata"] = [m for m in packaging["metadata"] if m["name"] != Path(BOM).name]
+        self.files[f"D00001/{PACKAGING}"] = json.dumps(packaging).encode()
+        manifest = client(FakeServer(files=self.files)).fetch("D00001", self.tmp / "b", dataset=PALATIAL,
+                                                              revision=OTHER)
+        self.assertFalse(manifest["bom_verified_against_packaging"])
+
     def test_a_missing_packaging_manifest_names_the_step(self):
         server = FakeServer(files={})  # every resolve answers 404
         with self.assertRaises(SimReadyFailure) as caught:

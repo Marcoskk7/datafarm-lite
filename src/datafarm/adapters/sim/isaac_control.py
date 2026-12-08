@@ -8,6 +8,10 @@ from datafarm.simulation.robot_semantics import compose
 from datafarm.simulation.tcp_control import ControlFault, pose
 
 
+# robot_binding.validate_targets 对越过有效限位的目标给出的拒绝前缀
+LIMIT_REJECTION = "Target exceeds authored position limit"
+
+
 class IsaacControlHost:
     """不创建场景或后台循环；调用方交付已初始化的模拟器和独占步进权限。"""
 
@@ -180,7 +184,13 @@ class IsaacControlHost:
                 return dict(status="unavailable", reason_code="HOST_REQUALIFICATION_REQUIRED", stepped=False)
             measured = self.api.observe()
             targets = {n: measured["q"][self.api.binding["joint_index"][n]] for n in names}
-            self.api._stage_joint_targets(targets)
+            try:
+                self.api._stage_joint_targets(targets)
+            except BindingError as exc:
+                if not str(exc).startswith(LIMIT_REJECTION):
+                    raise
+                # 实测位置越过限位时目标被拒绝、未暂存任何指令：宿主状态未变，与 MuJoCo 一致不判不健康
+                return dict(status="unavailable", reason_code="JOINT_LIMIT", stepped=False)
             self.command_pending = True
             return dict(status="staged", targets=targets, stepped=False, physical_stop_verified=False)
         except Exception:

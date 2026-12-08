@@ -25,7 +25,8 @@ build the catalog with ``tools/simready.py index`` while the API is reachable, p
 ``--source cache`` so an unreachable API costs no timeout. Mirror caveats, measured 2026-12-02:
 docs/reference/scene-assembly.md.
 
-Downloading verifies the BOM digest against the packaging manifest and every file against the BOM,
+Downloading verifies the BOM digest against the packaging manifest (when the manifest declares one;
+``bom_verified_against_packaging`` records which) and every file against the BOM,
 then writes a fetch manifest that later stages bind by content.
 """
 from __future__ import annotations
@@ -575,8 +576,13 @@ class SimReadyClient:
         bom_bytes = read(BOM, "bom")
         declared = {m.get("name"): m.get("hash", {}).get("sha256") for m in packaging.get("metadata", [])}
         bom_digest = hashlib.sha256(bom_bytes).hexdigest()
-        if declared.get(PurePosixPath(BOM).name) not in (None, bom_digest):
+        declared_bom = declared.get(PurePosixPath(BOM).name)
+        if declared_bom not in (None, bom_digest):
             raise SimReadyError(f"{asset}: BOM digest does not match the packaging manifest")
+        # 未在 packaging manifest 声明摘要的 BOM 只能信任来源 commit：如实记录，不冒充已校验
+        bom_verified = declared_bom is not None
+        if not bom_verified:
+            log(f"{asset}: packaging manifest declares no BOM digest; BOM trusted from commit {commit} only")
         bom = json.loads(bom_bytes)
         items = bom.get("items")
         if not isinstance(items, list) or not items:
@@ -616,6 +622,7 @@ class SimReadyClient:
             "package_hash": packaging.get("package_hash", {}).get("sha256"),
             "content_hash": packaging.get("content_hash", {}).get("sha256"),
             "bom_sha256": bom_digest,
+            "bom_verified_against_packaging": bom_verified,
             "root_usds": roots,
             "retrieved_at": utc_now(),
             "files": files,

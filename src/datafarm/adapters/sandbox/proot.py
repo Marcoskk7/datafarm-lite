@@ -28,6 +28,7 @@ Two consumers share one flag layout (``_command``: ``-r`` root, ``-b`` binds, ``
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import math
 import os
 import selectors
@@ -40,7 +41,7 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Mapping, Sequence
 
-from datafarm.adapters.sandbox.model import (HarnessError, IsolationUnavailable, SandboxSpec,
+from datafarm.adapters.sandbox.model import (HarnessError, IsolationUnavailable, MountOp, SandboxSpec,
                                              make_empty_dir, plan_mounts)
 
 
@@ -160,22 +161,32 @@ def _guest_root(spec: SandboxSpec) -> str:
     return str(_scratch_base(spec) / ".xh-proot-root")
 
 
-def _empty_dir_path(spec: SandboxSpec) -> str:
-    return str(_scratch_base(spec) / ".xh-empty-dir")
+def _empty_dir_path(spec: SandboxSpec, dest: str) -> str:
+    """One host dir per guest target: PRoot binds are writable, so a shared empty dir would make
+    every mask/tmpfs/``/tmp`` one channel (a write to ``/tmp`` would show up in every masked dir)."""
+    name = hashlib.sha256(dest.encode("utf-8")).hexdigest()[:16]
+    return str(_scratch_base(spec) / ".xh-empty-dir" / name)
+
+
+def _empty_dir_dests(spec: SandboxSpec, ops: Iterable[MountOp]) -> list[str]:
+    dests = [op.dest for op in ops if op.kind in ("tmpfs", "mask_dir")]
+    if spec.base == "allowlist" and "/tmp" not in {op.dest for op in ops}:
+        dests.append("/tmp")
+    return dests
 
 
 def prepare(spec: SandboxSpec) -> None:
-    """Create the guest root and empty dir before running ``argv`` (called by ``registry.wrap``;
+    """Create the guest root and empty dirs before running ``argv`` (called by ``registry.wrap``;
     ``argv`` stays pure for tests)."""
     if spec.base != "root_ro":
         make_empty_dir(_scratch_base(spec), ".xh-proot-root")
-    make_empty_dir(_scratch_base(spec), ".xh-empty-dir")
+    for dest in _empty_dir_dests(spec, plan_mounts(spec)):
+        Path(_empty_dir_path(spec, dest)).mkdir(parents=True, exist_ok=True)
 
 
 def argv(spec: SandboxSpec, command: Sequence[str], *,
          lexists: Callable[[str], bool] = os.path.lexists,
          isdir: Callable[[str], bool] = os.path.isdir) -> list[str]:
-    empty_dir = _empty_dir_path(spec)
     ops = plan_mounts(spec, lexists=lexists, isdir=isdir)
     covered = {op.dest for op in ops}
     binds: list[str] = []
@@ -183,15 +194,17 @@ def argv(spec: SandboxSpec, command: Sequence[str], *,
         binds += [path for path in spec.system_ro if lexists(path)]
         binds += ["/dev", "/proc"]
         if "/tmp" not in covered:
-            binds.append(empty_dir + ":/tmp")
+            binds.append(_empty_dir_path(spec, "/tmp") + ":/tmp")
     for op in ops:
         if op.kind == "dir":
             continue  # proot needs no explicit parent dirs for bind points
         if op.kind in ("ro", "rw"):
-            binds.append(op.src or op.dest)
+            src = op.src or op.dest
+            # src≠dest binds (round tmp → /tmp, auth → agent home) must keep their guest target
+            binds.append(src if src == op.dest else src + ":" + op.dest)
         elif op.kind in ("tmpfs", "mask_dir"):
-            # tmpfs degrades to "empty writable dir"; masked dirs are covered with the empty dir
-            binds.append(empty_dir + ":" + op.dest)
+            # tmpfs degrades to "empty writable dir"; masked dirs are covered with their own empty dir
+            binds.append(_empty_dir_path(spec, op.dest) + ":" + op.dest)
         elif op.kind == "mask_file":
             if not spec.empty_file:
                 raise HarnessError("masking a file needs SandboxSpec.empty_file")

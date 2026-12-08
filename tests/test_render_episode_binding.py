@@ -245,3 +245,32 @@ class RotationReadbackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_render_failure_exits_through_the_kit_context():
+    # launch_simulation 只把块内 SystemExit 的状态交给 launcher.close；块内 return 1 会让进程以 0 退出
+    import contextlib
+    import inspect
+    tool = _tool()
+    closed = []
+
+    @contextlib.contextmanager
+    def launch_simulation():  # 与 Isaac Lab 相同：只认块内的 SystemExit
+        code = 0
+        try:
+            yield
+        except SystemExit as exc:
+            code = exc.code
+            raise
+        finally:
+            closed.append(code)
+
+    for finish, expected in ((0, 0), (1, 1)):
+        try:
+            with launch_simulation():
+                result = tool._exit_inside_kit(finish)
+        except SystemExit as exc:
+            result = exc.code
+        assert result == expected and closed[-1] == expected
+    block = inspect.getsource(tool.render)
+    assert "return _exit_inside_kit(_finish(" in block[block.index("with launch_simulation("):]
