@@ -158,11 +158,13 @@ JOINT_SWEEP_EPS_M = 1e-6
 
 
 def joint_sweep_check(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
-                      records: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+                      records: Mapping[str, Mapping[str, Any]], *,
+                      obstacles: Mapping[str, tuple[np.ndarray, str]] | None = None) -> dict[str, Any]:
     """非零 `joint_state` 的关节初值把占地矩形沿关节轴平移到哪儿，是否撞上别的物体。
 
     只做可判定的部分：`prismatic` 的移动件保守地当作整个根系包围盒沿 `R_z(yaw)·axis·v` 平移，
-    再和同一支撑面（`on` 相同）上的其它节点、以及自己的支撑节点做 SAT 相交测试（边贴边不算）。
+    再和同一支撑面（`on` 相同）上的其它节点（含 `obstacles` 给出的机器人基座）做 SAT 相交测试（边贴边不算）。
+    自己的支撑节点不参与：节点本来就落在它的顶面上，z 盲的 XY 测试总会相交。
     旋转关节没有枢轴信息（AssetRecord 只有 `joints[]`，没有 `parts[]` 几何），AABB 平移无法界定转动，
     因此记为 `skipped` 而不是静默放行。这是 GPU 之前的运动学前置闸门：z 盲、整盒平移、不加余量。
     """
@@ -173,6 +175,9 @@ def joint_sweep_check(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]
         lo, hi = _record_bbox(records[node["asset_id"]])
         corners[node["node_id"]] = _xy_corners(lo, hi, node["pose"])
         supports[node["node_id"]] = entries[node["node_id"]].get("on", "floor")
+    for obstacle_id, (obstacle_corners, obstacle_support) in (obstacles or {}).items():
+        corners[obstacle_id] = obstacle_corners
+        supports[obstacle_id] = obstacle_support
     problems: list[str] = []
     checked: list[dict[str, Any]] = []
     skipped: list[str] = []
@@ -200,7 +205,7 @@ def joint_sweep_check(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]
             checked.append({"node": node_id, "joint": name, "travel_m": round(abs(value), 6)})
             support = supports[node_id]
             others = [other for other, other_support in supports.items()
-                      if other != node_id and (other_support == support or other == support)]
+                      if other != node_id and other_support == support]
             for other in others:
                 if _overlap(moved, corners[other]):
                     problems.append(f"{node_id} {name} at {value:g} m moves into {other}")
@@ -265,7 +270,9 @@ def footprint_check(spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
         for b in placed[i + 1:]:
             if supports[a] == supports[b] and _overlap(corners[a], corners[b]):
                 problems.append(f"{a} overlaps {b} on {supports[a]}")
-    sweep = joint_sweep_check(spec, nodes, records)
+    robot_id = robot["node_id"]
+    obstacles = {robot_id: (corners[robot_id], supports[robot_id])} if robot_id in corners else None
+    sweep = joint_sweep_check(spec, nodes, records, obstacles=obstacles)
     problems = problems + sweep["problems"]
     result = {"ok": not problems,
               "problems": problems,
@@ -353,7 +360,9 @@ def _edge_clamp_xy(robot: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
     normal = pose[:2, :2] @ np.asarray(mounts.AXES[edge], float)
     yaw = math.degrees(math.atan2(float(normal[1]), float(normal[0]))
                        - math.atan2(float(clamp[1]), float(clamp[0])))
-    xy = edge_world + float(mount["edge_plane_m"]) * normal
+    # edge_plane_m 是夹持面在基座系 clamp 轴上的带符号坐标；沿“朝外”方向的坐标是 sign(axis)·plane
+    clamp_sign = 1.0 if mount["axis"][0] == "+" else -1.0
+    xy = edge_world - clamp_sign * float(mount["edge_plane_m"]) * normal
     return float(xy[0]), float(xy[1]), yaw
 
 

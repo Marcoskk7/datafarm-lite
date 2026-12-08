@@ -65,8 +65,9 @@ def observation_spec(payload, public_task, binding):
         elif value is not None:
             fields.append(evidence_path(parts))
     # Measurement channels only; no termination labels/targets as score authority.
-    for key in ('state_trace', 'contacts'):
-        walk(episode[key], [key])
+    for key in ('state_trace', 'contacts', 'episode_measurements'):
+        if key in episode:
+            walk(episode[key], [key])
     from datafarm.judge.episode_input import path_exists
     fields = sorted({f for f in fields if path_exists(episode, f)})
     spec = {'profile':'judge-episode/1', 'source_binding':deepcopy(binding), 'public_task':public,

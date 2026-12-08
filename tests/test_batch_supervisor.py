@@ -530,6 +530,66 @@ class StopRuleTests(BatchTestCase):
         self.assertEqual(supervisor.item("a")["state"], ADMITTED)
         self.assertEqual(len(world.launches), 1)
 
+    def test_invalid_crash_cost_keeps_the_attempt_until_its_cost_is_read(self) -> None:
+        world = World(default=("pass", 10.0))
+        report = {"cost": float("nan")}
+        world.poll_hook = lambda job: (Poll("crashed", detail="boom", cost=report["cost"])
+                                       if world.clock() >= job["end"] else None)
+        supervisor = self.make(world, ["a", "b"], policy(max_concurrency=1, max_total_cost=1.0))
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        self.assertEqual(supervisor.summary()["counters"]["cost"], 0.0)
+        self.assertTrue(self.events("cost_error"))
+        self.assertEqual(len(world.launches), 1)
+        # 确认后若仍没有成本（None），继续暂停，不清理这次尝试、不派发新尝试
+        report["cost"] = None
+        supervisor.acknowledge("cost evidence still missing")
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        self.assertEqual(len(world.launches), 1)
+        # 成本证据修好后 resume 重新读同一次尝试的成本，并计入上限
+        report["cost"] = 1.0
+        supervisor.acknowledge("fixed provider cost evidence")
+        self.assertEqual(supervisor.run(), STOPPED_COST_CAP)
+        self.assertEqual(supervisor.summary()["counters"]["cost"], 1.0)
+        self.assertEqual(len(world.launches), 1)
+
+    def test_unknown_poll_after_invalid_crash_cost_launches_nothing_new(self) -> None:
+        world = World(default=("pass", 10.0))
+        report = {"poll": Poll("crashed", detail="boom", cost=float("nan"))}
+        world.poll_hook = lambda job: (report["poll"] if job["item"] == "a" and world.clock() >= job["end"]
+                                       else None)
+        supervisor = self.make(world, ["a", "b", "c"], policy(max_concurrency=2, max_total_cost=10.0))
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        launched = len(world.launches)
+        # 确认后 a 的 poll 只返回 unknown：在读到它的成本前，b、c 都不该再派发新尝试
+        report["poll"] = Poll("unknown", detail="status endpoint down")
+        supervisor.acknowledge("checking cost evidence")
+        for _ in range(5):
+            supervisor.step()
+            world.clock.sleep(20.0)
+        self.assertEqual(len(world.launches), launched)
+        before = supervisor.summary()["counters"]["cost"]
+        report["poll"] = Poll("crashed", detail="boom", cost=1.0)
+        supervisor.step()
+        self.assertEqual(supervisor.summary()["counters"]["cost"], before + 1.0)
+        self.assertFalse(supervisor.item("a").get("crash_cost_unknown"))
+
+    def test_finished_with_cost_after_invalid_crash_cost_unblocks_dispatch(self) -> None:
+        world = World(default=("pass", 10.0))
+        report = {"poll": Poll("crashed", detail="boom", cost=float("nan"))}
+        world.poll_hook = lambda job: (report["poll"] if job["item"] == "a" and world.clock() >= job["end"]
+                                       else None)
+        supervisor = self.make(world, ["a", "b"], policy(max_concurrency=1, max_total_cost=10.0))
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        # 同一次尝试后来报告完成但仍没有成本：继续暂停，不按 0 记账
+        report["poll"] = Poll("finished", result=None, cost=None)
+        supervisor.acknowledge("cost evidence pending")
+        self.assertEqual(supervisor.run(), PAUSED_COST_UNKNOWN)
+        report["poll"] = Poll("finished", result=None, cost=1.0)
+        supervisor.acknowledge("cost evidence restored")
+        supervisor.run()
+        self.assertFalse(supervisor.item("a").get("crash_cost_unknown"))
+        self.assertIn("b", {launch["item"] for launch in world.launches})  # 排队的 b 不再被卡住
+
     def test_item_exhaustion_is_complete_with_gaps(self) -> None:
         world = World({"b": [("reject", 30.0, "integrity")] * 10})
         supervisor = self.make(world, ["a", "b", "c"], policy(max_attempts_per_item=3))

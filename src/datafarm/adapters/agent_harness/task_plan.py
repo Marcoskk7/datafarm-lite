@@ -21,6 +21,7 @@ Separate task count from episode count. No registry of prebuilt tasks or plate-s
 policy. Do not access tools, shell, network, other sessions, hidden seeds or Judge code.
 This is a proposal, not an independent semantic review or execution success certificate.
 """
+ROLE = "task-planner"
 
 
 class TaskPlanProvider:
@@ -34,5 +35,5 @@ class TaskPlanProvider:
     def propose(self, context: Mapping[str, Any]) -> dict[str, Any]:
         request = deepcopy(dict(context))
         return self.call(request, config=self.config, system=SYSTEM, schema=proposal_schema(context),
-                         validator=validate_proposal, role="task-planner", output_tokens=self.output_tokens,
+                         validator=validate_proposal, role=ROLE, output_tokens=self.output_tokens,
                          source_digest=sha256_text(Path(__file__).read_text(encoding="utf-8")))

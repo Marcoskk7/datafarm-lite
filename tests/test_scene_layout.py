@@ -311,6 +311,28 @@ class LayoutTests(unittest.TestCase):
         corners = {k: np.asarray(v) for k, v in footprint["xy_corners_m"].items()}
         self.assertFalse(layout._overlap(corners["object.cabinet"], corners["object.plate_floor"]))
 
+    def test_joint_sweep_ignores_its_own_support_but_checks_the_robot_base(self):
+        spec = deepcopy(SPEC)  # small cabinet standing on the table; its drawer opens toward -y
+        spec["nodes"][2].update(on="object.table", xy_m=[0.0, -0.25], yaw_deg=270, asset_id="object.plate_a")
+        records = deepcopy(self.records)
+        records["object.plate_a"]["joints"] = [DRAWER]
+        spec["nodes"][2]["joint_state"] = {"drawer_joint": 0.01}
+        spec["nodes"][1]["xy_m"] = [0.3, 0.2]
+        footprint = layout.footprint_check(spec, layout.resolve_nodes(spec, records), records)
+        self.assertTrue(footprint["ok"], footprint["problems"])
+        spec["nodes"][2].update(xy_m=[0.0, 0.25], yaw_deg=270, joint_state={"drawer_joint": 0.1})
+        footprint = layout.footprint_check(spec, layout.resolve_nodes(spec, records), records)
+        self.assertIn("object.cabinet drawer_joint at 0.1 m moves into robot.arm", footprint["problems"])
+
+    def test_edge_clamp_plus_axis_puts_the_clamp_plane_on_the_edge(self):
+        records = clamp_records()
+        robot = records["robot.clamp"]["collision"]["base_mount"]
+        robot.update(axis="+x", edge_plane_m=0.05)
+        nodes = layout.resolve_nodes(CLAMP_SPEC, records)
+        base = layout.robot_base_pose(CLAMP_SPEC, nodes, records)
+        # +x clamp face at base x=+0.05, yawed 0 against the table's +x edge: base sits 0.05 inside the edge
+        self.assertAlmostEqual(base["position_m"][0], 0.5 - 0.05, places=6)
+
     def test_joint_sweep_reports_revolute_joints_as_skipped(self):
         records = deepcopy(self.records)  # AssetRecord has no pivot for revolute joints, so no bounding check
         records["object.cabinet_a"]["joints"].append(

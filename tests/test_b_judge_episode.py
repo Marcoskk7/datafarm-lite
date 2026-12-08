@@ -611,3 +611,18 @@ def test_case_scene_mutation_real_build_phases(tmp_path, monkeypatch, phase):
 
 def test_explicit_case_scene_real_fixture_freeze(tmp_path, monkeypatch):
     test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, None, None, scene_mutation_phase=-1)
+
+@pytest.mark.parametrize("channel", ["roles", "joint_facts"])
+def test_observation_public_nodes_must_belong_to_source_scene(channel):
+    from datafarm.judge.episode_input import validate_observation_spec
+    c = contract(data())
+    obs = c["observations"]
+    if channel == "roles":
+        obs["public_task"]["roles"][0]["node_id"] = "object.unrelated"
+    else:
+        obs["public_task"]["joint_facts"] = [{
+            "node_id": "object.unrelated", "name": "hinge", "type": "revolute",
+            "unit": "rad", "limits": {"lower": -1, "upper": 1},
+        }]
+    with pytest.raises(ValueError, match="source scene nodes"):
+        validate_observation_spec(obs)

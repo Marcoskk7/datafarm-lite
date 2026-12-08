@@ -274,6 +274,7 @@ def rollout_masks(adapter: TaskAdapter, paths: RoundPaths, *, purpose: str = "de
 
     iso = adapter.isolation("rollout")
     base = (adapter.shell_paths(adapter.section("workspace").get("protected", []))
+            + adapter.judge_private_paths()
             + adapter.shell_paths(iso.get("extra_masked", [])))
     return base + (holdout_masks(paths) if purpose == "holdout" else [str(paths.harness)])
 

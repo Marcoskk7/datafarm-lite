@@ -221,3 +221,21 @@ class CodexProviderTests(unittest.TestCase):
             build_provider({'work_root':str(self.root/'x'),'fyp_env_file':'unused.env'})
 
 if __name__=='__main__': unittest.main()
+
+
+def test_actor_prompt_names_the_exact_output_envelope():
+    from datafarm.cap.codex_provider import SYSTEM
+    schema = response_schema("actor", TASK["api"])
+    for key in schema["required"]:
+        assert '"' + key + '"' in SYSTEM
+    assert "NOT decision" in SYSTEM and "NOT program" in SYSTEM
+    assert "INSIDE check(episode)" in SYSTEM
+    assert "For distiller" in SYSTEM
+
+
+def test_wrong_envelope_from_real_model_is_not_repaired_by_host():
+    from datafarm.cap.codex_provider import validate_decision
+    request = {"role": "actor", "self_check": {"status": "required"}}
+    with unittest.TestCase().assertRaisesRegex(ValueError, "Unknown decision action"):
+        validate_decision({"decision": "propose", "program": "def run(actions): pass",
+                           "check": CHECK, "hypothesis": "h", "expected_failure": "f"}, request)

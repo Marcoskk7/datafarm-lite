@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -325,6 +326,17 @@ def _output_evidence(outputs: list[Path]) -> list[dict[str, str]]:
     return [{"path": str(path), "sha256": sha256_file(path)} for path in outputs]
 
 
+def _kill_group(proc: subprocess.Popen) -> None:
+    """Kill the stage's whole session so simulator workers cannot outlive it."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except AttributeError:  # non-POSIX fallback
+        proc.kill()
+    proc.wait()
+
+
 def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path | None,
               request_file: Path | None, force: bool) -> dict[str, Any]:
     stage_dir = work / "stages" / stage.id
@@ -338,6 +350,9 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
         if recorded is not None:
             return {"id": stage.id, "status": "skipped", "identity": identity,
                     "outputs": recorded["outputs"], "requires_approval": stage.requires_approval}
+    # A new attempt invalidates the previous success record: only the latest
+    # attempt's success may be reused by a later run.
+    (stage_dir / "identity.json").unlink(missing_ok=True)
     previous = _set_aside(stage_dir, outputs, work)
     stdout, stderr = stage_dir / "stdout.log", stage_dir / "stderr.log"
     cwd = _cwd(stage, context, work)
@@ -360,17 +375,14 @@ def run_stage(stage: Stage, config: Config, work: Path, *, sentence_file: Path |
                 if code != 0:
                     reason = f"exit_{code}"
             except subprocess.TimeoutExpired:
-                # The stage owns a new session; kill its whole group so simulator
-                # workers cannot survive the stage and keep the GPU busy.
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                except AttributeError:  # non-POSIX fallback
-                    proc.kill()
-                proc.wait()
+                _kill_group(proc)
                 code = None
                 reason = "timeout"
+            except BaseException:
+                # Ctrl-C or any runner error: the stage runs in its own session and
+                # would not see the signal, so reap its group before propagating.
+                _kill_group(proc)
+                raise
     finished = _now()
     failure = {"schema": IDENTITY_SCHEMA, "id": stage.id, "identity": identity, "exit_code": code,
                "reason": reason, "started_at": started, "finished_at": finished,
@@ -449,8 +461,23 @@ def build_plan(config: Config, work: Path, *, stop_after: str | None, force: boo
 def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
         retry_stage: str | None, approve_model: bool, sentence: str | None,
         request_path: Path | None, dry_run: bool) -> int:
+    """Run the config under an exclusive work-directory lock (one runner per work dir)."""
     work = work.resolve()
     work.mkdir(parents=True, exist_ok=True)
+    with (work / ".e2e.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"another e2e runner holds {work}", file=sys.stderr)
+            return 2
+        return _run(config, work, stop_after=stop_after, force=force, retry_stage=retry_stage,
+                    approve_model=approve_model, sentence=sentence, request_path=request_path,
+                    dry_run=dry_run)
+
+
+def _run(config: Config, work: Path, *, stop_after: str | None, force: bool,
+         retry_stage: str | None, approve_model: bool, sentence: str | None,
+         request_path: Path | None, dry_run: bool) -> int:
     for stage in config.stages:
         _output_paths(stage, _context(config, stage, work, sentence_file=None, request_file=None), work)
     sentence_file = None
@@ -469,6 +496,8 @@ def run(config: Config, work: Path, *, stop_after: str | None, force: bool,
     skip_ids: set[str] = set()
     if not force:
         for stage in config.stages:
+            if stage.id in forced:
+                continue  # --retry-stage reruns it, so it still needs approval
             context = _context(config, stage, work, sentence_file=sentence_file, request_file=request_path)
             try:
                 identity = stage_identity(stage, context, work, allow_missing=True)

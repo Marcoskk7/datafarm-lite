@@ -98,3 +98,20 @@ A's existing rendering tools and source files are unchanged here. Their older
 `setup.joint_names`, state shape and playback calls still need an A-owned
 consumer update. State-driven rendering and action-driven physics replay are
 separate checks; this branch does not claim GPU/render validation.
+
+### Explicit output envelope diagnostic (2026-12-08)
+
+The role prompt spells out the actor/verifier outer JSON keys and distinguishes
+`code` from the program's return and `check` source from a self-check result.
+This reinforces the existing response schema; it does not rename malformed model
+fields or relax validation. Distiller keeps its separate `skill` envelope.
+
+A local real-model generation pair kept the public request, model, reasoning
+setting and 12000-token budget fixed. The original prompt produced a completed
+response using `decision`/`program`, rejected by the provider. The clarified prompt
+produced the required eight keys and passed provider and source-policy checks.
+A local relay observation confirmed `text.format.type=json_schema`, `strict=true`,
+and identical incoming/forwarded schema digests. This is one stochastic pair,
+not proof of a unique prompt root cause or downstream strict-schema enforcement.
+The generated candidate stopped at missing physical evidence; it is not a
+successful manipulation or a complete SearchRunner/xh search.

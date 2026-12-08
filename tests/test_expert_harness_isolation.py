@@ -14,6 +14,7 @@ from pathlib import Path
 from datafarm.adapters.sandbox import (IsolationUnavailable, SandboxSpec, bwrap_argv, job_wrapper_bash,
                                       make_empty_file, parse_probe, plan_mounts, probe_available,
                                       resolve_spec, run_probe, sandbox_env, unshare_argv, wrap)
+from datafarm.adapters.sandbox import proot
 from datafarm.expert.util import HarnessError
 from xh_helpers import is_root
 
@@ -76,6 +77,28 @@ class CommandTests(unittest.TestCase):
         self.assertIn("--remount-ro /data/allowed/sub", joined)
         self.assertEqual(cmd[-3:], ["--", "agent", "--flag"])
         self.assertNotIn("ANTHROPIC", joined)
+
+    def test_proot_argv_keeps_bind_targets_and_separate_masks(self) -> None:
+        spec = fake_spec(mode="proot", proot_bin="proot", tmpfs=("/ws/scratch",))
+        cmd = proot.argv(spec, ["agent"], lexists=lambda p: p in EXISTING or p in ("/usr", "/etc", "/ws/scratch"),
+                         isdir=lambda p: p in DIRS or p == "/ws/scratch")
+        binds = [cmd[i + 1] for i, item in enumerate(cmd) if item == "-b"]
+        self.assertIn("/round/tmp:/tmp", binds)
+        self.assertIn("/opt/auth.json:/ws/.auth.json", binds)
+        self.assertNotIn("/opt/auth.json", binds)
+        self.assertIn("/data/allowed", binds)
+        empties = {b.split(":")[1]: b.split(":")[0] for b in binds if "/.xh-empty-dir/" in b}
+        self.assertEqual(set(empties), {"/data/allowed/sub", "/ws/scratch"})
+        self.assertEqual(len(set(empties.values())), len(empties))
+        self.assertTrue(all(src.startswith("/round/.xh-empty-dir/") for src in empties.values()))
+        # without a /tmp bind the allowlist root gets its own private /tmp
+        cmd = proot.argv(fake_spec(mode="proot", proot_bin="proot", binds=()), ["agent"],
+                         lexists=lambda p: p in EXISTING or p in ("/usr", "/etc"), isdir=lambda p: p in DIRS)
+        binds = [cmd[i + 1] for i, item in enumerate(cmd) if item == "-b"]
+        tmp = [b for b in binds if b.endswith(":/tmp")]
+        mask = [b for b in binds if b.endswith(":/data/allowed/sub")]
+        self.assertEqual(len(tmp), 1)
+        self.assertNotEqual(tmp[0].split(":")[0], mask[0].split(":")[0])
 
     def test_run_as_uses_setpriv_and_minimal_caps(self) -> None:
         cmd = argv(fake_spec(run_as=(65534, 65534)))
@@ -158,6 +181,20 @@ class CommandTests(unittest.TestCase):
                              capture_output=True, text=True).stdout.splitlines()
         self.assertEqual(out, ["mask /secret", "ro /run/dir", "rw /h/.cache", "mask /h/.ssh",
                                "rw /run/dir/native"])
+
+    def test_job_wrapper_proot_gives_each_mask_its_own_empty_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            text = job_wrapper_bash(mode="proot", fallback="", base="root_ro", dev="host",
+                                    ro=[], rw=[], masked=[f"{tmp}/a", f"{tmp}/b"], run_as=None)
+            os.makedirs(f"{tmp}/a")
+            os.makedirs(f"{tmp}/b")
+            script = (text + f'\nXH_EMPTY_DIR={tmp}/e\nXH_BACKEND=proot\nXH_ARGS=()\nxh_collect\n'
+                      'printf "%s\\n" "${XH_ARGS[@]}"\n')
+            out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True).stdout.split()
+            srcs = [item.split(":")[0] for item in out if item != "-b"]
+            self.assertEqual(len(srcs), 2)
+            self.assertNotEqual(srcs[0], srcs[1])
+            self.assertTrue(all(os.path.isdir(s) and s.startswith(f"{tmp}/e/") for s in srcs))
 
 
 def _can(mode: str) -> bool:
