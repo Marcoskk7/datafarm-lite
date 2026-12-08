@@ -29,8 +29,11 @@
 | `camera_id` | 视情况 | `physical` 必填，对应 SceneGraph `cameras[].camera_id`；`physical` 不得再给 `pose` / `intrinsics` |
 | `pose` / `intrinsics` | 视情况 | `virtual` 必填：世界系 Pose（OpenCV 光学系：z 前、x 右、y 下）与 `{fx, fy, cx, cy, width, height}` |
 | `fps` | 是 | 必须整除 120。默认取相机的 `fps`；`render_episode.py spec --fps N` 让所有视角按 N 渲染（A/B 联调首版 30，即每 4 个控制步一帧） |
+| `near_clip_m` | 否 | RTX 近裁剪面到光心的光轴距离，单位米。缺省时使用 0.04 m，显式值须大于 0 且小于远裁剪 1000000 m。当前 Newton Warp 不支持该字段。 |
 
 分辨率由 `intrinsics.width/height` 决定，不另设字段。
+
+用 `render_episode.py spec --variants` 生成清单时，可在外观参数表添加 `"near_clip_m_by_view": {"left_wrist": 0.04}`。生成器把被选视角的值写入 RenderSpec，字段随 RenderSpec 的摘要绑定到 RenderManifest。近裁剪只作用于渲染，与 SceneGraph 相机标定和 Episode 的状态及动作坐标无关。
 
 `materials[i]`：
 
