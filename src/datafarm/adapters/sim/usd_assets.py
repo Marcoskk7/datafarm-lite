@@ -226,12 +226,18 @@ def _mass_properties(prim, UsdPhysics) -> dict[str, Any]:
         api = UsdPhysics.MassAPI(prim)
         mass = api.GetMassAttr().Get()
         properties["mass_kg"] = float(mass) if mass else None
-        center = api.GetCenterOfMassAttr().Get()
-        diagonal = api.GetDiagonalInertiaAttr().Get()
-        if center is not None and diagonal is not None:
-            properties["center_of_mass_m"] = [float(v) for v in center]
-            properties["diagonal_inertia_kg_m2"] = [float(v) for v in diagonal]
-            properties["principal_axes_xyzw"] = _quat_xyzw(api.GetPrincipalAxesAttr().Get()) or [0.0, 0.0, 0.0, 1.0]
+        center_attr, diagonal_attr = api.GetCenterOfMassAttr(), api.GetDiagonalInertiaAttr()
+        # Get() 会返回 schema 回退值（COM -inf、惯量 0、主轴 0 四元数）：只认真正写入的值
+        if center_attr.HasAuthoredValue() and not diagonal_attr.HasAuthoredValue():
+            # 只写了质心没写惯量：聚合碰撞体会用聚合质心覆盖它，不静默改写，直接拒绝
+            raise ValueError(f"{prim_ref(prim.GetPath())}: MassAPI authors centerOfMass without "
+                             "diagonalInertia; author both or neither")
+        if center_attr.HasAuthoredValue() and diagonal_attr.HasAuthoredValue():
+            axes_attr = api.GetPrincipalAxesAttr()
+            axes = _quat_xyzw(axes_attr.Get()) if axes_attr.HasAuthoredValue() else None
+            properties["center_of_mass_m"] = [float(v) for v in center_attr.Get()]
+            properties["diagonal_inertia_kg_m2"] = [float(v) for v in diagonal_attr.Get()]
+            properties["principal_axes_xyzw"] = axes or [0.0, 0.0, 0.0, 1.0]
             properties["properties_source"] = "usd-physics"
     if properties["diagonal_inertia_kg_m2"] is None:
         legacy = {}

@@ -367,3 +367,13 @@ def test_returned_primitive_receipts_cannot_be_edited():
     returned = actions.results
     returned.clear()
     assert len(actions.results) == 1
+
+
+def test_frame_with_null_parent_resolves_against_world():
+    graph = {"nodes": [{"node_id": "robot", "asset_id": "r", "semantic_tag": "robot"}],
+             "frames": [{"frame_id": "shelf_top", "parent_frame_id": None,
+                         "pose": {"position_m": [1, 2, 3], "quaternion_xyzw": [0, 0, 0, 1]}}]}
+    measurements = SceneMeasurements({}, graph, {}, SimpleNamespace(binding={}))
+    resolved = measurements._resolve_frame_from_state("shelf_top", {"robot": {}, "entities": {}})
+    assert resolved["frame_id"] == "world"
+    assert resolved["position_m"] == pytest.approx([1, 2, 3])

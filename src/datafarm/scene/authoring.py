@@ -98,7 +98,8 @@ def author_request_view(request_bytes: bytes) -> str:
 
 
 def asset_set_key(layout: Mapping[str, Any]) -> str:
-    """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`。
+    """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`/`mount_style`
+    （`tools/scene_assemble.py` 按 mount_style 生成不同的包装件与安装标定）。
 
     布局形状不对（缺 `assets`/`robot` 或字段）时抛 `ValueError`，调用方把它当诊断。
     """
@@ -122,7 +123,8 @@ def asset_set_key(layout: Mapping[str, Any]) -> str:
         if not isinstance(robot.get(key), str):
             raise ValueError(f"layout robot.{key} must be a string")
     return sha256_json({"assets": sorted(entries, key=lambda e: e["asset_id"]),
-                        "robot": {"asset_id": robot["asset_id"], "package_asset": robot["package_asset"]}})
+                        "robot": {"asset_id": robot["asset_id"], "package_asset": robot["package_asset"],
+                                  "mount_style": robot.get("mount_style")}})
 
 
 def _read_layout(path: Path) -> tuple[bytes | None, dict[str, Any] | None, list[str]]:

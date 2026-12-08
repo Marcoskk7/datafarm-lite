@@ -60,3 +60,12 @@ def test_subset_semantic_evidence_stays_strict(tmp_path, fault):
         'waiver_policy': {'allowed_failed_checks': []}, 'reviews': rows}))
     with pytest.raises(ValueError):
         admitted_reviews(a, {s: {'provider_video_sha256': s + '_hash'} for s in ['a', 'b']})
+
+
+def test_tasks_jsonl_comes_from_the_task_argument():
+    import inspect
+    from datafarm.training import pi05_build
+    source = inspect.getsource(pi05_build)
+    assert '"tasks.jsonl", [{"task_index": 0, "task": args.task}]' in source
+    assert 'template_root / "meta" / "tasks.jsonl"' not in source
+    assert '"total_tasks": 1' in source  # info.json 与单行 tasks.jsonl 一致

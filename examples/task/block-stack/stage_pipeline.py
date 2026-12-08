@@ -10,7 +10,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -109,7 +108,7 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     from datafarm.judge.compiler import JudgeCompiler
     from datafarm.judge.contract_binding import bind_contract, observation_spec, source_binding
     from datafarm.judge.episode_input import project_episode
-    from datafarm.judge.protocol import build_input
+    from datafarm.judge.protocol import JudgeError, build_input
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.kernel.store import ArtifactStore
     info = scene_info(work)
@@ -141,25 +140,17 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
               "expected_outcome": label, "violates": []}]
     observations = observation_spec(payload, public, binding)
     judge = work / "judge"
-    # The compiler binds its build folder to one input identity and refuses a changed one.
-    # A rerun (new dev episode, labels or task) keeps the earlier attempt as judge.previous-<n>.
-    if judge.exists():
-        index = 1
-        while (work / f"judge.previous-{index}").exists():
-            index += 1
-        os.replace(judge, work / f"judge.previous-{index}")
-    judge.mkdir(parents=True)
-    write(judge / "case-sources.json", {"dev.recorded.1": {"label": label, "episode_sha256": episode_ref["sha256"],
-                                                           "label_basis": entry_label["basis"],
-                                                           "termination": payload["termination"]}})
-    for name, value in (("task", task_doc), ("scene", graph), ("observations", observations)):
-        write(judge / f"input-{name}.json", value)
     inputs = build_input(task_doc, graph, observations, cases)
+    case_sources = {"dev.recorded.1": {"label": label, "episode_sha256": episode_ref["sha256"],
+                                       "label_basis": entry_label["basis"], "termination": payload["termination"]}}
+    files = {"case-sources.json": case_sources, "input-task.json": task_doc, "input-scene.json": graph,
+             "input-observations.json": observations}
     provider_config = load(stage_provider_config(work, "judge-build"))
     os.environ["PATH"] = str(Path(provider_config["executable"]).parent) + ":" + os.environ.get("PATH", "")
     provider = build_provider(provider_config)
-    deps = {"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")}
-    result = JudgeCompiler(provider, max_candidates=3).build(inputs, judge / "build", deps)
+    compiler = JudgeCompiler(provider, max_candidates=3)
+    result = _build_judge(work, judge, files,
+                          lambda deps: compiler.build(inputs, judge / "build", deps), JudgeError)
     write(judge / "build-result.json", result)
     if result.get("status") != "frozen":
         return 2
@@ -172,19 +163,75 @@ def cmd_judge_build(work: Path, labels_path: Path) -> int:
     return 0
 
 
-def cmd_accept_config(work: Path) -> int:
+def _reusable_judge(judge: Path, files: dict) -> bool:
+    """Keep a frozen build whose inputs are unchanged; the compiler checks the rest of its identity.
+
+    An exhausted build would collide with its own candidate folders and an interrupted one leaves a
+    stale build lock, so anything not frozen (or with changed/malformed inputs) starts fresh.
+    """
+    for name, value in files.items():
+        path = judge / name
+        try:
+            if not path.is_file() or load(path) != json.loads(json.dumps(value, sort_keys=True)):
+                return False
+        except json.JSONDecodeError:
+            return False  # a write interrupted mid-file: treat as changed and set the attempt aside
+    try:
+        return load(judge / "build" / "build.json").get("status") == "frozen"
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def _set_aside(work: Path, judge: Path) -> None:
+    index = 1
+    while (work / f"judge.previous-{index}").exists():
+        index += 1
+    os.replace(judge, work / f"judge.previous-{index}")
+
+
+def _build_judge(work: Path, judge: Path, files: dict, build, identity_error) -> dict:
+    """Reuse a frozen judge with unchanged inputs; set every other earlier attempt aside.
+
+    The compiler checks its full identity (provider fingerprint, compiler source) against a reused
+    build and refuses a change; that build is then kept as judge.previous-<n> and compiled afresh.
+    """
+    if judge.exists() and not _reusable_judge(judge, files):
+        _set_aside(work, judge)
+
+    def attempt() -> dict:
+        judge.mkdir(parents=True, exist_ok=True)
+        for name, value in files.items():
+            if not (judge / name).exists():
+                write(judge / name, value)
+        return build({"input-" + key: judge / f"input-{key}.json" for key in ("task", "scene", "observations")})
+
+    try:
+        return attempt()
+    except identity_error as exc:
+        if "Build inputs/code changed" not in str(exc):
+            raise
+        _set_aside(work, judge)
+        return attempt()
+
+
+# Defaults are the lab30 PlatforMAX layout. Another deployment passes --proot/--expert-python/
+# --expert-stdlib in the e2e stage command, which is part of the stage identity, so a change reruns it.
+RUNTIME_DEFAULTS = {
+    "executable": "/home/isaac/tools/proot/bin/proot",
+    "python": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12",
+    "stdlib": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12",
+}
+
+
+def cmd_accept_config(work: Path, runtime_paths: dict | None = None) -> int:
     from datafarm.adapters.sandbox.scene_proot import validate_runtime
     info = scene_info(work)
     table = load(work / "task" / "task-table.json")
     entry = table["tasks"][0]
     contract = load(work / "judge" / "task-contract-ref.json")
     freeze = load(work / "judge" / "freeze.json")
-    runtime = {
-        "mode": "proot", "acknowledge_weak_isolation": True,
-        "executable": "/home/isaac/tools/proot/bin/proot",
-        "python": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12",
-        "stdlib": "/opt/data/private/isaaclab/python-runtimes/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12",
-    }
+    runtime = {"mode": "proot", "acknowledge_weak_isolation": True,
+               **{key: (runtime_paths or {}).get(key) or default for key, default in RUNTIME_DEFAULTS.items()}}
     validate_runtime(runtime)
     config = {
         "family": "block-stack", "store": info["store"], "prepared": info["prepared"],
@@ -210,7 +257,11 @@ def cmd_accept(work: Path, seed: int) -> int:
     config = work / "accept" / "accept-config.json"
     output = work / "accept" / "rollout"
     if output.exists():
-        shutil.rmtree(output)
+        # Keep the earlier attempt's evidence (episode ref, worker logs) next to the new one.
+        index = 1
+        while (output.parent / f"rollout.previous-{index}").exists():
+            index += 1
+        os.replace(output, output.parent / f"rollout.previous-{index}")
     return scene_job.main([
         "--factory", str(factory), "--factory-sha256", sha256_file(factory),
         "--config", str(config), "--config-sha256", sha256_file(config),
@@ -232,6 +283,10 @@ def cmd_judge_eval(work: Path) -> int:
                                   freeze["bundle"], freeze["sha256"])
     write(work / "accept" / "verdict.json", receipt["result"])
     write(work / "accept" / "judge-receipt.json", receipt)
+    result = receipt["result"]
+    if result.get("outcome") != "success" or result.get("success") is not True:
+        print(f"judge verdict is {result.get('outcome')!r}; not rendering or exporting this episode", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -284,7 +339,9 @@ COMMANDS = {
     "task-plan": lambda args: cmd_task_plan(args.work),
     "dev": lambda args: cmd_dev(args.work, args.seed),
     "judge-build": lambda args: cmd_judge_build(args.work, args.labels),
-    "accept-config": lambda args: cmd_accept_config(args.work),
+    "accept-config": lambda args: cmd_accept_config(args.work, {"executable": args.proot,
+                                                                "python": args.expert_python,
+                                                                "stdlib": args.expert_stdlib}),
     "accept": lambda args: cmd_accept(args.work, args.seed),
     "judge-eval": lambda args: cmd_judge_eval(args.work),
     "render-spec": lambda args: cmd_render_spec(args.work),
@@ -300,6 +357,9 @@ def main(argv=None) -> int:
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--labels", type=Path, help="operator labels (judge-build); a run input, not source")
+    parser.add_argument("--proot", help="accept-config: PRoot executable (default: lab30 path)")
+    parser.add_argument("--expert-python", help="accept-config: expert Python (default: lab30 path)")
+    parser.add_argument("--expert-stdlib", help="accept-config: expert stdlib directory (default: lab30 path)")
     args = parser.parse_args(argv)
     if args.stage == "judge-build" and args.labels is None:
         parser.error("judge-build requires --labels")

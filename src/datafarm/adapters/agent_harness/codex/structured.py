@@ -69,6 +69,16 @@ def _gateway_env(gateway: Any) -> dict[str, str]:
     return env
 
 
+def call_identity(request: Mapping[str, Any], *, schema: Mapping[str, Any], system: str, output_tokens: int,
+                  config: Mapping[str, Any], source_digest: str | None, role: str,
+                  transport_fingerprint: str | None) -> str:
+    """结构化调用目录的身份；恢复已完成调用的调用方必须用它，不能自行拼一份。"""
+    sources = {'structured': sha256_json(Path(__file__).read_text(encoding='utf-8')), 'caller': source_digest}
+    return sha256_json({'request': dict(request), 'schema': schema, 'system': system, 'output_tokens': output_tokens,
+                        'config': config, 'provider_source': sources, 'role': role,
+                        'transport_fingerprint': transport_fingerprint})
+
+
 def _structured_call(request: Mapping[str, Any], *, config: Mapping[str, Any], system: str,
                     schema: Mapping[str, Any], validator: Callable[[Any, Any], Any],
                     role: str, output_tokens: int = 5000, source_digest: str | None = None,
@@ -86,9 +96,8 @@ def _structured_call(request: Mapping[str, Any], *, config: Mapping[str, Any], s
     request = deepcopy(dict(request))
     if len(json.dumps(request, ensure_ascii=False)) > MAX_CONTEXT_CHARS:
         raise ValueError(f'Provider context exceeds {MAX_CONTEXT_CHARS} characters; inspect smaller state evidence')
-    sources = {'structured': sha256_json(Path(__file__).read_text(encoding='utf-8')), 'caller': source_digest}
-    identity = sha256_json({'request': request, 'schema': schema, 'system': system, 'output_tokens': output_tokens,
-                            'config': config, 'provider_source': sources, 'role': role, 'transport_fingerprint': transport_fingerprint})
+    identity = call_identity(request, schema=schema, system=system, output_tokens=output_tokens, config=config,
+                             source_digest=source_digest, role=role, transport_fingerprint=transport_fingerprint)
     root = Path(config['work_root']).resolve()
     root.mkdir(parents=True, exist_ok=True)
     folder = root / identity
