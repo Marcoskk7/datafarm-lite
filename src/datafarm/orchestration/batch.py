@@ -808,10 +808,18 @@ class BatchSupervisor:
                     {"item": item, "launch_id": rec["launch_id"], "error": _short(cost_error)})
                 self._touch(item)
                 return  # 保留结果和 try；resume 时在验证前重新读取 cost
+            if cost is None and rec.get("crash_cost_unknown"):
+                # 这次尝试先报过无效的崩溃成本：完成时也必须给出有效成本，不能按 0 记账
+                self.request_stop(f"cost for attempt {item} is still unknown after an invalid crash report",
+                                  PAUSED_COST_UNKNOWN, {"item": item, "launch_id": rec["launch_id"],
+                                                        "error": "finished without cost evidence"})
+                self._touch(item)
+                return
             amount = float(cost) if cost is not None else 0.0
             state["counters"]["cost"] += amount
             rec["attempt_cost"] = amount
             rec["cost_recorded"] = True
+            rec.pop("crash_cost_unknown", None)
             state["counters"]["finished"] += 1
             self._provider_evidence_up(item, now)
         try:
