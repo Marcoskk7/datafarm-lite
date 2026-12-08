@@ -90,3 +90,17 @@ actual010 reports complete ordered clocks, without changing task failure.
 This is generated Judge capability testing, not a production freeze. Full
 geometry support/cavity relation integration and independent data-use audit
 remain required; generic halfspace fixtures alone are not that evidence.
+
+## Opt-in compiled pose comparison
+
+`NewtonMeasurementCapture(..., verify_geometry_pose=True)` adds an
+`independent_pose_comparison` inside each sampled cooked-geometry channel.
+It copies single-world post-step MJWarp qpos into a fresh CPU `MjData` and calls
+`mj_kinematics`, not `mj_step`. Live solver buffers and physics are unchanged.
+The channel records per-geom position/rotation-matrix residuals, qpos hash,
+maximum residuals and explicit no-threshold semantics. Multiple worlds or
+nonfinite qpos are rejected. This is an independent computational path for
+compiled pose diagnostics, not a certificate of original mesh fidelity,
+collision safety, force support, or task success. The optional check defaults
+to disabled; enabling it is a distinct capture configuration and needs new
+Episodes, never backfilled historical samples.
