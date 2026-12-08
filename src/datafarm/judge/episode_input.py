@@ -163,6 +163,11 @@ def validate_observation_spec(value):
     public = validate_public_task(value["public_task"])
     if public["task_id"] != binding["task_id"] or public["task_revision"] != binding["task_revision"] or public["request_sha256"] != binding["request_ref"]["sha256"]:
         raise ValueError("public task source differs")
+    known_nodes = set(binding["node_ids"])
+    if any(role["node_id"] not in known_nodes for role in public["roles"]):
+        raise ValueError("public task role differs from source scene nodes")
+    if any(joint["node_id"] not in known_nodes for joint in public["joint_facts"]):
+        raise ValueError("public joint fact differs from source scene nodes")
     for key in ("available_fields","capabilities"):
         if not isinstance(value[key],list) or any(not isinstance(v,str) or not v for v in value[key]) or len(set(value[key]))!=len(value[key]):
             raise ValueError("unique observation fields/capabilities required")
