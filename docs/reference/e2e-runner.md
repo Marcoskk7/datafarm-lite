@@ -137,6 +137,7 @@ stages with a command and declared outputs:
   "stages": [
     {"id": "request", "command": ["python", "tools/request_draft.py", "{sentence_file}",
       "--config", "configs/llm.json", "--out", "{work}/request.yaml"],
+     "prerequisites": {"files": ["configs/llm.json"], "env": ["OPENAI_API_KEY"]},
      "outputs": ["request.yaml"], "requires_approval": true, "timeout_s": 300},
     {"id": "task-request", "command": ["python", "tools/request_to_task.py",
       "--request", "{work}/request.yaml", "--output", "{work}/task-request.yaml"],
@@ -161,6 +162,48 @@ stages with a command and declared outputs:
 - `requires_approval` stages require one `--approve-model`; the manifest records it.
   Logs live in `work/stages/<id>/`. `e2e-run.json` records stage facts and the
   result (`completed`, `stopped`, `failed`), never task success or admission.
+
+### Stage prerequisites
+
+Each stage may declare `prerequisites` with `files` and `env` lists of nonempty
+strings. The object and either list are optional; omitted lists are empty. Unknown
+fields and malformed declarations are configuration errors. Use this for external
+files and environment-variable **names** that must already exist, not generated
+outputs from earlier stages (`inputs` still tracks those).
+
+Before any stage executes, both `run` and `run --dry-run` check all pending stages
+within `--stop-after`. Stages whose recorded identity and output hashes allow resume
+are not checked. `--force` and `--retry-stage` make the affected stages pending and
+therefore subject to checks again. A failure exits 2 with one error listing every
+missing item and its stage, before approval, execution or writing a dry-run plan:
+
+```text
+missing stage prerequisites:
+- task-plan: file /path/to/run/codex-provider.json
+- task-plan: env OPENAI_API_KEY
+- judge-build: file /path/to/run/codex-provider.json
+- judge-build: env OPENAI_API_KEY
+```
+
+File paths use the same placeholders as `inputs`; relative paths resolve from
+`work`, not the config directory or the stage's `cwd`. The check only tests that a
+file exists: it does not open or parse it, validate `work_root`, test credentials or
+contact a provider. Prerequisites are presence gates, not additional identity
+inputs, so removing a prerequisite does not invalidate a completed stage.
+
+Environment checks enumerate names in the runner's inherited environment, the
+stage's `env` keys and the runner-provided `E2E_*` keys. An empty value still counts
+as present. The check never reads or records values. Export required names before
+invoking the runner, even if a stage wrapper also sources deployment environment
+files; preflight does not execute wrappers or source those files.
+
+Both block-stack configs declare `{work}/codex-provider.json`, `OPENAI_BASE_URL` and
+`OPENAI_API_KEY` (the names the lab30 provider config's `gateway` section uses) for `task-plan` and `judge-build`. The model-backed request in `e2e.json`
+also declares `{request_llm_config}` and `OPENAI_API_KEY`; its scene stage declares
+`{scene_agent_config}`. Match these declarations to the deployment's actual config
+paths and environment-variable names. Copy the provider config into the selected
+run workspace by hand; `stage_provider_config` still makes each model stage's copy
+with its own `work_root`. The runner generates no provider template or credentials.
 
 ## Resume and evidence
 
@@ -260,3 +303,10 @@ stays robot-agnostic; its preflight rejects a robot whose facts are incomplete.
 - [Robot API auto-binding](robot-auto-binding.md)
 - [B-line robot skills](b-robot-skills.md)
 - [Episode HDF5 export](b-control-interfaces.md#8-hdf5-export-conventions)
+
+Pending predecessor outputs propagate through declared `inputs` before preflight
+and approval. A completed consumer whose inputs may be rewritten is checked too,
+including transitive consumers. Unrelated completed stages and stages after
+`--stop-after` remain excluded. This is conservative: if a predecessor writes the
+same bytes, execution may still skip the consumer after rechecking its hashes.
+Declare dependencies in `inputs`; undeclared imported files are not inferred.

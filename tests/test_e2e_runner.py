@@ -61,6 +61,142 @@ def test_dry_run_plan_does_not_execute(tmp_path):
     assert not (tmp_path / "work" / "one.txt").exists()
 
 
+def test_missing_prerequisite_files_fail_before_any_stage(tmp_path, capsys):
+    path = config_path(tmp_path, [
+        stage("one", write_code("one.txt", "one")),
+        stage("model", "pass", prerequisites={"files": ["{work}/{provider}", "other.json"]}),
+        stage("judge", "pass", prerequisites={"files": ["{work}/{provider}"]}),
+    ], variables={"provider": "provider.json"})
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path), "--approve-model"])
+    assert error.value.code == 2
+    output = capsys.readouterr().err
+    assert "missing stage prerequisites" in output
+    assert f"model: file {tmp_path / 'work' / 'provider.json'}" in output
+    assert f"model: file {tmp_path / 'work' / 'other.json'}" in output
+    assert f"judge: file {tmp_path / 'work' / 'provider.json'}" in output
+    assert not (tmp_path / "work" / "one.txt").exists()
+    assert not (tmp_path / "work" / "stages").exists()
+
+
+def test_missing_prerequisite_env_names_are_all_reported(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("E2E_TEST_API_KEY", raising=False)
+    monkeypatch.delenv("E2E_TEST_BASE_URL", raising=False)
+    path = config_path(tmp_path, [
+        stage("model", "pass", prerequisites={"env": ["E2E_TEST_API_KEY", "E2E_TEST_BASE_URL"]}),
+    ])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path)])
+    assert error.value.code == 2
+    output = capsys.readouterr().err
+    assert "model: env E2E_TEST_API_KEY" in output
+    assert "model: env E2E_TEST_BASE_URL" in output
+    assert not (tmp_path / "work" / "stages").exists()
+
+
+def test_dry_run_also_rejects_missing_prerequisites(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("E2E_TEST_API_KEY", raising=False)
+    path = config_path(tmp_path, [stage("model", "pass", prerequisites={
+        "files": ["provider.json"], "env": ["E2E_TEST_API_KEY"],
+    })])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path), "--dry-run"])
+    assert error.value.code == 2
+    output = capsys.readouterr().err
+    assert f"model: file {tmp_path / 'work' / 'provider.json'}" in output
+    assert "model: env E2E_TEST_API_KEY" in output
+    assert not (tmp_path / "work" / "e2e-plan.json").exists()
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_skipped_stage_prerequisites_are_not_checked(tmp_path, monkeypatch, dry_run):
+    work = tmp_path / "work"
+    work.mkdir()
+    provider = work / "provider.json"
+    provider.write_text("not JSON", encoding="utf-8")
+    monkeypatch.setenv("E2E_TEST_API_KEY", "")
+    path = config_path(tmp_path, [
+        stage("model", write_code("model.txt", "ok"), requires_approval=True, prerequisites={
+            "files": ["provider.json"], "env": ["E2E_TEST_API_KEY"],
+        }),
+        stage("next", write_code("next.txt", "ok")),
+    ])
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    provider.unlink()
+    monkeypatch.delenv("E2E_TEST_API_KEY")
+    (work / "next.txt").unlink()
+    assert e2e.main(["run", "--config", str(path)] + (["--dry-run"] if dry_run else [])) == 0
+    if dry_run:
+        plan = json.loads((work / "e2e-plan.json").read_text())
+        assert plan["stages"][0]["would_skip"] is True
+        assert plan["stages"][1]["would_skip"] is False
+    else:
+        assert statuses(manifest(tmp_path)) == [("model", "skipped"), ("next", "ok")]
+    for flags in (["--force"], ["--retry-stage", "model"]):
+        with pytest.raises(SystemExit) as error:
+            e2e.main(["run", "--config", str(path), *flags] + (["--dry-run"] if dry_run else []))
+        assert error.value.code == 2
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_prerequisites_after_stop_are_not_checked(tmp_path, dry_run):
+    path = config_path(tmp_path, [
+        stage("one", write_code("one.txt", "ok")),
+        stage("model", "pass", prerequisites={"files": ["missing.json"]}),
+    ])
+    assert e2e.main(["run", "--config", str(path), "--stop-after", "one"]
+                    + (["--dry-run"] if dry_run else [])) == 0
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_prerequisite_secret_values_never_appear(tmp_path, monkeypatch, capsys, dry_run):
+    secret = "secret-value-must-not-appear"
+    monkeypatch.setenv("E2E_TEST_API_KEY", secret)
+    monkeypatch.delenv("E2E_TEST_MISSING", raising=False)
+    path = config_path(tmp_path, [stage("model", "pass", prerequisites={
+        "env": ["E2E_TEST_API_KEY", "E2E_TEST_MISSING"], "files": ["missing.json"],
+    })])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path)] + (["--dry-run"] if dry_run else []))
+    assert error.value.code == 2
+    captured = capsys.readouterr()
+    assert "model: env E2E_TEST_MISSING" in captured.err
+    assert "model: env E2E_TEST_API_KEY" not in captured.err
+    assert secret not in captured.out + captured.err
+    assert all(secret not in item.read_text() for item in (tmp_path / "work").rglob("*")
+               if item.is_file())
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_prerequisite_env_can_be_supplied_by_stage(tmp_path, monkeypatch, dry_run):
+    monkeypatch.delenv("E2E_TEST_API_KEY", raising=False)
+    path = config_path(tmp_path, [
+        stage("model", write_code("model.txt", "ok"), env={"E2E_TEST_API_KEY": ""},
+              prerequisites={"env": ["E2E_TEST_API_KEY", "E2E_WORK"]}),
+    ])
+    assert e2e.main(["run", "--config", str(path)] + (["--dry-run"] if dry_run else [])) == 0
+
+
+def test_dry_run_does_not_print_present_secret(tmp_path, monkeypatch, capsys):
+    secret = "secret-value-must-not-appear"
+    monkeypatch.setenv("E2E_TEST_API_KEY", secret)
+    path = config_path(tmp_path, [stage("model", "pass", prerequisites={"env": ["E2E_TEST_API_KEY"]})])
+    assert e2e.main(["run", "--config", str(path), "--dry-run"]) == 0
+    captured = capsys.readouterr()
+    assert secret not in captured.out + captured.err
+    assert secret not in (tmp_path / "work" / "e2e-plan.json").read_text()
+
+
+@pytest.mark.parametrize("prerequisites", [None, [], {"unknown": []}, {"files": "provider.json"},
+                                           {"files": [""]}, {"env": [1]}])
+def test_config_rejects_invalid_prerequisites(tmp_path, capsys, prerequisites):
+    path = config_path(tmp_path, [stage("model", "pass", prerequisites=prerequisites)])
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path)])
+    assert error.value.code == 2
+    assert "model.prerequisites" in capsys.readouterr().err
+
+
 def test_run_records_manifest_and_output_hashes(tmp_path):
     path = config_path(tmp_path, [stage("one", write_code("one.txt", "one"))])
     assert e2e.main(["run", "--config", str(path)]) == 0
@@ -310,3 +446,53 @@ def test_interrupt_kills_the_stage_process_group(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         e2e.main(["run", "--config", str(path)])
     assert len(killed) == 1
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_preflight_includes_transitive_consumers_of_pending_outputs(tmp_path, capsys, dry_run):
+    source = tmp_path / "source.txt"
+    source.write_text("before")
+    required = tmp_path / "required.json"
+    required.write_text("{}")
+    path = config_path(tmp_path, [
+        stage("one", f"import pathlib, os; pathlib.Path(os.environ['E2E_WORK'], 'one.txt').write_text(pathlib.Path({str(source)!r}).read_text())", inputs=[str(source)]),
+        stage("two", read_write_code("one.txt", "two.txt"), inputs=["one.txt"]),
+        stage("three", read_write_code("two.txt", "three.txt"), inputs=["two.txt"],
+              prerequisites={"files": [str(required)]}),
+        stage("unrelated", write_code("unrelated.txt", "untouched"), prerequisites={"files": [str(required)]}),
+    ])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    source.write_text("after")
+    required.unlink()
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as error:
+        e2e.main(["run", "--config", str(path)] + (["--dry-run"] if dry_run else []))
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "three: file" in message and "unrelated: file" not in message
+    assert (tmp_path / "work" / "one.txt").read_text() == "before"
+    # A stopped consumer is not part of the prospective execution scope.
+    assert e2e.main(["run", "--config", str(path), "--stop-after", "two"]) == 0
+
+
+def test_approval_includes_downstream_invalidated_by_pending_input(tmp_path):
+    source = tmp_path / "source.txt"
+    source.write_text("before")
+    path = config_path(tmp_path, [
+        stage("one", f"import pathlib, os; pathlib.Path(os.environ['E2E_WORK'], 'one.txt').write_text(pathlib.Path({str(source)!r}).read_text())", inputs=[str(source)]),
+        stage("two", read_write_code("one.txt", "two.txt"), inputs=["one.txt"], requires_approval=True),
+    ])
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    source.write_text("after")
+    assert e2e.main(["run", "--config", str(path)]) == 2
+    assert manifest(tmp_path)["approval_required_for"] == ["two"]
+    assert (tmp_path / "work" / "one.txt").read_text() == "before"
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    assert (tmp_path / "work" / "two.txt").read_text() == "after"
+
+
+def test_retry_stage_still_needs_approval_when_old_output_matches(tmp_path):
+    path = config_path(tmp_path, [stage("model", write_code("model.txt", "same"), requires_approval=True)])
+    assert e2e.main(["run", "--config", str(path), "--approve-model"]) == 0
+    assert e2e.main(["run", "--config", str(path), "--retry-stage", "model"]) == 2
+    assert manifest(tmp_path)["approval_required_for"] == ["model"]

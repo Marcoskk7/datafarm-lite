@@ -142,7 +142,16 @@
     "task/public-task-0.json"
    ],
    "requires_approval": true,
-   "timeout_s": 1200
+   "timeout_s": 1200,
+   "prerequisites": {
+    "files": [
+     "{work}/codex-provider.json"
+    ],
+    "env": [
+     "OPENAI_BASE_URL",
+     "OPENAI_API_KEY"
+    ]
+   }
   },
   {
    "id": "dev-rollout",
@@ -222,7 +231,16 @@
     "judge/freeze.json"
    ],
    "requires_approval": true,
-   "timeout_s": 2400
+   "timeout_s": 2400,
+   "prerequisites": {
+    "files": [
+     "{work}/codex-provider.json"
+    ],
+    "env": [
+     "OPENAI_BASE_URL",
+     "OPENAI_API_KEY"
+    ]
+   }
   },
   {
    "id": "accept-config",
