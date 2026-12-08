@@ -317,3 +317,13 @@ Two operator controls apply to any backend:
 ## 14. Joint margin
 
 New or replanned robot data must meet the joint-margin requirements in `configs/joint-margin-requirements.json` before scaling collection or rendering, or declaring data ready. Full executed joint trajectories, phase-specific occupancy and dwell statistics, and a validated task profile are required review evidence.
+
+### Handoff measurement exemption
+
+Only the harness-written `attempts.jsonl` is eligible for integer measurement-key
+exemptions. Agent-copied JSON is decoded without exemptions, including duplicate
+members and escaped strings. Malformed or duplicate-key harness ledgers are
+refused rather than scanned as raw text only: escaped values otherwise evade that
+fallback. Floating/exponent-form numbers equal to a hidden seed are checked;
+only integer values under approved measurement keys are exempt. Reserved harness
+filenames cannot be replaced by agent workspace copies.

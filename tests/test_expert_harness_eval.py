@@ -177,11 +177,66 @@ class HandoffLibraryTests(unittest.TestCase):
         seed = HOLDOUT[0]
         ledger = self.tmp / "attempts.jsonl"
         ledger.write_text(json.dumps({"seed": 1, "receipt": {"pid": seed}, "expert_bytes": seed}) + "\n")
-        assert_no_seed_leak(self.tmp, [seed])
+        assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
         for record in ({"seed": seed}, {"note": f"try {seed}"}, {"hypothesis": [seed]}):
             ledger.write_text(json.dumps(record) + "\n")
             with self.assertRaises(HarnessError, msg=record):
-                assert_no_seed_leak(self.tmp, [seed])
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+
+    def test_measurement_keys_are_exempt_only_in_harness_files(self) -> None:
+        # An agent file copied through copy_files cannot hide a seed under a measurement key.
+        seed = HOLDOUT[0]
+        (self.tmp / "notes.json").write_text(json.dumps({"pid": seed}))
+        with self.assertRaises(HarnessError):
+            assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+        with self.assertRaises(HarnessError):
+            assert_no_seed_leak(self.tmp, [seed])
+
+    def test_escaped_seed_in_agent_json_is_decoded(self) -> None:
+        # A JSON escape before or inside the digits defeats the raw scan; the decoded value is checked.
+        seed = HOLDOUT[0]
+        digits = "".join(f"\\u{ord(c):04x}" for c in str(seed))
+        for text in (json.dumps({"note": f"\n{seed}"}), f'{{"note": "{digits}"}}',
+                     f'{{"note": "{digits}", "note": "x"}}'):
+            (self.tmp / "notes.json").write_text(text)
+            with self.assertRaises(HarnessError, msg=text):
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+
+    def test_malformed_agent_json_is_refused(self) -> None:
+        # A bad line would skip the decoded scan and let an escaped seed on another line through.
+        seed = HOLDOUT[0]
+        digits = "".join(f"\\u{ord(c):04x}" for c in str(seed))
+        for name, text in (("notes.jsonl", f'{{"note": "{digits}"}}\n{{broken\n'),
+                           ("notes.json", f'{{"note": "{digits}",')):
+            path = self.tmp / name
+            path.write_text(text)
+            with self.assertRaises(HarnessError, msg=text):
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+            path.unlink()
+
+    def test_duplicate_json_keys_cannot_mask_a_seed(self) -> None:
+        # json.loads keeps the last duplicate; the earlier value must still be scanned.
+        seed = HOLDOUT[0]
+        ledger = self.tmp / "attempts.jsonl"
+        for text in (f'{{"seed": {seed}, "seed": 1}}\n', f'{{"note": "{seed}", "note": "x"}}\n'):
+            ledger.write_text(text)
+            with self.assertRaises(HarnessError, msg=text):
+                assert_no_seed_leak(self.tmp, [seed], measured_files=["attempts.jsonl"])
+
+    def test_bundle_refuses_agent_json_with_seed_under_measurement_key(self) -> None:
+        adapter, paths = finished_round(self.tmp, self.clock)
+        (paths.workspace / "notes.json").write_text(json.dumps({"pid": HOLDOUT[1]}))
+        with self.assertRaises(HarnessError):
+            build_handoff(paths, adapter, self.tmp / "handoff", clock=self.clock,
+                          copy_files=["REPORT.md", "notes.json"])
+
+    def test_bundle_does_not_let_an_agent_file_replace_the_harness_ledger(self) -> None:
+        adapter, paths = finished_round(self.tmp, self.clock)
+        (paths.workspace / "attempts.jsonl").write_text(json.dumps({"pid": HOLDOUT[1]}) + "\n")
+        bundle = build_handoff(paths, adapter, self.tmp / "handoff", clock=self.clock,
+                               copy_files=["REPORT.md", "attempts.jsonl"])
+        self.assertIn("attempts.jsonl", [s["file"] for s in bundle["skipped_files"]])
+        self.assertEqual((self.tmp / "handoff" / "attempts.jsonl").read_bytes(), paths.attempts.read_bytes())
 
 class SuiteTests(unittest.TestCase):
     def test_estimators(self) -> None:
@@ -285,3 +340,22 @@ class CliAndDryRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_corrupt_measured_ledger_cannot_hide_escaped_seed(tmp_path):
+    seed = HOLDOUT[0]
+    digits = "".join("\\u%04x" % ord(c) for c in str(seed))
+    for text in ('{"note":"' + digits + '","note":"safe"}\n',
+                 '{"note":"' + digits + '"}\n{broken\n'):
+        (tmp_path / "attempts.jsonl").write_text(text)
+        with unittest.TestCase().assertRaises(HarnessError):
+            assert_no_seed_leak(tmp_path, [seed], measured_files=["attempts.jsonl"])
+
+
+def test_measured_ledger_nonmeasurement_numeric_values_are_scanned(tmp_path):
+    seed = HOLDOUT[0]
+    for text in (json.dumps({"value": float(seed)}), '{"value":' + str(seed) + 'e0}',
+                 json.dumps({"pid": float(seed)})):
+        (tmp_path / "attempts.jsonl").write_text(text + "\n")
+        with unittest.TestCase().assertRaises(HarnessError):
+            assert_no_seed_leak(tmp_path, [HOLDOUT[0]], measured_files=["attempts.jsonl"])

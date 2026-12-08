@@ -34,7 +34,7 @@ from datafarm.adapters.agent_harness.call_log import AgentCallRecord, append_cal
 from datafarm.expert.adapter import ADAPTER_SCHEMA, TaskAdapter, load_holdout_seeds, validate_holdout_against_dev, write_holdout_seeds
 from datafarm.expert.audit import audit_expert_source
 from datafarm.expert.brief import lint_brief, render_brief
-from datafarm.expert.handoff import assert_no_seed_leak, handoff_markdown, load_bundle
+from datafarm.expert.handoff import MEASURED_FILES, assert_no_seed_leak, handoff_markdown, load_bundle
 from datafarm.adapters.sandbox import SandboxSpec, chown_tree, make_empty_file, resolve_spec, run_probe, sandbox_env, wrap
 from datafarm.expert.layout import RoundPaths
 from datafarm.expert.library import ExpertLibrary
@@ -182,7 +182,7 @@ def prepare_round(adapter: TaskAdapter, round_dir: str | Path, *, clock: Clock, 
             src = Path(handoff_dir) / name
             if name != "next-brief.preview.md" and src.is_file() and not src.is_symlink():
                 shutil.copyfile(src, paths.handoff_in / name)
-        assert_no_seed_leak(paths.handoff_in, [s.seed for s in seeds])
+        assert_no_seed_leak(paths.handoff_in, [s.seed for s in seeds], measured_files=MEASURED_FILES)
     default_file = adapter.expert_policy.get("default_file", "expert.py")
     if seed_expert:
         shutil.copyfile(seed_expert, paths.workspace / default_file)

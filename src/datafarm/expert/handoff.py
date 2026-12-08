@@ -28,6 +28,11 @@ from datafarm.kernel.io import read_json, sha256_bytes, sha256_file, utc_now
 
 BUNDLE_SCHEMA = "datafarm.expert-harness.handoff/1"
 DEFAULT_COPY = ("REPORT.md", "NOTES.md")
+# Files the harness writes into a handoff; agent workspace files may not take these names.
+HARNESS_FILES = frozenset({"expert.py", "attempts.jsonl", "bundle.json",
+                           "next-brief.preview.md", "next-brief.lint.json"})
+# Harness ledgers whose measurement keys may hold any integer.
+MEASURED_FILES = ("attempts.jsonl",)
 
 
 def _calls_summary(paths: RoundPaths) -> dict[str, Any]:
@@ -134,11 +139,27 @@ def agent_safe_holdout_summary(results: Mapping[str, Any] | None) -> dict[str, A
 _MEASUREMENT_KEYS = frozenset({"pid", "expert_bytes", "submit_tries", "sim_exit", "gpus"})
 
 
-def assert_no_seed_leak(directory: Path, seeds: Iterable[int]) -> None:
+class _Members(list):
+    """A decoded JSON object kept as its ordered (key, value) pairs, duplicates included."""
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> _Members:
+    keys = [k for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError("duplicate JSON object member")
+    return _Members(pairs)
+
+
+def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
+                        measured_files: Iterable[str] = ()) -> None:
     """Refuse a handoff directory that names a holdout seed.
 
-    Text files are matched on bare numbers. JSON(L) is parsed so that integers under harness
-    measurement keys (a process id equal to a seed, say) are not mistaken for a leak."""
+    Every file other than a harness ledger is matched on bare numbers, and JSON(L) files are
+    also decoded (escapes, every duplicate member) and matched value by value. Harness ledgers
+    named in ``measured_files`` (relative to ``directory``) are decoded instead, so integers
+    under harness measurement keys (a process id equal to a seed, say) are not mistaken for a
+    leak. Duplicate keys or invalid JSON in a ledger are refused: a raw-only fallback
+    cannot detect escaped values. Agent JSON(L) that does not decode is also refused."""
 
     values = set(int(s) for s in seeds)
     if not values:
@@ -149,29 +170,51 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int]) -> None:
         match = pattern.search(text)
         return match.group(1) if match else None
 
-    def in_json(node: Any, key: str = "") -> str | None:
+    def in_json(node: Any, key: str = "", exempt: bool = True) -> str | None:
         if isinstance(node, str):
             return in_text(node)
-        if isinstance(node, int) and not isinstance(node, bool):
-            return str(node) if node in values and key not in _MEASUREMENT_KEYS else None
-        items = node.items() if isinstance(node, dict) else ((key, v) for v in node) \
-            if isinstance(node, list) else ()
-        for k, v in items:
-            found = (in_text(k) if isinstance(node, dict) else None) or in_json(v, k)
-            if found:
-                return found
+        if isinstance(node, (int, float)) and not isinstance(node, bool):
+            # Only harness-measured INTEGER fields are exempt, not floats/exponent
+            # values in arbitrary fields that decode to the same numeric seed.
+            measured_integer = exempt and isinstance(node, int) and key in _MEASUREMENT_KEYS
+            return str(int(node)) if node in values and not measured_integer else None
+        if isinstance(node, _Members):
+            for k, v in node:
+                found = in_text(k) or in_json(v, k, exempt)
+                if found:
+                    return found
+        elif isinstance(node, list):
+            for v in node:
+                found = in_json(v, key, exempt)
+                if found:
+                    return found
         return None
 
+    def parse(text: str, suffix: str, hook) -> Any:
+        if suffix == ".jsonl":
+            return [json.loads(line, object_pairs_hook=hook) for line in text.splitlines() if line.strip()]
+        return json.loads(text, object_pairs_hook=hook)
+
+    measured = {directory / name for name in measured_files}
     for path in sorted(directory.rglob("*")):
         if not (path.is_file() and path.suffix in (".md", ".json", ".jsonl", ".txt", ".py")):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        try:
-            found = in_json([json.loads(line) for line in text.splitlines() if line.strip()]) \
-                if path.suffix == ".jsonl" else in_json(json.loads(text)) if path.suffix == ".json" \
-                else in_text(text)
-        except ValueError:
+        if path in measured and path.suffix in (".json", ".jsonl"):
+            try:
+                found = in_json(parse(text, path.suffix, _unique_object))
+            except ValueError as exc:
+                raise HarnessError(f"handoff ledger {path.name} is not valid unique-key JSON; "
+                                   "refusing to hand it to the next agent") from exc
+        else:
             found = in_text(text)
+            if not found and path.suffix in (".json", ".jsonl"):
+                try:
+                    found = in_json(parse(text, path.suffix, _Members), exempt=False)
+                except ValueError as exc:
+                    # Fail closed: an undecodable agent file could hide an escaped seed.
+                    raise HarnessError(f"handoff file {path.name} is not valid JSON; refusing to "
+                                       "hand it to the next agent") from exc
         if found:
             raise HarnessError(f"handoff file {path.name} contains holdout seed value {found}; "
                                "refusing to hand it to the next agent")
@@ -254,6 +297,9 @@ def build_handoff(paths: RoundPaths, adapter: TaskAdapter, out_dir: str | Path, 
                   "class": frozen_sub["expert_class"], "file": "expert.py"}
     skipped = []
     for name in (copy_files or adapter.section("handoff").get("copy_workspace_files", DEFAULT_COPY)):
+        if Path(name).name in HARNESS_FILES:
+            skipped.append({"file": name, "reason": "name is reserved for a harness-written file"})
+            continue
         try:
             data = read_regular_nofollow(paths.workspace, name, max_bytes=2_000_000)
         except (UnsafePathError, OSError) as exc:
@@ -287,7 +333,8 @@ def build_handoff(paths: RoundPaths, adapter: TaskAdapter, out_dir: str | Path, 
     }
     atomic_write_json(out / "bundle.json", bundle, mode=0o444)
     if paths.holdout_seeds.exists():
-        assert_no_seed_leak(out, [s.seed for s in load_holdout_seeds(paths.holdout_seeds)])
+        assert_no_seed_leak(out, [s.seed for s in load_holdout_seeds(paths.holdout_seeds)],
+                            measured_files=MEASURED_FILES)
     write_next_brief(out, adapter, bundle)
     return bundle
 
