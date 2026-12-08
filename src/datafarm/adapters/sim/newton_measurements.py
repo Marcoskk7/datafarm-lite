@@ -101,6 +101,36 @@ def cooked_geometry(solver, nodes, *, backend_model=None, output=None):
             "shapes": shapes}
 
 
+def verify_compiled_pose(solver, geometry):
+    """Independent CPU kinematics on copied post-step qpos; no physics advance.
+
+    The live MJWarp data/model is never changed. This checks only compiled
+    geom world poses against recorded recomposition, not asset surface fidelity.
+    """
+    import numpy as np
+    import mujoco
+    from datafarm.kernel.io import sha256_json
+    qpos = np.asarray(plain(solver.mjw_data.qpos), dtype=float)
+    if qpos.shape != (1, solver.mj_model.nq) or not np.isfinite(qpos).all():
+        raise ValueError('single-world compiled qpos required for pose verification')
+    copied = mujoco.MjData(solver.mj_model)
+    copied.qpos[:] = qpos[0]
+    mujoco.mj_kinematics(solver.mj_model, copied)
+    rows = []
+    for shape in geometry['shapes']:
+        i = shape['geom_index']
+        position = np.asarray(shape['position_m'])
+        rotation = np.asarray(shape['rotation_matrix']).reshape(3, 3)
+        rows.append({'geom_index': i,
+                     'position_residual_m': float(np.max(np.abs(position-copied.geom_xpos[i]))),
+                     'rotation_matrix_residual': float(np.max(np.abs(rotation-copied.geom_xmat[i].reshape(3, 3))))})
+    return {'availability': 'available', 'source': 'MuJoCo CPU mj_kinematics on copied post-step MJWarp qpos',
+            'physics_advanced': False, 'live_solver_mutated': False,
+            'qpos_sha256': sha256_json(qpos.tolist()),
+            'rows': rows, 'tolerance_applied': False,
+            'max_position_residual_m': max((r['position_residual_m'] for r in rows), default=None),
+            'max_rotation_matrix_residual': max((r['rotation_matrix_residual'] for r in rows), default=None)}
+
 def backend_source_geometry(model, output, nodes):
     """Newton's retained pre-MJWarp source shapes, distinct from compiled hulls.
 
@@ -151,8 +181,11 @@ def backend_source_geometry(model, output, nodes):
 
 
 class NewtonMeasurementCapture:
-    def __init__(self, nodes, *, max_samples=100000):
+    def __init__(self, nodes, *, max_samples=100000, verify_geometry_pose=False):
         self.nodes = list(nodes); self.rows = []; self.max_samples = max_samples
+        if type(verify_geometry_pose) is not bool:
+            raise ValueError('explicit boolean pose verification option required')
+        self.verify_geometry_pose = verify_geometry_pose
         self.count = 1; self.reason = None
         self.source_geometry = None
         self._source_bindings = []
@@ -245,6 +278,8 @@ class NewtonMeasurementCapture:
                  "limits_lower": plain(model.joint_limit_lower), "limits_upper": plain(model.joint_limit_upper),
                  "coordinate_semantics": "raw solver q/qd; q_start and qd_start differ for free joints"}
         geometry = cooked_geometry(solver, self.nodes, backend_model=model, output=output)
+        if self.verify_geometry_pose:
+            geometry['independent_pose_comparison'] = verify_compiled_pose(solver, geometry)
         mapping = plain(solver.mjc_geom_to_newton_shape)[0]
         bodies = plain(model.shape_body)
         for shape in geometry["shapes"]:
@@ -302,4 +337,4 @@ class NewtonMeasurementCapture:
                 "geometry_sample_semantics": "index into immutable hard_substeps; no duplicated geometry payload",
                 "source_geometry": self.source_geometry or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
                 "coverage": "complete" if self.reason is None and len(self.rows) == len(episode["actions"]) * self.count else "partial",
-                "unavailable_reason": self.reason or ("SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if len(self.rows) != len(episode["actions"]) * self.count else None), "capture_config": {"mode": "eager_scoped_post_solver", "max_samples": self.max_samples}}
+                "unavailable_reason": self.reason or ("SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if len(self.rows) != len(episode["actions"]) * self.count else None), "capture_config": {"mode": "eager_scoped_post_solver", "max_samples": self.max_samples, "verify_geometry_pose": self.verify_geometry_pose}}

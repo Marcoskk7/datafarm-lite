@@ -238,3 +238,41 @@ def test_negative_compiled_mapping_never_selects_last_shape():
 def test_invalid_substep_time_rejected(value):
     ep=episode();c=capture();c['hard_substeps'][0]['time_s']=value
     with pytest.raises(ValueError,match='time'):bind_measurements(ep,c)
+
+
+def test_independent_compiled_pose_checks_copied_qpos_without_advancing(monkeypatch):
+    import sys
+    import numpy as np
+    from types import SimpleNamespace as S
+    from datafarm.adapters.sim.newton_measurements import verify_compiled_pose
+    class Array:
+        def numpy(self): return np.array([[0.25]])
+    live = Array()
+    model = S(nq=1)
+    calls = []
+    def data(m):
+        return S(qpos=np.zeros(1), geom_xpos=np.zeros((1,3)), geom_xmat=np.zeros((1,9)))
+    def kinematics(m,d):
+        calls.append(d.qpos.copy())
+        d.geom_xpos[0] = [d.qpos[0],0,0]
+        d.geom_xmat[0] = np.eye(3).flatten()
+    monkeypatch.setitem(sys.modules,'mujoco',S(MjData=data,mj_kinematics=kinematics))
+    geometry={'shapes':[{'geom_index':0,'position_m':[.25,0,0],'rotation_matrix':np.eye(3).flatten().tolist()}]}
+    result=verify_compiled_pose(S(mj_model=model,mjw_data=S(qpos=live)),geometry)
+    assert result['max_position_residual_m']==0
+    assert result['max_rotation_matrix_residual']==0
+    assert not result['physics_advanced'] and not result['live_solver_mutated']
+    assert len(calls)==1 and live.numpy().tolist()==[[.25]]
+    geometry['shapes'][0]['position_m'][0]=.5
+    assert verify_compiled_pose(S(mj_model=model,mjw_data=S(qpos=live)),geometry)['max_position_residual_m']==.25
+
+
+def test_independent_compiled_pose_rejects_multiworld(monkeypatch):
+    import sys
+    import numpy as np
+    from types import SimpleNamespace as S
+    from datafarm.adapters.sim.newton_measurements import verify_compiled_pose
+    monkeypatch.setitem(sys.modules,'mujoco',S())
+    array=S(numpy=lambda:np.zeros((2,1)))
+    with pytest.raises(ValueError,match='single-world'):
+        verify_compiled_pose(S(mj_model=S(nq=1),mjw_data=S(qpos=array)),{'shapes':[]})
