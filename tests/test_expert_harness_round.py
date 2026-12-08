@@ -182,7 +182,11 @@ class LoopTests(RoundFixture):
         self.assertLess(result["active_wall_s"], 60)
 
     def test_round_wall_terminates_the_session_and_auto_submits(self) -> None:
-        adapter, paths = self.prepare([[WRITE, {"op": "sleep", "seconds": 30}]])
+        adapter, paths = self.prepare([[{"op": "sleep", "seconds": 30}]])
+        # This test measures termination + auto-final, not child startup speed.
+        # Seed an auditable expert before advancing 100 fake seconds per tick;
+        # otherwise a slow interpreter may be killed before the WRITE step runs.
+        (paths.workspace / "expert.py").write_text(expert(0.99))
         runner = self.runner(adapter, paths)
         original = runner._tick
 

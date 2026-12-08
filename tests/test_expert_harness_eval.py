@@ -340,3 +340,22 @@ class CliAndDryRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_corrupt_measured_ledger_cannot_hide_escaped_seed(tmp_path):
+    seed = HOLDOUT[0]
+    digits = "".join("\\u%04x" % ord(c) for c in str(seed))
+    for text in ('{"note":"' + digits + '","note":"safe"}\n',
+                 '{"note":"' + digits + '"}\n{broken\n'):
+        (tmp_path / "attempts.jsonl").write_text(text)
+        with unittest.TestCase().assertRaises(HarnessError):
+            assert_no_seed_leak(tmp_path, [seed], measured_files=["attempts.jsonl"])
+
+
+def test_measured_ledger_nonmeasurement_numeric_values_are_scanned(tmp_path):
+    seed = HOLDOUT[0]
+    for text in (json.dumps({"value": float(seed)}), '{"value":' + str(seed) + 'e0}',
+                 json.dumps({"pid": float(seed)})):
+        (tmp_path / "attempts.jsonl").write_text(text + "\n")
+        with unittest.TestCase().assertRaises(HarnessError):
+            assert_no_seed_leak(tmp_path, [HOLDOUT[0]], measured_files=["attempts.jsonl"])

@@ -158,8 +158,8 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
     also decoded (escapes, every duplicate member) and matched value by value. Harness ledgers
     named in ``measured_files`` (relative to ``directory``) are decoded instead, so integers
     under harness measurement keys (a process id equal to a seed, say) are not mistaken for a
-    leak; a ledger with duplicate keys or invalid JSON falls back to the raw text scan. An
-    agent JSON(L) file that does not decode is refused."""
+    leak. Duplicate keys or invalid JSON in a ledger are refused: a raw-only fallback
+    cannot detect escaped values. Agent JSON(L) that does not decode is also refused."""
 
     values = set(int(s) for s in seeds)
     if not values:
@@ -173,8 +173,11 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
     def in_json(node: Any, key: str = "", exempt: bool = True) -> str | None:
         if isinstance(node, str):
             return in_text(node)
-        if isinstance(node, int) and not isinstance(node, bool):
-            return str(node) if node in values and not (exempt and key in _MEASUREMENT_KEYS) else None
+        if isinstance(node, (int, float)) and not isinstance(node, bool):
+            # Only harness-measured INTEGER fields are exempt, not floats/exponent
+            # values in arbitrary fields that decode to the same numeric seed.
+            measured_integer = exempt and isinstance(node, int) and key in _MEASUREMENT_KEYS
+            return str(int(node)) if node in values and not measured_integer else None
         if isinstance(node, _Members):
             for k, v in node:
                 found = in_text(k) or in_json(v, k, exempt)
@@ -200,8 +203,9 @@ def assert_no_seed_leak(directory: Path, seeds: Iterable[int], *,
         if path in measured and path.suffix in (".json", ".jsonl"):
             try:
                 found = in_json(parse(text, path.suffix, _unique_object))
-            except ValueError:
-                found = in_text(text)
+            except ValueError as exc:
+                raise HarnessError(f"handoff ledger {path.name} is not valid unique-key JSON; "
+                                   "refusing to hand it to the next agent") from exc
         else:
             found = in_text(text)
             if not found and path.suffix in (".json", ".jsonl"):
