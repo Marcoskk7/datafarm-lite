@@ -19,6 +19,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from datafarm.adapters.assets.simready import ASSET_NAME
+
 FETCH_MANIFEST = "simready-fetch.json"
 WRAPPER_SCHEMA = "datafarm.collision-prep/1"
 HULL_SCOPE = "datafarm_collision"
@@ -380,7 +382,10 @@ def prepare_collision(fetch_root: Path, output_dir: Path, cache_dir: Path, *,
     root = stage.GetDefaultPrim()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / f"{manifest['asset']}.usda"
+    asset_name = manifest.get("asset")
+    if not isinstance(asset_name, str) or not ASSET_NAME.fullmatch(asset_name) or asset_name in (".", ".."):
+        raise ValueError(f"fetch manifest asset {asset_name!r} is not a SimReady asset name")
+    target = output_dir / f"{asset_name}.usda"
     out = Usd.Stage.CreateInMemory()
     UsdGeom.SetStageMetersPerUnit(out, UsdGeom.GetStageMetersPerUnit(stage))
     UsdGeom.SetStageUpAxis(out, UsdGeom.GetStageUpAxis(stage))

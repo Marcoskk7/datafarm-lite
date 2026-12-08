@@ -62,6 +62,7 @@ API_PAGE_LIMIT = 1000
 _ROOT_USD_SUFFIXES = (".usd", ".usda")
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 _ASSET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+ASSET_NAME = _ASSET  # 资产名语法（缓存目录名）；作者布局与 fetch manifest 中的名字都按它校验
 _JOINT = re.compile(r"def\s+Physics(Prismatic|Revolute|Fixed|Spherical)Joint\s+\"([^\"]+)\"")
 _ASSET_URL = re.compile(r"/datasets/([^/]+/[^/]+)/(?:blob|resolve)/([^/]+)/([^/]+)/")
 

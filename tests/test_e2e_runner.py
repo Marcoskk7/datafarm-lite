@@ -261,3 +261,44 @@ def test_config_rejects_duplicate_ids_unknown_fields_and_output_escape(tmp_path)
     with pytest.raises(SystemExit) as error:
         e2e.main(["run", "--config", str(bad_id)])
     assert error.value.code == 2
+
+
+def test_failed_rerun_invalidates_the_previous_success(tmp_path):
+    flag = tmp_path / "fail"
+    code = ("import os, pathlib, sys; p = pathlib.Path(os.environ['E2E_WORK'], 'out.txt'); p.write_text('same'); "
+            f"sys.exit(3 if pathlib.Path({str(flag)!r}).exists() else 0)")
+    path = config_path(tmp_path, [stage("one", code, outputs=["out.txt"])])
+    assert e2e.main(["run", "--config", str(path)]) == 0
+    flag.write_text("1")
+    assert e2e.main(["run", "--config", str(path), "--force"]) == 1  # same output bytes, exit 3
+    assert e2e.main(["run", "--config", str(path)]) == 1  # not skipped on the stale success record
+    assert statuses(manifest(tmp_path)) == [("one", "failed")]
+
+
+def test_a_second_runner_on_the_same_work_directory_is_refused(tmp_path):
+    import fcntl
+
+    path = config_path(tmp_path, [stage("one", write_code("one.txt", "one"))])
+    (tmp_path / "work").mkdir()
+    with (tmp_path / "work" / ".e2e.lock").open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert e2e.main(["run", "--config", str(path)]) == 2
+    assert not (tmp_path / "work" / "one.txt").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX-only")
+def test_interrupt_kills_the_stage_process_group(tmp_path, monkeypatch):
+    killed = []
+    real_wait = e2e.subprocess.Popen.wait
+
+    def interrupted_wait(self, timeout=None):
+        if timeout is not None:
+            raise KeyboardInterrupt
+        return real_wait(self)
+
+    monkeypatch.setattr(e2e.subprocess.Popen, "wait", interrupted_wait)
+    monkeypatch.setattr(e2e.os, "killpg", lambda pid, sig: killed.append(pid) or os.kill(pid, signal.SIGKILL))
+    path = config_path(tmp_path, [stage("slow", "import time; time.sleep(60)", outputs=["done.txt"], timeout_s=120)])
+    with pytest.raises(KeyboardInterrupt):
+        e2e.main(["run", "--config", str(path)])
+    assert len(killed) == 1

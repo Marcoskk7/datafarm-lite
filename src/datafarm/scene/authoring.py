@@ -12,11 +12,14 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from datafarm.ir.common import IRError
 from datafarm.kernel.io import append_jsonl, atomic_write_bytes, atomic_write_json, sha256_bytes, sha256_json, utc_now
@@ -30,6 +33,8 @@ ATTEMPT_SCHEMA = "datafarm.scene-authoring-attempt/1"
 LAYOUT_FILE = "scene-layout.json"
 REPORT_FILE = "scene-authoring-report.json"
 ATTEMPTS_FILE = "attempts.jsonl"
+# SimReady 缓存目录名语法（与 adapters.assets.simready.ASSET_NAME 相同，测试核对两者一致；scene 层不能 import adapters）。
+SIMREADY_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 HOST_DIR = "host"
 HOST_FILES = ("asset-records.json", "plan.json", "last-attempt.json")
 NOT_VERIFIED = (
@@ -83,6 +88,15 @@ LoadDescriptor = Callable[[Mapping[str, Any], Mapping[str, Mapping[str, Any]]], 
 RunCheck = Callable[[Path, Path], CheckResult]
 
 
+def author_request_view(request_bytes: bytes) -> str:
+    """作者可见的请求文本：去掉 `seeds.holdout`，其余字段原样保留。"""
+    document = yaml.safe_load(request_bytes.decode("utf-8"))
+    seeds = document.get("seeds") if isinstance(document, dict) else None
+    if isinstance(seeds, dict):
+        document = {**document, "seeds": {k: v for k, v in seeds.items() if k != "holdout"}}
+    return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
+
+
 def asset_set_key(layout: Mapping[str, Any]) -> str:
     """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`。
 
@@ -99,6 +113,9 @@ def asset_set_key(layout: Mapping[str, Any]) -> str:
         missing = [key for key in ("asset_id", "role", "simready", "body") if not isinstance(asset.get(key), str)]
         if missing:
             raise ValueError(f"assets[{index}] is missing string fields {missing}")
+        if not SIMREADY_NAME.fullmatch(asset["simready"]):
+            # 主机在沙箱外解析 cache / simready；只接受 fetcher 的资产名语法，拒绝绝对路径与 `..`。
+            raise ValueError(f"assets[{index}].simready {asset['simready']!r} is not a SimReady asset name")
         entries.append({key: asset.get(key) for key in ("asset_id", "role", "simready", "body", "anchor_body")})
     scene_layout.validate_assets(layout)
     for key in ("asset_id", "package_asset"):
@@ -301,9 +318,12 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
     work = Path(work)
     request_bytes = request_path.read_bytes()
     request = load_request(request_path)
+    # 作者只看去掉 seeds.holdout 的投影（docs/ir/request.md：holdout 不得出现在作者可见上下文里）；
+    # 原始字节只用于主机侧哈希与报告。
+    author_request_text = author_request_view(request_bytes)
     workspace = work / "workspace"
     workspace.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(workspace / "request.yaml", request_bytes)
+    atomic_write_bytes(workspace / "request.yaml", author_request_text.encode("utf-8"))
     attempts_path = work / ATTEMPTS_FILE
     attempts = _load_attempts(attempts_path)
     request_sha256 = sha256_bytes(request_bytes)
@@ -322,7 +342,7 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
         for round_index in range(len(attempts) + 1, max_rounds + 1):
             attempt, fatal = _run_round(
                 round_index=round_index, max_rounds=max_rounds, request=request,
-                request_text=request_bytes.decode("utf-8"), work=work, workspace=workspace, rules=rules,
+                request_text=author_request_text, work=work, workspace=workspace, rules=rules,
                 instructions=instructions, simready_command=simready_command, docs_root=docs_root,
                 previous=attempts[-1] if attempts else None, prepared=prepared, run_agent=run_agent,
                 prepare_assets=prepare_assets, load_descriptor=load_descriptor, run_check=run_check,

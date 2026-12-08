@@ -322,11 +322,19 @@ class TaskAdapter:
 
     def protected_paths(self) -> list[str]:
         paths = self._paths(self.section("workspace").get("protected", []))
-        if "judge_bundle" in self.verifier:
-            # 生成并冻结的 Judge：整个冻结目录对 expert 不可读写。
-            from datafarm.judge.integration import adapter_bundle
-            bundle, _ = adapter_bundle(self)
-            paths.append(str(bundle))
+        paths += self.judge_private_paths()
+        return paths
+
+    def judge_private_paths(self) -> list[str]:
+        """生成的 Judge 的私有目录：冻结包及其所在的整个构建工作区（含 candidate.json 等源码副本）。"""
+        if "judge_bundle" not in self.verifier:
+            return []
+        from datafarm.judge.integration import adapter_bundle
+        bundle, _ = adapter_bundle(self)
+        paths = [str(bundle)]
+        # 编译器布局：<build work>/candidate-NN/frozen；兄弟文件与其他候选都带有判定源码。
+        if bundle.name == "frozen" and bundle.parent.name.startswith("candidate-"):
+            paths.append(str(bundle.parent.parent))
         return paths
 
     def _paths(self, patterns: Iterable[str], *, expand_globs: bool = True) -> list[str]:

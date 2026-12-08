@@ -57,6 +57,8 @@ def _hdf5_matches(derived: dict[str, Any], path: Path) -> bool:
     with h5py.File(path, "r") as handle:
         names: set[str] = set()
         handle.visititems(lambda name, obj: names.add(name) if isinstance(obj, h5py.Dataset) else None)
+        # 图像导出（/2）额外带 frames/...；只核对 state/action 数据集，不重派生图像帧。
+        names = {name for name in names if not name.startswith("frames/")}
         if names != set(derived["datasets"]):
             return False
         for name, (rows, dtype) in derived["datasets"].items():
@@ -88,6 +90,8 @@ def _hdf5_matches(derived: dict[str, Any], path: Path) -> bool:
             got_attr = stored[key]
             if isinstance(got_attr, bytes):
                 got_attr = got_attr.decode("utf-8")
+            if key == "export_schema" and got_attr == "datafarm.episode-hdf5/2":
+                continue  # 图像导出与 /1 共用同一套 state/action 数据集
             if got_attr != value:
                 return False
     return True

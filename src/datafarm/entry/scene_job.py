@@ -31,7 +31,9 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
     if runtime is not None:
         from datafarm.adapters.sandbox.scene_proot import MAX_SCENE_EXPERT_TIMEOUT_S, runtime_record
         runtime_metadata = runtime_record(runtime)
-    resources = dict(factory(deepcopy(config), seed=seed))
+    # The broker's per-attempt snapshot is an explicit factory input, so a factory can pin the
+    # expert that actually runs instead of a fixed baseline.
+    resources = dict(factory({**deepcopy(config), 'expert_snapshot': str(expert_file.resolve())}, seed=seed))
     close = resources.pop('close', None)
     if close is not None and not callable(close):
         raise ValueError('factory close hook must be callable')
