@@ -38,27 +38,33 @@ def load_streams(store, episode, episode_ref, manifest_ref, variants=()):
           "RenderSpec source differs from the Episode or SceneGraph")
     render_spec.validate_manifest(manifest, spec)
 
+    native = spec["engine"] == render_spec.MUJOCO_ENGINE
     available = {stream["variant_id"]: stream for stream in manifest["streams"]}
     if variants:
         check(len(variants) == len(set(variants)) and set(variants) <= available.keys(),
               "Selected render variants must be distinct and present in the manifest")
         selected = [available[name] for name in variants]
     else:
-        selected = [stream for stream in available.values() if stream["camera_id"] in CAMERAS]
-    check(sorted(s["camera_id"] for s in selected) == sorted(CAMERAS),
-          "Select exactly one render variant for camera.head and camera.left_wrist")
+        selected = list(available.values()) if native else [stream for stream in available.values() if stream["camera_id"] in CAMERAS]
+    if native:
+        check(bool(selected) and len({s["camera_id"] for s in selected}) == len(selected),
+              "Select exactly one native render variant per camera")
+    else:
+        check(sorted(s["camera_id"] for s in selected) == sorted(CAMERAS),
+              "Select exactly one render variant for camera.head and camera.left_wrist")
 
     views = {view["view_id"]: view for view in spec["views"]}
     appearances = {variant["variant_id"]: (set(variant["material_set"]), set(variant["light_set"]))
                    for variant in spec["variants"]}
-    check(appearances[selected[0]["variant_id"]] == appearances[selected[1]["variant_id"]],
+    check(all(appearances[s["variant_id"]] == appearances[selected[0]["variant_id"]] for s in selected),
           "Render variants must use the same material and light sets")
     state_steps = [state["control_step"] for state in episode["state_trace"]]
     result = []
     for stream in selected:
         variant = stream["variant_id"]
         view = views[stream["view_id"]]
-        check(view["kind"] == "physical" and view["camera_id"] == stream["camera_id"],
+        expected_camera = view["camera_id"] if view["kind"] == "physical" else "view." + view["view_id"]
+        check((native or view["kind"] == "physical") and expected_camera == stream["camera_id"],
               f"{variant}: stream camera differs from its physical view")
         entries = [entry for entry in manifest["frame_map"] if entry["variant_id"] == variant]
         steps = [entry["control_step"] for entry in entries]
@@ -84,7 +90,8 @@ def load_streams(store, episode, episode_ref, manifest_ref, variants=()):
             check(transform["frame_id"] == "world", f"{variant}: camera pose must use the world frame")
             poses.append(transform["position_m"] + transform["quaternion_xyzw"])
         result.append((stream, steps, view["fps"], calibration, poses))
-    check(result[0][1:3] == result[1][1:3], "Selected camera streams are not synchronized")
+    if not native:
+        check(result[0][1:3] == result[1][1:3], "Selected camera streams are not synchronized")
     return result
 
 

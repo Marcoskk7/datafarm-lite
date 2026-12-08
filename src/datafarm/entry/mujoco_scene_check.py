@@ -21,7 +21,7 @@ from datafarm.simulation.tcp_control import ControlProfile
 
 def runtime_profile(runtime, config, bundle, settle_steps):
     return {**runtime.manifest, 'physics_dt_s': runtime.model.opt.timestep, 'control_dt_s': native.DT,
-            'asset_bundle': bundle,
+            'asset_bundle': bundle, 'control_profile': ControlProfile.from_dict(config['control_profile']).to_dict(),
             'initial_joint_positions': config['initial_joint_positions'],
             'settle_steps': settle_steps, 'solver': config.get('solver', {})}
 

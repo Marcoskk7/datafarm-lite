@@ -152,9 +152,9 @@ def build_spec(*, render: Mapping[str, Any], scene_graph: Mapping[str, Any], sce
           f"request asks for {render['lights']} light variants; the table has "
           f"{len(config['light_sets'])}. Pass --variants with this task's appearance table")
 
-    if engine == render_spec.NEWTON_ENGINE:
+    if engine in (render_spec.NEWTON_ENGINE, render_spec.MUJOCO_ENGINE):
         check(len(material_sets) == 1 and not material_sets[0]["members"] and len(light_sets) == 1,
-              "Newton Warp requires one asset-material set and one default lighting set")
+              "Newton Warp/native MuJoCo requires one asset-material set and one default lighting set")
         light_sets = [{"set_id": "l0", "members": []}]
 
     views = []

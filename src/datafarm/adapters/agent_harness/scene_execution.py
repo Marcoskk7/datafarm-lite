@@ -66,7 +66,7 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
                            system_ro=('/usr','/bin','/lib','/lib64'),
                            binds=tuple((p,p,False) for p in sorted({sysconfig.get_path("stdlib"),sysconfig.get_path("platstdlib"),str(Path(sys.executable).resolve())})),
                            share_net=False, cwd='/', empty_file='')
-        command = wrap(spec, [sys.executable,'-I','-S','-B',str(worker),str(expert_file)] + ([class_name] if class_name else []))
+        command = wrap(spec, [str(Path(sys.executable).resolve()),'-I','-S','-B',str(worker),str(expert_file)] + ([class_name] if class_name else []))
         launch = nullcontext(command)
     deadline = time.monotonic()+timeout_s
     if execution_deadline is not None:

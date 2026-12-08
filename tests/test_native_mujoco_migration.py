@@ -172,3 +172,31 @@ def test_articulated_usd_keeps_slide_travel_and_damping(tmp_path):
         mujoco.mj_forward(model, data)
         assert data.body('Asset/drawer').xpos[1] == pytest.approx(travel)
         assert data.ncon == 0
+
+
+def test_native_motion_through_real_isolated_worker(tmp_path):
+    import os
+    from datafarm.adapters.sandbox import probe_available
+    from datafarm.adapters.agent_harness.scene_execution import run_expert
+    from datafarm.entry.scene_rollout import SceneActions
+    if os.name != 'posix' or not probe_available('bwrap')[0]:
+        pytest.skip('real bwrap required')
+    mj=pytest.importorskip('mujoco')
+    urdf=tmp_path/'robot.urdf'
+    inertial='<inertial><mass value=".1"/><inertia ixx=".01" ixy="0" ixz="0" iyy=".01" iyz="0" izz=".01"/></inertial>'
+    urdf.write_text('<robot name="fixture">'+''.join('<link name="'+name+'">'+inertial+'</link>' for name in ('base','tool0'))+
+        '<joint name="slide" type="prismatic"><parent link="base"/><child link="tool0"/><origin xyz="0 0 .1"/>'
+        '<axis xyz="1 0 0"/><limit lower="0" upper=".06" effort="10" velocity="1"/></joint></robot>')
+    package=tmp_path/'package';package.mkdir()
+    mujoco_assets.convert_robot(urdf,tmp_path,package,{'actuators':{'slide':{'kp':300,'kv':10}},'tcp_bodies':['tool0']})
+    graph={'nodes':[{'node_id':'robot.fixture','asset_id':'robot.fixture','semantic_tag':'robot',
+        'pose':{'frame_id':'world','position_m':[0,0,.1],'quaternion_xyzw':[0,0,0,1]}}]}
+    profile=ControlProfile(DT,80,.04,.1,1.,{'slide':.1},.002,.08,6,240,500,10,10,reference_speed_fraction=.6)
+    native=NativeScene(build_scene(graph,{'robot.fixture':package}),graph,discover_urdf(urdf.read_bytes()),None,profile)
+    native.reset({'slide':.02},20)
+    expert=tmp_path/'expert.py'
+    expert.write_text("def run(actions):\n    observation=actions.observe()\n    pose=observation['robot']['tcp']\n    pose['position_m'][0] += .006\n    result=actions.move_tcp({'target_pose':pose,'mode':'position','linear_speed_m_s':.02,'max_control_steps':200})\n    if result['reason_code'] != 'TARGET_REACHED':\n        raise ValueError('motion failed')\n")
+    actions=SceneActions(native,native,native)
+    run_expert(expert,actions,timeout_s=15,max_calls=4,expected_source=expert.read_bytes())
+    assert native.control_step>0 and native.healthy
+    assert actions.results[0]['reason_code']=='TARGET_REACHED'

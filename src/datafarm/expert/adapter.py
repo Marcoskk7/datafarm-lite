@@ -483,6 +483,8 @@ class TaskAdapter:
             if run_as is not None and not (isinstance(run_as, dict) and isinstance(run_as.get("uid"), int)
                                            and isinstance(run_as.get("gid"), int)):
                 raise ConfigError(f"isolation.{which}.run_as must be null or {{uid, gid}}")
+        if 'trusted_scene' in rollout and self.isolation('rollout').get('mode') != 'proot':
+            validate_trusted_scene_rollout(raw)
         policy = self.expert_policy
         if not policy.get("allowed_imports"):
             raise ConfigError("expert.allowed_imports must be a non-empty list")
@@ -538,4 +540,62 @@ def validate_proot_rollout(raw):
         raise ConfigError('PRoot scene config/factory pin mismatch')
     if 'judge_bundle' not in raw.get('verifier', {}) or rollout.get('verdict',{}).get('schema') != 'judge-result/1':
         raise ConfigError('PRoot scene rollout requires an independently frozen structured Judge')
+    return True
+
+
+def validate_trusted_scene_rollout(raw):
+    """Authorize only the pinned scene_job host; the guest remains strong bwrap.
+
+    These declarations are host-owned deployment inputs, not a trust certificate.
+    The entry rechecks file bytes; a matching hash never authorizes arbitrary argv.
+    """
+    iso = raw.get('isolation', {}).get('rollout', {})
+    if not isinstance(iso, dict) or iso != {'mode': 'bwrap'}:
+        raise ConfigError('trusted bwrap scene requires exact bwrap isolation; no fallback or downgrade')
+    rollout = raw.get('rollout', {})
+    trusted = rollout.get('trusted_scene')
+    if (not isinstance(trusted, dict)
+            or set(trusted) != {'entry', 'configuration_sha256', 'factory_sha256', 'expert_isolation'}
+            or trusted['entry'] != 'datafarm.entry.scene_job' or trusted['expert_isolation'] != 'bwrap'
+            or any(not isinstance(trusted[k], str) or not re.fullmatch('[0-9a-f]{64}', trusted[k])
+                   for k in ('configuration_sha256', 'factory_sha256'))):
+        raise ConfigError('trusted bwrap scene requires exact entry/configuration/factory pins')
+    sim = rollout.get('sim', {})
+    if not isinstance(sim, dict) or set(sim) != {'argv', 'cwd', 'log', 'requires_output',
+                                               'writable_run_subdirs', 'timeout_s'}:
+        raise ConfigError('trusted bwrap scene requires exact sim fields')
+    argv = sim['argv']
+    if (not isinstance(argv, list) or len(argv) != 21
+            or any(not isinstance(v, str) or not v or any(c in v for c in '\r\n\x00') for v in argv)
+            or argv[1:3] != ['-m', 'datafarm.entry.scene_job']):
+        raise ConfigError('trusted bwrap scene cannot delegate arbitrary commands')
+    # Pin an explicit interpreter path, not a PATH alias or shell wrapper.
+    def host_path(value):
+        return (os.path.isabs(value) and not any(c in value for c in '$`{}')
+                and '..' not in Path(value).parts)
+    if not host_path(argv[0]) or not re.fullmatch(r'python(?:[0-9]+(?:\.[0-9]+)*)?(?:\.exe)?', Path(argv[0]).name):
+        raise ConfigError('trusted bwrap scene requires an absolute Python interpreter')
+    expected = {'--factory': None, '--factory-sha256': trusted['factory_sha256'],
+                '--config': None, '--config-sha256': trusted['configuration_sha256'],
+                '--expert': '{run_dir}/expert_snapshot.py:{expert_class}',
+                '--seed': '{seed}', '--attempt-id': '{attempt_id}',
+                '--output': '{run_dir}/native-parent/native', '--expert-isolation': 'bwrap'}
+    options = dict(zip(argv[3::2], argv[4::2]))
+    if (set(options) != set(expected)
+            or any(options[k] != v for k, v in expected.items() if v is not None)
+            or not all(host_path(options[k]) for k in ('--factory', '--config'))):
+        raise ConfigError('trusted bwrap scene argv has unexpected options, paths or pin mismatch')
+    if (sim['cwd'] != '{run_dir}' or sim['log'] != 'sim.log'
+            or sim['requires_output'] != 'native-parent/native/episode-ref.json'
+            or sim['writable_run_subdirs'] != ['native-parent']
+            or type(sim['timeout_s']) is not int or not 0 < sim['timeout_s'] <= 3600):
+        raise ConfigError('trusted bwrap scene requires the bounded snapshot/output layout')
+    bundle = raw.get('verifier', {}).get('judge_bundle')
+    if (not isinstance(bundle, dict) or set(bundle) != {'directory', 'sha256'}
+            or not isinstance(bundle['directory'], str) or not host_path(bundle['directory'])
+            or not isinstance(bundle['sha256'], str) or not re.fullmatch('[0-9a-f]{64}', bundle['sha256'])
+            or rollout.get('verdict', {}).get('schema') != 'judge-result/1'):
+        raise ConfigError('trusted bwrap scene requires an externally pinned structured Judge')
+    if rollout.get('backend') not in ('local', 'command'):
+        raise ConfigError('trusted bwrap scene requires a real job backend')
     return True
