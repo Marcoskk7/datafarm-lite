@@ -73,6 +73,9 @@ def validate_episode(payload):
             _require(sample.get("rows") is None, "unavailable contact is not empty contact")
     _require(payload["frame_map"] == [], "recording entry does not render frames")
     _require(payload["replay"] == {"state_playback": "unverified", "action_replay": "unverified"}, "cannot self-certify replay")
+    if "episode_measurements" in payload:
+        from datafarm.kernel.episode_measurements import validate_measurements
+        validate_measurements(payload["episode_measurements"], payload)
     canonical_json_bytes(payload)
     return deepcopy(payload)
 

@@ -149,7 +149,7 @@ def _expert_failure_reason(exc):
 def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
                          api, simulation, scene, control_profile, runtime_ref, expert_ref,
                          attempt_id, reset, settle_steps, expert, max_bytes,
-                         task_contract_ref=None, randomization=None, cancelled=None, contact_query=None, expert_executor=None, execution_runtime=None, primitive_trace=None):
+                         task_contract_ref=None, randomization=None, cancelled=None, contact_query=None, expert_executor=None, execution_runtime=None, primitive_trace=None, measurement_capture=None):
     """Use already initialized host resources and an explicitly supplied expert callable.
 
     Host must qualify reset/resources; Python attribute visibility is NOT an expert
@@ -237,6 +237,13 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
     profile = control_profile.to_dict() if hasattr(control_profile, "to_dict") else control_profile
     recorder = EpisodeRecorder(setup, max_steps=profile["max_total_control_steps"], max_bytes=max_bytes)
     measurements = SceneMeasurements(scene, resolved["graph"], resolved["records"], api, contact_query=contact_query, rejected_sink=recorder.rejected_measurement)
+    measurements.solver_capture = measurement_capture
+    if measurement_capture is not None:
+        setup["source_sha256"]["datafarm.adapters.sim.newton_measurements"] = sha256_file(
+            importlib.import_module("datafarm.adapters.sim.newton_measurements").__file__)
+        setup["source_sha256"]["datafarm.kernel.episode_measurements"] = sha256_file(
+            importlib.import_module("datafarm.kernel.episode_measurements").__file__)
+        recorder.setup["source_sha256"] = deepcopy(setup["source_sha256"])
     from datafarm.kernel.schema import canonical_json_bytes as encode_setup
     if len(encode_setup(setup)) > max_bytes:
         raise ValueError("episode setup exceeds byte cap")
@@ -244,6 +251,8 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         initialization = initialize(simulation, scene, resolved, reset=reset, settle_steps=settle_steps)
         recorder.setup["initialization"] = initialization
         recorder.initial(measurements.snapshot(0, simulation.get_physics_dt()))
+        if measurement_capture is not None:
+            measurement_capture.capture_source(resolved["graph"])
     except Exception:
         failure = {"episode_id": setup["episode_id"], "task_ref": deepcopy(task_ref),
                    "scene_ref": deepcopy(scene_ref), "reason_code": "INITIALIZATION_OR_STATE_ERROR",
@@ -299,6 +308,14 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         raw = json.dumps(recorder.rejected_measurements, ensure_ascii=False, allow_nan=True).encode("utf-8")
         result["raw_failure_ref"] = store.put_bytes("episode.rejected-measurements", raw,
             media_type="application/vnd.datafarm.raw-measurements+json").to_dict()
+    if measurement_capture is not None:
+        from datafarm.kernel.episode_measurements import bind_measurements
+        result["episode_measurements"] = bind_measurements(result, measurement_capture.export(result))
+        if len(canonical_json_bytes(result)) > max_bytes + 65536:
+            # Preserve the newly measured evidence even when it cannot be admitted
+            # as a budget-compliant Episode; do not drop raw failure measurements.
+            failure_ref = store.put_json("episode.measurement-budget-failure", result)
+            raise ValueError("measured Episode seal byte budget exhausted; evidence sha256=" + failure_ref.sha256)
     reference = store.put_document(recorder.document(result, created_at=utc_now()))
     if primitive_trace is not None:
         states = result["state_trace"]

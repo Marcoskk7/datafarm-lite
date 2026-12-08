@@ -86,9 +86,11 @@ def worker_limits():
     return max_input * 1024 * 1024, memory
 
 
-def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None):
+def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None, diagnose_execution=False):
     """返回 JudgeResult；执行错误和缺失数据返回 error，不能冒充普通任务失败。"""
+    execution_error = None
     try:
+        check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
         audit_source(source)
         finite_tree(episode)
         validate_episode(episode, contract)
@@ -101,7 +103,9 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
             value = error_result('EXECUTION_' + reason.upper())
             if isinstance(detail, str) and detail:
                 value['reason_code'] = 'EXECUTION_' + reason.upper() + ':' + detail[:120]
-            return value
+            if not diagnose_execution:
+                return value
+            execution_error = value
         max_input, default_memory = worker_limits()
         memory_mb = default_memory if memory_mb is None else memory_mb
         payload = canonical(dict(source=source, episode=episode, contract=contract, scene=scene,
@@ -117,6 +121,25 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         response = json.loads(proc.stdout)
         check(response.get('ok') is True, 'Judge worker error: ' + str(response.get('error')))
         value = validate_result(response['result'], contract)
+        if execution_error is not None:
+            # Diagnostics may observe a failed execution, but never replace the
+            # authoritative execution classification or turn it into admission.
+            execution_error['metrics'] = {'execution_diagnostics': {
+                'schema_version': 'judge-execution-diagnostics/1',
+                'metrics': value['metrics'],
+                'predicate_results': value['predicate_results'],
+                'reason_code': value['reason_code'],
+                'task_acceptance': False,
+            }}
+            return execution_error
         return value
     except (JudgeError, ValueError, TypeError, KeyError, AttributeError, OSError, subprocess.TimeoutExpired) as exc:
-        return error_result(type(exc).__name__ + ': ' + str(exc)[:500])
+        diagnostic_error = type(exc).__name__ + ': ' + str(exc)[:500]
+        if execution_error is not None:
+            execution_error['metrics'] = {'execution_diagnostics': {
+                'schema_version': 'judge-execution-diagnostics/1',
+                'availability': 'unavailable', 'reason_code': diagnostic_error,
+                'task_acceptance': False,
+            }}
+            return execution_error
+        return error_result(diagnostic_error)

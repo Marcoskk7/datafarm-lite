@@ -147,7 +147,12 @@ class IsaacControlHost:
         self.step_attempts += 1
         self.latest_observation = None
         try:
-            self.simulation.step(render=False)
+            capture = getattr(self.measurements, "solver_capture", None)
+            if capture is None:
+                self.simulation.step(render=False)
+            else:
+                with capture.control_cycle(self.control_step, self.dt_s):
+                    self.simulation.step(render=False)
         except Exception:
             # 异常可能发生在物理推进之后：不重复步进，不捏造确定的末状态。
             self.step_outcome_unknown = True
