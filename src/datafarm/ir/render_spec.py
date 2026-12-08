@@ -21,6 +21,8 @@ LIGHT_TYPES = ("dome", "distant", "sphere")
 FRAME_STATUS = ("ok", "missing", "error")
 PLAYBACK_STATUS = ("verified", "failed", "unverified")
 INTRINSIC_KEYS = ("fx", "fy", "cx", "cy", "width", "height")
+DEFAULT_NEAR_CLIP_M = 0.04
+FAR_CLIP_M = 1.0e6
 
 
 def _unit(value: Any, label: str) -> None:
@@ -68,6 +70,12 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
         where = f"views.{view_id}"
         check(view.get("kind") in ("physical", "virtual"), f"{where}.kind must be physical or virtual")
         _fps(view.get("fps"), f"{where}.fps")
+        if "near_clip_m" in view:
+            check(document["engine"] == ENGINE,
+                  f"{where}.near_clip_m requires isaac_rtx: Newton Warp does not apply a near plane")
+            near = view["near_clip_m"]
+            check(is_finite_number(near) and 0 < near < FAR_CLIP_M,
+                  f"{where}.near_clip_m must be positive and less than {FAR_CLIP_M} m")
         if view["kind"] == "physical":
             camera_id = identifier(view.get("camera_id"), f"{where}.camera_id")
             check("pose" not in view and "intrinsics" not in view,

@@ -8,7 +8,7 @@
 - `sim.forward()` 之后 Fabric 里的刚体与关节变换已更新，不需要 `sim.step()`；RTX 有时域累积，
   每帧要多调几次 `sim.render()` 才收敛，外观（材质/灯光）刚改完时需要更长的预热。
 - 相机建好后第一次 `set_world_poses` 在首次渲染前写入会丢失（第一帧停在原点），所以 `after_reset` 先渲染一次。
-- 默认近裁剪 1 cm 会让腕部相机看到自身支架/镜头罩，这里取 4 cm。
+- RTX 的近裁剪默认 4 cm，可由 RenderSpec 按视角覆盖。Newton Warp 当前不应用近裁剪面。
 """
 from __future__ import annotations
 
@@ -19,13 +19,11 @@ import numpy as np
 
 from datafarm.adapters.sim.isaac_scene import PRIM_ROOT, entity, prim_name
 from datafarm.ir.common import check
-from datafarm.ir.render_spec import NEWTON_ENGINE
+from datafarm.ir.render_spec import DEFAULT_NEAR_CLIP_M, FAR_CLIP_M, NEWTON_ENGINE
 from datafarm.render import plan
 
 LIGHT_ROOT = "/World/RenderLights"
 LOOKS_ROOT = "/World/RenderLooks"
-NEAR_CLIP_M = 0.04
-FAR_CLIP_M = 1.0e6
 
 
 def _camera_path(view_id: str) -> str:
@@ -60,7 +58,8 @@ class Playback:
             width, height = int(k["width"]), int(k["height"])
             matrix = [k["fx"], 0.0, k["cx"], 0.0, k["fy"], k["cy"], 0.0, 0.0, 1.0]
             spawn = sim_utils.PinholeCameraCfg.from_intrinsic_matrix(
-                matrix, width=width, height=height, clipping_range=(NEAR_CLIP_M, FAR_CLIP_M))
+                matrix, width=width, height=height,
+                clipping_range=(view.get("near_clip_m", DEFAULT_NEAR_CLIP_M), FAR_CLIP_M))
             spawn.distortion = OpenCvPinholeDistortionCfg(
                 fx=k["fx"], fy=k["fy"], cx=k["cx"], cy=k["cy"],
                 image_size=(width, height), apply_lens_distortion=False)

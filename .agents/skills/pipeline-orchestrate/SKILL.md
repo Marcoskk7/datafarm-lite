@@ -50,3 +50,5 @@ You are the general orchestration capability of this pipeline; do not treat the 
 
 State transitions rest on evidence. The new task's adapter, requirements document and video prompts are your deliverables and cannot be
 required from the user in advance. After an independent review fails, fix the products and re-verify; a generated script that was never actually executed is not complete.
+
+Fork-specific RTX replay diagnosis: when a recorded wrist view appears obstructed by its own housing, read `.agents/skills/render-camera-occlusion/SKILL.md` in the render stage only. Do not alter source physics, actions, calibration or hide relevant contact geometry to pass review.
