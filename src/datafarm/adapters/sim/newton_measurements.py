@@ -122,11 +122,13 @@ def verify_compiled_pose(solver, geometry):
         position = np.asarray(shape['position_m'])
         rotation = np.asarray(shape['rotation_matrix']).reshape(3, 3)
         rows.append({'geom_index': i,
+                     'reference_position_m': copied.geom_xpos[i].tolist(),
+                     'reference_rotation_matrix': copied.geom_xmat[i].tolist(),
                      'position_residual_m': float(np.max(np.abs(position-copied.geom_xpos[i]))),
                      'rotation_matrix_residual': float(np.max(np.abs(rotation-copied.geom_xmat[i].reshape(3, 3))))})
     return {'availability': 'available', 'source': 'MuJoCo CPU mj_kinematics on copied post-step MJWarp qpos',
             'physics_advanced': False, 'live_solver_mutated': False,
-            'qpos_sha256': sha256_json(qpos.tolist()),
+            'qpos_sha256': sha256_json(qpos.tolist()), 'qpos': qpos.tolist(),
             'rows': rows, 'tolerance_applied': False,
             'max_position_residual_m': max((r['position_residual_m'] for r in rows), default=None),
             'max_rotation_matrix_residual': max((r['rotation_matrix_residual'] for r in rows), default=None)}
