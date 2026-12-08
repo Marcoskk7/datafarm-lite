@@ -122,3 +122,119 @@ def test_projected_clock_revalidated_even_if_checksum_recomputed():
     v['episode_measurements']['hard_substeps'][0]['time_s']=99
     v['episode_measurements_sha256']=sha256_json(v['episode_measurements'])
     with pytest.raises(ValueError,match='time'):validate_input(v,contract(ep))
+
+@pytest.mark.parametrize('status', ['failed','timeout','error'])
+def test_normal_judge_diagnostic_entry_preserves_failure(status):
+    from datafarm.judge.execution import run_source
+    from test_b_judge_episode import contract
+    ep=episode();ep['termination']['status']=status;ep['termination']['reason_code']='ACTUAL_FAILURE'
+    ep['episode_measurements']=bind_measurements(ep,capture())
+    source="def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {'count': len(episode['episode_measurements']['hard_substeps'])}, 'diagnostic')"
+    projected=project_episode(ep);c=contract(ep)
+    baseline=run_source(source,projected,c,{})
+    actual=run_source(source,projected,c,{},diagnose_execution=True)
+    assert actual['outcome']=='error' and actual['success'] is None
+    assert actual['reason_code']==baseline['reason_code']
+    assert actual['metrics']['execution_diagnostics']['metrics']['count']==2
+    assert actual['metrics']['execution_diagnostics']['task_acceptance'] is False
+    assert baseline['metrics']=={}
+
+
+def test_diagnostic_entry_rejects_bad_measurement_source():
+    from datafarm.judge.execution import run_source
+    from test_b_judge_episode import contract
+    ep=episode();ep['termination']['status']='timeout';ep['episode_measurements']=bind_measurements(ep,capture())
+    value=project_episode(ep);value['state_trace'][0]['entities']['object.a']['position_m'][0]=1
+    source="def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'diagnostic')"
+    reply=run_source(source,value,contract(ep),{},diagnose_execution=True)
+    assert reply['success'] is None and 'binding' in reply['reason_code']
+    assert reply['metrics']=={}
+
+def test_source_mesh_world_mapping_is_not_root_centre():
+    import numpy as np
+    from types import SimpleNamespace as S
+    from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
+    class A:
+        def numpy(self): return np.array([[5,6,7,0,0,0,1]])
+    capture=NewtonMeasurementCapture(['object'])
+    capture._source_bindings=[0]
+    capture.source_geometry={'meshes':[{'prim_ref':'usd:/mesh','points_local_m':[[0,0,0],[1,2,3]],
+                                      'mesh_to_body_matrix':np.eye(4).tolist(),'node_id':'object'}]}
+    actual=capture.source_world_geometry(None,S(body_q=A()))
+    shape=actual['shapes'][0]
+    assert shape['vertices_world_m']==[[5,6,7],[6,8,10]]
+    assert shape['bbox_max_m']==[6,8,10]
+    assert actual['coverage']=='complete'
+
+def test_backend_source_geometry_keeps_robot_boundary_and_source_identity():
+    import numpy as np
+    from types import SimpleNamespace as S
+    from datafarm.adapters.sim.newton_measurements import backend_source_geometry
+    class A:
+        def __init__(self,v):self.v=np.asarray(v)
+        def numpy(self):return self.v
+    model=S(body_label=['/World/envs/env_0/RobotAirbot/link'],shape_label=['/World/envs/env_0/RobotAirbot/link/mesh'],
+            shape_body=A([0]),shape_type=A([8]),shape_scale=A([[2,1,1]]),
+            shape_transform=A([[0,0,0,0,0,0,1]]),
+            shape_source=[S(vertices=np.array([[0,0,0],[1,0,0],[0,1,0]]),indices=np.array([0,1,2]))])
+    output=S(body_q=A([[3,4,5,0,0,0,1]]))
+    value=backend_source_geometry(model,output,['robot.airbot'])
+    assert value['node_coverage']=={'robot.airbot':'complete'}
+    assert value['shapes'][0]['vertices_world_m']==[[3,4,5],[5,4,5],[3,5,5]]
+    assert value['shapes'][0]['triangle_indices']==[0,1,2]
+    assert value['shapes'][0]['shape_ref'].startswith('usd:')
+
+def test_geometry_index_must_match_actual_substep():
+    from datafarm.kernel.episode_measurements import bind_measurements
+    ep=episode();c=capture()
+    c['geometry_sample_semantics']='index into immutable hard_substeps; no duplicated geometry payload'
+    c['geometry_samples']=[{**{k:r[k] for k in ('control_step','substep_index','time_s')},'hard_substep_row':i} for i,r in enumerate(c['hard_substeps'])]
+    bind_measurements(ep,c)
+    c['geometry_samples'][0]['hard_substep_row']=1
+    with pytest.raises(ValueError,match='index'):bind_measurements(ep,c)
+
+@pytest.mark.parametrize('failure', ['timeout','invalid_result','input_budget'])
+def test_diagnostic_failure_keeps_authoritative_execution_reason(monkeypatch,failure):
+    import subprocess
+    from types import SimpleNamespace
+    import datafarm.judge.execution as execution
+    from test_b_judge_episode import contract
+    ep=episode();ep['termination']['status']='timeout';ep['termination']['reason_code']='GRIPPER_NONCONVERGENCE'
+    ep['episode_measurements']=bind_measurements(ep,capture());value=project_episode(ep)
+    source="def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'diagnostic')"
+    if failure=='timeout':
+        def fail(*args,**kwargs):raise subprocess.TimeoutExpired('worker',1)
+        monkeypatch.setattr(execution.subprocess,'run',fail)
+    elif failure=='invalid_result':
+        monkeypatch.setattr(execution.subprocess,'run',lambda *args,**kwargs:SimpleNamespace(returncode=0,stdout=b'{"ok":true,"result":{}}'))
+    else:
+        monkeypatch.setattr(execution,'worker_limits',lambda:(10,1024))
+    reply=execution.run_source(source,value,contract(ep),{},diagnose_execution=True)
+    assert reply['reason_code']=='EXECUTION_TIMEOUT:GRIPPER_NONCONVERGENCE'
+    assert reply['success'] is None
+    assert reply['metrics']['execution_diagnostics']['availability']=='unavailable'
+
+
+def test_body_affine_scale_rotation_child_scale_retained():
+    import numpy as np
+    from datafarm.adapters.sim.newton_measurements import rigid_affine
+    rotation=np.array([[0,-1,0],[1,0,0],[0,0,1]])
+    body=np.eye(4);body[:3,:3]=rotation @ np.diag([2,3,4]);body[:3,3]=[5,6,7]
+    child=np.eye(4);child[:3,:3]=np.diag([.5,2,1]);child[:3,3]=[1,0,0]
+    world_mesh=body @ child
+    rigid=rigid_affine(body);relative=np.linalg.inv(rigid) @ world_mesh
+    point=np.array([1,2,3,1])
+    assert np.allclose(rigid @ relative @ point,world_mesh @ point)
+    assert np.linalg.det(rigid[:3,:3])==pytest.approx(1)
+
+
+def test_negative_compiled_mapping_never_selects_last_shape():
+    from datafarm.adapters.sim.newton_measurements import mapped_body
+    with pytest.raises(ValueError,match='mapping'):mapped_body([-1],[0,1],0,2)
+    with pytest.raises(ValueError,match='mapping'):mapped_body([], [0],0,1)
+    assert mapped_body([0],[-1],0,1)==-1
+
+@pytest.mark.parametrize('value',[True,float('nan'),float('inf'),None])
+def test_invalid_substep_time_rejected(value):
+    ep=episode();c=capture();c['hard_substeps'][0]['time_s']=value
+    with pytest.raises(ValueError,match='time'):bind_measurements(ep,c)

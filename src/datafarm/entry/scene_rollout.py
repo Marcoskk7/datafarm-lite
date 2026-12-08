@@ -312,7 +312,10 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         from datafarm.kernel.episode_measurements import bind_measurements
         result["episode_measurements"] = bind_measurements(result, measurement_capture.export(result))
         if len(canonical_json_bytes(result)) > max_bytes + 65536:
-            raise ValueError("measured Episode seal byte budget exhausted")
+            # Preserve the newly measured evidence even when it cannot be admitted
+            # as a budget-compliant Episode; do not drop raw failure measurements.
+            failure_ref = store.put_json("episode.measurement-budget-failure", result)
+            raise ValueError("measured Episode seal byte budget exhausted; evidence sha256=" + failure_ref.sha256)
     reference = store.put_document(recorder.document(result, created_at=utc_now()))
     if primitive_trace is not None:
         states = result["state_trace"]

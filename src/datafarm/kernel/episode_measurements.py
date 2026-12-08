@@ -45,6 +45,9 @@ def validate_sample_clock(value, action_count, dt):
     rows = value.get("hard_substeps")
     if not isinstance(rows, list):
         raise ValueError("substep rows required")
+    import math
+    if type(dt) not in (int,float) or not math.isfinite(dt) or dt <= 0:
+        raise ValueError('positive finite measurement dt required')
     previous = -1
     for i, row in enumerate(rows):
         step, sub = row.get("control_step"), row.get("substep_index")
@@ -54,6 +57,8 @@ def validate_sample_clock(value, action_count, dt):
         if absolute <= previous or (value.get("coverage") == "complete" and absolute != i):
             raise ValueError("substep clock gap")
         previous = absolute
+        if type(row.get("time_s")) not in (int,float) or not math.isfinite(row["time_s"]):
+            raise ValueError('finite substep time required')
         if abs(row["time_s"] - (step + (sub + 1) / count) * dt) > 1e-10:
             raise ValueError("substep time differs")
         if row.get("sampling") != "post_solver_step":
@@ -69,4 +74,11 @@ def validate_sample_clock(value, action_count, dt):
         raise ValueError("missing measurement reason required")
     if value.get("coverage") == "complete" and any(not all(k in r for k in ("contacts", "joints", "body_com_world_m", "cooked_geometry")) for r in rows):
         raise ValueError("complete substeps require actual measurement channels")
+    if value.get("geometry_sample_semantics") == "index into immutable hard_substeps; no duplicated geometry payload":
+        samples = value.get("geometry_samples")
+        if not isinstance(samples,list) or len(samples)!=len(rows):
+            raise ValueError("geometry row index coverage differs")
+        for i,sample in enumerate(samples):
+            if sample.get("hard_substep_row")!=i or any(sample.get(k)!=rows[i].get(k) for k in ("control_step","substep_index","time_s")):
+                raise ValueError("geometry row index binding differs")
     canonical_json_bytes(value)
