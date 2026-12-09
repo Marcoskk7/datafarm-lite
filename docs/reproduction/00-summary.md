@@ -1,0 +1,29 @@
+# Phase 2 — Reproduction Infrastructure
+
+Status: **Phase 2 core acceptance complete in the tested local Linux/WSL scope**. Source baseline is PR #57 merge
+`67a2753cb7760c5e216d1bbb5e5a10342c012557`. Dedicated branch: `feat/reproduction-infrastructure`.
+Isaac physics and Historical Reproduction are NOT READY; RTX is CONDITIONAL/BLOCKED here. Do not enter Phase 3 automatically. Outputs are **simulation synthetic, not real-ready**.
+
+This layer supplies explicit environment profiles, exact platform-specific dependency pins,
+byte-preserving resource closure/backup/restore and deployment orchestration around the existing
+Scene Check, Broker, strong bwrap Expert, Frozen Judge, state playback and HDF5 export.
+It does not replace the Agent Harness, CaP, Judge or Robot API.
+
+## Documentation
+
+1. [Baseline and source separation](01-baseline-and-version.md)
+2. [Runtime profiles](02-runtime-profiles.md)
+3. [Actual installation and transport failures](03-installation.md)
+4. [Resource manifests and locator identities](04-resource-manifests.md)
+5. [Byte-preserving backup/restore](05-backup-restore.md)
+6. [Executable deployment path](06-reproduction-entrypoints.md)
+7. [Historical and Isaac limits](07-historical-and-isaac.md)
+8. [Dual-backend contract comparison](08-backend-compatibility.md)
+9. [Recovery and repeat protection](09-recovery-and-idempotency.md)
+10. [Acceptance matrix and independent readiness](10-acceptance-report.md)
+11. [CI regression and diagnosis](05-ci-regression.md)
+
+Machine-local evidence is deliberately outside Git. Private Judge bundles and unknown-license robot
+assets are never published with the source checkout. Copying source alone does not back up experiments.
+The successful local validation scope is a new WSL virtual environment and restored E-drive directory,
+not a clean OS installation or a second physical server.
