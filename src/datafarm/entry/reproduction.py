@@ -39,8 +39,163 @@ def restored_roots(restored):
     return manifest, roots
 
 
-def preflight(root, profile, level, *, restored=None, output_root=None, run_proof=None):
+def expert_runtime_binding(path):
+    """Explicit opt-in only; pin original JSON, active stdlib and actual launch code."""
+    from datafarm.adapters.sandbox import scene_proot
+    path = Path(path).resolve(strict=True)
+    raw = path.read_bytes()
+    configuration = scene_proot.validate_runtime(json.loads(raw))
+    record = scene_proot.runtime_record(configuration)
+    stdlib = Path(configuration['stdlib'])
+    files = []
+    for file in sorted(stdlib.rglob('*')):
+        relative = file.relative_to(stdlib)
+        # -I -S does not load site packages; bytecode writes are disabled by -B.
+        if {'site-packages', 'dist-packages', '__pycache__'} & set(relative.parts):
+            continue
+        if file.is_file() and file.suffix != '.pyc':
+            files.append([relative.as_posix(), sha256_file(file)])
+    if not files:
+        raise ValueError('explicit expert stdlib has no runtime files')
+    return {'mode': 'proot', 'document': {'path': str(path), 'sha256': hashlib.sha256(raw).hexdigest()},
+            'configuration': configuration, 'runtime': record, 'stdlib_sha256': sha256_json(files),
+            'scene_proot_sha256': sha256_file(scene_proot.__file__)}
+
+
+def check_expert_runtime(binding):
+    if binding is not None and expert_runtime_binding(binding['document']['path']) != binding:
+        raise ValueError('expert runtime hash/configuration changed')
+
+
+def probe_proot_compat(configuration):
+    """Real nonroot ptrace/rootfs/mapping/timeout/exit probes; not an Expert bypass.
+
+    The trusted canary imports the same shared runner as proot_exec --prepare under
+    the expert OS identity. Only canary bytes, not assets/Judge/store, are guest binds.
+    PRoot does not enforce readonly/network/PID isolation or escape containment.
+    """
+    from datafarm.adapters.sandbox.model import setpriv_prefix
+    code = r"""
+import json, os, sys, tempfile
+from pathlib import Path
+cfg=json.load(sys.stdin)
+sys.path.insert(0,cfg['source_root'])
+from datafarm.adapters.sandbox.proot import ProotSpec, ProotBind, preflight, run_proot
+assert os.getuid()!=0
+with tempfile.TemporaryDirectory(prefix='datafarm-proot-compat-') as d:
+ root=Path(d); guest=root/'rootfs'
+ for name in ('work','tmp','home/agent'): (guest/name).mkdir(parents=True)
+ sentinel=root/'sentinel'; sentinel.write_text('mapped-canary')
+ system=[Path(p) for p in ('/usr','/bin','/lib','/lib64') if Path(p).exists()]
+ paths=[(p.resolve(),str(p)) for p in system]
+ for p in (Path(cfg['python']),Path(cfg['stdlib'])):
+  p=p.resolve(strict=True)
+  if not any(p==s.resolve() or p.is_relative_to(s.resolve()) for s in system): paths.append((p,str(p)))
+ for directory in {Path(cfg['stdlib']).parent,Path(cfg['python']).parent.parent/'lib'}:
+  for p in sorted(directory.glob('libpython*.so*')):
+   p=p.resolve(strict=True)
+   if not any(p==s.resolve() or p.is_relative_to(s.resolve()) for s in system): paths.append((p,str(p)))
+ paths=list(dict.fromkeys(paths)); paths.append((sentinel,'/mapped/sentinel'))
+ def spec(timeout):
+  return ProotSpec(executable=Path(cfg['executable']),rootfs=guest,
+   binds=tuple(ProotBind(p,q) for p,q in paths),cwd='/work',
+   acknowledge_weak_isolation=True,timeout_s=timeout,max_output_bytes=16384)
+ env={'PROOT_NO_SECCOMP':'1'}
+ launch=preflight(spec(10),env=env)
+ command=[cfg['python'],'-I','-S','-B','-c']
+ test="import os; from pathlib import Path; assert Path('/mapped/sentinel').read_text()=='mapped-canary'; assert not Path("+repr(str(sentinel))+").exists(); assert os.getcwd()=='/work'; assert os.getuid()!=0; print('rootfs-mapping-nonroot-ok')"
+ mapped=run_proot(spec(10),command+[test],env=env)
+ assert mapped.succeeded and mapped.stdout.strip()=='rootfs-mapping-nonroot-ok'
+ exited=run_proot(spec(10),command+['raise SystemExit(7)'],env=env)
+ assert exited.returncode==7 and not exited.timed_out and not exited.output_limited
+ timed=run_proot(spec(2),command+['import time; time.sleep(30)'],env=env)
+ assert timed.timed_out and timed.returncode!=0 and not timed.output_limited
+ print(json.dumps({'ptrace':launch['launch_probe'],'rootfs':'dedicated-unbound-host-path-absent',
+  'mapping':mapped.stdout.strip(),'uid':os.getuid(),'gid':os.getgid(),
+  'exit_code':exited.returncode,'timed_out':timed.timed_out,'timeout_exit':timed.returncode,
+  'security_boundary':False,'cleanup':'current process group only'}))
+"""
+    prefix = []
+    if os.getuid() == 0:
+        user = configuration['run_as']
+        prefix = setpriv_prefix((user['uid'], user['gid']))
+    process = subprocess.Popen(prefix + [configuration['python'], '-I', '-S', '-B', '-c', code],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8'}, start_new_session=True)
+    try:
+        data, error = process.communicate(json.dumps({**configuration, 'source_root': str(ROOT/'src')}).encode(), timeout=35)
+        if process.returncode or len(data) > 16384:
+            raise RuntimeError('PROOT_COMPAT failed: runtime/helper must be readable by nonroot; '
+                               + error.decode(errors='replace')[-1200:])
+        result = json.loads(data)
+        expected_user = configuration.get('run_as', {'uid': os.getuid(), 'gid': os.getgid()})
+        if (result['uid'] != expected_user['uid'] or result['gid'] != expected_user['gid']
+                or result['uid'] == 0 or result['ptrace'] != 'passed'
+                or result['rootfs'] != 'dedicated-unbound-host-path-absent'
+                or result['mapping'] != 'rootfs-mapping-nonroot-ok' or result['exit_code'] != 7
+                or result['timed_out'] is not True or result['timeout_exit'] == 0
+                or result['security_boundary'] is not False):
+            raise ValueError('PROOT_COMPAT actual execution differs')
+        return result
+    finally:
+        import signal
+        try: os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError: pass
+        process.wait(timeout=5)
+
+
+def audit_expert_execution(run, inputs, setup=None):
+    """Mode/hash agreement across preflight, bound deployment, Broker and Episode."""
+    binding = inputs.get('expert_runtime')
+    mode = 'bwrap' if binding is None else 'proot'
+    config = read(run/'deployment-config.json')
+    if binding is None:
+        if inputs.get('execution_profile', 'strong-bwrap') != 'strong-bwrap':
+            raise ValueError('default execution profile differs')
+        if config.get('expert_runtime') is not None or (setup or {}).get('execution_runtime') is not None:
+            raise ValueError('default bwrap run cannot carry a weak expert runtime')
+    else:
+        if inputs.get('execution_profile') != 'PROOT_COMPAT':
+            raise ValueError('explicit PRoot execution profile required')
+        check_expert_runtime(binding)
+        if config.get('expert_runtime') != binding['configuration']:
+            raise ValueError('deployment expert runtime binding differs')
+        proof = read(run/'preflight.json')
+        if proof['status'] != 'PASS' or proof.get('expert_runtime') != binding:
+            raise ValueError('PRoot preflight runtime hash/configuration differs')
+        required = {'proot.compat', 'worker.ipc', 'worker.ipc-timeout', 'resource.closure', 'native-egl'}
+        rows = {r['check_id']: r for r in proof['checks']}
+        if any(k not in rows or rows[k]['status'] != 'PASS' or rows[k]['required'] is not True for k in required):
+            raise ValueError('PROOT_COMPAT/resource/EGL/IPC evidence incomplete')
+        compat=rows['proot.compat']['actual']; timed=rows['worker.ipc-timeout']['actual']
+        if (compat.get('ptrace') != 'passed' or compat.get('rootfs') != 'dedicated-unbound-host-path-absent'
+                or compat.get('mapping') != 'rootfs-mapping-nonroot-ok' or compat.get('uid', 0) == 0
+                or compat.get('exit_code') != 7 or compat.get('timed_out') is not True
+                or compat.get('timeout_exit', 0) == 0 or compat.get('security_boundary') is not False
+                or timed != {'calls':1,'timeout_s':2}):
+            raise ValueError('PROOT_COMPAT actual evidence differs')
+        user=binding['configuration'].get('run_as')
+        if user is not None and (compat['uid'],compat['gid']) != (user['uid'],user['gid']):
+            raise ValueError('PROOT_COMPAT actual nonroot identity differs')
+        if setup is not None and setup.get('execution_runtime') != binding['runtime']:
+            raise ValueError('Episode expert execution runtime hash/mode differs')
+    job = read(run/'broker/harness-job.json')
+    if job['isolation_backend'] != mode or job['sim_exit'] != 0 or read(run/'broker-exit.json')['exit'] != 0:
+        raise ValueError('production Broker isolation/exit differs')
+    if mode == 'proot' and (job.get('isolation') != 'weak' or job.get('security_boundary') is not False):
+        raise ValueError('PRoot Broker must explicitly report weak isolation')
+    if mode == 'bwrap' and (job.get('isolation') != 'ok' or job.get('security_boundary') is not None):
+        raise ValueError('default Broker bwrap boundary differs')
+    return {'mode': mode, 'security_boundary': False if mode == 'proot' else None,
+            'profile': 'PROOT_COMPAT' if mode == 'proot' else 'strong-bwrap',
+            'runtime': None if binding is None else binding['runtime']}
+
+
+def preflight(root, profile, level, *, restored=None, output_root=None, run_proof=None, expert_runtime=None):
     if level not in range(5): raise ValueError('preflight level must be 0..4')
+    if expert_runtime is not None and profile != 'native-mujoco':
+        raise ValueError('expert runtime is only supported by explicit native-mujoco reproduction')
+    binding = expert_runtime_binding(expert_runtime) if expert_runtime is not None else None
     env = probe_environment(root, profile, min(level, 2))
     checks = []
     def add(id, at, status, expected, actual, evidence=None, fix=None, required=True):
@@ -48,7 +203,8 @@ def preflight(root, profile, level, *, restored=None, output_root=None, run_proo
             expected=expected, actual=actual, evidence=evidence, failure_reason=None if status=='PASS' else str(actual),
             suggested_fix=fix, required=required))
     for row in env['checks']:
-        add(row['name'], row['level'], row['status'], 'selected profile prerequisite', row['detail'], fix=row.get('remedy'), required=row['required'])
+        bwrap_only = binding is not None and row['name'] in ('tool:bwrap', 'bwrap-namespaces')
+        add(row['name'], row['level'], row['status'], 'diagnostic only for explicit PROOT_COMPAT' if bwrap_only else 'selected profile prerequisite', row['detail'], fix=row.get('remedy'), required=False if bwrap_only else row['required'])
     git = subprocess.run(['git','-C',str(root),'rev-parse','HEAD'],capture_output=True,text=True)
     add('code.sha',0,'PASS' if git.returncode==0 else 'FAIL','full Git SHA',git.stdout.strip(),fix='use pinned complete checkout')
     if output_root:
@@ -61,29 +217,56 @@ def preflight(root, profile, level, *, restored=None, output_root=None, run_proo
         else:
             add('resource.closure',2,'BLOCKED','explicit restored resources','not supplied',fix='pass --restored')
     if level>=3:
-        # A real guest IPC/readonly/private-boundary canary, no paid model/provider call.
+        # Real selected-runtime IPC canary; never infer readonly/namespace isolation for PRoot.
         if profile=='native-mujoco':
             import tempfile
             from datafarm.adapters.agent_harness.scene_execution import run_expert
+            runtime = None if binding is None else binding['configuration']
+            if binding is not None:
+                try:
+                    actual = probe_proot_compat(runtime)
+                    add('proot.compat',3,'PASS','actual nonroot ptrace/rootfs/mapping/timeout/exit',actual)
+                except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+                    add('proot.compat',3,'FAIL','actual nonroot ptrace/rootfs/mapping/timeout/exit',str(exc),fix='install explicit PRoot and deploy publicly readable runtime/helper; no source permission mutation')
             with tempfile.TemporaryDirectory(prefix='datafarm-worker-probe-') as d:
                 expert=Path(d)/'expert.py'; expert.write_text('def run(actions):\n    assert actions.observe()["canary"] == 7\n')
                 class Actions:
-                    def observe(self): return {'canary':7}
+                    calls = 0
+                    def observe(self):
+                        self.calls += 1
+                        return {'canary':7}
+                actions = Actions()
                 try:
-                    run_expert(expert,Actions(),timeout_s=20,max_calls=1,expected_source=expert.read_bytes())
-                    add('worker.ipc',3,'PASS','real strong bwrap worker observes and returns','actual IPC complete; repository allowlist/network/PID isolation')
+                    run_expert(expert,actions,timeout_s=20,max_calls=1,runtime=runtime,expected_source=expert.read_bytes())
+                    if actions.calls != 1: raise ValueError('worker did not complete actual IPC')
+                    add('worker.ipc',3,'PASS','actual selected-runtime worker observes and returns', 'actual IPC complete; weak PRoot, no namespace/readonly claim' if binding else 'actual IPC complete; strong bwrap allowlist/network/PID isolation')
                 except Exception as exc:
-                    add('worker.ipc',3,'FAIL','real strong bwrap IPC',type(exc).__name__+': '+str(exc),fix='inspect worker interpreter/mounts/loader; never substitute PRoot')
+                    add('worker.ipc',3,'FAIL','real selected-runtime IPC',type(exc).__name__+': '+str(exc),fix='inspect explicit worker interpreter/mounts/loader; no automatic fallback')
+                if binding is not None:
+                    expert.write_text('def run(actions):\n    actions.observe()\n    while True:\n        pass\n')
+                    timed_actions = Actions()
+                    try:
+                        run_expert(expert,timed_actions,timeout_s=2,max_calls=1,runtime=runtime,expected_source=expert.read_bytes())
+                    except TimeoutError:
+                        add('worker.ipc-timeout',3,'PASS' if timed_actions.calls == 1 else 'FAIL','IPC followed by bounded worker timeout',{'calls':timed_actions.calls,'timeout_s':2})
+                    except Exception as exc:
+                        add('worker.ipc-timeout',3,'FAIL','IPC followed by bounded worker timeout',str(exc))
+                    else:
+                        add('worker.ipc-timeout',3,'FAIL','IPC followed by bounded worker timeout','worker unexpectedly returned')
         add('agent.provider',3,'SKIP','optional explicitly authorized paid model test','no model calls required by this frozen-artifact smoke',required=False)
     if level>=4:
         if run_proof:
             proof=verify_native(run_proof)
+            proof_binding=read(Path(run_proof)/'run.json')['inputs'].get('expert_runtime')
+            if proof_binding != binding: raise ValueError('run proof expert runtime/mode differs from selected preflight')
             add('production.smoke',4,proof['status'],'independent raw readback of completed native smoke',proof,str(Path(run_proof)/'run.json'))
         else:
             add('production.smoke',4,'BLOCKED','completed source-bound native smoke and separate verify','execute native then verify; preflight never self-certifies production',fix='run reproduction.py native and verify --run')
+    check_expert_runtime(binding)
     states=[r['status'] for r in checks if r['required']]
     status='FAIL' if 'FAIL' in states else 'BLOCKED' if 'BLOCKED' in states else 'PASS'
     return dict(schema='datafarm.reproduction-preflight/1',profile=profile,level=level,status=status,checks=checks,
+        expert_runtime=binding, execution_profile='PROOT_COMPAT' if binding else 'strong-bwrap',
         environment_fingerprint=inventory(),scope='explicit bounded infrastructure checks; no task capability or visual acceptance')
 
 
@@ -124,12 +307,16 @@ class Stages:
         finally:self.save()
 
 
-def native_deployment_config(work, task, contract, bundle, anchor):
+def native_deployment_config(work, task, contract, bundle, anchor, *, expert_runtime=None):
     """The existing Phase-2 smoke deployment, not a task/Robot API policy."""
-    return {'work':str(work),'layout':str(work/'layout.json'),'native_config':str(work/'run-config.json'),
+    result = {'work':str(work),'layout':str(work/'layout.json'),'native_config':str(work/'run-config.json'),
         'scene_check_by_seed':{'101':str(work/'check.json')},'task_ref':task,'task_contract_ref':contract,
         'family':'family.native_smoke','expert_budget':{'timeout_s':60,'max_calls':10},
         'judge_freeze':{'directory':str(bundle),'sha256':anchor}}
+    if expert_runtime is not None:
+        from datafarm.adapters.sandbox.scene_proot import validate_runtime
+        result['expert_runtime'] = validate_runtime(expert_runtime)
+    return result
 
 
 def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
@@ -170,15 +357,39 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
         mappings.append({'asset':asset,'package':entry.get('package'),'source_root':entry.get('source_root'),'wrapper':entry['wrapper']})
     if read(work/'prepared.json')!=expected or read(run/'deployment-locators.json')!={'original_manifest':inputs['resource_manifest'],'mappings':mappings,'frozen_ir_rewritten':False}:
         raise ValueError('deployment locator mapping differs')
+    binding=inputs.get('expert_runtime'); check_expert_runtime(binding)
+    runtime_config=None if binding is None else binding['configuration']
+    if binding is None and setup.get('execution_runtime') is not None:
+        raise ValueError('default bwrap Episode cannot carry a weak runtime')
+    if binding is not None and setup.get('execution_runtime') != binding['runtime']:
+        raise ValueError('Episode expert runtime hash/mode differs')
     config=read(run/'deployment-config.json')
-    if config!=native_deployment_config(work,setup['task_ref'],setup['task_contract_ref'],bundle,anchor):
+    if config!=native_deployment_config(work,setup['task_ref'],setup['task_contract_ref'],bundle,anchor,expert_runtime=runtime_config):
         raise ValueError('production deployment configuration differs')
     adapter=read(run/'adapter.json'); trusted=adapter['rollout']['trusted_scene']
     configuration=sha256_file(run/'deployment-config.json')
-    if trusted!={'configuration_sha256':configuration,'entry':'datafarm.entry.scene_job','expert_isolation':'bwrap','factory_sha256':inputs['factory_sha256']} or adapter['isolation']['rollout']['mode']!='bwrap':
+    expected_trusted={'configuration_sha256':configuration,'entry':'datafarm.entry.scene_job','factory_sha256':inputs['factory_sha256']}
+    isolation={'mode':'bwrap'} if binding is None else {'mode':'proot','acknowledge_weak_isolation':True}
+    if binding is None: expected_trusted['expert_isolation']='bwrap'
+    if trusted!=expected_trusted or adapter['isolation']['rollout']!=isolation:
         raise ValueError('Broker trusted configuration/source differs')
     argv=adapter['rollout']['sim']['argv']
-    for flag,value in (('--config',str(run/'deployment-config.json')),('--config-sha256',configuration),('--factory-sha256',inputs['factory_sha256']),('--expert-isolation','bwrap'),('--expert','{run_dir}/expert_snapshot.py:{expert_class}')):
+    flags=[('--config',str(run/'deployment-config.json')),('--config-sha256',configuration),('--factory-sha256',inputs['factory_sha256']),('--expert','{run_dir}/expert_snapshot.py:{expert_class}')]
+    if binding is None: flags.append(('--expert-isolation','bwrap'))
+    else:
+        from datafarm.expert.adapter import validate_proot_rollout
+        from datafarm.expert.util import ConfigError
+        try: validate_proot_rollout(adapter)
+        except ConfigError as exc: raise ValueError('PRoot Broker configuration differs: '+str(exc)) from exc
+        if '--expert-isolation' in argv: raise ValueError('PRoot Broker cannot claim bwrap execution')
+        expected_argv=[inputs['python'],'-m','datafarm.entry.scene_job',
+            '--factory',str(Path(inputs['root'])/'src/datafarm/entry/native_scene_rollout.py'),
+            '--factory-sha256',inputs['factory_sha256'],'--config',str(run/'deployment-config.json'),
+            '--expert','{run_dir}/expert_snapshot.py:{expert_class}','--seed','{seed}',
+            '--attempt-id','{attempt_id}','--output','{run_dir}/native-parent/native',
+            '--config-sha256',configuration]
+        if argv != expected_argv: raise ValueError('PRoot Broker trusted argv differs')
+    for flag,value in flags:
         if argv.count(flag)!=1 or argv[argv.index(flag)+1]!=value:
             raise ValueError('Broker execution configuration differs: '+flag)
     job=read(run/'broker/harness-job.json')
@@ -186,8 +397,9 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
         raise ValueError('Broker authorized seed/attempt differs')
     return {'expert_sha256':digest,'runtime_binding':'PASS','configuration_sha256':configuration,'locator_mapping':'PASS'}
 
-def native(restored,output,*,resume=False):
+def native(restored,output,*,resume=False,expert_runtime=None):
     if Path(output).exists() and not resume:raise ValueError('fresh output required; explicit --resume for owned run')
+    binding=expert_runtime_binding(expert_runtime) if expert_runtime is not None else None
     restored=Path(restored).resolve();manifest,roots=restored_roots(restored)
     resource=verify_manifest(manifest,roots)
     if resource['status']!='PASS':raise ValueError('restored resource closure not PASS')
@@ -198,10 +410,17 @@ def native(restored,output,*,resume=False):
         'restored_root':str(restored),'environment':None,'backend':'mujoco_native','kind':'Frozen-artifact Smoke Test; approximate environment reproduction'}
     # Inventory timestamps must not invalidate legitimate resume.
     inputs['environment']=sha256_json({'python':sys.version,'packages':inventory()['packages']})
-    prerequisites=preflight(ROOT,'native-mujoco',3,restored=restored)
-    if prerequisites['status']!='PASS':raise ValueError('Native L3 prerequisite failed; run preflight for diagnostics')
+    if binding is not None:
+        inputs['expert_runtime']=binding
+        inputs['execution_profile']='PROOT_COMPAT'
     stages=Stages(output,inputs,resume);out=stages.output;run=roots['run'];work=out/'scene'
+    prerequisites=read(out/'preflight.json') if (out/'preflight.json').is_file() else preflight(ROOT,'native-mujoco',3,restored=restored,expert_runtime=expert_runtime)
+    if prerequisites.get('expert_runtime') != binding: raise ValueError('preflight expert runtime identity differs')
     if not (out/'preflight.json').exists():write_new(out/'preflight.json',prerequisites)
+    if prerequisites['status']!='PASS':
+        stages.state['status']='failed';stages.save()
+        raise ValueError('Native L3 prerequisite failed; retained preflight.json, new run required')
+    check_expert_runtime(binding)
     if not work.exists():
         shutil.copytree(run/'scene',work)
         prepared=read(work/'prepared.json');write_new(work/'prepared.original.json',prepared)
@@ -237,17 +456,18 @@ def native(restored,output,*,resume=False):
     if build['status']!='frozen' or build.get('ready_for_cap') is not True:raise ValueError('same-criteria source-bound Judge freeze failed; see judge build')
     # New deployment freeze is explicit. The historical frozen bytes remain untouched.
     from datafarm.kernel.store import ArtifactStore
+    from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.judge.contract_binding import bind_contract
     store=ArtifactStore(work/'store');task=read(run/'task-ref.json');bundle=Path(build['bundle']);anchor=build['freeze_ref']['sha256']
     contract=bind_contract(store,task,actual,bundle,anchor).to_dict();write_new(out/'contract-ref.json',contract)
     source=run/'broker-attempt-101-position/expert_snapshot.py'
     if not source.is_file():raise ValueError('retained successful Expert snapshot missing from selected closure')
     write_new(out/'expert-source.json',{'source':str(source),'sha256':sha256_file(source),'origin':'historical host-authored diagnostic, NOT CaP','new_model_calls':0})
-    config=native_deployment_config(work,task,contract,bundle,anchor)
+    config=native_deployment_config(work,task,contract,bundle,anchor,expert_runtime=None if binding is None else binding['configuration'])
     write_new(out/'deployment-config.json',config)
     from datafarm.entry.scene_job import bind_scene_adapter
     from datafarm.expert.rollout import LocalRolloutBackend,AttemptSpec,prepare_run_dir
-    raw={'schema':'datafarm.expert-harness.adapter/1','identity_profile':'datafarm.logical-identity/1','task_id':store.load(__import__('datafarm.kernel.artifacts',fromlist=['ArtifactRef']).ArtifactRef.from_dict(task))['payload']['task_id'],'rollout':{'backend':'local'},'verifier':{},'expert':{},'isolation':{'rollout':{'mode':'bwrap'}}}
+    raw={'schema':'datafarm.expert-harness.adapter/1','identity_profile':'datafarm.logical-identity/1','task_id':store.load(__import__('datafarm.kernel.artifacts',fromlist=['ArtifactRef']).ArtifactRef.from_dict(task))['payload']['task_id'],'rollout':{'backend':'local'},'verifier':{},'expert':{},'isolation':{'rollout':{'mode':'bwrap'} if binding is None else {'mode':'proot','acknowledge_weak_isolation':True}}}
     factory=ROOT/'src/datafarm/entry/native_scene_rollout.py'
     bound=bind_scene_adapter(raw,factory=factory,factory_sha256=sha256_file(factory),config=out/'deployment-config.json',store_root=store.root,contract_ref_document=out/'contract-ref.json',bundle=bundle,anchor=anchor)
     write_new(out/'adapter.json',bound)
@@ -259,6 +479,7 @@ def native(restored,output,*,resume=False):
             kw.pop('keep_env',None)
             return [v.format(**kw) for v in value] if isinstance(value,list) else value.format(**kw)
     job=out/'broker';ep=job/'native-parent/native/episode-ref.json'
+    check_expert_runtime(binding)
     if not job.exists():
         spec=AttemptSpec('attempt.phase2.native.101','dev',101,'Expert',job,'job.phase2.native')
         adapter=Adapter();prepare_run_dir(spec,source.read_bytes(),adapter)
@@ -272,6 +493,13 @@ def native(restored,output,*,resume=False):
             os.killpg(process.pid,signal.SIGKILL);process.wait();raise
         write_new(out/'broker-exit.json',{'exit':code})
     if not ep.is_file():raise ValueError('Broker produced no Episode; retain failure, use new run')
+    try:
+        captured=store.load(ArtifactRef.from_dict(read(ep)['episode_ref']))['payload']['setup']
+        execution=audit_expert_execution(out,inputs,captured)
+        audit_deployment_inputs(out,store,captured,roots,inputs,bundle,anchor)
+    except (ValueError, RuntimeError, OSError, KeyError, TypeError):
+        stages.state['status']='failed';stages.save();raise
+    check_expert_runtime(binding)
     stages.stage('judge-evaluate',[sys.executable,'-m','datafarm.entry.judge_cli','evaluate-recorded','--store',store.root,'--bundle',bundle,'--freeze-sha256',anchor,'--episode-ref',ep,'--contract-ref',out/'contract-ref.json','--output',out/'judge-verdict.json'],env=env,outputs=[out/'judge-verdict.json'])
     variants={'schema':'datafarm.isaac-render-variants/1','materials':[],'material_sets':[{'set_id':'m0','members':[]}],'lights':[],'light_sets':[{'set_id':'l0','members':[]}],'virtual_views':{'third_person':{'eye_m':[0.2,-1.5,1.7],'target_m':[-0.16,0,0.95],'intrinsics':{'fx':420.,'fy':420.,'cx':320.,'cy':240.,'width':640,'height':480},'fps':30}},'output':{'codec':'h264','crf':18,'format':'mp4'}}
     # Derive virtual-view parameters from unchanged historical RenderSpec, not an invented camera.
@@ -284,8 +512,9 @@ def native(restored,output,*,resume=False):
     stages.stage('render-spec',[sys.executable,ROOT/'tools/render_episode.py','spec','--work',work,'--episode',ep,'--variants',out/'variants.json','--render',json.dumps({'engine':'mujoco_native','views':['head','left_wrist','third_person'],'materials':1,'lights':1}),'--out',out/'render-spec.json'],env=env,outputs=[out/'render-spec.json'])
     stages.stage('state-playback',[sys.executable,ROOT/'tools/render_episode.py','render','--work',work,'--spec',out/'render-spec.json','--out',out/'render.json','--headless'],env=env,outputs=[out/'render.json'])
     stages.stage('hdf5-export',[sys.executable,'-m','datafarm.entry.episode_export','--store',store.root,'--episode-ref',ep,'--render-manifest',out/'render.json','--verdict',out/'judge-verdict.json','--output',out/'episode.h5','--manifest',out/'hdf5.json'],env=env,outputs=[out/'episode.h5',out/'hdf5.json'])
+    check_expert_runtime(binding)
     stages.state['status']='awaiting_independent_verify';stages.save()
-    return {'status':'PASS','run':str(out),'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
+    return {'status':'PASS','run':str(out),'expert_execution':execution,'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
 
 
 def audit_source_images(store, payload, episode_ref, manifest_ref, path):
@@ -381,6 +610,12 @@ def audit_run_integrity(run, store, payload, episode_ref):
              'src/datafarm/entry/native_scene_rollout.py': inputs['factory_sha256']}
     for module, digest in payload['setup']['source_sha256'].items():
         paths['src/'+module.replace('.', '/')+'.py'] = digest
+    binding=inputs.get('expert_runtime')
+    if binding is not None:
+        check_expert_runtime(binding)
+        paths['src/datafarm/adapters/sandbox/scene_proot.py']=binding['scene_proot_sha256']
+        for name,digest in binding['runtime']['launcher_source_sha256'].items():
+            paths['src/datafarm/adapters/sandbox/'+name]=digest
     for path, digest in paths.items():
         raw = subprocess.check_output(['git', '-C', str(ROOT), 'show', source+':'+path], stderr=subprocess.DEVNULL)
         if digest not in {hashlib.sha256(raw).hexdigest(), hashlib.sha256(raw.replace(b'\n', b'\r\n')).hexdigest()}:
@@ -417,9 +652,7 @@ def audit_run_integrity(run, store, payload, episode_ref):
     receipt = store.load(ArtifactRef.from_dict(verdict['receipt_ref']))
     if verdict['episode_ref'] != episode_ref or receipt['episode_ref'] != episode_ref or receipt['contract_ref'] != setup['task_contract_ref'] or receipt['freeze_sha256'] != anchor or receipt['result'] != computed:
         raise ValueError('Judge evaluation receipt/source differs')
-    job = read(run/'broker/harness-job.json')
-    if job['isolation_backend'] != 'bwrap' or job['sim_exit'] != 0 or read(run/'broker-exit.json')['exit'] != 0:
-        raise ValueError('production Broker isolation/exit differs')
+    execution = audit_expert_execution(run, inputs, setup)
     export = read(run/'hdf5.json'); manifest_ref = read(run/'render.json')['render_manifest']
     if export['sha256'] != sha256_file(run/'episode.h5') or export['episode_ref'] != episode_ref or export['render_manifest_ref'] != manifest_ref:
         raise ValueError('HDF5 export hash/source differs')
@@ -430,7 +663,7 @@ def audit_run_integrity(run, store, payload, episode_ref):
             raise ValueError('HDF5 Judge result differs')
     return {'images': audit_source_images(store, payload, episode_ref, manifest_ref, run/'episode.h5'),
             'source_scope': 'exact Git bytes or explicit Windows CRLF checkout bytes; not arbitrary WIP',
-            'restored_files': closure['files'], 'all_numeric_datasets': 'PASS', 'live_freeze': 'PASS', 'deployment': deployment}
+            'restored_files': closure['files'], 'all_numeric_datasets': 'PASS', 'live_freeze': 'PASS', 'deployment': deployment, 'expert_execution': execution}
 
 
 def verify_native(run, *, emit_samples=False):
@@ -485,13 +718,13 @@ def verify_native(run, *, emit_samples=False):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest='command',required=True)
-    p=sub.add_parser('preflight');p.add_argument('--profile',choices=['core','native-mujoco','isaac-lab','isaac-rtx'],required=True);p.add_argument('--level',type=int,choices=range(5),default=0);p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--restored',type=Path);p.add_argument('--output-root',type=Path);p.add_argument('--run-proof',type=Path);p.add_argument('--output',type=Path,required=True)
-    p=sub.add_parser('native');p.add_argument('--restored',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--resume',action='store_true')
+    p=sub.add_parser('preflight');p.add_argument('--profile',choices=['core','native-mujoco','isaac-lab','isaac-rtx'],required=True);p.add_argument('--level',type=int,choices=range(5),default=0);p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--restored',type=Path);p.add_argument('--output-root',type=Path);p.add_argument('--run-proof',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged PRoot JSON; omitted means strong bwrap')
+    p=sub.add_parser('native');p.add_argument('--restored',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged PRoot JSON with nonroot run_as when host is root')
     p=sub.add_parser('verify');p.add_argument('--run',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     args=parser.parse_args(argv)
     try:
-        if args.command=='preflight': result=preflight(args.root,args.profile,args.level,restored=args.restored,output_root=args.output_root,run_proof=args.run_proof)
-        elif args.command=='native': result=native(args.restored,args.output,resume=args.resume)
+        if args.command=='preflight': result=preflight(args.root,args.profile,args.level,restored=args.restored,output_root=args.output_root,run_proof=args.run_proof,expert_runtime=args.expert_runtime)
+        elif args.command=='native': result=native(args.restored,args.output,resume=args.resume,expert_runtime=args.expert_runtime)
         else:result=verify_native(args.run)
         if args.command!='native':write_new(args.output,result)
         print(json.dumps(result,indent=2));return 0 if result['status']=='PASS' else 2
