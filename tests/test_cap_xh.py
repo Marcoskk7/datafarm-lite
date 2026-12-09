@@ -100,3 +100,15 @@ class XHExecutionOnlyTests(XHTests):
         with patch('datafarm.cap.xh.time.sleep',infra):
             with self.assertRaisesRegex(RuntimeError,'Infrastructure'):
                 self.engine.evaluate('class Expert: pass\n',[0],'debug')
+
+
+def test_canonical_lowercase_result_id_remains_path_safe(tmp_path):
+    import pytest
+    for name in ('requests', 'responses', 'results'):
+        (tmp_path/'broker'/name).mkdir(parents=True)
+    engine = XHEngine(tmp_path, 'Expert', 'primitive.jsonl', timeout_s=.1)
+    write_json(tmp_path/'broker/results/a-0001.json', {'attempt_id': 'a-0001'})
+    assert engine._result('a-0001') == {'attempt_id': 'a-0001'}
+    for bad in ('../a-0001', 'a-0001/../x', 'a-1.json', 'abc-1', 'a-'):
+        with pytest.raises(ValueError, match='Invalid broker attempt ID'):
+            engine._result(bad)
