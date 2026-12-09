@@ -25,3 +25,26 @@ The separately supplied phase2 task book was **not** listed in the original audi
 The worker will validate the **actual committed candidate SHA** in a separate WSL ext4 source copy; results/logs remain in operator-private E-drive evidence, not in this commit and not in original worktrees. A final SHA cannot be written into its own commit. No HostB unfinished result is imported or anticipated. Any later HostB report addition changes the candidate SHA and must receive its own appropriate validation.
 
 No push or PR is performed in this worker scope. Independent deterministic source checks, independent test execution and independent model review are separate evidence classes; none is inferred from another agent's prose.
+
+## 2026-12-10 integration follow-up (supersedes navigation, not historical evidence)
+
+The earlier worker-only statements above are retained as a scoped snapshot. The
+integration branch now includes `9e58bc85e649a50d6cdc280df20741f99c497c18`, an explicit
+acknowledged PRoot reproduction option with source/runtime/Broker/Episode identity
+checks and tests. Default bwrap behavior and protected frozen inputs are unchanged.
+The branch preserves the original twelve commits rather than re-cherry-picking them.
+
+[Host B PRoot acceptance](../../reproduction/host-b-proot-20261210/README.md)
+records independent recovery, new Native01 capture and a subsequent real API-driven
+Live08 frozen TCP smoke. The original bwrap blocked run, fresh-prepare binding
+failure, NFS failure and Live06/07 failures remain. Strong isolation is still BLOCKED;
+PRoot qualifies compatibility only. No Phase3 implementation is included.
+
+The exact implementation source9e58bc8 received a complete WSL ext4 regression:
+1859 passed, 12 skipped, 161 subtests, make test/lint/audit exit0. Its push and PR CI
+runs48351772810 and48351789490 both completed SUCCESS. Later documentation commits
+must retain this tested-source identity rather than relabel this run. The new branch
+is already pushed as `feat/phase1-phase2-integration`; draft
+[PR58](https://github.com/Marcoskk7/datafarm-lite/pull/58) targets main67a2753.
+Final-head CI/status belong to the separate delivery receipt and PR, not a self-hash
+inside this document. No main push, merge, force push or Phase3 work is authorized.

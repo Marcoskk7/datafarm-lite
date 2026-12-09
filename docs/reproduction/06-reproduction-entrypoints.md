@@ -3,7 +3,8 @@
 Use a supported **Linux/WSL** host, a complete pinned checkout and native CPython 3.12
 for the checked-in Linux cp312 exact distribution locks. Native additionally needs
 native git/bubblewrap/FFmpeg/ffprobe/EGL, sufficient RAM/storage and a private authorized
-resource backup. Do not install Isaac into Native or replace strong isolation with PRoot.
+resource backup. Do not install Isaac into Native. Do not silently replace strong isolation with PRoot;
+an explicitly authorized compatibility profile is documented separately below.
 See [assets/storage](03-assets-and-storage.md) and
 [deployment/preflight](04-deployment-and-preflight.md) for the evidence boundaries.
 
@@ -154,3 +155,60 @@ safety tests. Existing CI command uses its default external `/tmp` tree.
 Historical run-1206 cannot run without its original missing config/store. Do not present a reconstructed
 current block-stack config as its exact reproduction. Isaac physics and RTX use their own profiles
 and separate canaries; Native EGL success grants neither Isaac nor RTX readiness.
+
+## Explicitly authorized PRoot compatibility (Linux only)
+
+Default invocation still requires strong bwrap. Host B's Docker mount policy prevents
+that path. Only after explicit authorization, select a **new** acknowledged runtime
+file and output directory with `--expert-runtime`; retain the original bwrap failure.
+PRoot is **weak compatibility**, not PID/network/readonly isolation, not a boundary
+for arbitrary untrusted or newly model-generated code. This scope runs the unchanged
+retained, reviewed frozen Expert. It does not authorize loosening Judge, Recipe,
+asset identity or robot limits.
+
+Runtime JSON example (paths and UID must be measured on the deployment):
+
+```json
+{
+  "mode": "proot",
+  "acknowledge_weak_isolation": true,
+  "executable": "/usr/bin/proot",
+  "python": "/usr/bin/python3.10",
+  "stdlib": "/usr/lib/python3.10",
+  "run_as": {"uid": 65534, "gid": 65534}
+}
+```
+
+The trusted simulator still uses the independently installed Native CPython3.12
+environment. The frozen Expert guest may use the independently qualified system
+stdlib interpreter; no target venv or protected Judge mount is copied to that guest.
+When the host is root, real nonroot `run_as` is required. Source/helper/runtime paths
+must already be readable by that user; preflight does not mutate their permissions.
+
+```bash
+# REPO/RESTORED/NATIVE_ENV/EVIDENCE are defined above.
+RUNTIME=/absolute/new/acknowledged-proot-runtime.json
+NEW_RUN=/absolute/new/native-proot-smoke
+cd "$REPO"
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_ENV/bin/python" -B tools/reproduction.py \
+  preflight --root "$REPO" --profile native-mujoco --level 3 \
+  --restored "$RESTORED" --expert-runtime "$RUNTIME" \
+  --output "$EVIDENCE/proot-l3-new.json"
+# Formal full runs use tools/datafarm_runs.py register/launch and independent finalize.
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_ENV/bin/python" -B tools/reproduction.py \
+  native --restored "$RESTORED" --expert-runtime "$RUNTIME" --output "$NEW_RUN"
+"$NATIVE_ENV/bin/python" -B tools/reproduction.py verify --run "$NEW_RUN" \
+  --output "$EVIDENCE/proot-verify-new.json"
+"$NATIVE_ENV/bin/python" -B tools/reproduction.py preflight --root "$REPO" \
+  --profile native-mujoco --level 4 --restored "$RESTORED" --run-proof "$NEW_RUN" \
+  --expert-runtime "$RUNTIME" --output "$EVIDENCE/proot-l4-new.json"
+```
+
+PRoot canaries actually exercise nonroot ptrace, rootfs, mapped files, stdin/exit
+and deadlines; selected-runtime Worker IPC must also pass. Runtime document,
+launcher, binary, interpreter and stdlib hashes bind preflight, Broker and Episode.
+A mismatch or unknown prior run fails closed. The bwrap failures stay present as
+non-required diagnostics only for this explicitly selected compatibility profile.
+Readback never accepts a PRoot Episode as a strong-isolation Episode. Fresh-prepare
+identity, NFS atomic publication, hardware EGL and RTX are separate qualifications.
+See [actual Host B evidence and limitations](host-b-proot-20261210/README.md).

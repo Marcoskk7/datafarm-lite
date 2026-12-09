@@ -36,3 +36,13 @@ not a clean OS installation or a second physical server.
 [Independent Host B recovery and real Gateway/Agent dataflow](host-b-20261209/README.md):
 Core/install/340-file closure/scene/tiny EGL pass; strong bwrap and new Native05 production remain BLOCKED.
 Live API module roundtrip passes with an explicit tool envelope. Historical local PASS is not Host B PASS.
+
+## Authorized Host B PRoot follow-up (2026-12-10)
+
+The original [Host B strong-isolation BLOCKED report](host-b-20261209/README.md)
+is retained unchanged. A later explicit user decision authorizes a separate
+**PROOT_COMPAT** qualification; it is never an automatic fallback or a strong
+security boundary. The [new cross-server report](host-b-proot-20261210/README.md)
+records new Native capture, independent raw readback and a subsequent real API
+Agent experiment. Do not read the older BLOCKED snapshot as the current PRoot
+result, or promote PRoot to bwrap/RTX/CaP/full plate-task acceptance.

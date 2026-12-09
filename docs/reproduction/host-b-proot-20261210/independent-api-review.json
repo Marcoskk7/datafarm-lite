@@ -1,0 +1,501 @@
+{
+  "schema": "hostb.independent-live08-api-review/1",
+  "status": "PASS",
+  "run_id": "HOSTB-LIVE-20261210-08",
+  "source_pin": "9e58bc85e649a50d6cdc280df20741f99c497c18",
+  "negative_tests": [
+    {
+      "name": "wrong_call_id_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "output_whitespace_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "older_call_removed_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "history_reorder_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "scope_escalation_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "boolean_numeric_coercion_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "changed_request_hash_rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "changed_response_bytes_rejected",
+      "status": "PASS"
+    }
+  ],
+  "boundaries": {
+    "execution_profile": "PROOT_COMPAT",
+    "strong_isolation": "BLOCKED",
+    "temporal": "PARTIAL",
+    "visibility": "NOT_ACCEPTED",
+    "full_plate_task": false,
+    "cap_generated_expert": false,
+    "action_replay": false,
+    "synthetic_only": true
+  },
+  "summary": "27 check groups,220 boolean assertions,61 files and8negative controls PASS; exact call/output context consumption and Native08 binding verified without new model/production calls",
+  "reviewer_execution": {
+    "pid": 109144,
+    "script_sha256": "f74e3e88941667378b89eb6b6c12101bf2abcfb82d878eacd56d4096392c240e",
+    "offline": true,
+    "new_API_calls": 0,
+    "producer_main_or_CLI_executed": false,
+    "input_writes": 0
+  },
+  "checks": [
+    {
+      "name": "01.source_and_controller_binding",
+      "status": "PASS",
+      "checks": {
+        "source_pin": true,
+        "recorded_remote_clean": true,
+        "depth": true,
+        "controller_hash": true
+      }
+    },
+    {
+      "name": "02.public_local_source_bytes",
+      "status": "PASS",
+      "checks": {
+        "prompts/request/draft.md": true,
+        "src/datafarm/adapters/inputs/request_yaml.py": true,
+        "src/datafarm/entry/reproduction.py": true,
+        "src/datafarm/request/drafting.py": true,
+        "src/datafarm/request/schema.py": true,
+        "src/datafarm/task/request_profile.py": true,
+        "src/datafarm/task/to_task.py": true,
+        "tools/reproduction.py": true,
+        "tools/request_to_task.py": true
+      },
+      "detail": {
+        "comparison": "exact bytes or explicit Windows CRLF-to-LF checkout; no hidden files read"
+      }
+    },
+    {
+      "name": "03.initial_context_and_user",
+      "status": "PASS",
+      "checks": {
+        "full_input_exact": true,
+        "user_exact": true,
+        "scope_explicit": true
+      }
+    },
+    {
+      "name": "04.01-draft.hash_http_completed",
+      "status": "PASS",
+      "checks": {
+        "canonical_request": true,
+        "raw_response": true,
+        "unredacted": true,
+        "http200": true,
+        "completed": true,
+        "no_error": true,
+        "response_id": true,
+        "model": true,
+        "usage": true,
+        "client_binding": true,
+        "no_client_retry": true,
+        "no_store_stream": true,
+        "endpoint": true
+      }
+    },
+    {
+      "name": "04.02-native-selection.hash_http_completed",
+      "status": "PASS",
+      "checks": {
+        "canonical_request": true,
+        "raw_response": true,
+        "unredacted": true,
+        "http200": true,
+        "completed": true,
+        "no_error": true,
+        "response_id": true,
+        "model": true,
+        "usage": true,
+        "client_binding": true,
+        "no_client_retry": true,
+        "no_store_stream": true,
+        "endpoint": true
+      }
+    },
+    {
+      "name": "04.03-result-acknowledgement.hash_http_completed",
+      "status": "PASS",
+      "checks": {
+        "canonical_request": true,
+        "raw_response": true,
+        "unredacted": true,
+        "http200": true,
+        "completed": true,
+        "no_error": true,
+        "response_id": true,
+        "model": true,
+        "usage": true,
+        "client_binding": true,
+        "no_client_retry": true,
+        "no_store_stream": true,
+        "endpoint": true
+      }
+    },
+    {
+      "name": "05.submit_request.exact_call_output",
+      "status": "PASS",
+      "checks": {
+        "single_call": true,
+        "name_status": true,
+        "call_id_string": true,
+        "outer_exact": true,
+        "inner_object": true,
+        "roundtrip_message": true,
+        "output_byte_exact": true,
+        "output_hash": true,
+        "result_success": true
+      }
+    },
+    {
+      "name": "05.run_frozen_native05.exact_call_output",
+      "status": "PASS",
+      "checks": {
+        "single_call": true,
+        "name_status": true,
+        "call_id_string": true,
+        "outer_exact": true,
+        "inner_object": true,
+        "roundtrip_message": true,
+        "output_byte_exact": true,
+        "output_hash": true,
+        "result_success": true
+      }
+    },
+    {
+      "name": "06.tools_schema_and_distinct_calls",
+      "status": "PASS",
+      "checks": {
+        "distinct_ids": true,
+        "one_tool_per_stage": true,
+        "exact_schema_response_strict": true,
+        "choices": true
+      }
+    },
+    {
+      "name": "07.02-native-selection.all_history_consumed",
+      "status": "PASS",
+      "checks": {
+        "exact_order_all_items": true,
+        "context_exact_request": true,
+        "preservation_hash": true,
+        "counts": true,
+        "all_calls_outputs": true
+      },
+      "detail": {
+        "call_ids": [
+          "call_lcbyXr7hUpNBDfjqbYUPAXjP"
+        ],
+        "output_sha256": [
+          "72e109a1448c5ff0eb86ca6e67d9ee38ff3be9a3cf32b97725d3bd14347c4b59"
+        ],
+        "boundary": "consumed means exact saved next-request input, not proof of internal model reasoning"
+      }
+    },
+    {
+      "name": "08.02-native-selection.stage_scope",
+      "status": "PASS",
+      "checks": {
+        "verified": true
+      }
+    },
+    {
+      "name": "07.03-result-acknowledgement.all_history_consumed",
+      "status": "PASS",
+      "checks": {
+        "exact_order_all_items": true,
+        "context_exact_request": true,
+        "preservation_hash": true,
+        "counts": true,
+        "all_calls_outputs": true
+      },
+      "detail": {
+        "call_ids": [
+          "call_lcbyXr7hUpNBDfjqbYUPAXjP",
+          "call_iRT09ptYiZDp6EEVt4UHW5Vp"
+        ],
+        "output_sha256": [
+          "72e109a1448c5ff0eb86ca6e67d9ee38ff3be9a3cf32b97725d3bd14347c4b59",
+          "5dce5cd871f4460ac9593a7f4ce2d6c8d26ca3a7c9327c870a2e80bce6c4db11"
+        ],
+        "boundary": "consumed means exact saved next-request input, not proof of internal model reasoning"
+      }
+    },
+    {
+      "name": "08.03-result-acknowledgement.stage_scope",
+      "status": "PASS",
+      "checks": {
+        "verified": true
+      }
+    },
+    {
+      "name": "09.native_selection_scope",
+      "status": "PASS",
+      "checks": {
+        "exact_fields": true,
+        "operation": true,
+        "nonempty_reason": true,
+        "no_broader_claim": true
+      }
+    },
+    {
+      "name": "10.draft_to_actual_A_binding",
+      "status": "PASS",
+      "checks": {
+        "model_draft_exact": true,
+        "explicit_fields_preserved": true,
+        "all_object_counts_one": true,
+        "request_sha": true,
+        "sentence_model": true,
+        "prompt_pin": true
+      },
+      "detail": {
+        "scope": "raw A fields and counts; no default-seed values displayed; full validator execution belongs to actual normalizer receipt"
+      }
+    },
+    {
+      "name": "11.actual_B_projection_hash_contract",
+      "status": "PASS",
+      "checks": {
+        "byte_exact_projection": true,
+        "meta_exact": true,
+        "no_disk_ref": true,
+        "different_A_B": true,
+        "tool_B_hash": true
+      },
+      "detail": {
+        "scope": "independent raw projection/hash/schema; does not claim a fresh production ingestion execution"
+      }
+    },
+    {
+      "name": "12.normalizer_intent_independently_recomputed",
+      "status": "PASS",
+      "checks": {
+        "both_structures_valid": true,
+        "b_ingestion_valid": true,
+        "b_projection_matches_a": true,
+        "b_original_ref_hash": true,
+        "episode_count": true,
+        "robot": true,
+        "head_only": true,
+        "goal_in": true,
+        "plate_category": true,
+        "raised_rim": true,
+        "table_support": true,
+        "prismatic_open": true,
+        "source_hash": true,
+        "output_hash": true
+      }
+    },
+    {
+      "name": "13.actual_cli_receipts_and_raw_logs",
+      "status": "PASS",
+      "checks": {
+        "normalizer": true,
+        "native": true,
+        "verify": true,
+        "baseline": true,
+        "distinct_native_verify_process": true
+      }
+    },
+    {
+      "name": "14.fixed_CLI_scope_bindings",
+      "status": "PASS",
+      "checks": {
+        "normalizer_argv": true,
+        "native_argv": true,
+        "verify_argv": true,
+        "all_cwd": true,
+        "new_directory": true
+      }
+    },
+    {
+      "name": "15.tool1_full_output_from_raw_receipts",
+      "status": "PASS",
+      "checks": {
+        "verified": true
+      }
+    },
+    {
+      "name": "16.tool2_full_output_from_raw_receipts",
+      "status": "PASS",
+      "checks": {
+        "verified": true
+      }
+    },
+    {
+      "name": "17.native_HDF5_run_verify_binding",
+      "status": "PASS",
+      "checks": {
+        "actual_hdf5": true,
+        "verify_stdout_exact": true,
+        "verify_all_checks": true,
+        "source_runner_pin": true,
+        "runtime_document": true,
+        "profile": true,
+        "new_episode": true
+      }
+    },
+    {
+      "name": "18.separate_frozen_checker02_receipt",
+      "status": "PASS",
+      "checks": {
+        "checker02_pin": true,
+        "all246": true,
+        "raw_compatibility": true,
+        "episode_binding": true,
+        "read_only": true,
+        "judge_child_all8": true
+      },
+      "detail": {
+        "use": "separate Native scope; not evidence replacing API raw audit"
+      }
+    },
+    {
+      "name": "19.final_ack_exact_from_actual_tools",
+      "status": "PASS",
+      "checks": {
+        "single_message": true,
+        "no_calls": true,
+        "exact_six_fields_types_values": true,
+        "no_tools_choice": true,
+        "context_expected_exact": true
+      },
+      "detail": {
+        "ack": {
+          "cap_tested": false,
+          "frozen_tcp_smoke_pass": true,
+          "plate_grasp_tested": false,
+          "request_normalizer_pass": true,
+          "strong_isolation_pass": false,
+          "tool_status": "PASS"
+        }
+      }
+    },
+    {
+      "name": "20.bridge_raw_binding",
+      "status": "PASS",
+      "checks": {
+        "exit0": true,
+        "stdout_exact_or_explicit_CRLF_transport": true,
+        "stderr_hash": true,
+        "no_resubmission": true
+      },
+      "detail": {
+        "local_stdout_byte_exact": false,
+        "local_stdout_sha256": "9d86847512e0dd954b8f186d276072bff4860a298851f3cc1787e2bf67fc6fbb",
+        "receipt_stdout_sha256": "400eb62d0211ff926c443bda3decdd32f9f7e42294f1e78ef6d79db476275188",
+        "LF_transport_sha256": "400eb62d0211ff926c443bda3decdd32f9f7e42294f1e78ef6d79db476275188",
+        "transport_difference": "CRLF-only local saving; NOT original-byte-exact. API request/response raw hashes remained exact."
+      }
+    },
+    {
+      "name": "21.in_memory_negative_controls",
+      "status": "PASS",
+      "checks": {
+        "wrong_call_id_rejected": true,
+        "output_whitespace_rejected": true,
+        "older_call_removed_rejected": true,
+        "history_reorder_rejected": true,
+        "scope_escalation_rejected": true,
+        "boolean_numeric_coercion_rejected": true,
+        "changed_request_hash_rejected": true,
+        "changed_response_bytes_rejected": true
+      }
+    },
+    {
+      "name": "22.all_read_inputs_unchanged",
+      "status": "PASS",
+      "checks": {
+        "live-api-hostb-08-new-01\\identity.json": true,
+        "live-api-hostb-08-new-01\\public-model-context.json": true,
+        "live-api-hostb-08-new-01\\01-draft-request.json": true,
+        "live-api-hostb-08-new-01\\02-native-selection-request.json": true,
+        "live-api-hostb-08-new-01\\03-result-acknowledgement-request.json": true,
+        "live-api-hostb-08-new-01\\01-draft-response.json": true,
+        "live-api-hostb-08-new-01\\02-native-selection-response.json": true,
+        "live-api-hostb-08-new-01\\03-result-acknowledgement-response.json": true,
+        "live-api-hostb-08-new-01\\01-draft-api.json": true,
+        "live-api-hostb-08-new-01\\02-native-selection-api.json": true,
+        "live-api-hostb-08-new-01\\03-result-acknowledgement-api.json": true,
+        "hostb-live-api-08.py": true,
+        "draft.md": true,
+        "request_yaml.py": true,
+        "reproduction.py": true,
+        "drafting.py": true,
+        "schema.py": true,
+        "request_profile.py": true,
+        "to_task.py": true,
+        "request_to_task.py": true,
+        "live-api-hostb-08-new-01\\01-draft-started.json": true,
+        "live-api-hostb-08-new-01\\02-native-selection-started.json": true,
+        "live-api-hostb-08-new-01\\03-result-acknowledgement-started.json": true,
+        "live-api-hostb-08-new-01\\submit_request-model-visible-tool-result.json": true,
+        "live-api-hostb-08-new-01\\submit_request-roundtrip.json": true,
+        "live-api-hostb-08-new-01\\run_frozen_native05-model-visible-tool-result.json": true,
+        "live-api-hostb-08-new-01\\run_frozen_native05-roundtrip.json": true,
+        "live-api-hostb-08-new-01\\02-native-selection-context.json": true,
+        "live-api-hostb-08-new-01\\02-native-selection-history-preservation.json": true,
+        "live-api-hostb-08-new-01\\03-result-acknowledgement-context.json": true,
+        "live-api-hostb-08-new-01\\03-result-acknowledgement-history-preservation.json": true,
+        "live-api-hostb-08-new-01\\request.yaml": true,
+        "live-api-hostb-08-new-01\\task-request.yaml": true,
+        "live-api-hostb-08-new-01\\task-request.meta.json": true,
+        "live-api-hostb-08-new-01\\request.draft.json": true,
+        "live-api-hostb-08-new-01\\generated-draft.json": true,
+        "live-api-hostb-08-new-01\\normalizer-execution.json": true,
+        "live-api-hostb-08-new-01\\normalizer-started.json": true,
+        "live-api-hostb-08-new-01\\normalizer-stdout.log": true,
+        "live-api-hostb-08-new-01\\normalizer-stderr.log": true,
+        "live-api-hostb-08-new-01\\native08-execution.json": true,
+        "live-api-hostb-08-new-01\\native08-started.json": true,
+        "live-api-hostb-08-new-01\\native08-stdout.log": true,
+        "live-api-hostb-08-new-01\\native08-stderr.log": true,
+        "live-api-hostb-08-new-01\\native08-independent-verify-execution.json": true,
+        "live-api-hostb-08-new-01\\native08-independent-verify-started.json": true,
+        "live-api-hostb-08-new-01\\native08-independent-verify-stdout.log": true,
+        "live-api-hostb-08-new-01\\native08-independent-verify-stderr.log": true,
+        "live-api-hostb-08-new-01\\baseline-reverify-execution.json": true,
+        "live-api-hostb-08-new-01\\baseline-reverify-started.json": true,
+        "live-api-hostb-08-new-01\\baseline-reverify-stdout.log": true,
+        "live-api-hostb-08-new-01\\baseline-reverify-stderr.log": true,
+        "live-api-hostb-08-new-01\\native08-independent-verify.json": true,
+        "live-api-hostb-08-new-01\\frozen-native08\\episode.h5": true,
+        "live-api-hostb-08-new-01\\frozen-native08\\run.json": true,
+        "evidence\\proot-independent-live08-review-02.json": true,
+        "live-api-hostb-08-new-01\\baseline-reverify.json": true,
+        "bridge-execution.json": true,
+        "bridge-stdout.log": true,
+        "bridge-stderr.log": true
+      }
+    }
+  ],
+  "checked_files": 61,
+  "raw_report_sha256": "9b6e1e11293d8a525deae7f1a5a4720adfdf8abf84777f4e4718e565f65f9c72",
+  "execution": {
+    "exit": 0,
+    "check_groups": 27,
+    "boolean_assertions": 220,
+    "negative_tests": 8,
+    "checked_files": 61
+  }
+}
