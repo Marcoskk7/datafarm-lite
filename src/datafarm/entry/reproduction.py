@@ -133,7 +133,7 @@ def native(restored,output,*,resume=False):
     inputs={'resource_manifest':manifest['manifest_sha256'],'root':str(ROOT),'python':sys.executable,
         'source_sha':subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip(),
         'runner_sha256':sha256_file(Path(__file__)), 'factory_sha256':sha256_file(ROOT/'src/datafarm/entry/native_scene_rollout.py'),
-        'environment':None,'backend':'mujoco_native','kind':'Frozen-artifact Smoke Test; approximate environment reproduction'}
+        'restored_root':str(restored),'environment':None,'backend':'mujoco_native','kind':'Frozen-artifact Smoke Test; approximate environment reproduction'}
     # Inventory timestamps must not invalidate legitimate resume.
     inputs['environment']=sha256_json({'python':sys.version,'packages':inventory()['packages']})
     prerequisites=preflight(ROOT,'native-mujoco',3,restored=restored)
@@ -228,12 +228,161 @@ def native(restored,output,*,resume=False):
     return {'status':'PASS','run':str(out),'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
 
 
+def audit_source_images(store, payload, episode_ref, manifest_ref, path):
+    """Read-only complete source/video comparison, not visibility or task acceptance."""
+    import h5py
+    import numpy as np
+    from datafarm.adapters.export.hdf5_frames import load_streams, _decode_video
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.render.plan import pose_matrix, static_camera_world, optical_offset
+
+    streams = load_streams(store, payload, episode_ref, manifest_ref)
+    manifest = store.load(ArtifactRef.from_dict(manifest_ref))
+    spec = store.load(ArtifactRef.from_dict(manifest['render_spec']))
+    graph = store.load(ArtifactRef.from_dict(payload['setup']['scene_ref']))
+    checked = []
+    with h5py.File(path, 'r') as handle:
+        meta = handle['meta'].attrs
+        if json.loads(meta['render_manifest_ref']) != manifest_ref:
+            raise ValueError('HDF5 RenderManifest reference differs')
+        variants = {stream['camera_id']: stream['variant_id'] for stream, *_ in streams}
+        if json.loads(meta['render_variants']) != variants:
+            raise ValueError('HDF5 selected camera variants differ')
+        actual = {(c, v) for c in handle['frames'] for v in handle['frames'][c]}
+        if actual != set(variants.items()):
+            raise ValueError('HDF5 camera/variant coverage differs')
+        for stream, steps, fps, intrinsics, poses in streams:
+            camera, variant = stream['camera_id'], stream['variant_id']
+            group = handle['frames'][camera][variant]
+            for key in ('video', 'intrinsics', 'extrinsics'):
+                if json.loads(group.attrs[key+'_ref']) != stream[key]:
+                    raise ValueError(camera+': '+key+' reference differs')
+            if group.attrs['fps'] != fps or group.attrs['camera_convention'] != 'opencv':
+                raise ValueError(camera+': fps/convention differs')
+            if dict(group['intrinsics'].attrs) != intrinsics:
+                raise ValueError(camera+': intrinsics values differ')
+            if not np.array_equal(group['T_world_camera'][:], poses):
+                raise ValueError(camera+': extrinsics differ from manifest')
+            if not np.array_equal(group['control_step'][:], steps):
+                raise ValueError(camera+': source sampling grid differs')
+            # Independently derive world-camera transforms from the recorded link state.
+            if camera.startswith('camera.'):
+                cam = next(c for c in graph['cameras'] if c['camera_id'] == camera)
+                expected = [pose_matrix(payload['state_trace'][step]['entities'][cam['mount']]['links'][cam['link']]) @ optical_offset(cam)
+                            if cam.get('link') else static_camera_world(graph, cam) for step in steps]
+            else:
+                view = next(v for v in spec['views'] if v['view_id'] == stream['view_id'])
+                expected = [pose_matrix(view['pose']) for _ in steps]
+            observed = [pose_matrix({'position_m': p[:3], 'quaternion_xyzw': p[3:]}) for p in poses]
+            if not np.allclose(observed, expected, rtol=0, atol=3e-6):
+                raise ValueError(camera+': camera transform differs from source state')
+            rgb = group['rgb']
+            if rgb.shape != (len(steps), intrinsics['height'], intrinsics['width'], 3):
+                raise ValueError(camera+': RGB/calibration shape differs')
+            class CompareFrames:
+                shape = rgb.shape
+                name = rgb.name
+                def __setitem__(self, index, image):
+                    if not np.array_equal(rgb[index], image):
+                        raise ValueError(camera+': decoded RGB differs at frame '+str(index))
+            _decode_video(store, stream['video'], CompareFrames(), fps)
+            checked.append({'camera': camera, 'variant': variant, 'frames': len(steps), 'all_decoded_pixels': 'PASS'})
+    return checked
+
+
+def audit_run_integrity(run, store, payload, episode_ref):
+    """Require production run/source/freeze evidence; thin copies cannot self-certify."""
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.judge.compiler import evaluate_bundle
+    from datafarm.judge.contract_binding import verify_contract
+    from datafarm.judge.episode_input import project_episode
+
+    state = read(run/'run.json'); inputs = state['inputs']
+    if sha256_json(inputs) != state['input_sha256'] or inputs['backend'] != 'mujoco_native':
+        raise ValueError('run input/backend identity differs')
+    if state['status'] not in ('awaiting_independent_verify', 'complete'):
+        raise ValueError('production run has not finished capture/export')
+    required = {'scene-plan', 'scene-check', 'judge-evaluate', 'render-spec', 'state-playback', 'hdf5-export'}
+    if set(state['stages']) != required:
+        raise ValueError('production stage coverage differs')
+    for name, stage in state['stages'].items():
+        if stage['status'] != 'PASS' or stage['returncode'] != 0 or not stage['outputs']:
+            raise ValueError('incomplete production stage: '+name)
+        for file, digest in stage['outputs'].items():
+            path = Path(file).resolve()
+            if not path.is_relative_to(run.resolve()) or sha256_file(path) != digest:
+                raise ValueError('production stage output drifted: '+name)
+    # Check bytes against the actual historical execution commit, not today's HEAD.
+    source = inputs['source_sha']
+    paths = {'src/datafarm/entry/reproduction.py': inputs['runner_sha256'],
+             'src/datafarm/entry/native_scene_rollout.py': inputs['factory_sha256']}
+    for module, digest in payload['setup']['source_sha256'].items():
+        paths['src/'+module.replace('.', '/')+'.py'] = digest
+    for path, digest in paths.items():
+        raw = subprocess.check_output(['git', '-C', str(ROOT), 'show', source+':'+path], stderr=subprocess.DEVNULL)
+        if digest not in {hashlib.sha256(raw).hexdigest(), hashlib.sha256(raw.replace(b'\n', b'\r\n')).hexdigest()}:
+            raise ValueError('execution source pin differs: '+path)
+    locators = read(run/'deployment-locators.json')
+    if locators['original_manifest'] != inputs['resource_manifest'] or locators['frozen_ir_rewritten']:
+        raise ValueError('deployment resource identity differs')
+    restored = inputs.get('restored_root')
+    if restored is None:
+        # Compatibility with earlier Phase-2 runs: explicit robot deployment mapping.
+        packages = [Path(m['package']) for m in locators['mappings'] if m.get('package')]
+        if not packages: raise ValueError('restored resource binding missing')
+        restored = packages[0].parent.parent
+    manifest, roots = restored_roots(restored)
+    closure = verify_manifest(manifest, roots)
+    if closure['status'] != 'PASS' or manifest['manifest_sha256'] != inputs['resource_manifest']:
+        raise ValueError('restored resource closure differs')
+    check = read(run/'scene/check.json'); setup = payload['setup']
+    if not check['ok'] or check['scene_graph'] != setup['scene_ref']:
+        raise ValueError('Episode is not bound to the passed scene check')
+    build = read(run/'judge-build-result.json'); anchor = build['freeze_ref']['sha256']
+    if build['status'] != 'frozen' or build['ready_for_cap'] is not True:
+        raise ValueError('production Judge not frozen')
+    bundle = Path(build['bundle'])
+    verify_contract(store, setup['task_contract_ref'], task_ref=setup['task_ref'],
+                    scene_ref=setup['scene_ref'], bundle=bundle, anchor=anchor)
+    if read(run/'contract-ref.json') != setup['task_contract_ref']:
+        raise ValueError('run/Episode Judge contract differs')
+    verdict = read(run/'judge-verdict.json')
+    computed = evaluate_bundle(bundle, project_episode(payload), anchor)
+    if computed != {k: v for k, v in verdict.items() if k not in ('receipt_ref', 'episode_ref')}:
+        raise ValueError('retained Judge verdict differs from independent reevaluation')
+    receipt = store.load(ArtifactRef.from_dict(verdict['receipt_ref']))
+    if verdict['episode_ref'] != episode_ref or receipt['episode_ref'] != episode_ref or receipt['contract_ref'] != setup['task_contract_ref'] or receipt['freeze_sha256'] != anchor or receipt['result'] != computed:
+        raise ValueError('Judge evaluation receipt/source differs')
+    job = read(run/'broker/harness-job.json')
+    if job['isolation_backend'] != 'bwrap' or job['sim_exit'] != 0 or read(run/'broker-exit.json')['exit'] != 0:
+        raise ValueError('production Broker isolation/exit differs')
+    export = read(run/'hdf5.json'); manifest_ref = read(run/'render.json')['render_manifest']
+    if export['sha256'] != sha256_file(run/'episode.h5') or export['episode_ref'] != episode_ref or export['render_manifest_ref'] != manifest_ref:
+        raise ValueError('HDF5 export hash/source differs')
+    audit_hdf5(payload, run/'episode.h5', episode_ref)
+    import h5py
+    with h5py.File(run/'episode.h5', 'r') as handle:
+        if json.loads(handle['meta'].attrs['judge_result']) != verdict:
+            raise ValueError('HDF5 Judge result differs')
+    return {'images': audit_source_images(store, payload, episode_ref, manifest_ref, run/'episode.h5'),
+            'source_scope': 'exact Git bytes or explicit Windows CRLF checkout bytes; not arbitrary WIP',
+            'restored_files': closure['files'], 'all_numeric_datasets': 'PASS', 'live_freeze': 'PASS'}
+
+
 def verify_native(run, *, emit_samples=False):
     import h5py,numpy as np
     from datafarm.kernel.store import ArtifactStore
     from datafarm.kernel.artifacts import ArtifactRef
-    run=Path(run);store=ArtifactStore(run/'scene/store');ref=read(run/'broker/native-parent/native/episode-ref.json')['episode_ref'];doc=store.load(ArtifactRef.from_dict(ref));p=doc['payload'];states=p['state_trace'];actions=p['actions'];report=[]
+    run=Path(run).resolve()
+    if not (run/'scene/store').is_dir(): raise ValueError('existing production store required; verifier is read-only')
+    store=ArtifactStore(run/'scene/store');ref=read(run/'broker/native-parent/native/episode-ref.json')['episode_ref'];doc=store.load(ArtifactRef.from_dict(ref));p=doc['payload'];states=p['state_trace'];actions=p['actions'];report=[]
     def check(id,ok,actual):report.append({'check_id':id,'status':'PASS' if ok else 'FAIL','actual':actual})
+    try:
+        image_checks = audit_run_integrity(run, store, p, ref)
+        check('production.integrity', True, image_checks)
+    except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
+        check('production.integrity', False, type(exc).__name__+': '+str(exc))
     check('episode.trace',len(states)==len(actions)+1 and p['termination']['trace_complete'],{'states':len(states),'actions':len(actions),'termination':p['termination']})
     job=read(run/'broker/harness-job.json');check('broker.exit',job['sim_exit']==0,job['sim_exit'])
     verdict=read(run/'judge-verdict.json');check('judge.evaluation',verdict['outcome']=='success',verdict['outcome'])

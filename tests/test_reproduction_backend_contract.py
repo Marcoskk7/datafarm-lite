@@ -161,3 +161,13 @@ def test_backend_pins_and_clocks_are_not_interchangeable():
                  and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)}
     assert ast.literal_eval(constants["SUBSTEPS"]) == 8
     assert ast.dump(constants["DT"]) == ast.dump(ast.parse("1 / 120", mode="eval").body)
+
+def test_failed_real_style_termination_is_not_promoted_by_readback():
+    """Synthetic negative fixture; readback PASS is not execution/Judge PASS."""
+    p = fixture_episode()
+    p["termination"].update(status="failed", reason_code="JOINT_LIMIT")
+    result = audit_payload(p)
+    assert result["termination"] == "failed"
+    assert result["trace_complete"] is True
+    assert result["raw_judgement"] == "unverified"
+    assert result["judge_evaluation"] == "NOT EXECUTED"

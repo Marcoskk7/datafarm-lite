@@ -14,6 +14,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -70,40 +71,188 @@ def _python(target):
     return Path(target) / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def _check_kind(info, path, *, directory=False):
+    # Windows junctions and other reparse points need not report S_ISLNK.
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise EnvironmentError(f"installer paths must not be symlinks/junctions: {path}")
+    if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)):
+        raise EnvironmentError(f"installer path must be a {'directory' if directory else 'regular file'}: {path}")
+    if not directory and info.st_nlink != 1:
+        raise EnvironmentError(f"installer files must not have hard links: {path}")
+
+
+def _check_path(path, *, directory=False, missing=False):
+    path = Path(os.path.abspath(path))
+    for parent in reversed(path.parents):
+        try:
+            info = parent.lstat()
+        except FileNotFoundError:
+            continue
+        _check_kind(info, parent, directory=True)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if missing:
+            return None
+        raise EnvironmentError(f"installer path is missing: {path}") from None
+    _check_kind(info, path, directory=directory)
+    return info
+
+
+def _same_file(opened, current, path):
+    if current is None or not os.path.samestat(opened, current):
+        raise EnvironmentError(f"installer path changed while opening: {path}")
+
+
+@contextmanager
+def _directory_handle(path, *, create=False):
+    """Anchor POSIX operations to no-follow directory descriptors, including ancestors.
+
+    Windows lacks dir_fd/O_NOFOLLOW: reparse/type and identity checks bracket opens
+    and publication there. This is not isolation from a hostile same-identity user.
+    """
+    path = Path(os.path.abspath(path))
+    _check_path(path, directory=True, missing=create)
+    fd = None
+    try:
+        if os.name != "nt":
+            flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            fd = os.open(path.anchor, flags)
+            for part in path.parts[1:]:
+                if create:
+                    try:
+                        os.mkdir(part, mode=0o700, dir_fd=fd)
+                    except FileExistsError:
+                        pass
+                child = os.open(part, flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+            _same_file(os.fstat(fd), _check_path(path, directory=True), path)
+        else:
+            if create:
+                for item in [*reversed(path.parents), path]:
+                    item.mkdir(mode=0o700, exist_ok=True)
+                    _check_path(item, directory=True)
+            info = _check_path(path, directory=True)
+        yield fd
+        if os.name == "nt":
+            _same_file(info, _check_path(path, directory=True), path)
+    except OSError as exc:
+        raise EnvironmentError(f"cannot safely access installer directory: {path}") from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def _open_regular(path, flags, *, directory_fd=None, create=False):
+    path = Path(path)
+    _check_path(path, missing=create)
+    name = path.name if directory_fd is not None else path
+    options = {"dir_fd": directory_fd} if directory_fd is not None else {}
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    fd = None
+    try:
+        if create:
+            try:
+                fd = os.open(name, flags | os.O_CREAT | os.O_EXCL, 0o600, **options)
+            except FileExistsError:
+                _check_path(path)
+        if fd is None:
+            fd = os.open(name, flags, **options)
+        opened = os.fstat(fd)
+        _check_kind(opened, path)
+        current = os.stat(name, follow_symlinks=False, **options)
+        _check_kind(current, path)
+        _same_file(opened, current, path)
+        _same_file(opened, _check_path(path), path)
+        return fd
+    except BaseException as exc:
+        if fd is not None:
+            os.close(fd)
+        if isinstance(exc, OSError):
+            raise EnvironmentError(f"cannot safely open installer regular file: {path}") from exc
+        raise
+
+
 @contextmanager
 def _install_lock(directory):
-    # Control files are outside the venv so its initial creation is recoverable.
-    directory.mkdir(parents=True, exist_ok=True)
-    with (directory / "installer.lock").open("a+b") as handle:
-        handle.write(b"0")
-        handle.flush()
+    # Never append before acquiring: a rejected contender must not mutate bytes.
+    directory = Path(os.path.abspath(directory))
+    with _directory_handle(directory, create=True) as directory_fd:
+        lock = directory / "installer.lock"
+        fd = _open_regular(lock, os.O_RDWR, directory_fd=directory_fd, create=True)
+        with os.fdopen(fd, "r+b") as handle:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    # Windows permits locking a byte range beyond EOF.
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise EnvironmentError("another installer owns this environment") from exc
+            try:
+                _same_file(os.fstat(handle.fileno()), _check_path(lock), lock)
+                if directory_fd is not None:
+                    _same_file(os.fstat(directory_fd), _check_path(directory, directory=True), directory)
+                if os.name == "nt" and os.fstat(handle.fileno()).st_size == 0:
+                    handle.write(b"0")
+                    handle.flush()
+                yield
+            finally:
+                if os.name == "nt":
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _read_marker(path):
+    if not path.parent.exists():
+        return None
+    with _directory_handle(path.parent) as directory_fd:
+        fd = _open_regular(path, os.O_RDONLY, directory_fd=directory_fd)
+        with os.fdopen(fd, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+
+
+def _write_marker(path, value):
+    # Exclusive temporary creation + anchored replace never writes through a marker.
+    with _directory_handle(path.parent) as directory_fd:
+        _check_path(path, missing=True)
+        temporary = path.with_name("." + path.name + "-" + uuid.uuid4().hex + ".tmp")
+        name = temporary.name if directory_fd is not None else temporary
+        options = {"dir_fd": directory_fd} if directory_fd is not None else {}
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, **options)
         try:
-            if os.name == "nt":
-                import msvcrt
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, indent=2, ensure_ascii=False)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            _check_path(path, missing=True)
+            if directory_fd is not None:
+                _same_file(os.fstat(directory_fd), _check_path(path.parent, directory=True), path.parent)
+                os.replace(name, path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
             else:
-                import fcntl
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            raise EnvironmentError("another installer owns this environment") from exc
-        try:
-            yield
+                _check_path(path.parent, directory=True)
+                os.replace(temporary, path)
         finally:
-            if os.name == "nt":
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            try:
+                os.unlink(name, **options)
+            except FileNotFoundError:
+                pass
 
 
 def _validate_target(target):
     target = Path(os.path.abspath(target))
-    if target.is_symlink() or any(p.is_symlink() for p in target.parents):
-        raise EnvironmentError("target and ancestors must not be symlinks")
+    info = _check_path(target, directory=True, missing=True)
     if target == Path(target.anchor) or target == Path.home() or target == Path(sys.prefix):
         raise EnvironmentError("refuse root, home or active interpreter environment")
-    if target.exists() and not (target / MARKER).is_file():
+    marker = _check_path(target / MARKER, missing=True)
+    if info is not None and marker is None:
         raise EnvironmentError("unknown existing target: never adopt or overwrite it")
     return target
 
@@ -163,7 +312,7 @@ def install(root: Path, profile: str, target: Path, *, base_python=None, lock=No
     with _install_lock(control):
         target = _validate_target(target)
         marker_path = target / MARKER
-        marker = json.loads(marker_path.read_text()) if marker_path.exists() else None
+        marker = _read_marker(marker_path)
         if marker and (marker.get("schema") != "datafarm.environment-install/1" or marker.get("input_sha256") != fingerprint):
             raise EnvironmentError("owned target has different input hashes; choose a new target")
         if marker and marker["status"] == "complete":
@@ -176,14 +325,15 @@ def install(root: Path, profile: str, target: Path, *, base_python=None, lock=No
                     "pip_check": check, "packages": actual}
         if marker and not resume:
             raise EnvironmentError("incomplete installation: explicit --resume required")
-        target.mkdir(parents=True, exist_ok=True)
+        with _directory_handle(target, create=True):
+            pass
         attempt = control / (utc_now().replace(":", "-") + "-" + uuid.uuid4().hex[:8])
         attempt.mkdir()
         marker = marker or {"schema": "datafarm.environment-install/1", "input_sha256": fingerprint,
                             "inputs": inputs, "target": str(target), "attempts": []}
         marker["status"] = "installing"
         marker["attempts"].append(str(attempt))
-        atomic_write_json(marker_path, marker)
+        _write_marker(marker_path, marker)
         commands = []
         def run(name, cmd):
             result = _process(cmd, timeout=timeout, cwd=root)
@@ -237,11 +387,11 @@ def install(root: Path, profile: str, target: Path, *, base_python=None, lock=No
             marker.update(status="complete", completed_at=utc_now(), packages=packages,
                           last_attempt=str(attempt), pip_check=check,
                           exact_lock_sha256=sha256_file(attempt / "exact-requirements.txt"))
-            atomic_write_json(marker_path, marker)
+            _write_marker(marker_path, marker)
             return {**marker, "reused": False, "marker": str(marker_path)}
         except BaseException as exc:
             marker.update(status="failed", failure=safe_text(str(exc)), last_attempt=str(attempt))
-            atomic_write_json(marker_path, marker)
+            _write_marker(marker_path, marker)
             atomic_write_json(attempt / "failure.json", {"status": "FAIL", "reason": safe_text(str(exc)), "resume": "same arguments plus --resume; no completed claim"})
             raise
 
