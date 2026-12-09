@@ -57,7 +57,12 @@ def test_round_spec_reads_only_the_allowed_paths_and_hides_the_rest(tmp_path):
 
     assert spec.mode == "proot" and spec.base == "allowlist" and spec.ro_soft  # proot, no run_as
     snapshot = str(work / "sandbox" / "repo")
-    assert spec.ro == (snapshot, str(Path(BASE_PYTHON).parents[1]), "/opt/agent/bin/claude")
+    # System interpreter prefixes are already covered by system_ro; do not require
+    # a redundant broad /usr mount on Debian/Ubuntu system Python.
+    prefix = str(Path(BASE_PYTHON).parents[1])
+    expected_python = () if under(prefix, spec.system_ro) else (prefix,)
+    assert spec.ro == (snapshot, *expected_python, "/opt/agent/bin/claude")
+    assert not any(under(root, spec.system_ro) for root in spec.ro)
     assert spec.rw == (str(workspace), str(work / "sandbox" / "rounds" / "001" / "home"))
     assert spec.binds == () and spec.cwd == str(workspace)
     copied = sorted(p.relative_to(snapshot).as_posix() for p in Path(snapshot).rglob("*") if p.is_file())
