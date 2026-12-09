@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import shlex
 import stat
 import sys
 
@@ -215,7 +216,10 @@ os.execv(args[i], args[i:])
 def test_stub_backend_wraps_once_and_records_the_isolation_summary(tmp_path, monkeypatch):
     log = tmp_path / "stub.log"
     stub = tmp_path / "proot"
-    stub.write_text(STUB.format(python=sys.executable, log=str(log)))
+    worker = tmp_path / "proot-worker.py"
+    worker.write_text(STUB.format(python=sys.executable, log=str(log)).split("\n", 1)[1])
+    stub.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " "
+                    + shlex.quote(str(worker)) + ' "$@"\n')
     stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setattr(scene_author_sandbox, "run_probe", lambda spec, **kw: ProbeResult(
         spec.mode, True, [], [], [], [], ["HIDDEN x"], ro_soft=spec.ro_soft))
