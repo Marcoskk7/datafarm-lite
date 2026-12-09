@@ -1,0 +1,20 @@
+{
+  "schema": "datafarm.runtime-profile/1",
+  "profile": "isaac-rtx",
+  "pip_extras": [
+    "dev",
+    "workflow"
+  ],
+  "imports": [
+    "isaacsim",
+    "omni.replicator.core"
+  ],
+  "system_tools": [
+    "nvidia-smi",
+    "ffmpeg",
+    "ffprobe"
+  ],
+  "provisioning": "external",
+  "optional_agent_runtime": true,
+  "scope": "simulation-synthetic; runtime probe is not task acceptance"
+}

@@ -9,10 +9,16 @@ import sys
 
 from datafarm.config import expand, load_bindings, source_root
 
-PROFILES = ("core", "seedance", "training", "h3-control", "h3-ood", "usdcraft")
+PROFILES = ("core", "seedance", "training", "h3-control", "h3-ood", "usdcraft",
+            "native-mujoco", "isaac-lab", "isaac-rtx")
 
 
-def doctor(root: Path, profile: str) -> dict:
+def doctor(root: Path, profile: str, level: int | None = None) -> dict:
+    if profile in ("native-mujoco", "isaac-lab", "isaac-rtx") or level is not None:
+        from datafarm.entry.reproduction_environment import probe_environment
+        if profile not in ("core", "native-mujoco", "isaac-lab", "isaac-rtx"):
+            raise ValueError("--level is supported only for reproduction profiles")
+        return probe_environment(root, profile, 1 if level is None else level)
     bindings = load_bindings(root)
     checks = []
     def check(name, passed, detail):
@@ -57,9 +63,11 @@ def add_parsers(subparsers) -> None:
     doc = subparsers.add_parser("doctor", help="check installation prerequisites without API/GPU calls")
     doc.add_argument("--workspace", type=Path, default=None, help="default: this checkout")
     doc.add_argument("--profile", choices=PROFILES, default="core")
+    doc.add_argument("--level", type=int, choices=(0, 1, 2), default=None,
+                     help="opt-in reproduction L0-L2 checks; core without level preserves legacy checks")
 
 
 def handle(args) -> int:
-    result = doctor((args.workspace or source_root()).resolve(), args.profile)
+    result = doctor((args.workspace or source_root()).resolve(), args.profile, getattr(args, "level", None))
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["passed"] else 2
