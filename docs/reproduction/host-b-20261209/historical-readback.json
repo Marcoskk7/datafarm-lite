@@ -200,6 +200,6 @@
   "status": "pass",
   "readback_status": "pass",
   "script_sha256": "d9ad781f03ccb9105ea941e701206aa80fba284b87e5ccdd32fb1d5102bc8a5f",
-  "report_sha256": "60f1273a6f9deaaea10f17d34000923cce8163f3a246bc753b80680ebc47af615",
+  "report_sha256": "60f1273a6f9deaaea10f17d3400923cce8163f3a246bc753b80680ebc47af615",
   "source_note": "script expected metadata0836f14 (docs snapshot); actual HostB executed repository b7; source file hashes recorded, script is a standalone read-only checker not repository code execution certification"
 }
