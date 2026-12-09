@@ -33,3 +33,12 @@ def test_interrupted_stage_cannot_self_certify(tmp_path):
     s=Stages(tmp_path/'run',{'a':1});s.state['stages']['partial']={'status':'RUNNING','pid':123};s.save()
     resumed=Stages(s.output,{'a':1},True)
     with pytest.raises(ValueError,match='incomplete'):resumed.stage('partial',[sys.executable,'-c','pass'])
+
+
+def test_rejected_existing_run_never_changes_evidence(tmp_path,monkeypatch):
+    from datafarm.entry import reproduction as r
+    out=tmp_path/'prior';out.mkdir();marker=out/'run.json';marker.write_text('{"status":"complete"}')
+    before=marker.read_bytes()
+    monkeypatch.setattr(r,'preflight',lambda *a,**k: (_ for _ in ()).throw(AssertionError('must reject before preflight')))
+    assert r.main(['native','--restored',str(tmp_path/'missing'),'--output',str(out)])==2
+    assert marker.read_bytes()==before

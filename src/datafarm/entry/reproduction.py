@@ -125,6 +125,7 @@ class Stages:
 
 
 def native(restored,output,*,resume=False):
+    if Path(output).exists() and not resume:raise ValueError('fresh output required; explicit --resume for owned run')
     restored=Path(restored).resolve();manifest,roots=restored_roots(restored)
     resource=verify_manifest(manifest,roots)
     if resource['status']!='PASS':raise ValueError('restored resource closure not PASS')
@@ -272,8 +273,6 @@ def main(argv=None):
         print(json.dumps(result,indent=2));return 0 if result['status']=='PASS' else 2
     except (ValueError,RuntimeError,OSError,KeyError,TypeError) as exc:
         failure={'status':'FAIL','operation':args.command,'reason':type(exc).__name__+': '+str(exc)}
-        if args.command=='native' and (args.output/'run.json').is_file():
-            state=read(args.output/'run.json');state.update(status='failed',failure=failure);atomic_write_json(args.output/'run.json',state)
         print(json.dumps(failure),file=sys.stderr);return 2
 
 if __name__=='__main__':raise SystemExit(main())
