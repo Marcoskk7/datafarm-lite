@@ -178,7 +178,7 @@ def native(restored,output,*,resume=False):
     store=ArtifactStore(work/'store');task=read(run/'task-ref.json');bundle=Path(build['bundle']);anchor=build['freeze_ref']['sha256']
     contract=bind_contract(store,task,actual,bundle,anchor).to_dict();write_new(out/'contract-ref.json',contract)
     source=run/'broker-attempt-101-position/expert_snapshot.py'
-    if not source.is_file():raise ValueError('retained successful Expert snapshot missing')
+    if not source.is_file():raise ValueError('retained successful Expert snapshot missing from selected closure')
     write_new(out/'expert-source.json',{'source':str(source),'sha256':sha256_file(source),'origin':'historical host-authored diagnostic, NOT CaP','new_model_calls':0})
     config={'work':str(work),'layout':str(work/'layout.json'),'native_config':str(work/'run-config.json'),
         'scene_check_by_seed':{'101':str(work/'check.json')},'task_ref':task,'task_contract_ref':contract,
@@ -271,6 +271,9 @@ def main(argv=None):
         if args.command!='native':write_new(args.output,result)
         print(json.dumps(result,indent=2));return 0 if result['status']=='PASS' else 2
     except (ValueError,RuntimeError,OSError,KeyError,TypeError) as exc:
-        print(json.dumps({'status':'FAIL','operation':args.command,'reason':type(exc).__name__+': '+str(exc)}),file=sys.stderr);return 2
+        failure={'status':'FAIL','operation':args.command,'reason':type(exc).__name__+': '+str(exc)}
+        if args.command=='native' and (args.output/'run.json').is_file():
+            state=read(args.output/'run.json');state.update(status='failed',failure=failure);atomic_write_json(args.output/'run.json',state)
+        print(json.dumps(failure),file=sys.stderr);return 2
 
 if __name__=='__main__':raise SystemExit(main())
