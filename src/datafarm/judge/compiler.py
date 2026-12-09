@@ -8,11 +8,11 @@ import shutil
 
 from datafarm.cap.io import write_json, write_source
 from datafarm.expert.manifest import build_manifest, diff_manifests
-from datafarm.kernel.io import sha256_json as model_digest
 from .execution import audit_source, run_source
 from .protocol import (BUILD_SCHEMA, CONTRACT_SCHEMA, JudgeError, check, file_sha, identifier,
                        private_fields, sha, validate_candidate, validate_cases, validate_episode, validate_scene_binding, strict_json_loads, validate_composition, validate_composition_record)
 from .keyframes import expand_case
+from .manifest import RESPONSES_KIND, production_pair, validate_responses_execution
 
 
 def read_json(path):
@@ -219,20 +219,17 @@ def runtime_dependencies():
         'ir/execution_outcome.py')]
 
 
-def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies, *, dependency_pins=None, dependency_snapshots=None, composition=None):
+def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies, *, dependency_pins=None, dependency_snapshots=None, composition=None, trusted_responses=None):
     """所有门槛通过后生成最终包；freeze.json 是外部 adapter 固定的内容锚点。"""
     dependency_pins = dependency_pins if dependency_pins is not None else {k: file_sha(v) for k, v in dependencies.items()}
     dependency_snapshots = dependency_snapshots if dependency_snapshots is not None else snapshot_dependencies(dependencies, dependency_pins)
     verify_dependency_pins(dependencies, dependency_pins)
     bundle = folder / 'frozen'
-    production = author['kind'] == reviewer['kind'] == 'codex_cli'
-    if production:
-        for response, execution in [(candidate, author), (read_json(folder / 'review.json'), reviewer)]:
-            receipt = execution.get('receipt', {})
-            check(receipt.get('status') == 'complete' and receipt.get('decision_sha256') == model_digest(response)
-                  and execution.get('response_sha256') == model_digest(response)
-                  and isinstance(execution.get('events_sha256'), str) and len(execution['events_sha256']) == 64,
-                  'Completed model execution evidence missing or response changed')
+    review = read_json(folder / 'review.json')
+    production, provenance_dependencies = production_pair(candidate, author, review, reviewer, trusted_responses=trusted_responses)
+    for name, path in provenance_dependencies.items():
+        check(name in dependencies and dependencies[name] == path,
+              'Responses evidence/source must be pinned before freeze')
     # 部分写入后中断可续接；每个已经落盘的文件必须字节一致，禁止回填新内容。
     if (bundle / 'freeze.json').exists():
         verify_bundle(bundle, file_sha(bundle / 'freeze.json'), allow_fixture=True)
@@ -242,6 +239,8 @@ def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases
     if composition is not None:
         validate_composition_record(inputs, composition)
     bundle.mkdir(exist_ok=True)
+    if RESPONSES_KIND in (author.get('kind'), reviewer.get('kind')):
+        immutable_json(bundle / 'responses-host-trust.json', trusted_responses)
     if composition is not None:
         immutable_json(bundle / 'composition.json', composition)
     source = candidate['source'].replace('\r\n', '\n').encode('utf-8')
@@ -323,6 +322,18 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
     expected = contract_for(candidate, inputs, frozen['freeze_id'], composition)
     check(all(contract.get(k) == v for k, v in expected.items()), 'Frozen contract semantics differ from input')
     check(contract.get('ready_for_cap') is frozen['ready_for_cap'], 'Frozen readiness differs')
+    author, reviewer = read_json(bundle / 'author-execution.json'), read_json(bundle / 'reviewer-execution.json')
+    if RESPONSES_KIND in (author.get('kind'), reviewer.get('kind')):
+        original = candidate
+        if author.get('kind') == RESPONSES_KIND:
+            original = read_json(Path(author['provenance']['files']['decision.json']['path']))
+            normalized = {**original, 'source': original['source'].replace('\r\n', '\n')}
+            check(normalized == candidate, 'Frozen Judge differs from Responses decision')
+        production, provenance_dependencies = production_pair(original, author, read_json(bundle / 'review.json'), reviewer,
+            trusted_responses=read_json(bundle / 'responses-host-trust.json'))
+        check(frozen['ready_for_cap'] is production, 'Responses production readiness differs')
+        check(all(str(path) in baseline['entries'] for path in provenance_dependencies.values()),
+              'Frozen Responses provenance dependency missing')
     check(file_sha(bundle / 'task-contract.json') == frozen['task_contract_ref']['sha256'], 'TaskContract changed')
     check(file_sha(bundle / 'judge.py') == contract['judge_ref']['sha256'], 'Judge source changed')
     return contract
@@ -364,9 +375,10 @@ def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=Fals
 
 class JudgeCompiler:
     """最多三版候选；身份与中间产物落盘，中断后只续接原调用，不隐式重发。"""
-    def __init__(self, provider, *, max_candidates=3):
+    def __init__(self, provider, *, max_candidates=3, trusted_responses=None):
         check(type(max_candidates) is int and 1 <= max_candidates <= 3, 'At most three candidate versions')
         self.provider, self.max_candidates = provider, max_candidates
+        self.trusted_responses = deepcopy(trusted_responses)
 
     def _complete(self, work, role, payload):
         """两角色共用任务调用账本；费用未知保留 null，不伪装成零或硬预算。"""
@@ -379,6 +391,9 @@ class JudgeCompiler:
         write_json(path, ledger)
         try:
             value, execution = self.provider.complete(role, payload)
+            if execution.get('kind') == RESPONSES_KIND:
+                validate_responses_execution(value, execution, expected_request={'role': role, 'payload': payload},
+                                             expected_config=self.provider.config)
         except BaseException:
             ledger['calls'][key]['status'] = 'pending_or_failed'
             write_json(path, ledger)
@@ -386,12 +401,27 @@ class JudgeCompiler:
         receipt = execution.get('receipt', {})
         ledger['calls'][key].update(status='complete', identity=receipt.get('identity'),
             usage=receipt.get('usage'), upstream_requests=receipt.get('transport', {}).get('upstream_requests'),
-            actual_model=receipt.get('transport', {}).get('actual_model'))
+            actual_model=receipt.get('actual_model') if execution.get('kind') == RESPONSES_KIND
+            else receipt.get('transport', {}).get('actual_model'))
         write_json(path, ledger)
         return value, execution
 
     def build(self, inputs, work, dependencies=None, *, scene_root=None, runtime_scene=None):
         dependencies = {k: Path(v).resolve(strict=True) for k, v in (dependencies or {}).items()}
+        if getattr(self.provider, 'kind', None) == RESPONSES_KIND:
+            import inspect
+            from .manifest import trusted_responses_execution, OFFICIAL_IDENTITIES
+            if self.trusted_responses is not None:
+                trusted_responses_execution({}, self.trusted_responses)
+                if self.trusted_responses['fixture'] is False:
+                    check({
+                        'transport': self.provider.call.__module__ + ':' + self.provider.call.__qualname__,
+                        'composition': type(self.provider).__module__ + ':' + type(self.provider).__qualname__,
+                    } == OFFICIAL_IDENTITIES, 'Trusted host requires official callable/provider identities')
+            for name, path in (('responses-transport', inspect.getsourcefile(self.provider.call)),
+                               ('responses-composition', inspect.getsourcefile(type(self.provider)))):
+                check(name not in dependencies, 'Responses dependency name collision')
+                dependencies[name] = Path(path).resolve(strict=True)
         check(inputs.get('schema_version') == BUILD_SCHEMA, 'Unsupported build input version')
         from .protocol import build_input
         check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases']) == inputs,
@@ -408,7 +438,7 @@ class JudgeCompiler:
                 expected = case['scene_metadata_ref']['sha256']
                 check(dependency_pins['case-scene-' + expected] == expected, 'Original case scene pin changed before identity')
         dependency_snapshots = snapshot_dependencies(dependencies, dependency_pins)
-        identity_fields = dict(inputs=inputs, policy={'max_candidates': self.max_candidates},
+        identity_fields = dict(inputs=inputs, policy={'max_candidates': self.max_candidates, 'trusted_responses': self.trusted_responses},
                             provider=getattr(self.provider, 'fingerprint', type(self.provider).__qualname__),
                             dependencies=dependency_pins,
                             implementation={str(p.relative_to(Path(__file__).resolve().parent.parent)): file_sha(p)
@@ -479,7 +509,8 @@ class JudgeCompiler:
                     ids = {c['id'] for c in candidate['conditions']}
                     covered = {v for c in combined if c['expected_outcome'] == 'failure' for v in c.get('violates', [])}
                     check(ids == covered, 'Every condition needs a labeled negative control')
-                    if composition is not None and author['kind'] == reviewer['kind'] == 'codex_cli':
+                    production, provenance_dependencies = production_pair(candidate, author, review, reviewer, trusted_responses=self.trusted_responses)
+                    if composition is not None and (production or RESPONSES_KIND in (author.get('kind'), reviewer.get('kind'))):
                         mutable = {'geometry_trust','hard_attestation','trusted_geometry_samples','solved_samples','solver_geometry_samples'}
                         for case in combined:
                             selected = case.get('scene_metadata', selected_scene)
@@ -493,9 +524,22 @@ class JudgeCompiler:
                         f'{r["id"]} expected={r["expected"]} actual={r["result"]["outcome"]}'
                         for r in bad))
                     verify_dependency_pins(dependencies, dependency_pins)
+                    freeze_dependencies = dict(dependencies)
+                    freeze_pins, freeze_snapshots = dict(dependency_pins), dict(dependency_snapshots)
+                    for name, path in provenance_dependencies.items():
+                        check(name not in freeze_dependencies, 'Responses provenance dependency collision')
+                        freeze_dependencies[name] = path
+                        role, evidence_name = name[len('responses-'):].split('-', 1)
+                        execution = author if role == 'judge_author' else reviewer
+                        proof = execution['provenance']
+                        record = proof['files'].get(evidence_name, proof['sources'].get(evidence_name))
+                        freeze_pins[name] = record['sha256']
+                    freeze_snapshots.update(snapshot_dependencies(provenance_dependencies,
+                        {name: freeze_pins[name] for name in provenance_dependencies}))
                     state.update(freeze(folder, candidate, contract, inputs, author, reviewer,
-                                        all_reports, combined, dependencies, dependency_pins=dependency_pins,
-                                        dependency_snapshots=dependency_snapshots, composition=composition))
+                                        all_reports, combined, freeze_dependencies, dependency_pins=freeze_pins,
+                                        dependency_snapshots=freeze_snapshots, composition=composition,
+                                        trusted_responses=self.trusted_responses))
                     state['attempts'].append(dict(version=number, status='frozen', candidate_sha256=sha(candidate)))
                     write_json(state_path, state)
                     return state
