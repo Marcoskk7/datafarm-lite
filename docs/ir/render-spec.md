@@ -125,3 +125,13 @@
 - 一条物理 episode 派生的多个材质/光照变体仍只算一条物理轨迹；变体不改变几何、碰撞、动作或接触。
 - 无效帧记 `missing` / `error`，不复制上一帧冒充同步。
 - 这是物理渲染，不是照片级重建：不得称为"真实图像"或 real-ready 数据。
+
+
+## Native MuJoCo
+
+`mujoco_native` 要求同后端已检查的 SceneGraph、完整 sealed Episode、严格匹配的资产包与 runtime。
+仅支持一组原始资产材质/后端默认照明；材质和灯光改写及 RTX near-clip 参数不适用。
+物理相机与世界系 virtual 视角都可渲染；动态 mount/frame 按记录状态解析，原始 URDF 根 link 别名按 source bytes 恢复。
+回放验收逐项检查所有 source states 的 root/joint/link/TCP，不执行物理步；视频 fps 只是采样，不删原始动作或状态。
+Manifest engine 为 `{name:"mujoco_native",mujoco:<version>}`。Native HDF5 默认保留全部相机流，每相机恰选一变体，
+允许不同 fps 并逐流保存 control_step/time_s/action_interval_steps。状态对齐通过不代表可见性或任务通过；action replay 仍独立。

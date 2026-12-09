@@ -206,7 +206,7 @@ def test_request_task_normalization():
     ("aborted", "Physical control cannot be aborted"),
     ("wrong_label", "independent.good expected=success actual=failure"),
 ])
-def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason, scene_mutation_phase=0):
+def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason, scene_mutation_phase=0, runtime_config=None):
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.task.planning import compile_table
     from datafarm.cap.public_task import project_public_task
@@ -223,8 +223,11 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
 
     store, _, scene, cap, context, proposal = planning_fixture(tmp_path)
     graph = store.load(ArtifactRef.from_dict(scene))
+    if runtime_config is not None:
+        from datafarm.ir.scene_graph import NATIVE_MUJOCO_BACKEND
+        graph["backend"] = deepcopy(NATIVE_MUJOCO_BACKEND)
     graph["runtime_profile"] = store.put_json(
-        "sim.runtime-profile", {"physics_dt_s": 0.1}
+        "sim.runtime-profile", {"physics_dt_s": 0.1} if runtime_config is None else runtime_config
     ).to_dict()
     scene = store.put_json("ir.scene-graph", graph).to_dict()
     cap["scene_ref"] = scene
@@ -255,7 +258,9 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
         "runtime_profile"
     ]
     runtime = store.load(ArtifactRef.from_dict(p["setup"]["runtime_ref"]))
-    p["setup"]["control_dt_s"] = runtime["physics_dt_s"]
+    p["setup"]["control_dt_s"] = runtime.get("control_dt_s", runtime["physics_dt_s"])
+    if runtime_config is not None:
+        p["setup"]["control_profile"] = deepcopy(runtime["control_profile"])
     p["setup"]["expert_ref"] = store.put_bytes(
         "expert", b"def run(actions): pass", media_type="text/x-python"
     ).to_dict()
@@ -440,6 +445,8 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
     rec.measured(p["state_trace"][1])
     payload = rec.finish("completed", "done")
     ep = store.put_document(rec.document(payload, created_at="2026-11-17T00:00:00Z"))
+    if runtime_config is not None:
+        return store, ep.to_dict(), ref.to_dict(), bundle, anchor
     with pytest.raises(ValueError):
         bind_contract(store, entry["task_ref"], scene, bundle, anchor)
     receipt, _ = evaluate_episode(
@@ -626,3 +633,151 @@ def test_observation_public_nodes_must_belong_to_source_scene(channel):
         }]
     with pytest.raises(ValueError, match="source scene nodes"):
         validate_observation_spec(obs)
+
+
+@pytest.fixture(scope="module")
+def native_clock_episode(tmp_path_factory):
+    """Real source-bound fixture freeze; no production author/reviewer claim."""
+    runtime = {
+        "backend": "mujoco_native", "version": "3.12.0", "substeps": 8,
+        "physics_dt_s": 1 / 960, "control_dt_s": 1 / 120,
+        "control_profile": {"dt_s": 1 / 120}, "solver": {"impratio": 2.0},
+    }
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        return test_one_freeze_binding_and_evaluation(
+            tmp_path_factory.mktemp("native-judge-clock"), monkeypatch, None, None,
+            runtime_config=runtime
+        )
+
+
+def test_native_judge_accepts_source_bound_substep_clock(native_clock_episode):
+    from datafarm.judge.contract_binding import evaluate_episode
+
+    store, episode, authority, bundle, anchor = native_clock_episode
+    receipt, reference = evaluate_episode(
+        store, episode, authority, bundle, anchor, allow_fixture=True
+    )
+    assert receipt["result"]["outcome"] == "success"
+    assert receipt["qualification"] == "software_fixture"
+    assert store.load(reference) == receipt
+
+
+@pytest.mark.parametrize("field,value", [
+    ("physics_dt_s", 1 / 1000), ("physics_dt_s", 0), ("physics_dt_s", -1),
+    ("physics_dt_s", float("nan")), ("physics_dt_s", float("inf")),
+    ("physics_dt_s", True), ("physics_dt_s", "0.001"),
+    ("control_dt_s", 1 / 60), ("control_dt_s", float("nan")),
+    ("substeps", 7), ("substeps", 0), ("substeps", -8),
+    ("substeps", 8.0), ("substeps", True), ("substeps", None),
+    pytest.param("substeps", 10 ** 400, id="overflowing-substeps"),
+    ("backend", "newton_mjwarp"), ("version", "3.11.0"), ("solver", None),
+    ("control_profile", {"dt_s": 1 / 960}),
+    ("control_profile", {"dt_s": True}),
+])
+def test_native_judge_rejects_invalid_bound_runtime(field, value):
+    from datafarm.judge.contract_binding import _verify_runtime_clock
+    from datafarm.ir.scene_graph import NATIVE_MUJOCO_BACKEND
+
+    runtime = {
+        "backend": "mujoco_native", "version": "3.12.0", "substeps": 8,
+        "physics_dt_s": 1 / 960, "control_dt_s": 1 / 120,
+        "control_profile": {"dt_s": 1 / 120}, "solver": {},
+    }
+    setup = {"control_dt_s": 1 / 120, "control_profile": deepcopy(runtime["control_profile"]),
+             "runtime_ref": f.REF("sim.runtime-profile")}
+    graph = {"backend": NATIVE_MUJOCO_BACKEND, "runtime_profile": setup["runtime_ref"]}
+    runtime[field] = value
+    with pytest.raises(ValueError, match="native"):
+        _verify_runtime_clock(graph, runtime, setup)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("solver", {"impratio": 3.0}), ("substeps", 4), ("backend", "newton_mjwarp"),
+])
+def test_native_judge_rejects_runtime_drift(native_clock_episode, field, value):
+    from datafarm.judge.contract_binding import evaluate_episode
+    from dataclasses import replace
+    from datafarm.kernel.artifacts import ArtifactRef
+
+    store, episode, authority, bundle, anchor = native_clock_episode
+    document = store.document(ArtifactRef.from_dict(episode))
+    payload = deepcopy(document.payload)
+    old_ref = payload["setup"]["runtime_ref"]
+    changed = store.load(ArtifactRef.from_dict(old_ref))
+    changed[field] = value
+    new_ref = store.put_json("sim.runtime-profile", changed)
+    payload["setup"]["runtime_ref"] = new_ref.to_dict()
+    # Supply exact Episode evidence too: provenance must still reject the drift.
+    altered = replace(
+        document,
+        evidence=tuple(new_ref if ref.to_dict() == old_ref else ref for ref in document.evidence),
+        payload=payload,
+    )
+    with pytest.raises(ValueError, match="clock/runtime differs"):
+        evaluate_episode(store, store.put_document(altered).to_dict(), authority,
+                         bundle, anchor, allow_fixture=True)
+
+
+def test_native_judge_cannot_use_fixture_freeze_for_production(native_clock_episode):
+    from datafarm.judge.contract_binding import evaluate_episode
+
+    store, episode, authority, bundle, anchor = native_clock_episode
+    with pytest.raises(ValueError, match="production authority"):
+        evaluate_episode(store, episode, authority, bundle, anchor)
+
+
+@pytest.mark.parametrize("dt,accepted", [(0.1, True), (1 / 960, False)])
+def test_isaac_judge_keeps_physics_clock_semantics(dt, accepted):
+    from datafarm.judge.contract_binding import _verify_runtime_clock
+    from datafarm.ir.scene_graph import BACKEND
+
+    # Newton's internal solver substeps must not reinterpret the Episode clock.
+    graph = {"backend": BACKEND}
+    runtime = {"physics_dt_s": dt, "control_dt_s": 0.1, "solver": {"num_substeps": 8}}
+    setup = {"control_dt_s": 0.1}
+    if accepted:
+        _verify_runtime_clock(graph, runtime, setup)
+    else:
+        with pytest.raises(ValueError, match="clock/runtime differs"):
+            _verify_runtime_clock(graph, runtime, setup)
+
+
+@pytest.mark.parametrize("fault", ["control_clock", "control_profile", "runtime_ref", "backend"])
+def test_native_judge_rejects_setup_and_backend_mismatch(fault):
+    from datafarm.judge.contract_binding import _verify_runtime_clock
+    from datafarm.ir.scene_graph import NATIVE_MUJOCO_BACKEND
+
+    runtime = {
+        "backend": "mujoco_native", "version": "3.12.0", "substeps": 8,
+        "physics_dt_s": 1 / 960, "control_dt_s": 1 / 120,
+        "control_profile": {"dt_s": 1 / 120}, "solver": {},
+    }
+    setup = {"control_dt_s": 1 / 120, "control_profile": deepcopy(runtime["control_profile"]),
+             "runtime_ref": f.REF("sim.runtime-profile")}
+    graph = {"backend": deepcopy(NATIVE_MUJOCO_BACKEND), "runtime_profile": setup["runtime_ref"]}
+    if fault == "control_clock":
+        setup["control_dt_s"] = 1 / 960
+    elif fault == "control_profile":
+        setup["control_profile"] = {"dt_s": 1 / 120, "changed_solver_budget": 1}
+    elif fault == "runtime_ref":
+        setup["runtime_ref"] = {**setup["runtime_ref"], "kind": "unbound-runtime"}
+    else:
+        graph["backend"]["version"] = "unknown"
+    with pytest.raises(ValueError, match="native"):
+        _verify_runtime_clock(graph, runtime, setup)
+
+
+@pytest.mark.parametrize("substeps", [1, 4, 8])
+def test_native_judge_uses_bound_integer_substeps_not_fixed_hardware(substeps):
+    from datafarm.judge.contract_binding import _verify_runtime_clock
+    from datafarm.ir.scene_graph import NATIVE_MUJOCO_BACKEND
+
+    runtime = {
+        "backend": "mujoco_native", "version": "3.12.0", "substeps": substeps,
+        "physics_dt_s": (1 / 120) / substeps, "control_dt_s": 1 / 120,
+        "control_profile": {"dt_s": 1 / 120}, "solver": {},
+    }
+    setup = {"control_dt_s": 1 / 120, "control_profile": runtime["control_profile"],
+             "runtime_ref": f.REF("sim.runtime-profile")}
+    graph = {"backend": NATIVE_MUJOCO_BACKEND, "runtime_profile": setup["runtime_ref"]}
+    _verify_runtime_clock(graph, runtime, setup)

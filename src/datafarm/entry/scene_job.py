@@ -10,7 +10,7 @@ from pathlib import Path
 
 from datafarm.adapters.agent_harness.scene_execution import run_expert
 from datafarm.entry.scene_rollout import record_scene_episode
-from datafarm.kernel.io import sha256_file, atomic_write_bytes, atomic_write_json, canonical_json_bytes
+from datafarm.kernel.io import sha256_file, sha256_bytes, atomic_write_bytes, atomic_write_json, canonical_json_bytes
 from datafarm.kernel.artifacts import ArtifactRef
 
 
@@ -38,6 +38,9 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
     if close is not None and not callable(close):
         raise ValueError('factory close hook must be callable')
     try:
+        if 'native_host' in resources and 'measured_speed_policy' in config:
+            if config['measured_speed_policy'] != resources['control_profile'].measured_speed_policy:
+                raise ValueError('native speed policy change requires same-backend scene recheck')
         if 'measured_speed_policy' in config:
             from datafarm.simulation.tcp_control import ControlProfile
             profile = resources['control_profile']
@@ -99,7 +102,13 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         if runtime_metadata is not None:
             resources['execution_runtime'] = runtime_metadata
         trace = []
-        result = record_scene_episode(**resources, expert=None, expert_executor=executor,
+        recorder_entry = record_scene_episode
+        if 'native_host' in resources:
+            from datafarm.entry.native_scene_rollout import record_native_episode
+            if frozen is None or portable is None:
+                raise ValueError('native production requires a live external Judge freeze')
+            recorder_entry = record_native_episode
+        result = recorder_entry(**resources, expert=None, expert_executor=executor,
                                       attempt_id=attempt_id, primitive_trace=trace)
         # Detect changed authority even when the recorder returns a partial/error Episode.
         verify_authority()
@@ -121,16 +130,27 @@ def main(argv=None):
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--expert', required=True, help='snapshotted file:class or function source file')
     parser.add_argument('--factory-sha256',required=True)
-    parser.add_argument('--config-sha256')
+    parser.add_argument('--config-sha256', required=True)
+    parser.add_argument('--expert-isolation', choices=('bwrap', 'proot'))
     parser.add_argument('--seed',type=int,required=True)
     parser.add_argument('--attempt-id',required=True)
     args=parser.parse_args(argv)
     if sha256_file(args.factory)!=args.factory_sha256:
         parser.error('trusted factory source changed')
-    config_value = json.loads(args.config.read_text(encoding='utf-8'))
-    if (config_value.get('expert_runtime') is not None and args.config_sha256 is None
-            or args.config_sha256 is not None and sha256_file(args.config) != args.config_sha256):
-        parser.error('PRoot deployment config requires its exact external SHA-256')
+    config_bytes = args.config.read_bytes()
+    if sha256_bytes(config_bytes) != args.config_sha256:
+        parser.error('trusted scene deployment configuration_sha256 mismatch')
+    config_value = json.loads(config_bytes)
+    if not isinstance(config_value, dict):
+        parser.error('trusted scene configuration must be an object')
+    if args.expert_isolation == 'bwrap' and config_value.get('expert_runtime') is not None:
+        parser.error('trusted bwrap scene cannot downgrade to a weak expert runtime')
+    if args.expert_isolation == 'bwrap':
+        frozen = config_value.get('judge_freeze')
+        if not isinstance(frozen, dict) or set(frozen) != {'directory', 'sha256'}:
+            parser.error('trusted bwrap scene requires an external live Judge freeze')
+    if args.expert_isolation == 'proot' and config_value.get('expert_runtime') is None:
+        parser.error('explicit PRoot expert runtime required')
     spec=importlib.util.spec_from_file_location('deployment_scene_factory',args.factory)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     expert, sep, class_name = args.expert.rpartition(':')
@@ -204,20 +224,32 @@ def bind_scene_adapter(raw, *, factory, factory_sha256, config, store_root, cont
     if sha256_file(factory)!=factory_sha256:
         raise ValueError('trusted factory source differs')
     result=deepcopy(raw)
-    config_value=json.loads(Path(config).read_text(encoding='utf-8'))
+    config_bytes = Path(config).read_bytes()
+    configuration_sha256 = sha256_bytes(config_bytes)
+    config_value=json.loads(config_bytes)
     logical_id(config_value.get('family'), label='family')
     runtime = config_value.get('expert_runtime')
     if runtime is not None:
+        if (result.get('isolation', {}).get('rollout', {}).get('mode') == 'bwrap'
+                or result.get('rollout', {}).get('trusted_scene', {}).get('expert_isolation') == 'bwrap'):
+            raise ValueError('trusted bwrap scene cannot bind a weak expert runtime')
         from datafarm.adapters.sandbox.scene_proot import validate_runtime
         validate_runtime(runtime)
         if config_value.get('judge_freeze') != {'directory':str(Path(bundle).resolve()),'sha256':anchor}:
             raise ValueError('PRoot config must pin the same live Judge freeze')
         result.setdefault('isolation', {})['rollout'] = {'mode':'proot', 'acknowledge_weak_isolation':True}
         result['rollout']['trusted_scene'] = {'entry':'datafarm.entry.scene_job',
-            'configuration_sha256':sha256_file(config), 'factory_sha256':factory_sha256}
+            'configuration_sha256':configuration_sha256, 'factory_sha256':factory_sha256}
     else:
-        if result.get('isolation', {}).get('rollout', {}).get('mode') == 'proot':
-            raise ValueError('PRoot rollout requires matching expert_runtime configuration')
+        isolation = result.get('isolation', {}).get('rollout', {})
+        if isolation not in ({}, {'mode': 'bwrap'}):
+            raise ValueError('trusted scene requires bwrap; no weak/none/unshare downgrade or fallback')
+        if config_value.get('judge_freeze') != {'directory': str(Path(bundle).resolve()), 'sha256': anchor}:
+            raise ValueError('bwrap config must pin the same live Judge freeze')
+        result.setdefault('isolation', {})['rollout'] = {'mode': 'bwrap'}
+        result['rollout']['trusted_scene'] = {'entry': 'datafarm.entry.scene_job',
+            'configuration_sha256': configuration_sha256, 'factory_sha256': factory_sha256,
+            'expert_isolation': 'bwrap'}
     result['task_ir']=dict(store.document(ArtifactRef.from_dict(authority['task_ref'])).payload)
     _bind_scene_brief(result)
     result['verifier'].update(version=contract['freeze_id'],criterion_ids=[c['id'] for c in contract['conditions']],
@@ -229,8 +261,9 @@ def bind_scene_adapter(raw, *, factory, factory_sha256, config, store_root, cont
         '--seed','{seed}','--attempt-id','{attempt_id}','--output','{run_dir}/native-parent/native'],
         'cwd':'{run_dir}','log':'sim.log','requires_output':'native-parent/native/episode-ref.json',
         'writable_run_subdirs':['native-parent'], 'timeout_s':3600}
-    if runtime is not None:
-        result['rollout']['sim']['argv'] += ['--config-sha256',sha256_file(config)]
+    result['rollout']['sim']['argv'] += ['--config-sha256',configuration_sha256]
+    if runtime is None:
+        result['rollout']['sim']['argv'] += ['--expert-isolation', 'bwrap']
     # prepare_run_dir creates only the parent; the entry owns a fresh native directory.
     result['rollout']['judge']=[{'name':'generated-judge','argv':[sys.executable,'-m','datafarm.entry.judge_cli',
         'evaluate-recorded','--store',str(Path(store_root).resolve()),'--bundle',str(Path(bundle).resolve()),
@@ -244,6 +277,9 @@ def bind_scene_adapter(raw, *, factory, factory_sha256, config, store_root, cont
     # frozen Judge above scores only the final submission once, on hidden holdout seeds.
     result['rollout']['dev_outcome']={'schema':'execution-summary/1','file':'native-parent/native/episode-ref.json'}
     result.setdefault('manifest',{}).setdefault('files',[]).extend([str(Path(factory).resolve()),str(Path(config).resolve()),str(Path(contract_ref_document).resolve())])
+    if runtime is None:
+        from datafarm.expert.adapter import validate_trusted_scene_rollout
+        validate_trusted_scene_rollout(result)
     return result
 
 

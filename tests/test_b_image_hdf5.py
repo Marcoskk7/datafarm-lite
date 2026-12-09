@@ -181,3 +181,74 @@ def test_image_export_rejects_mismatch_without_publishing(tmp_path, source, mism
         episode_export.export_episode(store, episode_ref, output, render_manifest_ref=render_ref)
     assert not output.exists()
     assert not list(tmp_path.glob("*.partial"))
+
+
+def test_native_export_supports_arbitrary_camera_and_single_stream(source, tmp_path):
+    from datafarm.adapters.export.hdf5_frames import load_streams
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.ir import render_spec
+    store, episode_ref, manifest = source
+    spec=store.load(ArtifactRef.from_dict(manifest['render_spec']))
+    spec['engine']='mujoco_native'
+    spec['views']=spec['views'][:1]
+    spec['variants']=spec['variants'][:1]
+    spec['variants'][0]['light_set']=[]
+    spec_ref=store.put_json('ir.render-spec', spec).to_dict()
+    variant=spec['variants'][0]['variant_id']
+    manifest['render_spec']=spec_ref
+    manifest['engine']={'name':'mujoco_native','mujoco':'3.12.0'}
+    manifest['streams']=[s for s in manifest['streams'] if s['variant_id']==variant]
+    manifest['frame_map']=[f for f in manifest['frame_map'] if f['variant_id']==variant]
+    new_ref=store.put_json('ir.render-manifest',manifest).to_dict()
+    episode=store.document(ArtifactRef.from_dict(episode_ref)).payload
+    streams=load_streams(store,episode,episode_ref,new_ref)
+    assert len(streams)==1 and streams[0][0]['camera_id']=='camera.head'
+
+
+def test_native_export_keeps_virtual_camera_and_each_sampling_clock(source, tmp_path):
+    """Real MP4/HDF5 software fixture; distinct clocks are source-state aligned."""
+    import h5py
+    import numpy as np
+    from datafarm.kernel.artifacts import ArtifactRef
+    store, episode_ref, manifest = source
+    spec = store.load(ArtifactRef.from_dict(manifest['render_spec']))
+    spec['engine'] = 'mujoco_native'
+    spec['lights'] = []
+    custom = spec['views'][1]
+    custom.update(view_id='observer', kind='virtual', pose=deepcopy(IDENTITY),
+                  intrinsics={'fx': 12, 'fy': 12, 'cx': 8, 'cy': 8, 'width': 16, 'height': 16}, fps=60)
+    custom.pop('camera_id')
+    for variant in spec['variants']:
+        variant['light_set'] = []
+    variant = spec['variants'][1]
+    old_variant = variant['variant_id']
+    variant.update(view='observer', variant_id='observer.native')
+    manifest['render_spec'] = store.put_json('ir.render-spec', spec).to_dict()
+    manifest['engine'] = {'name': 'mujoco_native', 'mujoco': '3.12.0'}
+    stream = manifest['streams'][1]
+    stream.update(view_id='observer', camera_id='view.observer', variant_id=variant['variant_id'], frame_count=5)
+    steps = [0, 2, 4, 6, 8]
+    encoder = Encoder(tmp_path / 'observer.mp4', width=16, height=16, fps=60, crf=18)
+    for gray in [30, 50, 70, 90, 110]:
+        encoder.write(np.full((16, 16, 3), gray, dtype=np.uint8))
+    stream['video'] = store.put_bytes('render.video', encoder.close(), media_type='video/mp4').to_dict()
+    stream['extrinsics'] = store.put_json('camera.extrinsics', {'convention': 'opencv', 'frames': [
+        {'frame_index': i, 'control_step': step, 'T_world_camera': deepcopy(IDENTITY)}
+        for i, step in enumerate(steps)]}).to_dict()
+    manifest['frame_map'] = [row for row in manifest['frame_map'] if row['variant_id'] != old_variant]
+    manifest['frame_map'].extend({'variant_id': variant['variant_id'], 'view_id': 'observer',
+        'camera_id': 'view.observer', 'frame_index': i, 'control_step': step, 'status': 'ok',
+        'image': stream['video'], 'intrinsics': stream['intrinsics'],
+        'extrinsics': stream['extrinsics']} for i, step in enumerate(steps))
+    render_ref = store.put_json('ir.render-manifest', manifest).to_dict()
+    output = tmp_path / 'native-distinct-clocks.h5'
+    episode_export.export_episode(store, episode_ref, output, render_manifest_ref=render_ref)
+    with h5py.File(output, 'r') as handle:
+        assert set(handle['frames']) == {'camera.head', 'view.observer'}
+        for camera, name, grid in [('camera.head', spec['variants'][0]['variant_id'], [0, 4, 8]),
+                                   ('view.observer', variant['variant_id'], steps)]:
+            group = handle[f'frames/{camera}/{name}']
+            assert group['control_step'][:].tolist() == grid
+            assert len(group['rgb']) == len(grid)
+            np.testing.assert_array_equal(group['time_s'][:], handle['state/time_s'][grid])
+            assert group['action_interval_steps'][:].tolist() == [[a, b] for a, b in zip(grid, grid[1:])]

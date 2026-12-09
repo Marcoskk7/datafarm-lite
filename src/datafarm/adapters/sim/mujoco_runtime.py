@@ -1,6 +1,7 @@
 """Native CPU MuJoCo runtime for a source-bound single-scene B rollout."""
 from __future__ import annotations
 
+from copy import deepcopy
 from threading import Lock
 import time
 
@@ -23,7 +24,7 @@ def wxyz(q):
     return [q[3], *q[:3]]
 
 
-def build_scene(graph, packages, *, solver=None):
+def build_scene(graph, packages, *, solver=None, replay_cameras=()):
     import mujoco
     import numpy as np
 
@@ -39,6 +40,17 @@ def build_scene(graph, packages, *, solver=None):
         raise ValueError('impratio must be positive and finite')
     spec.option.impratio = impratio
     spec.worldbody.add_geom(name='ground', type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, .1])
+    for camera in replay_cameras:
+        intrinsic = camera['intrinsics']
+        width, height = intrinsic['width'], intrinsic['height']
+        # OpenCV indexes pixel centers. MuJoCo offsets the frustum center in right/up axes.
+        spec.worldbody.add_camera(name=camera['camera_id'], resolution=[width, height],
+                                  sensor_size=[.036, .036 * height / width],
+                                  focal_pixel=[intrinsic['fx'], intrinsic['fy']],
+                                  principal_pixel=[(width - 1) / 2 - intrinsic['cx'],
+                                                   (height - 1) / 2 - intrinsic['cy']])
+        spec.visual.global_.offwidth = max(spec.visual.global_.offwidth, width)
+        spec.visual.global_.offheight = max(spec.visual.global_.offheight, height)
     nodes = {node['node_id']: node for node in graph['nodes']}
     for name, node in nodes.items():
         pose = node['pose']
@@ -65,6 +77,32 @@ def build_scene(graph, packages, *, solver=None):
             geom.solimp = contact['solimp']
             geom.condim = contact['condim']
     return spec.compile()
+
+
+def measured_frame_pose(graph, frame_id, state):
+    """Resolve a world pose from one measured snapshot, never the layout initial state."""
+    frames = {frame['frame_id']: frame for frame in graph.get('frames', [])}
+    tcp_frame = graph.get('robot', {}).get('tcp', {}).get('frame_id')
+
+    def resolve(name, seen):
+        if name == 'world':
+            return {'frame_id': 'world', 'position_m': [0, 0, 0], 'quaternion_xyzw': [0, 0, 0, 1]}
+        if name == tcp_frame:
+            tcp = state.get('robot', {}).get('tcp')
+            if tcp is None or tcp.get('frame_id', 'world') != 'world':
+                raise ValueError('measured TCP world pose unavailable')
+            return deepcopy(tcp)
+        if name in state['entities']:
+            value = state['entities'][name]
+            return {'frame_id': 'world', 'position_m': deepcopy(value['position_m']),
+                    'quaternion_xyzw': deepcopy(value['quaternion_xyzw'])}
+        if name in seen or name not in frames:
+            raise ValueError('frame not observable: ' + str(name))
+        frame = frames[name]
+        parent = resolve(frame['parent_frame_id'] or 'world', seen | {name})
+        return {'frame_id': 'world', **compose(parent, frame['pose'])}
+
+    return resolve(frame_id, set())
 
 
 class NativeScene:
@@ -262,9 +300,11 @@ class NativeScene:
         key = pose['frame_id']
         if key == 'world':
             return pose
-        if key not in self.roots:
-            raise ControlFault('UNKNOWN_FRAME')
-        return {'frame_id': 'world', **compose(self.body_pose(self.roots[key]), pose)}
+        try:
+            parent = self._resolve_frame_from_state(key, self.snapshot(self.control_step, self.dt_s))
+        except (KeyError, StopIteration, ValueError):
+            raise ControlFault('UNKNOWN_FRAME') from None
+        return {'frame_id': 'world', **compose(parent, pose)}
 
     def begin(self, names):
         return {name: float(self.data.ctrl[self.drives[name]]) for name in names}
@@ -322,7 +362,18 @@ class NativeScene:
         return self.service.move_gripper(request)
 
     def projection_camera_ids(self):
-        return []
+        from datafarm.adapters.sim.scene_measurements import SceneMeasurements
+        return SceneMeasurements.projection_camera_ids(self)
+
+    @property
+    def api(self):
+        return self
+
+    def _resolve_frame_from_state(self, frame_id, state):
+        return measured_frame_pose(self.graph, frame_id, state)
 
     def project_target(self, request, step, dt):
-        raise ControlFault('CAPABILITY_UNAVAILABLE')
+        if not self.healthy or self.step_outcome_unknown or step != self.control_step or dt != self.dt_s:
+            raise ControlFault('CAPABILITY_UNAVAILABLE')
+        from datafarm.adapters.sim.scene_measurements import SceneMeasurements
+        return SceneMeasurements.project_target(self, request, step, dt)

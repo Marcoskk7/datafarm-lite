@@ -1,6 +1,7 @@
 """Portable source-bound task authority and immutable full-Episode Judge receipts."""
 from copy import deepcopy
 import json
+import math
 from pathlib import Path
 from datafarm.kernel.artifacts import ArtifactRef
 from datafarm.kernel.schema import canonical_json_bytes, validate_ref
@@ -137,6 +138,44 @@ def verify_contract(store, reference, *, task_ref=None, scene_ref=None, bundle=N
     return value
 
 
+def _verify_runtime_clock(graph, runtime, setup):
+    """Native physics substeps differ from the Episode's measured control clock.
+
+    The caller first checks the complete runtime against the source scene (including
+    solver settings). Isaac keeps its original one-record-per-physics-step contract.
+    """
+    from datafarm.ir.scene_graph import BACKEND, NATIVE_MUJOCO_BACKEND
+
+    if graph["backend"] == BACKEND:
+        if runtime.get("physics_dt_s") != setup["control_dt_s"]:
+            raise ValueError('Episode clock/runtime differs from source scene')
+        return
+    if (graph["backend"] != NATIVE_MUJOCO_BACKEND
+            or runtime.get("backend") != NATIVE_MUJOCO_BACKEND["physics"]
+            or runtime.get("version") != NATIVE_MUJOCO_BACKEND["version"]):
+        raise ValueError('Episode native runtime backend differs from source scene')
+    physics_dt, control_dt = runtime.get("physics_dt_s"), runtime.get("control_dt_s")
+    substeps = runtime.get("substeps")
+    if (any(type(dt) not in (int, float) or not math.isfinite(dt) or dt <= 0
+            for dt in (physics_dt, control_dt))
+            or type(substeps) is not int or substeps <= 0):
+        raise ValueError('Episode native clock/substeps differ from source scene')
+    try:
+        measured_period = physics_dt * substeps
+    except OverflowError:
+        raise ValueError('Episode native clock/substeps differ from source scene') from None
+    if (not math.isclose(measured_period, control_dt, rel_tol=1e-12, abs_tol=0.0)
+            or control_dt != setup["control_dt_s"]):
+        raise ValueError('Episode native clock/substeps differ from source scene')
+    profile = runtime.get("control_profile")
+    if (not isinstance(runtime.get("solver"), dict) or not isinstance(profile, dict)
+            or type(profile.get("dt_s")) not in (int, float) or profile["dt_s"] != control_dt
+            or setup.get("control_profile") != profile):
+        raise ValueError('Episode native solver/control profile differs from source scene')
+    if setup["runtime_ref"] != graph["runtime_profile"]:
+        raise ValueError('Episode native runtime reference differs from source scene')
+
+
 def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_fixture=False):
     validate_ref(episode_ref, 'episode_ref')
     reference = ArtifactRef.from_dict(episode_ref)
@@ -154,8 +193,9 @@ def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_
         raise ValueError('Episode binding differs from contract')
     graph = store.load(ArtifactRef.from_dict(setup['scene_ref']))
     runtime = store.load(ArtifactRef.from_dict(setup['runtime_ref']))
-    if runtime != store.load(ArtifactRef.from_dict(graph['runtime_profile'])) or runtime.get('physics_dt_s') != setup['control_dt_s']:
+    if runtime != store.load(ArtifactRef.from_dict(graph['runtime_profile'])):
         raise ValueError('Episode clock/runtime differs from source scene')
+    _verify_runtime_clock(graph, runtime, setup)
     store.load_bytes(ArtifactRef.from_dict(setup['expert_ref']))
     result = evaluate_bundle(bundle, project_episode(payload), anchor, allow_fixture=allow_fixture)
     receipt = {'schema':'datafarm.judge-episode-receipt/1', 'episode_ref':reference.to_dict(),

@@ -16,7 +16,8 @@ SCHEMA = "datafarm.render-spec/1"
 MANIFEST_SCHEMA = "datafarm.render-manifest/1"
 ENGINE = "isaac_rtx"
 NEWTON_ENGINE = "newton_warp"
-ENGINES = (ENGINE, NEWTON_ENGINE)
+MUJOCO_ENGINE = "mujoco_native"
+ENGINES = (ENGINE, NEWTON_ENGINE, MUJOCO_ENGINE)
 LIGHT_TYPES = ("dome", "distant", "sphere")
 FRAME_STATUS = ("ok", "missing", "error")
 PLAYBACK_STATUS = ("verified", "failed", "unverified")
@@ -129,9 +130,9 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
                   f"{where}.{key} must list distinct known ids")
         slots = [materials[m]["slot"] for m in variant["material_set"]]
         check(len(set(slots)) == len(slots), f"{where}: two materials override the same slot")
-        if document["engine"] == NEWTON_ENGINE:
+        if document["engine"] in (NEWTON_ENGINE, MUJOCO_ENGINE):
             check(not variant["material_set"] and not variant["light_set"],
-                  f"{where}: Newton Warp uses asset materials and its default lighting")
+                  f"{where}: {document['engine']} uses asset appearance and default lighting")
         else:
             check(bool(variant["light_set"]), f"{where}.light_set must be non-empty: the scene graph has no lights")
 
@@ -161,7 +162,8 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         ref(document[key], key)
     engine = document["engine"]
     check(isinstance(engine, Mapping) and engine.get("name") in ENGINES, "unknown manifest engine")
-    version_keys = ("isaac_sim", "isaac_lab") if engine["name"] == ENGINE else ("newton", "isaac_lab")
+    version_keys = {ENGINE: ("isaac_sim", "isaac_lab"), NEWTON_ENGINE: ("newton", "isaac_lab"),
+                    MUJOCO_ENGINE: ("mujoco",)}[engine["name"]]
     check(all(isinstance(engine.get(k), str) and engine[k] for k in version_keys),
           f"manifest engine {engine['name']} requires versions {version_keys}")
     if spec is not None:

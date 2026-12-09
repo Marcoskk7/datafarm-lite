@@ -50,13 +50,29 @@ def _episode_payload(store: ArtifactStore, episode_ref: dict) -> dict:
 
 
 def load_bound_scene(store: ArtifactStore, payload: dict, prepared: dict, *, claimed: dict | None,
-                     claimed_by: str) -> dict:
+                     claimed_by: str, native_work: Path | None = None) -> dict:
     """按 Episode 的 `setup.scene_ref` 解析场景并核对资产与录制一致；返回 `scene_runtime.load_scene` 的结果。"""
     from datafarm.adapters.sim import scene_runtime
     from datafarm.render import episode_binding
 
     bound = episode_binding.scene_ref(payload, claimed=claimed, claimed_by=claimed_by)
-    resolved = scene_runtime.load_scene(store, bound, prepared, asset_roots=scene_runtime.asset_roots(prepared))
+    from datafarm.ir import scene_graph
+    graph = store.load(ArtifactRef.from_dict(bound))
+    if graph.get('backend') == scene_graph.NATIVE_MUJOCO_BACKEND:
+        from datafarm.entry.mujoco_migration import load_migrated
+        scene_graph.validate(graph)
+        if native_work is None:
+            raise ValueError('native source work directory required')
+        _, bundle_ref = load_migrated(native_work, store, prepared)
+        if bundle_ref != graph['asset_bundle']:
+            raise ValueError('native asset bundle differs from the source scene')
+        asset_refs = [row['record'] for row in graph['assets']]
+        if {row['asset_id']: row['record'] for row in graph['assets']} != {
+                name: item['record'] for name, item in prepared['assets'].items()}:
+            raise ValueError('native source AssetRecords differ')
+        resolved = {'scene_ref': bound, 'graph': graph, 'asset_refs': asset_refs}
+    else:
+        resolved = scene_runtime.load_scene(store, bound, prepared, asset_roots=scene_runtime.asset_roots(prepared))
     episode_binding.check_resolved(payload, resolved)
     return resolved
 
@@ -67,7 +83,7 @@ def spec(args) -> int:
     episode_ref = episode_binding.episode_ref(load_json(args.episode))
     payload = _episode_payload(store, episode_ref)
     resolved = load_bound_scene(store, payload, load_json(args.work / 'prepared.json'),
-                                claimed=_claimed_scene(args.work), claimed_by='check.json scene_graph')
+                                claimed=_claimed_scene(args.work), claimed_by='check.json scene_graph', native_work=args.work)
     document = plan.build_spec(render=json.loads(args.render), scene_graph=resolved['graph'],
                                scene_graph_ref=resolved['scene_ref'], episode_ref=episode_ref,
                                config=load_json(args.variants), fps=args.fps)
@@ -88,6 +104,18 @@ def render(args) -> int:
     store = ArtifactStore(work / 'store')
     spec_ref = load_json(args.spec)['render_spec']
     spec_doc = store.load(ArtifactRef.from_dict(spec_ref))
+    if spec_doc['engine'] == render_spec.MUJOCO_ENGINE:
+        if set(args.launcher) - {'--headless'}:
+            raise ValueError('native renderer does not accept Isaac launcher arguments')
+        from render_native_mujoco import render as render_native
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as scratch:
+            source = Path(scratch) / 'episode.json'
+            atomic_write_json(source, {'episode_ref': spec_doc['episode']})
+            _, manifest_ref = render_native(work, source, args.out.parent / (args.out.stem + '-media'),
+                                            spec_document=spec_doc)
+        atomic_write_json(args.out, {'render_manifest': manifest_ref})
+        return 0
     prepared = load_json(work / 'prepared.json')
     episode = _episode_payload(store, spec_doc['episode'])
     resolved = load_bound_scene(store, episode, prepared, claimed=spec_doc['scene_graph'],

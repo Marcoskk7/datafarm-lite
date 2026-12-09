@@ -33,7 +33,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
-from datafarm.expert.adapter import TaskAdapter, validate_proot_rollout
+from datafarm.expert.adapter import TaskAdapter, validate_proot_rollout, validate_trusted_scene_rollout
 from datafarm.adapters.sandbox import PROBE_SCRIPT, job_wrapper_bash, make_empty_file
 from datafarm.expert.util import ConfigError, HarnessError, get_dotted
 from datafarm.ir.execution_outcome import classify_execution, classify_result
@@ -231,6 +231,15 @@ def build_job_script(adapter: TaskAdapter, spec: AttemptSpec, *, masked: Sequenc
     timeout_s = int(sim.get("timeout_s", 3600))
     writable = [str(spec.run_dir / d) for d in sim.get("writable_run_subdirs", ["native", "native_workdir"])]
     writable += adapter.shell_paths(iso.get("writable", []))
+    trusted_bwrap = 'trusted_scene' in cfg and iso.get('mode') != 'proot'
+    if trusted_bwrap:
+        # Validate the unexpanded host-owned command before any outer bypass.
+        validate_trusted_scene_rollout(adapter.raw)
+        expected_argv = [a.format(**values) for a in sim['argv']]
+        if sim_argv != expected_argv or sim_cwd != str(spec.run_dir):
+            raise ConfigError('trusted scene expansion changed its pinned command')
+        if isolation_override not in (None, 'bwrap'):
+            raise ConfigError('trusted bwrap scene cannot override its strong guest boundary')
     mode = isolation_override or iso.get("mode", "bwrap")
     if mode == 'proot':
         validate_proot_rollout(adapter.raw)
@@ -240,7 +249,17 @@ def build_job_script(adapter: TaskAdapter, spec: AttemptSpec, *, masked: Sequenc
         raise ConfigError('PRoot rollout cannot downgrade its explicit boundary')
     fallback = None if isolation_override else iso.get("fallback")
     run_as = iso.get("run_as")
-    if mode == 'proot':
+    if trusted_bwrap:
+        # Host needs the private freeze and a writable store. Only run_expert
+        # enters bwrap; do not apply legacy simulator masks to this trusted host.
+        wrapper = """xh_pick_backend() {
+  command -v bwrap >/dev/null 2>&1 &&
+  bwrap --ro-bind / / --dev /dev --proc /proc --unshare-pid --unshare-ipc --unshare-net --die-with-parent --cap-drop ALL -- /bin/true >/dev/null 2>&1 || return 1
+  XH_BACKEND=bwrap; return 0
+}
+xh_sandboxed() { local cwd="$1"; shift; (cd "$cwd" && "$@"); }
+"""
+    elif mode == 'proot':
         # The trusted scene host owns physics/Judge. Only its expert enters PRoot.
         # No mask probe is claimed for this explicitly acknowledged weak boundary.
         wrapper = """xh_pick_backend() { XH_BACKEND=proot; return 0; }
@@ -317,7 +336,8 @@ xh_sandboxed() { local cwd="$1"; shift; (cd "$cwd" && "$@"); }
         "ISO=ok; SECURITY_BOUNDARY=null; SIM_EXIT=null; SIM_WALL=null",
         "if ! xh_pick_backend; then ISO=unavailable; fi",
         'if [ "$ISO" = ok ] && [ "$XH_BACKEND" = none ]; then ISO=none; fi',
-        'if [ "$ISO" = ok ] && [ "$XH_BACKEND" != proot ]; then',
+        ('if false; then' if trusted_bwrap else
+         'if [ "$ISO" = ok ] && [ "$XH_BACKEND" != proot ]; then'),
         f"  xh_sandboxed \"$RUN_DIR\" /bin/sh -c {shlex.quote(PROBE_SCRIPT)} xh-probe {probe_args} "
         '> "$RUN_DIR/isolation-probe.txt" 2>&1',
         '  if grep -qE "^(LEAK|UMOUNTED) " "$RUN_DIR/isolation-probe.txt"; then ISO=failed; fi',
