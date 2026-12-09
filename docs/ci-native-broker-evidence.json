@@ -1,0 +1,143 @@
+{
+  "schema": "datafarm.ci-compatibility-evidence/1",
+  "base_git_sha": "67a2753cb7760c5e216d1bbb5e5a10342c012557",
+  "hosted_ci_run": 48202774369,
+  "classification": "local software regression; real strong bwrap IPC; recording/authority resources are fixtures",
+  "python_archive": {
+    "release": "actions/python-versions/3.11.18-40260280589",
+    "file": "python-3.11.18-linux-24.04-x64.tar.gz",
+    "sha256": "099ef30fc27f0d7067a67be5a5fb7fd66154cfa1e4186c88f71c3a3070c81abc"
+  },
+  "root_cause": {
+    "original_guest_exit": 127,
+    "original_guest_ipc": "empty",
+    "missing_library": "libpython3.11.so.1.0",
+    "repaired_guest_exit": 0,
+    "repaired_guest_stderr": "empty",
+    "repaired_guest_ipc": [
+      "observe",
+      "complete"
+    ],
+    "private_probe_exit": 0
+  },
+  "test_results": {
+    "actions_311_target": {
+      "passed": 47,
+      "failed": 0
+    },
+    "system_312_related": {
+      "passed": 73,
+      "failed": 0
+    },
+    "full_suite": "NOT COMPLETED; unsuitable in-source basetemp then explicit interruption; failures retained",
+    "hosted_rerun": "NOT EXECUTED; no push requested"
+  },
+  "local_evidence_root": ".ci-evidence",
+  "files": [
+    {
+      "path": "actions-311-baseline-diagnostic.json",
+      "sha256": "a7bcfc8a82fd303540623250ce1963c11b3063637894138d3ff8cfc54a198672",
+      "bytes": 8898
+    },
+    {
+      "path": "actions-311-original-broker.log",
+      "sha256": "dda105a6d9be1b393947f20da5c176b9405197e41e0857f517e8a8566b54385b",
+      "bytes": 5384
+    },
+    {
+      "path": "actions-311-original-broker.exit",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "path": "actions-311-repaired-diagnostic.json",
+      "sha256": "705f5af2a847cb826aacd729a8f367a16b9c125fb43ae037e2db336597588b61",
+      "bytes": 5588
+    },
+    {
+      "path": "actions-311-target.log",
+      "sha256": "f0415a6e57145f5c69aa8b6015c37999ad55cfa8f7d068197d3ef4f4a88946ee",
+      "bytes": 99
+    },
+    {
+      "path": "final-actions-311-target.log",
+      "sha256": "1d5d397ff112b87d04ba9b5b5a6a9f21de647f60736d33a9d9bce4a3ed9b48de",
+      "bytes": 99
+    },
+    {
+      "path": "final-minimal-312.log",
+      "sha256": "191ff6d4503a19a05801b6d07b18522f4674b1b6cf500a23283bf9a394ea8553",
+      "bytes": 180
+    },
+    {
+      "path": "reviewed-minimal-312.log",
+      "sha256": "bd9783782d0dff8ad9d59324eb0173f330813585eeb4f428520093fd20967b24",
+      "bytes": 180
+    },
+    {
+      "path": "lint-standing.log",
+      "sha256": "bd539df369aee2357598c538955ea7b8daad34dc1a798a73a501ae8f981b24be",
+      "bytes": 73
+    },
+    {
+      "path": "audit.log",
+      "sha256": "40daa196790b955bebbd320cb93695b249659f5d51c8a1ef9c9544432ef31b17",
+      "bytes": 76
+    },
+    {
+      "path": "lint-imports.log",
+      "sha256": "5f7f3994d176fc3df7d7812e5320f94bdd12e43ae034ba721c596edbe9b9b243",
+      "bytes": 1217
+    },
+    {
+      "path": "reviewed-lint-standing.log",
+      "sha256": "bd539df369aee2357598c538955ea7b8daad34dc1a798a73a501ae8f981b24be",
+      "bytes": 73
+    },
+    {
+      "path": "reviewed-audit.log",
+      "sha256": "570d47a81c6c547868483e3af900dd01b754ae4aca2cbee4572f28aedafdf14c",
+      "bytes": 75
+    },
+    {
+      "path": "reviewed-lint-imports.log",
+      "sha256": "5f7f3994d176fc3df7d7812e5320f94bdd12e43ae034ba721c596edbe9b9b243",
+      "bytes": 1217
+    },
+    {
+      "path": "actions-311-install.log",
+      "sha256": "73a5a1ccbe2ff2f8f9e8bbeb2dbce4012aced6c533f2cd18d865ce2293e72e19",
+      "bytes": 2151
+    },
+    {
+      "path": "actions-311-repaired.log",
+      "sha256": "1cf30a30a370b8c6a4fb75b122cab4c71547782a9d18b31f3a5716e875e26dbe",
+      "bytes": 6577
+    },
+    {
+      "path": "software-test-environment.json",
+      "sha256": "ec4e854ed2e376a44a7911a81009fd7fde8846568b9da0f12a50d8c0b706ba97",
+      "bytes": 336
+    },
+    {
+      "path": "full-312.log",
+      "sha256": "0bcc3140c1697f6b9d385842269fef784cce0044d16378f92741c6969f9de677",
+      "bytes": 931
+    },
+    {
+      "path": "auxiliary-stop.txt",
+      "sha256": "ae8b4b1405e5403092130298f9ef51839e9547aec64d4efb0130468f4e238f08",
+      "bytes": 288
+    },
+    {
+      "path": "instructions-recheck.log",
+      "sha256": "aa4ba63072f36745e37fe328a5bab718f42aee640176a3f761bb58d81c977597",
+      "bytes": 20424
+    },
+    {
+      "path": "instructions-ci-layout.log",
+      "sha256": "dfa3476846ce31adf8b1496b34595fb3f5ca2adf22b6df8ca2264c718b985cd9",
+      "bytes": 4
+    }
+  ]
+}

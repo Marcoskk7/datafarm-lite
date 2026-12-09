@@ -9,11 +9,11 @@ import selectors
 import signal
 import subprocess
 import sys
-import sysconfig
 import threading
 import time
 
 from datafarm.adapters.sandbox import SandboxSpec, probe_available, wrap
+from datafarm.adapters.sandbox.python_runtime import python_runtime
 from datafarm.expert.audit import audit_expert_source
 from datafarm.adapters.agent_harness.scene_worker import ExpertPolicyError, check_source
 
@@ -58,13 +58,15 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
         raise ValueError('expert source differs from host snapshot')
     precheck_expert(source, class_name)
     worker = Path(__file__).with_name('scene_worker.py').resolve()
+    guest_env = {'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'}
     if runtime is not None:
         from datafarm.adapters.sandbox.scene_proot import expert_command
         launch = expert_command(runtime, source, worker, timeout_s=timeout_s, class_name=class_name)
     else:
+        runtime_binds, guest_env = python_runtime()
         spec = SandboxSpec(mode='bwrap', base='allowlist', ro=(str(worker),str(expert_file)),
                            system_ro=('/usr','/bin','/lib','/lib64'),
-                           binds=tuple((p,p,False) for p in sorted({sysconfig.get_path("stdlib"),sysconfig.get_path("platstdlib"),str(Path(sys.executable).resolve())})),
+                           binds=runtime_binds,
                            share_net=False, cwd='/', empty_file='')
         command = wrap(spec, [str(Path(sys.executable).resolve()),'-I','-S','-B',str(worker),str(expert_file)] + ([class_name] if class_name else []))
         launch = nullcontext(command)
@@ -73,7 +75,7 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
         deadline = min(deadline, execution_deadline)
     with launch as command:
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'}, start_new_session=True)
+                                env=guest_env, start_new_session=True)
         messages = queue.Queue(maxsize=2)
         stopped = threading.Event()
         def reader():

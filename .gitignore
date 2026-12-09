@@ -27,3 +27,6 @@ outputs/
 checkpoints/
 wandb/
 *.mp4
+
+# Local CI reproduction evidence, runtimes and package caches.
+/.ci-evidence/

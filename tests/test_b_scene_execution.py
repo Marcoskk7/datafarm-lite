@@ -363,3 +363,31 @@ def test_slow_host_response_timeout(tmp_path, fixture_wrapper):
 
     with pytest.raises(TimeoutError):
         scene_execution.run_expert(p, Slow(), timeout_s=0.1, max_calls=1)
+
+def test_bwrap_launcher_uses_sanitized_python_runtime(tmp_path, fixture_wrapper, monkeypatch):
+    """Real worker IPC, mocked wrapper: runtime env is wired without host inheritance."""
+    path = tmp_path / 'expert.py'
+    path.write_text('def run(actions):\n    actions.observe()\n')
+    real_runtime = scene_execution.python_runtime
+    real_popen = scene_execution.subprocess.Popen
+    calls = []
+    _, expected = real_runtime()
+
+    def runtime():
+        binds, _ = real_runtime()
+        calls.append('runtime')
+        return binds, expected
+
+    def popen(*args, **kwargs):
+        assert kwargs['env'] == expected
+        assert 'LD_PRELOAD' not in kwargs['env'] and 'PYTHONPATH' not in kwargs['env']
+        calls.append('popen')
+        return real_popen(*args, **kwargs)
+
+    monkeypatch.setenv('LD_PRELOAD', '/private/plugin.so')
+    monkeypatch.setenv('PYTHONPATH', '/private/source')
+    monkeypatch.setattr(scene_execution, 'python_runtime', runtime)
+    monkeypatch.setattr(scene_execution.subprocess, 'Popen', popen)
+    actions = Actions()
+    scene_execution.run_expert(path, actions, timeout_s=5, max_calls=1)
+    assert calls == ['runtime', 'popen'] and actions.calls == ['observe']
