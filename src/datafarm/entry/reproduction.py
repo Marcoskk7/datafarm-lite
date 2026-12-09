@@ -228,7 +228,7 @@ def native(restored,output,*,resume=False):
     return {'status':'PASS','run':str(out),'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
 
 
-def verify_native(run):
+def verify_native(run, *, emit_samples=False):
     import h5py,numpy as np
     from datafarm.kernel.store import ArtifactStore
     from datafarm.kernel.artifacts import ArtifactRef
@@ -250,12 +250,24 @@ def verify_native(run):
                 check('camera.'+camera+'.'+variant,good,{'frames':n,'shape':list(rgb.shape),'sampled_steps':steps.tolist()})
                 # Actual image bytes are sampled at first/middle/last; semantic grasp stages do not apply to TCP smoke.
                 samples=[]
-                from PIL import Image
                 for index in sorted({0,n//2,n-1}):
-                    image=rgb[index];name='sample-'+camera+'-'+str(index)+'.png';Image.fromarray(image).save(run/name);samples.append({'frame':index,'control_step':int(steps[index]),'std':float(image.std()),'image':name})
+                    image=rgb[index];name='sample-'+camera+'-'+str(index)+'.png'
+                    if emit_samples and not (run/name).exists():
+                        from PIL import Image
+                        Image.fromarray(image).save(run/name)
+                    samples.append({'frame':index,'control_step':int(steps[index]),'std':float(image.std()),'image':name})
                 check('pixels.'+camera,all(s['std']>0 for s in samples),samples);streams.append(camera)
+                stream=next((x for x in manifest['streams'] if x['camera_id']==camera and x['variant_id']==variant),None)
+                if stream is None:
+                    check('binding.'+camera,False,'missing manifest stream');continue
+                extrinsics=store.load(ArtifactRef.from_dict(stream['extrinsics']));intrinsics=store.load(ArtifactRef.from_dict(stream['intrinsics']))
+                mapping=[x for x in manifest['frame_map'] if x['camera_id']==camera and x['variant_id']==variant]
+                expected_pose=[x['T_world_camera']['position_m']+x['T_world_camera']['quaternion_xyzw'] for x in extrinsics['frames']]
+                binding_ok=(stream['frame_count']==n and np.array_equal(g['T_world_camera'][:],expected_pose) and np.array_equal(steps,[x['control_step'] for x in mapping]) and all(x['intrinsics']==stream['intrinsics'] and x['extrinsics']==stream['extrinsics'] and x['image']==stream['video'] and x['status']=='ok' for x in mapping))
+                check('binding.'+camera,binding_ok,{'intrinsics_ref':stream['intrinsics'],'extrinsics_ref':stream['extrinsics'],'frame_map':len(mapping),'convention':extrinsics.get('convention')})
+                video=store.load_bytes(ArtifactRef.from_dict(stream['video']));check('video.'+camera,len(video)>0,{'bytes':len(video),'sha256':stream['video']['sha256']})
         check('multiview.coverage',set(streams)=={'camera.head','camera.left_wrist','view.third_person'},streams)
-    check('manifest.source',manifest.get('episode')==ref or manifest.get('source_episode')==ref or ref in list(manifest.values()),list(manifest))
+    check('manifest.source',manifest['episode']==ref and manifest['scene_graph']==p['setup']['scene_ref'] and manifest['state_playback']['status']=='verified',{'episode':manifest['episode'],'scene':manifest['scene_graph'],'state_playback':manifest['state_playback']})
     return {'schema':'datafarm.reproduction-alignment/1','status':'PASS' if all(c['status']=='PASS' for c in report) else 'FAIL','checks':report,'hdf5_sha256':sha256_file(run/'episode.h5'),'episode_ref':ref,'scope':'independent process raw array/trace/image readback; state playback != action replay; visibility NOT ACCEPTED'}
 
 
