@@ -465,6 +465,16 @@
       "path": "egl-driver-injection-and-restore-final.json",
       "bytes": 1598,
       "sha256": "2381a59d2d4b3097631b4386bee73bb69d11e93ef65c3d23f3e50fcf1a22f341"
+    },
+    {
+      "path": "fresh-scene-prepare-hostb-execution.json",
+      "bytes": 1758,
+      "sha256": "aa1e5724440a1ec685d6fb51aad63b5908a6b3af0cec848e36feb376fd6067b4"
+    },
+    {
+      "path": "post-pr-prepare-failure-and-preflight-cli.json",
+      "bytes": 1946,
+      "sha256": "6a6758edddba8eedf0796f1c39380b8ee7caf045b840d1334620590227cb986e"
     }
   ]
 }

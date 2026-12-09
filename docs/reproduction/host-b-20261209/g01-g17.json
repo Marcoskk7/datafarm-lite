@@ -37,7 +37,7 @@
       "id": "G06",
       "host_a": "PASS",
       "host_b": "PARTIAL",
-      "evidence": "relocated resources and same SceneGraph plan/check; isolated production cannot run"
+      "evidence": "relocated resources and same SceneGraph plan/check; isolated production cannot run; fresh prepare3AssetRecords completed, robotmigrationFAIL frozen recipe sourcebinding mismatch; not reused as qualified production"
     },
     {
       "id": "G07",

@@ -34,6 +34,7 @@ Python/NumPy/Pillow/h5py/OpenCV/PyArrow/Pydantic versions are in private `eviden
 | Resource closure | PASS |340files/73,090,835bytes, manifest `bb10870458c382cc23c71b87dc9aa1144af9b9feca7c3b39ef86af130c7be64b` |
 | Restore on private NFS | FAIL |atomic no-replace directory publish Errno22; destination absent, staging retained; fail-closed correct |
 | Restore on overlay | PASS |new destination; no frozen IR changes |
+| Fresh prepare/migration | PARTIAL / FAIL |actual new prepare created3AssetRecords; block/table migrationready; robot migration refuses unchanged frozen recipe `source_sha256` binding after newAssetRecord identity; exit1, originals intact |
 | Scene plan/check | PASS |actual same-backend plan0.766s/check1.430s; Graph `906e5f378649db9121194c7f45db437aac2cc6ea5b31b739ed58784d579f0412` matches frozen; drift1.006mm, max penetration3e-6m, forbidden0 |
 | Minimal EGL | VERIFIED tiny RGB |MuJoCo3.12.0, one tiny step and32x32x3 rendering exit0; vendor/device separately qualified, not RTX or full replay |
 | Strong bwrap | BLOCKED |namespace probe EPERM; user/mount namespace propagation test also fails `Failed to make / slave: Permission denied` |
@@ -70,7 +71,8 @@ Tiny EGL RGB32x32 actually worked with **Mesa llvmpipe (LLVM15.0.7,256bits), Ope
 1. Strong isolation: `docker-default (enforce)`, seccomp0; root and unprivileged bwrap fail mount propagation. User namespace creation alone works. Evidence is consistent with container mount/AppArmor policy; no kernel audit denial was available, so exact denying rule is not proven. No Docker/containerd control socket or kubectl in container. **Platform administrator must provision a host/container policy that permits the existing strong bwrap namespace/mount operations.** Do not replace bwrap with PRoot/unisolated/trusted expert, remove probes or set a blanket privileged container merely to pass.
 2. NFS atomic directory publish unavailable: use a verified local filesystem for extraction/publication/execution, retain immutable backup and evidence on private durable storage. Do not weaken no-overwrite/no-replace guarantees. Private storage quota/retention requires platform confirmation.
 3. Original torch sm_120 incompatible: irrelevant to CPU NativeMuJoCo/this tiny EGL, but blocking future PyTorch5090 compute. Any isolated new Blackwell-compatible torch environment is a separately approved deployment choice; no original driver/CUDA/torch upgrade was performed.
-4. Gateway direct structured-output incompatibilities remain explicit. Envelope path qualifies this module only; a general adapter change needs scoped code tests. No unrequested Gateway changes are included in this PR.
+4. Fresh prepare qualification is distinct from relocated plan/check: regenerated robot AssetRecord identity differs from the frozen recipe binding, and migration correctly refuses it. Full fresh preparation was attempted, **not passed**. No frozen recipe/hash/Task/Judge was rewritten. A newly reviewed source-bound recipe and matched recapture would be a new batch, not the original frozen Native05.
+5. Gateway direct structured-output incompatibilities remain explicit. Envelope path qualifies this module only; a general adapter change needs scoped code tests. No unrequested Gateway changes are included in this PR.
 
 ## Minimal replay commands
 
@@ -82,7 +84,8 @@ P="$D/environments/native-offline/bin/python"
 # Immediate blocker check; no assets or model download:
 bwrap --unshare-all --ro-bind / / --proc /proc --dev /dev /bin/true
 # After platform isolation is corrected, retain the original run and choose new evidence/output paths:
-PYTHONDONTWRITEBYTECODE=1 MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$P" tools/reproduction.py preflight --help
+PYTHONDONTWRITEBYTECODE=1 MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$P" tools/reproduction.py preflight --profile native-mujoco --level 3 \
+  --restored "$L/restored-native" --output "$D/evidence/native-l3-next.json"
 PYTHONDONTWRITEBYTECODE=1 MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$P" tools/reproduction.py native   --restored "$L/restored-native" --output "$L/native-smoke-hostb-02"
 # Then independently verify the newly captured run; never use a historical HDF5 as new production.
 ```
@@ -91,4 +94,4 @@ Actual original commands and argv are retained under the private evidence packag
 
 ## Stop boundary
 
-Host B full frozen reproduction remains BLOCKED; bounded Live API integration PASS and software integration regression PASS are separate. No Phase3 research, no main push, no merge. The twelve original Phase2 commits and all failed HostB runs remain intact. See [G01–G17 scope matrix](g01-g17.json); HostA historical statuses are not rewritten.
+Host B full frozen reproduction remains BLOCKED; bounded Live API integration PASS and software integration regression PASS are separate. Draft PR [#58](https://github.com/Marcoskk7/datafarm-lite/pull/58) targets unchanged remote main; no main push or merge. Final source SHA and hosted CI status are recorded in the PR and private delivery receipt, not asserted by this document itself. No Phase3 research. The twelve original Phase2 commits and all failed HostB runs remain intact. See [G01–G17 scope matrix](g01-g17.json); HostA historical statuses are not rewritten.
