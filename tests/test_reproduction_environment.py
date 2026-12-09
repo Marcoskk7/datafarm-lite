@@ -1,5 +1,6 @@
 """Environment deployment safety tests; subprocess doubles are not production evidence."""
 import json
+import hashlib
 import os
 import subprocess
 import sys
@@ -77,7 +78,7 @@ def test_interruption_resume_and_idempotent(tmp_path, monkeypatch):
         return result()
     monkeypatch.setattr(env,'_process',process)
     monkeypatch.setattr(env,'_installed',lambda p: packages)
-    monkeypatch.setattr(env,'sha256_file',lambda p: env.PIP['sha256'] if p.name.endswith('.whl') else 'a'*64)
+    monkeypatch.setattr(env,'PIP',{**env.PIP,'sha256':hashlib.sha256(b'fixture').hexdigest()})
     control=target.with_name(target.name+'.datafarm-install'); control.mkdir()
     (control/'pip-25.3-py3-none-any.whl').write_text('fixture')
     with pytest.raises(env.EnvironmentError, match='dependencies failed'):
@@ -424,3 +425,180 @@ def test_missing_lock_swapped_to_symlink_on_exclusive_create_rejected(tmp_path,m
         with env._install_lock(control):
             pytest.fail('raced creation accepted')
     assert swapped and outside.read_bytes()==b'ORIGINAL'
+
+
+@pytest.fixture
+def bootstrap_bytes(monkeypatch):
+    # Native validation supplies the actual pinned wheel; ordinary CPU tests stay offline.
+    source=os.environ.get('DATAFARM_TEST_PIP_WHEEL')
+    data=Path(source).read_bytes() if source else b'offline-bootstrap-fixture'
+    digest=hashlib.sha256(data).hexdigest()
+    if source:
+        assert digest==env.PIP['sha256']
+    else:
+        monkeypatch.setattr(env,'PIP',{**env.PIP,'sha256':digest})
+    return data
+
+
+@pytest.mark.parametrize('kind',['dangling','symlink','hardlink','directory','fifo'])
+def test_bootstrap_unsafe_destination_preserves_outside(tmp_path,bootstrap_bytes,kind):
+    control=tmp_path/'control'; control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse'; wheelhouse.mkdir()
+    wheel=control/'pip-25.3-py3-none-any.whl'
+    (wheelhouse/wheel.name).write_bytes(bootstrap_bytes)
+    outside=tmp_path/'outside'
+    if kind!='dangling': outside.write_bytes(b'ORIGINAL')
+    if kind in ('dangling','symlink'): symlink_or_skip(wheel,outside)
+    elif kind=='hardlink': os.link(outside,wheel)
+    elif kind=='directory': wheel.mkdir()
+    else:
+        if not hasattr(os,'mkfifo'): pytest.skip('FIFO is POSIX-only')
+        os.mkfifo(wheel)
+    before=wheel.lstat()
+    with pytest.raises(env.EnvironmentError): env._bootstrap_wheel(control,wheelhouse)
+    assert os.path.samestat(before,wheel.lstat())
+    assert not outside.exists() if kind=='dangling' else outside.read_bytes()==b'ORIGINAL'
+    assert not list(control.glob('*.partial'))
+
+
+@pytest.mark.parametrize('location',['control','control-parent','wheelhouse','source'])
+def test_bootstrap_unsafe_ancestor_or_source_rejected(tmp_path,bootstrap_bytes,location):
+    outside=tmp_path/'outside'; outside.mkdir()
+    victim=outside/'pip-25.3-py3-none-any.whl'; victim.write_bytes(bootstrap_bytes)
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    source=wheelhouse/victim.name;source.write_bytes(bootstrap_bytes)
+    link=tmp_path/'alias';symlink_or_skip(link,outside,directory=True)
+    if location=='control':control=link
+    elif location=='control-parent':control=link/'control'
+    elif location=='wheelhouse':wheelhouse=link
+    else:
+        source.unlink();symlink_or_skip(source,victim)
+    with pytest.raises(env.EnvironmentError):env._bootstrap_wheel(control,wheelhouse)
+    assert victim.read_bytes()==bootstrap_bytes
+    assert sorted(p.name for p in outside.iterdir())==[victim.name]
+    if location in ('wheelhouse','source'):assert not (control/victim.name).exists()
+
+
+@pytest.mark.parametrize('kind',['hardlink','fifo'])
+def test_bootstrap_unsafe_source_rejected(tmp_path,bootstrap_bytes,kind):
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    source=wheelhouse/'pip-25.3-py3-none-any.whl'
+    outside=tmp_path/'outside';outside.write_bytes(bootstrap_bytes)
+    if kind=='hardlink':os.link(outside,source)
+    else:
+        if not hasattr(os,'mkfifo'):pytest.skip('FIFO is POSIX-only')
+        os.mkfifo(source)
+    with pytest.raises(env.EnvironmentError):env._bootstrap_wheel(control,wheelhouse)
+    assert outside.read_bytes()==bootstrap_bytes
+    assert not (control/source.name).exists()
+
+
+def test_bootstrap_safe_offline_publish_and_cache_reuse(tmp_path,bootstrap_bytes,monkeypatch):
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    source=wheelhouse/'pip-25.3-py3-none-any.whl';source.write_bytes(bootstrap_bytes)
+    wheel=env._bootstrap_wheel(control,wheelhouse)
+    assert wheel.read_bytes()==bootstrap_bytes and wheel.lstat().st_nlink==1
+    assert not list(control.glob('*.partial'))
+    before=wheel.stat()
+    source.unlink()
+    monkeypatch.setattr(env.urllib.request,'urlopen',lambda *a,**k:pytest.fail('cache reuse made network call'))
+    assert env._bootstrap_wheel(control,wheelhouse)==wheel
+    assert env._bootstrap_wheel(control)==wheel
+    assert wheel.read_bytes()==bootstrap_bytes
+    assert wheel.stat().st_mtime_ns==before.st_mtime_ns
+
+
+def test_bootstrap_wrong_hash_retains_partial_without_publication(tmp_path,bootstrap_bytes):
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    source=wheelhouse/'pip-25.3-py3-none-any.whl';source.write_bytes(b'corrupt')
+    with pytest.raises(env.EnvironmentError,match='SHA256 mismatch'):
+        env._bootstrap_wheel(control,wheelhouse)
+    assert not (control/source.name).exists()
+    partials=list(control.glob('*.partial'))
+    assert len(partials)==1 and partials[0].read_bytes()==b'corrupt'
+
+
+@pytest.mark.parametrize('kind',['dangling','symlink','regular','ancestor'])
+def test_bootstrap_destination_swap_at_publish_no_overwrite(tmp_path,bootstrap_bytes,monkeypatch,kind):
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    wheel=control/'pip-25.3-py3-none-any.whl'
+    (wheelhouse/wheel.name).write_bytes(bootstrap_bytes)
+    outside=tmp_path/'outside';outside.mkdir()
+    victim=outside/wheel.name
+    if kind!='dangling':victim.write_bytes(b'ORIGINAL')
+    if kind!='regular':
+        probe=tmp_path/'probe';symlink_or_skip(probe,outside,directory=True);probe.unlink()
+    real_link=os.link
+    def racing_link(src,dst,*args,**kwargs):
+        if kind=='ancestor':
+            control.rename(tmp_path/'retained-control');control.symlink_to(outside,target_is_directory=True)
+        elif kind=='regular':wheel.write_bytes(b'ORIGINAL')
+        else:wheel.symlink_to(victim)
+        return real_link(src,dst,*args,**kwargs)
+    monkeypatch.setattr(env.os,'link',racing_link)
+    with pytest.raises(env.EnvironmentError):env._bootstrap_wheel(control,wheelhouse)
+    assert not victim.exists() if kind=='dangling' else victim.read_bytes()==b'ORIGINAL'
+    if kind=='regular':assert wheel.read_bytes()==b'ORIGINAL'
+    if kind=='ancestor':assert sorted(p.name for p in outside.iterdir())==[wheel.name]
+
+
+def test_bootstrap_exclusive_partial_does_not_follow_preexisting_link(tmp_path,bootstrap_bytes,monkeypatch):
+    from types import SimpleNamespace
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    (wheelhouse/'pip-25.3-py3-none-any.whl').write_bytes(bootstrap_bytes)
+    outside=tmp_path/'outside'
+    symlink_or_skip(control/'pip-download-fixed.partial',outside)
+    monkeypatch.setattr(env.uuid,'uuid4',lambda:SimpleNamespace(hex='fixed'))
+    with pytest.raises(env.EnvironmentError):env._bootstrap_wheel(control,wheelhouse)
+    assert not outside.exists()
+
+
+def test_bootstrap_read_swap_rejected_without_outside_write(tmp_path,bootstrap_bytes,monkeypatch):
+    control=tmp_path/'control';control.mkdir()
+    wheel=control/'pip-25.3-py3-none-any.whl';wheel.write_bytes(bootstrap_bytes)
+    outside=tmp_path/'outside';outside.write_bytes(b'ORIGINAL')
+    probe=tmp_path/'probe';symlink_or_skip(probe,outside);probe.unlink()
+    real_open=os.open;swapped=[]
+    def racing_open(name,flags,*args,**kwargs):
+        if str(name) in (wheel.name,str(wheel)) and not swapped:
+            wheel.unlink();wheel.symlink_to(outside);swapped.append(True)
+        return real_open(name,flags,*args,**kwargs)
+    monkeypatch.setattr(env.os,'open',racing_open)
+    with pytest.raises(env.EnvironmentError):env._bootstrap_wheel(control)
+    assert swapped and outside.read_bytes()==b'ORIGINAL'
+
+
+def test_install_rejects_bootstrap_symlink_before_venv_mutation(tmp_path,bootstrap_bytes,monkeypatch):
+    target=tmp_path/'new';control=tmp_path/'new.datafarm-install';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    name='pip-25.3-py3-none-any.whl';(wheelhouse/name).write_bytes(bootstrap_bytes)
+    outside=tmp_path/'outside';symlink_or_skip(control/name,outside)
+    monkeypatch.setattr(env,'_process',lambda *a,**k:result(json.dumps({'version':'3.12.3'})))
+    with pytest.raises(env.EnvironmentError):env.install(env.ROOT,'core',target,wheelhouse=wheelhouse)
+    assert not outside.exists() and not target.exists()
+
+
+
+def test_bootstrap_corrupt_regular_cache_never_replaced(tmp_path,bootstrap_bytes):
+    control=tmp_path/'control';control.mkdir()
+    wheelhouse=tmp_path/'wheelhouse';wheelhouse.mkdir()
+    name='pip-25.3-py3-none-any.whl';(wheelhouse/name).write_bytes(bootstrap_bytes)
+    wheel=control/name;wheel.write_bytes(b'ORIGINAL')
+    with pytest.raises(env.EnvironmentError,match='cached pip bootstrap corrupt'):
+        env._bootstrap_wheel(control,wheelhouse)
+    assert wheel.read_bytes()==b'ORIGINAL' and not list(control.glob('*.partial'))
+
+
+def test_bootstrap_online_transport_same_safe_publication(tmp_path,bootstrap_bytes,monkeypatch):
+    import io
+    control=tmp_path/'control';control.mkdir()
+    monkeypatch.setattr(env.urllib.request,'urlopen',lambda *a,**k:io.BytesIO(bootstrap_bytes))
+    wheel=env._bootstrap_wheel(control)
+    assert wheel.read_bytes()==bootstrap_bytes and wheel.stat().st_nlink==1
+    assert not list(control.glob('*.partial'))

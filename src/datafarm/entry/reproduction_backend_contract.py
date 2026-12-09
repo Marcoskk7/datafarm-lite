@@ -72,6 +72,49 @@ def audit_payload(payload: dict) -> dict:
     return {"profile": episode["profile"], "states": len(episode["state_trace"]), "actions": len(episode["actions"]), "trace_complete": episode["termination"]["trace_complete"], "termination": episode["termination"]["status"], "judge_projection": projected["schema_version"], "judge_evaluation": "NOT EXECUTED", "contact_availability": sorted({r["availability"] for r in contact}), "contact_coverage": sorted({r["coverage"] for r in contact}), "solver_measurements": "ABSENT" if measurement is None else {"coverage": measurement.get("coverage"), "configured_substeps": measurement.get("configured_substeps")}, "raw_judgement": episode["judgement"], "raw_replay": episode["replay"]}
 
 
+def _audit_self_contained_hdf5(handle) -> None:
+    """Inspect links/storage without following links or reading attributes/dataset values."""
+    import h5py
+
+    active, complete = set(), set()
+    # Enter/leave markers distinguish a real hard-link cycle from an acyclic alias.
+    pending = [(handle, "/", False)]
+    while pending:
+        group, path, leaving = pending.pop()
+        identity = h5py.h5o.get_info(group.id).addr
+        if leaving:
+            active.remove(identity)
+            complete.add(identity)
+            continue
+        if identity in active:
+            raise ValueError(f"{path}: HDF5 group cycle is not a self-contained export")
+        if identity in complete:
+            continue
+        active.add(identity)
+        pending.append((group, path, True))
+        children = []
+        for name in group:
+            child_path = path.rstrip("/") + "/" + name
+            # Names are direct children, never paths with unaudited intermediate links.
+            link = group.get(name, getlink=True)
+            if not isinstance(link, h5py.HardLink):
+                kind = type(link).__name__
+                raise ValueError(f"{child_path}: HDF5 {kind} is not a self-contained export")
+            obj = group[name]  # Only the checked same-file hard link may be opened.
+            if isinstance(obj, h5py.Group):
+                children.append((obj, child_path, False))
+            elif isinstance(obj, h5py.Dataset):
+                properties = obj.id.get_create_plist()
+                try:
+                    if properties.get_external_count():
+                        raise ValueError(f"{child_path}: HDF5 external raw storage is not a self-contained export")
+                    if properties.get_layout() == h5py.h5d.VIRTUAL:
+                        raise ValueError(f"{child_path}: HDF5 virtual dataset is not a self-contained export")
+                finally:
+                    properties.close()
+        pending.extend(reversed(children))
+
+
 def audit_hdf5(payload: dict, path: Path, reference: dict) -> dict:
     """Actual readback of all shared numeric/text datasets and image timing, not visual QA."""
     import h5py
@@ -80,6 +123,7 @@ def audit_hdf5(payload: dict, path: Path, reference: dict) -> dict:
     arrays = episode_arrays(payload)
     checked, streams = [], []
     with h5py.File(path, "r") as handle:
+        _audit_self_contained_hdf5(handle)
         if json.loads(handle["meta"].attrs["episode_ref"]) != reference:
             raise ValueError("HDF5 Episode reference differs")
         for name, (rows, dtype) in arrays["datasets"].items():
@@ -122,7 +166,7 @@ def audit_hdf5(payload: dict, path: Path, reference: dict) -> dict:
         if "frames" in handle:
             handle["frames"].visititems(visit)
         schema = handle["meta"].attrs["export_schema"]
-        if schema not in ("datafarm.episode-hdf5/1", "datafarm.episode-hdf5/2") or (schema.endswith("/2") and not streams):
+        if schema not in ("datafarm.episode-hdf5/1", "datafarm.episode-hdf5/2") or bool(streams) != (schema == "datafarm.episode-hdf5/2"):
             raise ValueError("HDF5 export schema/streams inconsistent")
     return {"status": "PASS", "sha256": sha256_file(path), "schema": schema, "datasets_checked": checked, "streams": streams, "boundary": "State/action bit-exact readback and stored image timing only; no pixel decode, visibility, replay execution or independent Judge evaluation"}
 

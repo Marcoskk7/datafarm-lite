@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import importlib.metadata
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -246,6 +247,78 @@ def _write_marker(path, value):
                 pass
 
 
+def _hash_regular(path, *, directory_fd=None):
+    fd = _open_regular(path, os.O_RDONLY, directory_fd=directory_fd)
+    with os.fdopen(fd, "rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        _check_kind(os.fstat(handle.fileno()), path)
+        _same_file(os.fstat(handle.fileno()), _check_path(path), path)
+        return digest
+
+
+def _bootstrap_wheel(control, wheelhouse=None):
+    """Verify no-follow cache reads; publish only an exclusive, hash-checked copy.
+
+    Hard-link publication is no-replace on Linux/Windows, including dangling links.
+    Failed partials remain evidence. No cache path is opened for writing/truncation.
+    """
+    control = Path(os.path.abspath(control))
+    wheel = control / "pip-25.3-py3-none-any.whl"
+    with _directory_handle(control) as directory_fd:
+        info = _check_path(control, directory=True)
+        def check_directory():
+            _same_file(os.fstat(directory_fd) if directory_fd is not None else info,
+                       _check_path(control, directory=True), control)
+        if _check_path(wheel, missing=True) is not None:
+            if _hash_regular(wheel, directory_fd=directory_fd) != PIP["sha256"]:
+                raise EnvironmentError("cached pip bootstrap corrupt; refuse")
+            check_directory()
+            return wheel
+        partial = control / ("pip-download-" + uuid.uuid4().hex + ".partial")
+        name = partial.name if directory_fd is not None else partial
+        options = {"dir_fd": directory_fd} if directory_fd is not None else {}
+        check_directory()
+        fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL |
+                     getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o600, **options)
+        with os.fdopen(fd, "w+b") as handle:
+            _check_kind(os.fstat(handle.fileno()), partial)
+            _same_file(os.fstat(handle.fileno()), _check_path(partial), partial)
+            if wheelhouse is not None:
+                source = Path(wheelhouse) / wheel.name
+                with _directory_handle(source.parent) as source_fd:
+                    source_handle = _open_regular(source, os.O_RDONLY, directory_fd=source_fd)
+                    with os.fdopen(source_handle, "rb") as response:
+                        shutil.copyfileobj(response, handle)
+                        _check_kind(os.fstat(response.fileno()), source)
+                        _same_file(os.fstat(response.fileno()), _check_path(source), source)
+            else:
+                with urllib.request.urlopen(PIP["url"], timeout=60) as response:
+                    shutil.copyfileobj(response, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+            handle.seek(0)
+            if hashlib.file_digest(handle, "sha256").hexdigest() != PIP["sha256"]:
+                raise EnvironmentError("pip bootstrap SHA256 mismatch; partial retained")
+            check_directory()
+            _check_kind(os.fstat(handle.fileno()), partial)
+            _same_file(os.fstat(handle.fileno()), _check_path(partial), partial)
+            _check_path(wheel, missing=True)
+            # Do not replace an existing regular file OR follow a raced symlink.
+            try:
+                if directory_fd is not None:
+                    os.link(name, wheel.name, src_dir_fd=directory_fd,
+                            dst_dir_fd=directory_fd, follow_symlinks=False)
+                else:
+                    os.link(partial, wheel, follow_symlinks=False)
+            except FileExistsError as exc:
+                raise EnvironmentError("bootstrap cache appeared during publication; refuse overwrite") from exc
+        os.unlink(name, **options)
+        check_directory()
+        if _hash_regular(wheel, directory_fd=directory_fd) != PIP["sha256"]:
+            raise EnvironmentError("published pip bootstrap corrupt; refuse")
+        return wheel
+
+
 def _validate_target(target):
     target = Path(os.path.abspath(target))
     info = _check_path(target, directory=True, missing=True)
@@ -295,13 +368,14 @@ def install(root: Path, profile: str, target: Path, *, base_python=None, lock=No
         for line in lock.read_text().splitlines():
             if line.strip() and not line.startswith("#") and not re.fullmatch(r"[A-Za-z0-9_.-]+==[A-Za-z0-9_.+!-]+", line):
                 raise EnvironmentError("lock must contain exact distribution==version pins only")
-    wheelhouse = Path(wheelhouse).resolve() if wheelhouse else None
+    wheelhouse = Path(os.path.abspath(wheelhouse)) if wheelhouse else None
     wheel_inputs = None
     if wheelhouse:
-        wheels = sorted(wheelhouse.glob('*.whl'))
-        if not wheels or not wheelhouse.is_dir():
-            raise EnvironmentError('explicit wheelhouse must contain wheels')
-        wheel_inputs = {p.name: sha256_file(p) for p in wheels}
+        with _directory_handle(wheelhouse) as wheelhouse_fd:
+            wheels = sorted(wheelhouse.glob('*.whl'))
+            if not wheels:
+                raise EnvironmentError('explicit wheelhouse must contain wheels')
+            wheel_inputs = {p.name: _hash_regular(p, directory_fd=wheelhouse_fd) for p in wheels}
     inputs = {"wheelhouse_sha256": sha256_json(wheel_inputs) if wheel_inputs else None, "profile": profile, "profile_sha256": sha256_file(profile_path),
               "pyproject_sha256": sha256_file(root / "pyproject.toml"),
               "installer_sha256": sha256_file(Path(__file__)), "source_root": str(root),
@@ -310,6 +384,7 @@ def install(root: Path, profile: str, target: Path, *, base_python=None, lock=No
     fingerprint = sha256_json(inputs)
     control = target.with_name(target.name + ".datafarm-install")
     with _install_lock(control):
+        _check_path(control / "pip-25.3-py3-none-any.whl", missing=True)
         target = _validate_target(target)
         marker_path = target / MARKER
         marker = _read_marker(marker_path)
@@ -350,21 +425,7 @@ def install(root: Path, profile: str, target: Path, *, base_python=None, lock=No
             identity = run("venv-identity", [python, "-I", "-c", "import sys; print(sys.prefix); assert sys.prefix != sys.base_prefix"])
             if Path(identity["stdout"].strip()).absolute() != target:
                 raise EnvironmentError("venv interpreter prefix mismatch")
-            wheel = control / "pip-25.3-py3-none-any.whl"
-            if not wheel.exists() and wheelhouse:
-                source = wheelhouse / wheel.name
-                if not source.is_file() or sha256_file(source) != PIP['sha256']:
-                    raise EnvironmentError('explicit wheelhouse must include verified pip bootstrap')
-                shutil.copyfile(source, wheel)
-            if not wheel.exists():
-                partial = control / ("pip-download-" + uuid.uuid4().hex + ".partial")
-                with urllib.request.urlopen(PIP["url"], timeout=60) as response, partial.open("wb") as handle:
-                    shutil.copyfileobj(response, handle)
-                if sha256_file(partial) != PIP["sha256"]:
-                    raise EnvironmentError("pip bootstrap SHA256 mismatch; partial retained")
-                partial.replace(wheel)
-            if sha256_file(wheel) != PIP["sha256"]:
-                raise EnvironmentError("cached pip bootstrap corrupt; refuse")
+            wheel = _bootstrap_wheel(control, wheelhouse)
             bootstrap = "import runpy,sys; wheel=sys.argv[1]; sys.argv=['pip',*sys.argv[2:]]; sys.path.insert(0,wheel); runpy.run_module('pip',run_name='__main__')"
             run("bootstrap-pip", [python, "-I", "-c", bootstrap, wheel, "install", "--no-deps", wheel])
             requirement = str(root) + "[" + ",".join(definition["pip_extras"]) + "]"

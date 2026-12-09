@@ -171,3 +171,158 @@ def test_failed_real_style_termination_is_not_promoted_by_readback():
     assert result["trace_complete"] is True
     assert result["raw_judgement"] == "unverified"
     assert result["judge_evaluation"] == "NOT EXECUTED"
+
+
+@pytest.mark.parametrize("dataset_path", [
+    "state/robots/robot/q", "frames/camera.fixture/variant.fixture/rgb",
+])
+def test_same_value_external_dataset_rejected_before_readback(hdf5_fixture, dataset_path, monkeypatch):
+    p, ref, path = hdf5_fixture
+    external = path.with_name("same-value-external.h5")
+    with h5py.File(path, "r+") as h, h5py.File(external, "w") as other:
+        # The external value is identical; numerical equality alone must not admit it.
+        values = h[dataset_path][:]
+        other["values"] = values
+        del h[dataset_path]
+        h[dataset_path] = h5py.ExternalLink(str(external), "/values")
+        assert np.array_equal(h[dataset_path][:], values)
+    original_getitem = h5py.Group.__getitem__
+    def reject_external_dereference(group, name):
+        if isinstance(group.get(name, getlink=True), h5py.ExternalLink):
+            pytest.fail("audit dereferenced an external dependency")
+        return original_getitem(group, name)
+    monkeypatch.setattr(h5py.Group, "__getitem__", reject_external_dereference)
+    with pytest.raises(ValueError, match="ExternalLink"):
+        audit_hdf5(p, path, ref)
+
+
+@pytest.mark.parametrize("storage", ["external", "virtual"])
+@pytest.mark.parametrize("dataset_path", [
+    "state/robots/robot/q", "frames/camera.fixture/variant.fixture/rgb",
+])
+def test_same_value_external_storage_and_vds_rejected(hdf5_fixture, storage, dataset_path):
+    p, ref, path = hdf5_fixture
+    with h5py.File(path, "r+") as h:
+        values = h[dataset_path][:]
+        del h[dataset_path]
+        if storage == "external":
+            raw = path.with_name("external-values.raw")
+            dataset = h.create_dataset(dataset_path, shape=values.shape, dtype=values.dtype,
+                external=[(str(raw), 0, values.nbytes)])
+            dataset[:] = values
+        else:
+            external = path.with_name("vds-values.h5")
+            with h5py.File(external, "w") as other:
+                other["values"] = values
+            layout = h5py.VirtualLayout(shape=values.shape, dtype=values.dtype)
+            layout[:] = h5py.VirtualSource(str(external), "/values", shape=values.shape)
+            dataset = h.create_virtual_dataset(dataset_path, layout)
+        assert np.array_equal(dataset[:], values)
+    reason = "external raw storage" if storage == "external" else "virtual dataset"
+    with pytest.raises(ValueError, match=reason):
+        audit_hdf5(p, path, ref)
+
+
+@pytest.mark.parametrize("dependency", ["external_link", "external_storage", "virtual", "soft_link"])
+def test_recursive_dependency_audit_precedes_all_metadata_and_values(hdf5_fixture, dependency, monkeypatch):
+    p, ref, path = hdf5_fixture
+    with h5py.File(path, "r+") as h:
+        # A nested, otherwise unused dependency is still outside the file hash.
+        group = h.require_group("unused/nested/deeper")
+        if dependency == "external_link":
+            group["dependency"] = h5py.ExternalLink("absent-external.h5", "/values")
+        elif dependency == "external_storage":
+            group.create_dataset("dependency", shape=(1,), dtype="float64",
+                external=[("absent-external.raw", 0, 8)])
+        elif dependency == "virtual":
+            layout = h5py.VirtualLayout(shape=(1,), dtype="float64")
+            layout[:] = h5py.VirtualSource("absent-vds.h5", "/values", shape=(1,))
+            group.create_virtual_dataset("dependency", layout)
+        else:
+            group["dependency"] = h5py.SoftLink("/state/time_s")
+    def premature_read(*args, **kwargs):
+        pytest.fail("metadata/values were read before dependency audit completed")
+    monkeypatch.setattr(h5py.AttributeManager, "__getitem__", premature_read)
+    monkeypatch.setattr(h5py.Dataset, "__getitem__", premature_read)
+    reason = {"external_link": "ExternalLink", "external_storage": "external raw storage",
+              "virtual": "virtual dataset", "soft_link": "SoftLink"}[dependency]
+    with pytest.raises(ValueError, match=reason):
+        audit_hdf5(p, path, ref)
+
+
+@pytest.mark.parametrize("target", ["internal", "dangling", "cycle", "external_chain"])
+def test_soft_links_rejected_without_following_targets(hdf5_fixture, target, monkeypatch):
+    p, ref, path = hdf5_fixture
+    with h5py.File(path, "r+") as h:
+        group = h.require_group("unused/nested")
+        if target == "external_chain":
+            group["external"] = h5py.ExternalLink("absent.h5", "/values")
+            destination = "/unused/nested/external"
+        else:
+            destination = {"internal": "/state/time_s", "dangling": "/missing",
+                           "cycle": "/unused/nested/alias"}[target]
+        group["alias"] = h5py.SoftLink(destination)
+    original_getitem = h5py.Group.__getitem__
+    def reject_link_dereference(group, name):
+        if isinstance(group.get(name, getlink=True), (h5py.SoftLink, h5py.ExternalLink)):
+            pytest.fail("audit followed a soft/external link")
+        return original_getitem(group, name)
+    monkeypatch.setattr(h5py.Group, "__getitem__", reject_link_dereference)
+    with pytest.raises(ValueError, match="SoftLink"):
+        audit_hdf5(p, path, ref)
+
+
+@pytest.mark.parametrize("cycle", ["self", "ancestor", "root"])
+def test_hard_link_group_cycles_fail_closed(hdf5_fixture, cycle):
+    p, ref, path = hdf5_fixture
+    with h5py.File(path, "r+") as h:
+        group = h.require_group("unused/nested")
+        group["cycle"] = {"self": group, "ancestor": h["unused"], "root": h}[cycle]
+    with pytest.raises(ValueError, match="group cycle"):
+        audit_hdf5(p, path, ref)
+
+
+def test_acyclic_internal_hard_link_aliases_remain_self_contained(hdf5_fixture):
+    p, ref, path = hdf5_fixture
+    with h5py.File(path, "r+") as h:
+        group = h.require_group("unused/nested")
+        group["time_alias"] = h["state/time_s"]
+        h["unused"]["group_alias"] = group
+    assert audit_hdf5(p, path, ref)["status"] == "PASS"
+
+
+def test_state_only_normal_export_remains_schema_one(tmp_path):
+    payload = fixture_episode()
+    reference = {"kind": "episode-ir", "sha256": "a" * 64, "media_type": "application/json"}
+    path = tmp_path / "state-only.h5"
+    write_episode_hdf5(payload, path, episode_ref=reference)
+    result = audit_hdf5(payload, path, reference)
+    assert result["status"] == "PASS"
+    assert result["schema"] == "datafarm.episode-hdf5/1"
+    assert result["streams"] == []
+
+
+def test_image_export_requires_schema_two(hdf5_fixture):
+    p, ref, path = hdf5_fixture
+    with h5py.File(path, "r+") as h:
+        h["meta"].attrs["export_schema"] = "datafarm.episode-hdf5/1"
+    with pytest.raises(ValueError, match="schema/streams inconsistent"):
+        audit_hdf5(p, path, ref)
+
+
+@pytest.mark.parametrize("group_path", ["meta", "state", "frames"])
+def test_same_value_external_groups_rejected_without_dereference(hdf5_fixture, group_path, monkeypatch):
+    p, ref, path = hdf5_fixture
+    external = path.with_name("external-group.h5")
+    with h5py.File(path, "r+") as h, h5py.File(external, "w") as other:
+        h.copy(group_path, other, name="same-group")
+        del h[group_path]
+        h[group_path] = h5py.ExternalLink(str(external), "/same-group")
+    original_getitem = h5py.Group.__getitem__
+    def reject_external_dereference(group, name):
+        if isinstance(group.get(name, getlink=True), h5py.ExternalLink):
+            pytest.fail("audit dereferenced an external group dependency")
+        return original_getitem(group, name)
+    monkeypatch.setattr(h5py.Group, "__getitem__", reject_external_dereference)
+    with pytest.raises(ValueError, match="ExternalLink"):
+        audit_hdf5(p, path, ref)

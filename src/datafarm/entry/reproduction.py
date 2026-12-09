@@ -124,6 +124,68 @@ class Stages:
         finally:self.save()
 
 
+def native_deployment_config(work, task, contract, bundle, anchor):
+    """The existing Phase-2 smoke deployment, not a task/Robot API policy."""
+    return {'work':str(work),'layout':str(work/'layout.json'),'native_config':str(work/'run-config.json'),
+        'scene_check_by_seed':{'101':str(work/'check.json')},'task_ref':task,'task_contract_ref':contract,
+        'family':'family.native_smoke','expert_budget':{'timeout_s':60,'max_calls':10},
+        'judge_freeze':{'directory':str(bundle),'sha256':anchor}}
+
+
+def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
+    """Read-only binding of retained inputs to the actually captured Expert/runtime."""
+    from datafarm.kernel.artifacts import ArtifactRef
+    work=run/'scene'; original=roots['run']/'scene'
+    selected=roots['run']/'broker-attempt-101-position/expert_snapshot.py'
+    digest=sha256_file(selected)
+    expert=setup['expert_ref']
+    if expert['kind']!='expert' or expert['sha256']!=digest or hashlib.sha256(store.load_bytes(ArtifactRef.from_dict(expert))).hexdigest()!=digest:
+        raise ValueError('selected Expert/Episode source differs')
+    if sha256_file(run/'broker/expert_snapshot.py')!=digest or (run/'broker/expert.sha256').read_text().split()!=[digest,'expert_snapshot.py']:
+        raise ValueError('executed Expert snapshot/hash differs')
+    note=read(run/'expert-source.json')
+    if note['sha256']!=digest or Path(note['source']).resolve()!=selected.resolve() or note['new_model_calls']!=0:
+        raise ValueError('selected Expert deployment binding differs')
+    graph=store.load(ArtifactRef.from_dict(setup['scene_ref']))
+    runtime=store.load(ArtifactRef.from_dict(setup['runtime_ref']))
+    settings=read(work/'run-config.json')
+    if graph['runtime_profile']!=setup['runtime_ref'] or runtime['backend']!='mujoco_native':
+        raise ValueError('SceneGraph/Episode runtime binding differs')
+    if settings!=read(original/'run-config.json') or read(work/'layout.json')!=read(original/'layout.json'):
+        raise ValueError('restored native settings/layout differs')
+    for key in ('control_profile','initial_joint_positions','settle_steps','solver'):
+        if runtime[key]!=settings[key]: raise ValueError('native runtime configuration differs: '+key)
+    if setup['control_profile']!=runtime['control_profile'] or setup['control_dt_s']!=runtime['control_dt_s'] or setup['initialization']['settle_steps']!=runtime['settle_steps']:
+        raise ValueError('captured control/initialization differs')
+    original_prepared=read(original/'prepared.json')
+    if read(work/'prepared.original.json')!=original_prepared:
+        raise ValueError('original prepared resource binding differs')
+    expected=__import__('copy').deepcopy(original_prepared); mappings=[]
+    for asset,entry in expected['assets'].items():
+        if 'package' in entry: entry['package']=str(roots['robot'])
+        if 'source_root' in entry: entry['source_root']=str(roots['simready']/Path(entry['source_root']).name)
+        name=Path(entry['wrapper']).name;entry['wrapper']=str(work/'collision'/name)
+        if sha256_file(work/'collision'/name)!=sha256_file(original/'collision'/name):
+            raise ValueError('deployment collision wrapper differs: '+asset)
+        mappings.append({'asset':asset,'package':entry.get('package'),'source_root':entry.get('source_root'),'wrapper':entry['wrapper']})
+    if read(work/'prepared.json')!=expected or read(run/'deployment-locators.json')!={'original_manifest':inputs['resource_manifest'],'mappings':mappings,'frozen_ir_rewritten':False}:
+        raise ValueError('deployment locator mapping differs')
+    config=read(run/'deployment-config.json')
+    if config!=native_deployment_config(work,setup['task_ref'],setup['task_contract_ref'],bundle,anchor):
+        raise ValueError('production deployment configuration differs')
+    adapter=read(run/'adapter.json'); trusted=adapter['rollout']['trusted_scene']
+    configuration=sha256_file(run/'deployment-config.json')
+    if trusted!={'configuration_sha256':configuration,'entry':'datafarm.entry.scene_job','expert_isolation':'bwrap','factory_sha256':inputs['factory_sha256']} or adapter['isolation']['rollout']['mode']!='bwrap':
+        raise ValueError('Broker trusted configuration/source differs')
+    argv=adapter['rollout']['sim']['argv']
+    for flag,value in (('--config',str(run/'deployment-config.json')),('--config-sha256',configuration),('--factory-sha256',inputs['factory_sha256']),('--expert-isolation','bwrap'),('--expert','{run_dir}/expert_snapshot.py:{expert_class}')):
+        if argv.count(flag)!=1 or argv[argv.index(flag)+1]!=value:
+            raise ValueError('Broker execution configuration differs: '+flag)
+    job=read(run/'broker/harness-job.json')
+    if job['seed']!=101 or job['purpose']!='dev' or job['attempt_id']!=setup['attempt_id']:
+        raise ValueError('Broker authorized seed/attempt differs')
+    return {'expert_sha256':digest,'runtime_binding':'PASS','configuration_sha256':configuration,'locator_mapping':'PASS'}
+
 def native(restored,output,*,resume=False):
     if Path(output).exists() and not resume:raise ValueError('fresh output required; explicit --resume for owned run')
     restored=Path(restored).resolve();manifest,roots=restored_roots(restored)
@@ -181,9 +243,7 @@ def native(restored,output,*,resume=False):
     source=run/'broker-attempt-101-position/expert_snapshot.py'
     if not source.is_file():raise ValueError('retained successful Expert snapshot missing from selected closure')
     write_new(out/'expert-source.json',{'source':str(source),'sha256':sha256_file(source),'origin':'historical host-authored diagnostic, NOT CaP','new_model_calls':0})
-    config={'work':str(work),'layout':str(work/'layout.json'),'native_config':str(work/'run-config.json'),
-        'scene_check_by_seed':{'101':str(work/'check.json')},'task_ref':task,'task_contract_ref':contract,
-        'family':'family.native_smoke','expert_budget':{'timeout_s':60,'max_calls':10},'judge_freeze':{'directory':str(bundle),'sha256':anchor}}
+    config=native_deployment_config(work,task,contract,bundle,anchor)
     write_new(out/'deployment-config.json',config)
     from datafarm.entry.scene_job import bind_scene_adapter
     from datafarm.expert.rollout import LocalRolloutBackend,AttemptSpec,prepare_run_dir
@@ -235,6 +295,7 @@ def audit_source_images(store, payload, episode_ref, manifest_ref, path):
     from datafarm.adapters.export.hdf5_frames import load_streams, _decode_video
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.render.plan import pose_matrix, static_camera_world, optical_offset
+    from datafarm.entry.reproduction_backend_contract import _audit_self_contained_hdf5
 
     streams = load_streams(store, payload, episode_ref, manifest_ref)
     manifest = store.load(ArtifactRef.from_dict(manifest_ref))
@@ -242,6 +303,7 @@ def audit_source_images(store, payload, episode_ref, manifest_ref, path):
     graph = store.load(ArtifactRef.from_dict(payload['setup']['scene_ref']))
     checked = []
     with h5py.File(path, 'r') as handle:
+        _audit_self_contained_hdf5(handle)
         meta = handle['meta'].attrs
         if json.loads(meta['render_manifest_ref']) != manifest_ref:
             raise ValueError('HDF5 RenderManifest reference differs')
@@ -343,6 +405,7 @@ def audit_run_integrity(run, store, payload, episode_ref):
     if build['status'] != 'frozen' or build['ready_for_cap'] is not True:
         raise ValueError('production Judge not frozen')
     bundle = Path(build['bundle'])
+    deployment = audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor)
     verify_contract(store, setup['task_contract_ref'], task_ref=setup['task_ref'],
                     scene_ref=setup['scene_ref'], bundle=bundle, anchor=anchor)
     if read(run/'contract-ref.json') != setup['task_contract_ref']:
@@ -367,7 +430,7 @@ def audit_run_integrity(run, store, payload, episode_ref):
             raise ValueError('HDF5 Judge result differs')
     return {'images': audit_source_images(store, payload, episode_ref, manifest_ref, run/'episode.h5'),
             'source_scope': 'exact Git bytes or explicit Windows CRLF checkout bytes; not arbitrary WIP',
-            'restored_files': closure['files'], 'all_numeric_datasets': 'PASS', 'live_freeze': 'PASS'}
+            'restored_files': closure['files'], 'all_numeric_datasets': 'PASS', 'live_freeze': 'PASS', 'deployment': deployment}
 
 
 def verify_native(run, *, emit_samples=False):
