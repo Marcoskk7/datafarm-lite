@@ -108,7 +108,17 @@ optional "entities": {node_id: {entity fields to set}}, "robot": {robot fields t
 set}, "contacts": {availability, coverage, rows}}, with k increasing from 0. The
 host starts from development_case_summary[0].layout.state_trace.first, applies each
 keyframe at its step and holds values until the next keyframe changes them; a moved
-entity's links move rigidly with it. It fills control_step, time_s, the actions
+entity's links move rigidly with it. Keyframes are SHALLOW field replacements,
+NOT recursive/deep merges. If you set robot.tcp, copy the COMPLETE template tcp
+object (frame_id, position_m, quaternion_xyzw) and change only desired values.
+If you set robot.gripper, copy the COMPLETE template gripper object
+(width_m, width_range_m, state_source, verification, within_defined_range), then
+change width_m; a partial {width_m: value} is INVALID. Omit a nested object to
+retain it unchanged. Every replaced entity.joints entry and robot q/dq must
+remain mutually consistent, with all template joint names and source units.
+Use the supplied template objects, not invented source/verification values.
+The host validates these fields strictly and NEVER repairs malformed cases.
+It fills control_step, time_s, the actions
 (the template's first action repeated) and empty events. Set every value the case
 is about, including velocities and contact rows; never include hidden seeds,
 expert programs or success labels.
