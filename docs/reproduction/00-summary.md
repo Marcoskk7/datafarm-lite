@@ -30,3 +30,9 @@ Machine-local evidence is deliberately outside Git. Private Judge bundles and un
 assets are never published with the source checkout. Copying source alone does not back up experiments.
 The successful local validation scope is a new WSL virtual environment and restored E-drive directory,
 not a clean OS installation or a second physical server.
+
+## Host B follow-up (separate scope)
+
+[Independent Host B recovery and real Gateway/Agent dataflow](host-b-20261209/README.md):
+Core/install/340-file closure/scene/tiny EGL pass; strong bwrap and new Native05 production remain BLOCKED.
+Live API module roundtrip passes with an explicit tool envelope. Historical local PASS is not Host B PASS.
