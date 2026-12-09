@@ -193,4 +193,25 @@ PYTHONDONTWRITEBYTECODE=1 "$P" tools/reproduction.py native \
 - 文档：`docs/reproduction/00–10`及CI兼容诊断；历史Phase1/taskbook不改写。
 - 交付sourcecheckout是专用分支；源码包/完整最终GitHEAD/cleanstatus/文档link与secrets检查在 `final-acceptance/`归档。privateJudge/资产/HDF5不进Git。
 
+### 最终源码恢复追加核对
+
+文档提交快照 `0836f140a5d72eba11f2d2a68e4e8417367af511` 已实际制作源码包。
+原共享Git为shallow repository；普通bundle虽然verify返回0，独立WSL clone仍
+因缺祖先 `d788388…` 失败。因此 **`phase2-source-0836f14.bundle` 不可作为独立恢复交付**；
+保留 `final-acceptance/source-bundle-recovery-failure.json`，没有改共享Git或删除失败。
+
+实际替代交付是 `phase2-source-git-shallow-0836f14.tar`：用 `--no-local --single-branch`
+形成独立 `.git`、保留明确shallow边界、不含alternates，再归档并恢复到另一新目录。
+HEAD一致、clean、`git fsck --full` exit0，828源码成员与
+`git -c core.autocrlf=false archive` canonical tar全部一致。它保留阶段分支可恢复
+历史，不宣称具有被shallow截断前的全部上游祖先。默认Windows archive有CRLF
+导出，另交付canonical版本，不让source hashes混用。
+
+`final-acceptance/source-git-recovery.json`记录实际命令、hash及恢复结果。
+`phase2-linux-cp312-dependencies.tar`另外保留本次已用的Linuxcp312 wheel/deb输入，
+161members逐SHA核验，见 `final-acceptance/dependency-package.json`；不复制venv、
+不新增下载、不声称通用于其他ABI。源码包、依赖包和Native资源包职责不同，
+private最终证据/ledger包另列。最终文档HEAD及package清单在部署根
+`final-acceptance/final-delivery.json`记录，不在同一commit伪造自己的SHA。
+
 **Phase2结束后等待用户审核，不自动推进Phase3。** 后续需明确硬件/服务器、原历史资源闭包、机器人许可与独立私有持久backup；完整抓放/CaP/多seed/ActionReplay/视觉与能力实验是新阶段范围，不能从本Smoke推断通过。
