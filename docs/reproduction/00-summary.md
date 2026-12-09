@@ -22,6 +22,9 @@ It does not replace the Agent Harness, CaP, Judge or Robot API.
 9. [Recovery and repeat protection](09-recovery-and-idempotency.md)
 10. [Acceptance matrix and independent readiness](10-acceptance-report.md)
 11. [CI regression and diagnosis](05-ci-regression.md)
+12. [Actual assets and storage scope](03-assets-and-storage.md)
+13. [Deployment and preflight levels](04-deployment-and-preflight.md)
+14. [Phase1 historical audit and integration status](../project-audit/README.md)
 
 Machine-local evidence is deliberately outside Git. Private Judge bundles and unknown-license robot
 assets are never published with the source checkout. Copying source alone does not back up experiments.

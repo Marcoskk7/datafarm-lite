@@ -27,7 +27,7 @@
 
 `historical-run1206-discovery.json` 保存限定文件名搜索：本部署 runs/server-runs/runtime-20261208/runtime-20261209；有无关文件名含1206，但没有原run目录或原config。此结论不意味着所有磁盘/服务器都丢失，旧服务器**UNKNOWN**而非“确认销毁”。Phase1审计对应来源在 `phase1-historical-index.log`。
 
-**G12：PASS（准备度盘点、缺失项和阻塞入口明确）；Historical Reproduction Readiness：NOT READY（必要原始输入未恢复）。** 不宣称历史原样/近似重跑完成。
+**历史 inventory 子检查：PASS（只表示准备度盘点、缺失项和阻塞入口明确，不是 G12 整体验收 PASS）；最终 G12：BLOCKED / Historical Reproduction Readiness：NOT READY（必要原始输入未恢复）。** 以本页第 8 节、[最终验收矩阵](10-acceptance-report.md)及 `evidence-index.json` 为当前门槛；保留此前子检查结果，不宣称历史原样/近似重跑完成。
 
 真实可执行的第一步（只恢复源码，不启动模型/实验）：
 

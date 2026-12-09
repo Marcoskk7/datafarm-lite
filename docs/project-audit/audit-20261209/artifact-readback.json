@@ -1,0 +1,271 @@
+{
+  "audit_time": "2026-12-08T17:28:04.385817+00:00",
+  "scope": "read-existing-files-only; no simulation/model/test execution",
+  "hdf5_readback": [
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\production-episode.h5",
+      "sha256": "1c272cf5153e6bd3dbbdadd1f8a7dfebdce98e89f47b9421bbc76a333add20a9",
+      "bytes": 916338,
+      "streams": [
+        {
+          "group": "/frames/camera.head/head.baseline",
+          "frames": 7,
+          "rgb_shape": [
+            7,
+            360,
+            640,
+            3
+          ],
+          "extrinsics_shape": [
+            7,
+            7
+          ],
+          "frame_index_contiguous": true,
+          "state_timestamp_exact": true,
+          "interval_exact": true,
+          "source_steps_increasing": true,
+          "first_last_steps": [
+            0,
+            24
+          ]
+        },
+        {
+          "group": "/frames/camera.left_wrist/left_wrist.baseline",
+          "frames": 7,
+          "rgb_shape": [
+            7,
+            480,
+            640,
+            3
+          ],
+          "extrinsics_shape": [
+            7,
+            7
+          ],
+          "frame_index_contiguous": true,
+          "state_timestamp_exact": true,
+          "interval_exact": true,
+          "source_steps_increasing": true,
+          "first_last_steps": [
+            0,
+            24
+          ]
+        },
+        {
+          "group": "/frames/view.third_person/third_person.baseline",
+          "frames": 7,
+          "rgb_shape": [
+            7,
+            480,
+            640,
+            3
+          ],
+          "extrinsics_shape": [
+            7,
+            7
+          ],
+          "frame_index_contiguous": true,
+          "state_timestamp_exact": true,
+          "interval_exact": true,
+          "source_steps_increasing": true,
+          "first_last_steps": [
+            0,
+            24
+          ]
+        }
+      ],
+      "states": 26,
+      "actions": 25,
+      "time_monotonic": true,
+      "state_steps_contiguous": true
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\replay-1fps.h5",
+      "sha256": "c4204750bf1ede1579ab83de0a16f796977033d4d5bbbd9521880bc63d16ad34",
+      "bytes": 51948193,
+      "streams": [
+        {
+          "group": "/frames/camera.head/head.m0.l0",
+          "frames": 100,
+          "rgb_shape": [
+            100,
+            360,
+            640,
+            3
+          ],
+          "extrinsics_shape": [
+            100,
+            7
+          ],
+          "frame_index_contiguous": true,
+          "state_timestamp_exact": true,
+          "interval_exact": true,
+          "source_steps_increasing": true,
+          "first_last_steps": [
+            0,
+            11880
+          ]
+        },
+        {
+          "group": "/frames/camera.left_wrist/left_wrist.m0.l0",
+          "frames": 100,
+          "rgb_shape": [
+            100,
+            480,
+            640,
+            3
+          ],
+          "extrinsics_shape": [
+            100,
+            7
+          ],
+          "frame_index_contiguous": true,
+          "state_timestamp_exact": true,
+          "interval_exact": true,
+          "source_steps_increasing": true,
+          "first_last_steps": [
+            0,
+            11880
+          ]
+        },
+        {
+          "group": "/frames/view.third_person/third_person.m0.l0",
+          "frames": 100,
+          "rgb_shape": [
+            100,
+            480,
+            640,
+            3
+          ],
+          "extrinsics_shape": [
+            100,
+            7
+          ],
+          "frame_index_contiguous": true,
+          "state_timestamp_exact": true,
+          "interval_exact": true,
+          "source_steps_increasing": true,
+          "first_last_steps": [
+            0,
+            11880
+          ]
+        }
+      ],
+      "states": 11966,
+      "actions": 11965,
+      "time_monotonic": true,
+      "state_steps_contiguous": true
+    }
+  ],
+  "model_execution_receipts": [
+    {
+      "role": "author",
+      "execution_path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\judge-build-final\\candidate-01\\author-execution.json",
+      "sha256": "d9175c9d191d672b8be3e40290cac236c1da9f19d068e840c19e97b734fc8790",
+      "status": "complete",
+      "sessions": [
+        "01a25698-7d5c-72a3-868b-51d339239f5d"
+      ],
+      "isolation": "fresh CLI session; read-only sandbox; not same-user read isolation",
+      "request_sha256": "3de431c8bc308d6af1a2825735fc67963d53c59f4e346b746df83e8c57d7a28a",
+      "prompt_sha256": "17e5368d064629342cf75c66a7d0c83ab75f125787d81a8a64932cfc0a9a3d9c",
+      "usage": {
+        "input_tokens": 12214,
+        "cached_input_tokens": 0,
+        "output_tokens": 8783,
+        "reasoning_output_tokens": 7147
+      },
+      "response_sha256": "507df429256bfae3f21e026432107e5095258d545c917a9dbd966d23e9e7358a",
+      "cost_status": "unknown"
+    },
+    {
+      "role": "reviewer",
+      "execution_path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\judge-build-final\\candidate-01\\reviewer-execution.json",
+      "sha256": "c26e0b6275c58950e3eead61b010ac2b79b0a8c14ae04d9d57caac384f5849b0",
+      "status": "complete",
+      "sessions": [
+        "01a2569c-cdd6-77c3-ad65-303682384a12"
+      ],
+      "isolation": "fresh CLI session; read-only sandbox; not same-user read isolation",
+      "request_sha256": "eb5a7e6b51c76a11d9f19098585dac293cfeb6250c62d98f8e9c0e36c414f5af",
+      "prompt_sha256": "71d85f99b41b263eac50702d4e3bc388eb76103b5995cdc5745fc6c23a9f91e7",
+      "usage": {
+        "input_tokens": 14791,
+        "cached_input_tokens": 0,
+        "output_tokens": 7539,
+        "reasoning_output_tokens": 4142
+      },
+      "response_sha256": "9eee8c797c05e6236a1c0b4734569e965b3272621fb29376532b827b84a7a2c7",
+      "cost_status": "unknown"
+    }
+  ],
+  "distinct_model_sessions": true,
+  "security_limit": "fresh model sessions do not prove same-user filesystem read isolation",
+  "evidence_hashes": [
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\integrated-regression.log",
+      "sha256": "b74e62c81aee71939a72d0c2621c00d9bbb1d055914afa53c0797f62a2abc973",
+      "bytes": 355
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\scene\\check.json",
+      "sha256": "455c1391862702f52675bfa80f69c0402de5909c48363feea852917d826a2dfd",
+      "bytes": 8021
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\factory-probe.json",
+      "sha256": "f8405fae2aad93c515171ac2415070fca713837ae0eca1e544a31c8a21aaf7a4",
+      "bytes": 487
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\judge-build-final-result.json",
+      "sha256": "12235c16dc32b29a2c2b97ced3496b922c90c8ec3bbcdec13a4476007dc8d697",
+      "bytes": 803
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\production-alignment.json",
+      "sha256": "facdc06ed0bcfb08401a2b42b4d9d45a31bc06d52f81c5f4d26ede2139b34dc3",
+      "bytes": 1016
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\replay-1fps-alignment.json",
+      "sha256": "71bb2b6ae97172412ab4f6b0131d0e78ef57d432f8645a6e7b293727a6cb15f3",
+      "bytes": 1214
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\production-render.json",
+      "sha256": "ddcb0a9054db76b50a611a108116bb8d4d3d6550d1f4630a2a21e54097738037",
+      "bytes": 184
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\production-hdf5.json",
+      "sha256": "ca31967942df4628e922b8e90af46face3ea8726f876b161a38a84814c448b48",
+      "bytes": 4084
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\broker-attempt-101-position\\verdict.json",
+      "sha256": "294d55cc442174903d75d81576d350ad9e28e704616fb0f706a813c16ac56368",
+      "bytes": 2438
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\broker-attempt-101-position\\harness-job.json",
+      "sha256": "d9b741e901b15d7ef5f2db079ce60c083179c7cfdde9edd199a8006633960695",
+      "bytes": 320
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\source-copy.json",
+      "sha256": "577d44f67aef3190c150ba1377cf0eb1c2c4f587ad78709dfc78ece24a233bc9",
+      "bytes": 211
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\judge-failure-8000.json",
+      "sha256": "a0faab634a776415df7d293b748b36e677eeb1f4c25b24912a4bdf8fefbfae3a",
+      "bytes": 757
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-runtime-20261208\\native-production-smoke-20261209\\judge-author-budget-12000\\failure-evidence.json",
+      "sha256": "12f8099cf1b67317884f0302f927dea37323c19341a705ceae9e9ee9ab3719e6",
+      "bytes": 464
+    }
+  ]
+}

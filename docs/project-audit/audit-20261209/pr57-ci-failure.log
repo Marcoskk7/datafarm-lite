@@ -1,0 +1,128 @@
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	﻿2026-12-08T17:20:19.0807715Z ##[group]Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0808356Z ^[[36;1mCUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests^[[0m
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0843599Z shell: /usr/bin/bash -e {0}
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0843856Z env:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0844134Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0844597Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0845056Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0845467Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0845861Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0846246Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:19.0846580Z ##[endgroup]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:38.4593282Z ........................................................................ [  4%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:46.2781801Z ........................................................................ [  8%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:20:54.2833507Z ........................................................................ [ 13%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:21:02.1233443Z .................................ss..........ssssss....................................................................... [ 20%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:21:09.5523180Z ...............................................................................................ssss...................................... [ 29%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:21:12.4935505Z ........................................................................ [ 33%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:21:16.4104540Z ........................................................................ [ 38%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:21:26.7148335Z .............................. [ 40%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:22:14.7528152Z .................................ssss................................... [ 44%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:22:20.6019758Z ...................................................................... [ 48%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:26:20.6929732Z ........................................................................ [ 53%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:26:22.4291060Z .................................................sssss.s.....s........ [ 57%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:26:22.9206403Z .....sssssssssssssssss..................................F......... [ 61%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:26:30.9442497Z ............................................................ [ 65%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:26:44.4187173Z ........................................................ [ 68%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:27:18.7666141Z .................................................................... [ 73%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:27:32.0770069Z ............................................................................................................................. [ 80%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:27:58.0809989Z ............................................................s........... [ 85%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:16.7328848Z ..................................................... [ 88%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:23.7111037Z ................................................................... [ 92%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.2019837Z ................................................................... [ 96%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7095703Z ............sssss.................................                       [100%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7096566Z =================================== FAILURES ===================================
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7097347Z ____________ test_real_local_broker_job_host_and_strong_guest[True] ____________
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7097882Z
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7098325Z tmp_path = PosixPath('/tmp/pytest-of-runner/pytest-0/test_real_local_broker_job_hos0')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7099265Z monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x71b9867f9110>
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7099810Z available = True
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7100014Z
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7100331Z     @pytest.mark.skipif(os.name != 'posix', reason='real bwrap job requires Linux')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7101365Z     @pytest.mark.parametrize('available', [True, False])
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7102636Z     def test_real_local_broker_job_host_and_strong_guest(tmp_path, monkeypatch, available):
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7103350Z         from datafarm.adapters.sandbox.bwrap import probe
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7103808Z         if available:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7104120Z             ok, reason = probe()
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7104583Z             if not ok: pytest.skip('actual bwrap unavailable: ' + reason)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7105174Z         private, store = tmp_path / 'private', tmp_path / 'store'
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7105672Z         private.mkdir(); store.mkdir()
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7106111Z         (private / 'marker').write_text('private fixture')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7106699Z         factory, config = tmp_path / 'factory.py', tmp_path / 'config.json'
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7107280Z         factory.write_text(FACTORY, encoding='utf-8')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7107869Z         config.write_text(json.dumps({'family': 'family.a', 'store': str(store),
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7108563Z             'judge_freeze': {'directory': str(private), 'sha256': 'f' * 64}}))
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7109099Z         raw = raw_scene(tmp_path)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7109538Z         raw['verifier']['judge_bundle']['directory'] = str(private)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7110009Z         raw['rollout']['trusted_scene'].update(factory_sha256=sha256_file(factory),
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7110626Z                                               configuration_sha256=sha256_file(config))
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7111008Z         argv = raw['rollout']['sim']['argv']
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7111465Z         argv[6], argv[argv.index('--config-sha256') + 1] = sha256_file(factory), sha256_file(config)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7111931Z         adapter = Adapter(raw)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7112318Z         spec = AttemptSpec('attempt.a', 'dev', 1, 'Expert', tmp_path / 'run', 'job.a')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7112957Z         prepare_run_dir(spec, b'class Expert:\n    def run(self, actions):\n        actions.observe()\n', adapter)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7113468Z         if not available:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7113729Z             shim = tmp_path / 'bin'; shim.mkdir()
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7114186Z             target = shim / 'bwrap'; target.write_text('#!/bin/sh\nexit 1\n'); target.chmod(0o755)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7114731Z             monkeypatch.setenv('PATH', str(shim) + ':' + os.environ['PATH'])
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7115301Z         monkeypatch.setenv('PYTHONPATH', str(Path(__file__).resolve().parents[1] / 'src'))
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7115883Z         backend = LocalRolloutBackend(adapter, masked=[str(private), str(store)])
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7116313Z         backend.launch(spec)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7116591Z         proc = backend.procs[spec.attempt_id]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7116888Z         try:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7117096Z             proc.wait(timeout=25)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7117377Z         except subprocess.TimeoutExpired:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7117695Z             os.killpg(proc.pid, 9); proc.wait()
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7118209Z             pytest.fail('fixture broker job timed out')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7118629Z         job = json.loads((spec.run_dir / 'harness-job.json').read_text())
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7119008Z         if available:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7119411Z >           assert proc.returncode == 0 and job['sim_exit'] == 0, (spec.run_dir / 'sim.log').read_text()
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7119915Z E           AssertionError: Traceback (most recent call last):
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7120304Z E               File "<frozen runpy>", line 198, in _run_module_as_main
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7120775Z E               File "<frozen runpy>", line 88, in _run_code
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7121326Z E               File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 286, in <module>
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7121895Z E                 if __name__=='__main__':raise SystemExit(main())
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7122234Z E                                                          ^^^^^^
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7122763Z E               File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 158, in main
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7123765Z E                 value=execute_job(config_value,module.create_resources,expert_file,args.seed,args.attempt_id,args.output,class_name if sep else None)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7124507Z E                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7125170Z E               File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 111, in execute_job
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7125850Z E                 result = recorder_entry(**resources, expert=None, expert_executor=executor,
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7126318Z E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7126866Z E               File "/tmp/pytest-of-runner/pytest-0/test_real_local_broker_job_hos0/factory.py", line 39, in record
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7127396Z E                 kw['expert_executor'](Actions(), source)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7127948Z E               File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 95, in executor
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7128626Z E                 run_expert(expert_file, actions, timeout_s=remaining, max_calls=budget['max_calls'],
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7129403Z E               File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/adapters/agent_harness/scene_execution.py", line 103, in run_expert
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7130067Z E                 raise RuntimeError('SCENE_EXPERT_PROTOCOL_ERROR')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7130537Z E             RuntimeError: SCENE_EXPERT_PROTOCOL_ERROR
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7130825Z E
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7131031Z E           assert (0 == 0 and 1 == 0)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7131509Z E            +  where 0 = <Popen: returncode: 0 args: ['bash', '/tmp/pytest-of-runner/pytest-0/test_re...>.returncode
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7131908Z
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7132043Z tests/test_native_scene_broker.py:267: AssertionError
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7132423Z =========================== short test summary info ============================
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7133198Z FAILED tests/test_native_scene_broker.py::test_real_local_broker_job_host_and_strong_guest[True] - AssertionError: Traceback (most recent call last):
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7142185Z     File "<frozen runpy>", line 198, in _run_module_as_main
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7142673Z     File "<frozen runpy>", line 88, in _run_code
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7143255Z     File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 286, in <module>
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7143823Z       if __name__=='__main__':raise SystemExit(main())
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7144138Z                                                ^^^^^^
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7144682Z     File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 158, in main
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7145511Z       value=execute_job(config_value,module.create_resources,expert_file,args.seed,args.attempt_id,args.output,class_name if sep else None)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7146447Z             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7147097Z     File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 111, in execute_job
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7147733Z       result = recorder_entry(**resources, expert=None, expert_executor=executor,
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7148160Z                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7148705Z     File "/tmp/pytest-of-runner/pytest-0/test_real_local_broker_job_hos0/factory.py", line 39, in record
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7149228Z       kw['expert_executor'](Actions(), source)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7149774Z     File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/entry/scene_job.py", line 95, in executor
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7150678Z       run_expert(expert_file, actions, timeout_s=remaining, max_calls=budget['max_calls'],
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7151607Z     File "${LINUX_HOME}/work/datafarm-lite/datafarm-lite/src/datafarm/adapters/agent_harness/scene_execution.py", line 103, in run_expert
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7175222Z ##[error]      raise RuntimeError('SCENE_EXPERT_PROTOCOL_ERROR')
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7182125Z   RuntimeError: SCENE_EXPERT_PROTOCOL_ERROR
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7182450Z
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7182644Z assert (0 == 0 and 1 == 0)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7183098Z  +  where 0 = <Popen: returncode: 0 args: ['bash', '/tmp/pytest-of-runner/pytest-0/test_re...>.returncode
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:26.7183681Z 1 failed, 1570 passed, 47 skipped, 161 subtests passed in 486.63s (0:08:06)
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-08T17:28:27.2807496Z ##[error]Process completed with exit code 1.
