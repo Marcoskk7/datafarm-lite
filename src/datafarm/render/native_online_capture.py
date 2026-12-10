@@ -428,12 +428,28 @@ class NativeOnlineCapture:
                 except Exception as error:
                     self.errors.append({"stage": "write_readback", "sequence": row["sequence"],
                                         "reason": f"{type(error).__name__}: {error}"})
+            try:
+                receipt = row["write_receipt"]
+                if sha256_file(receipt["path"]) != receipt["sha256"]:
+                    raise ValueError("ONLINE_FINAL_FRAME_WRITE_RECEIPT_HASH_MISMATCH")
+            except Exception as error:
+                self.errors.append({"stage": "write_readback", "sequence": row["sequence"],
+                                    "artifact_type": "frame.write_receipt",
+                                    "reason": f"{type(error).__name__}: {error}"})
         for reference in self.callbacks:
             try:
                 if sha256_file(reference["path"]) != reference["sha256"]:
                     raise ValueError("ONLINE_FINAL_CALLBACK_HASH_MISMATCH")
             except Exception as error:
                 self.errors.append({"stage": "write_readback", "path": reference["path"],
+                                    "reason": f"{type(error).__name__}: {error}"})
+            try:
+                completion = reference["completion"]
+                if sha256_file(completion["path"]) != completion["sha256"]:
+                    raise ValueError("ONLINE_FINAL_CALLBACK_COMPLETION_HASH_MISMATCH")
+            except Exception as error:
+                self.errors.append({"stage": "write_readback", "path": reference["path"],
+                                    "artifact_type": "callback.completion",
                                     "reason": f"{type(error).__name__}: {error}"})
         terminal_rows = [f for f in self.frames if f["event_kind"] == "terminal"]
         periodic_steps = [json_row["control_step"] for json_row in self.frames

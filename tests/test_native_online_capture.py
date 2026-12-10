@@ -589,3 +589,33 @@ def test_no_render_attempt_explicit_timing_and_failed_write_receipt(tmp_path, mo
         scene_ref=REF, runtime_ref=REF, expert_ref=REF, source_sha256={}, stage="setup", error=OSError("fixture"))
     assert f["write_finished"] and f["status"] == "failed"
     _assert_host_interval(f["host_timing"]["failure_receipt_write"])
+
+
+
+@pytest.mark.parametrize("receipt_type", ["frame.write_receipt", "callback.completion"])
+@pytest.mark.parametrize("damage", ["delete", "tamper"])
+def test_close_rejects_missing_or_corrupt_completion_receipts(tmp_path, monkeypatch, receipt_type, damage):
+    """B1: intact PNG/source state cannot substitute for detached write evidence."""
+    host = fake_host(); stub_render(monkeypatch); c = new_capture(host, tmp_path)
+    c.on_state(host.snapshot(0, host.dt_s), {})
+    e = event(host); c.on_terminal(e, host.snapshot(0, host.dt_s)); c.bind_episode(REF, e)
+    assert not c.errors and all(f["status"] == "ok" for f in c.frames)
+    reference = c.frames[0]["write_receipt"] if receipt_type == "frame.write_receipt" else c.callbacks[0]["completion"]
+    path = Path(reference["path"])
+    assert sha256_file(path) == reference["sha256"]
+    if damage == "delete":
+        path.unlink()  # Only this test's own temporary receipt, never source artifacts.
+    else:
+        path.write_bytes(path.read_bytes() + b"\ncorrupt B1 test receipt\n")
+    assert all(sha256_file(f["image"]["path"]) == f["image"]["sha256"] for f in c.frames)
+    assert all(sha256_file(r["path"]) == r["sha256"] for r in c.callbacks)
+    m = c.close()
+    assert m["status"] == "failed"
+    errors = [r for r in m["errors"] if r.get("artifact_type") == receipt_type]
+    assert errors and all(r["stage"] == "write_readback" for r in errors)
+    assert ("FileNotFoundError" if damage == "delete" else "HASH_MISMATCH") in errors[0]["reason"]
+    disk = json.loads(Path(m["manifest_path"]).read_text())
+    assert disk["status"] == "failed" and disk["errors"] == m["errors"]
+    close = json.loads(Path(m["close_flush_receipt"]["path"]).read_text())
+    assert close["status"] == "failed" and close["manifest_sha256"] == sha256_file(m["manifest_path"])
+    assert m["terminal_event"] == e and host.control_step == 0 and host.data.time == 2.
