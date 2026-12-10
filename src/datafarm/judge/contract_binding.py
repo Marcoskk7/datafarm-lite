@@ -176,7 +176,12 @@ def _verify_runtime_clock(graph, runtime, setup):
         raise ValueError('Episode native runtime reference differs from source scene')
 
 
-def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_fixture=False):
+def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_fixture=False,
+                     classification=False, require_images=False, image_review_ref=None):
+    if type(classification) is not bool or type(require_images) is not bool:
+        raise ValueError('explicit classification mode required')
+    if not classification and (require_images or image_review_ref is not None):
+        raise ValueError('image classification requires explicit sidecar mode')
     validate_ref(episode_ref, 'episode_ref')
     reference = ArtifactRef.from_dict(episode_ref)
     if reference.kind != 'episode-ir':
@@ -197,8 +202,76 @@ def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_
         raise ValueError('Episode clock/runtime differs from source scene')
     _verify_runtime_clock(graph, runtime, setup)
     store.load_bytes(ArtifactRef.from_dict(setup['expert_ref']))
-    result = evaluate_bundle(bundle, project_episode(payload), anchor, allow_fixture=allow_fixture)
+    if classification:
+        try:
+            projected = project_episode(payload)
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            from .protocol import error_result
+            result = error_result('INVALID_EPISODE_PROJECTION:' + str(exc)[:300])
+        else:
+            result = evaluate_bundle(bundle, projected, anchor, allow_fixture=allow_fixture)
+    else:
+        result = evaluate_bundle(bundle, project_episode(payload), anchor, allow_fixture=allow_fixture)
     receipt = {'schema':'datafarm.judge-episode-receipt/1', 'episode_ref':reference.to_dict(),
                'contract_ref':deepcopy(contract_ref), 'freeze_sha256':anchor, 'expert_ref':deepcopy(setup['expert_ref']),
                'execution_status':payload['termination']['status'], 'qualification':'software_fixture' if allow_fixture else 'production_evaluation', 'result':result}
+    if classification:
+        from .execution_classification import classify_episode
+        from datafarm.kernel.io import sha256_file, sha256_json
+        root = Path(__file__).resolve().parent
+        _verify_classification_dependencies(bundle)
+        raw_ref = store.put_json('judge-raw-result', result)
+        sources = {**{k: deepcopy(setup[k]) for k in
+                     ('task_ref', 'scene_ref', 'runtime_ref', 'expert_ref')},
+                   'episode_ref': reference.to_dict(), 'contract_ref': deepcopy(contract_ref),
+                   'raw_result_ref': raw_ref.to_dict(), 'freeze_sha256': anchor,
+                   'classifier_sha256': sha256_file(root / 'execution_classification.py'),
+                   'control_profile_sha256': sha256_json(runtime.get('control_profile'))}
+        capture_verified = _classification_capture_verified(payload, bundle)
+        image_review = None
+        if image_review_ref is not None:
+            validate_ref(image_review_ref, 'image_review_ref')
+            image_review = {'reference': image_review_ref,
+                            'review': store.load(ArtifactRef.from_dict(image_review_ref))}
+        sidecar = classify_episode(payload, runtime,
+            verify_bundle(bundle, anchor, allow_fixture=allow_fixture), result, sources,
+            capture_verified=capture_verified, require_images=require_images, image_review=image_review)
+        receipt['classification_ref'] = store.put_json('judge-execution-classification', sidecar).to_dict()
     return receipt, store.put_json('judge-episode-receipt', receipt)
+
+
+def _classification_capture_verified(payload, bundle):
+    """Capture hashes must match the actual implementation pinned by this freeze.
+
+    This is provenance verification inside the trusted host, not a signature or
+    isolation proof. Never let a producer select the store/freeze trust root.
+    """
+    from datafarm.kernel.io import sha256_file
+    package = Path(__file__).resolve().parent.parent
+    sources = {
+        'datafarm.entry.native_scene_rollout': 'entry/native_scene_rollout.py',
+        'datafarm.adapters.sim.mujoco_runtime': 'adapters/sim/mujoco_runtime.py',
+        'datafarm.simulation.tcp_control': 'simulation/tcp_control.py',
+        'datafarm.entry.scene_job': 'entry/scene_job.py',
+        'datafarm.adapters.agent_harness.scene_execution': 'adapters/agent_harness/scene_execution.py',
+        'datafarm.adapters.agent_harness.scene_worker': 'adapters/agent_harness/scene_worker.py',
+        'datafarm.expert.episode': 'expert/episode.py',
+    }
+    entries = json.loads((Path(bundle) / 'freeze.json').read_bytes())['manifest']['entries']
+    pins = payload['setup'].get('source_sha256', {})
+    return all(pins.get(module) == sha256_file(package / relative)
+               and entries.get(str((package / relative).resolve()), {}).get('sha256') == pins.get(module)
+               for module, relative in sources.items())
+
+
+def _verify_classification_dependencies(bundle):
+    """Old freezes cannot silently enable new classification semantics."""
+    from datafarm.kernel.io import sha256_file
+    package = Path(__file__).resolve().parent.parent
+    entries = json.loads((Path(bundle) / 'freeze.json').read_bytes())['manifest']['entries']
+    for relative in ('judge/execution_classification.py', 'judge/contract_binding.py',
+                     'ir/execution_outcome.py', 'entry/native_scene_rollout.py',
+                     'adapters/sim/mujoco_runtime.py', 'simulation/tcp_control.py', 'render/terminal_capture.py'):
+        path = (package / relative).resolve()
+        if entries.get(str(path), {}).get('sha256') != sha256_file(path):
+            raise ValueError('classification requires a new source-pinned freeze: ' + relative)

@@ -190,3 +190,120 @@ cannot replace frozen policy constants or headers. Offline fixture builds remain
 `ready_for_cap=false`; these plumbing tests are not physical task acceptance.
 
 Diagnostic observation contracts also require every public role and joint-fact node to belong to the source-bound SceneGraph node set. Matching outer task IDs alone does not authorize unrelated fixture semantics. A diagnostic consumer must derive its public task from the actual source task, retain failed-execution classification, and never label diagnostic execution as freeze or production admission.
+
+
+## Optional host execution classification
+
+See [Explicit execution-classification sidecar](judge-episode-contract.md#explicit-execution-classification-sidecar-1).
+The new source-bound host path is opt-in through evaluate_episode classification=True;
+it preserves raw judge-result/1 and adds an immutable sidecar reference. PASS/FAIL/
+ERROR/INVALID are sidecar classifications, not new generated-model outcome values.
+Never treat every SPEED_LIMIT as FAIL or let CaP supply the final classification.
+Images require separate, explicit, source-bound independent review. New semantics
+and control dependencies require a fresh independent build/review/freeze identity;
+old Judge04, raw results and original evaluation records are not migrated.
+
+
+### Iteration02 module verification and remaining work
+
+The eight synthetic fixture groups in tests/test_judge_execution_classification_v1.py
+expand to 32 cases after speed/position/numerical predictor variants were added.
+Latest WSL CPU run: 32 passed (25.96s). The preceding six-file regression run was
+180 passed (104.38s), before the final two predictor variants; do not claim this
+as a full-suite result or a test of final physical behavior. Initial environment
+collection failures and an earlier concurrent-source freeze rejection were not
+physical failures. Independent module review, real Dev/A/B evaluation and the
+production author/reviewer freeze remain separate host stages.
+
+The fixture build exercises a fresh source-bound freeze with ready_for_cap=false,
+immutable raw results and source-hash mismatch rejection. No old Judge04 or
+hidden evaluation is read or rewritten. This change does not implement camera
+capture or fix control dynamics. It does not certify physical task success,
+photographic quality, training readiness or an end-to-end acceptance.
+
+Fresh build entry (variables are new host-resolved inputs, not old outputs):
+
+```bash
+"$PY" -B -m datafarm.entry.judge_cli build --task "$TASK" --scene "$SCENE" \
+  --observations "$OBS" --cases "$CASES" --provider-config "$PROVIDER" \
+  --work "$NEW_JUDGE_WORK"
+# Add --runtime-scene "$RUNTIME_SCENE" when using explicit composition.
+"$PY" -B -m datafarm.entry.judge_cli verify --bundle "$NEW_BUNDLE" \
+  --freeze-sha256 "$NEW_ANCHOR"
+```
+
+Use a fresh directory under the E-drive iteration-02-control-capture workspace,
+for example judge-iteration02-01. The CLI enables this sidecar only with evaluate-recorded --classify-execution;
+the trusted caller may also explicitly invoke evaluate_episode with
+classification=True, then load the immutable classification_ref. The author must
+not choose trust anchors. Freeze only after all concurrent source changes stop;
+changing a dependency requires a new build identity, not editing a prior freeze.
+
+
+### Recorded CLI opt-in
+
+```bash
+"$PY" -B -m datafarm.entry.judge_cli evaluate-recorded --store "$STORE" \
+  --bundle "$NEW_BUNDLE" --freeze-sha256 "$NEW_ANCHOR" \
+  --episode-ref "$EPISODE_REF_JSON" --contract-ref "$CONTRACT_REF_JSON" \
+  --output "$NEW_VERDICT_JSON" --classify-execution
+```
+
+Without --classify-execution the recorded CLI behavior and JSON are unchanged.
+With it, the output preserves every raw judge-result/1 key and existing
+receipt_ref/episode_ref, and adds only classification_ref pointing to the stored
+sidecar. It does not embed the sidecar schema, replace success/null, or change
+broker default scoring. Missing or malformed sidecar refs fail closed; existing
+outputs cannot be overwritten. The flag is restricted to evaluate-recorded.
+Source-pinned freeze validation is unchanged, including entry/judge_cli.py.
+The caller must independently load/verify the referenced sidecar and distinguish
+task acceptance from image scope. The opt-in CLI here requests state_action only.
+
+
+CLI follow-up verification: 21 pure CLI compatibility cases passed. Capture's
+new terminal event is validated on raw Episode input before projection; Judge
+termination keeps exactly status/reason_code/trace_complete. The optional
+source_termination_event records the verified seal separately. When measurements
+exist, validation reconstructs the source termination for trace-digest checking;
+raw measurement payload and hashes are not rewritten. New synthetic keyframe
+counterexamples do not inherit a recorded template's seal. Tests seal newly
+constructed synthetic inputs after changing their state/clock, and retain raw
+seal/measurement tampering rejection. This is not permission to reseal production
+Episodes or rehash historical evidence.
+
+Judge runtime write domain is now stable; no further runtime edits are planned.
+All 66 runtime_dependencies, including render/terminal_capture.py, were read twice
+unchanged at HEAD 5290b21461c1ec7b9ea84cf9e579770dfde0b7d2. Inventory digest
+00a38d87f2de10bc5caf83dc61a4511c4d26b88303f8af9ead320f9bc59ff9cb describes
+that observation, not a production freeze anchor. Subsequent work is tests/docs
+only. The parent host may start a new API build with newly pinned runtime after
+confirming the other write domains are stopped. Test fixtures are not API freeze
+or independent physical accuracy evidence.
+
+
+### Final scoped module closeout
+
+The latest scoped WSL run selected the complete classification/CLI test module,
+the two gripper Host compatibility cases and exact interruption-reason cases:
+61 passed, 21 deselected, 29.50s. Selection was
+`-k "judge_execution_classification or gripper_loop or judge_interruption"`
+on tests/test_judge_execution_classification_v1.py and
+tests/test_b_current_contracts.py. It includes 8 classification fixture groups,
+21 pure CLI compatibility cases, verified terminal-event projection (with and
+without measurements), and two dependency-drift cases. The drift cases mutate
+only temporary copies and prove terminal_capture/common changes reject a new
+fixture freeze. They never edit production sources or weaken hash checks.
+
+Earlier intermediate runs failed while capture changed the input contract and
+old synthetic fixtures retained a stale terminal seal. The prior six-file result
+203 passed / 2 failed identified old gripper Host fixtures missing current event
+and angular-limit ports; these fixtures have been updated, and both now pass in
+the scoped run. None of these historical runs is the current full-suite result.
+
+Production Judge/CLI runtime writes are stopped. Both terminal_capture.py and
+ir/common.py are present in runtime_dependencies. The parent may pin this exact
+shared source and start the new API Judge generation/review/freeze without waiting
+for an obsolete full suite. Fixture success is not a production freeze, physical
+accuracy, independent reviewer acceptance or A/B experiment result. No API or
+physics is run by this module closeout. The parent owns new run identities,
+source/Scene references, credentials, independent review and final source commit.

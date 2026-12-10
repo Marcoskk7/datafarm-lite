@@ -72,6 +72,8 @@ def main(argv=None) -> int:
         else:
             child.add_argument('--episode-ref', type=Path, required=True)
             child.add_argument('--contract-ref', type=Path, required=True)
+            child.add_argument('--classify-execution', action='store_true',
+                               help='Append a source-bound execution classification reference; preserve raw JudgeResult')
     args = parser.parse_args(argv)
     try:
         if args.command in ('bind-episode-contract', 'evaluate-recorded'):
@@ -89,8 +91,20 @@ def main(argv=None) -> int:
                     episode_ref = episode_ref['episode_ref']
                 if episode_ref is None:
                     raise ValueError('initialization failed; no valid Episode')
-                receipt, ref = evaluate_episode(store, episode_ref, read_json(args.contract_ref), args.bundle, args.freeze_sha256)
-                write_json(args.output, {**receipt['result'], 'receipt_ref':ref.to_dict(), 'episode_ref':episode_ref})
+                options = {'classification': True} if args.classify_execution else {}
+                receipt, ref = evaluate_episode(store, episode_ref, read_json(args.contract_ref),
+                                                args.bundle, args.freeze_sha256, **options)
+                output = {**receipt['result'], 'receipt_ref':ref.to_dict(), 'episode_ref':episode_ref}
+                if args.classify_execution:
+                    # Never flatten the sidecar schema/labels into judge-result/1.
+                    # A missing sidecar is an integration failure, not success.
+                    from datafarm.kernel.schema import validate_ref
+                    classification_ref = receipt['classification_ref']
+                    validate_ref(classification_ref, 'classification_ref')
+                    if classification_ref['kind'] != 'judge-execution-classification':
+                        raise ValueError('Execution classification reference kind differs')
+                    output['classification_ref'] = classification_ref
+                write_json(args.output, output)
             return 0
         if args.command == 'build':
             inputs = build_input(read_json(args.task), read_json(args.scene), read_json(args.observations),
