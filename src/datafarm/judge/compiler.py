@@ -217,7 +217,8 @@ def runtime_dependencies():
         'expert/episode.py', 'task/__init__.py', 'task/request_profile.py', 'cap/public_task.py', 'task/planning.py',
         'kernel/store.py', 'ir/__init__.py', 'ir/common.py', 'ir/scene_graph.py', 'ir/asset_record.py',
         'ir/execution_outcome.py', 'entry/native_scene_rollout.py',
-        'adapters/sim/mujoco_runtime.py', 'simulation/tcp_control.py', 'render/terminal_capture.py')]
+        'adapters/sim/mujoco_runtime.py', 'simulation/tcp_control.py', 'render/terminal_capture.py',
+        'render/native_online_capture.py')]
 
 
 def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases, dependencies, *, dependency_pins=None, dependency_snapshots=None, composition=None, trusted_responses=None):

@@ -119,6 +119,7 @@ class NativeScene:
         self.command_pending = False
         self.deadline = None
         self.latest_observation = None
+        self.on_state_call = None  # Opt-in same-host capture; absent by default.
         self._lock = Lock()
         self.robot_node = next(n['node_id'] for n in graph['nodes'] if n['semantic_tag'] == 'robot')
         self.robot_prefix = self.robot_node + '/'
@@ -508,6 +509,8 @@ class NativeScene:
             self.healthy = False
             self.step_outcome_unknown = True
             raise ControlFault('SIMULATION_ERROR') from None
+        if self.on_state_call is not None:
+            self.on_state_call(self.snapshot(self.control_step, self.dt_s), deepcopy(event))
         return self.observe()
 
     def hold(self, names):

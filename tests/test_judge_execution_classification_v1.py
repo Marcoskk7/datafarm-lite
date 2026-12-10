@@ -401,7 +401,7 @@ def test_projection_verifies_event_then_keeps_exact_judge_termination(with_measu
     with pytest.raises(ValueError,match='terminal event'):validate_input(broken,contract(original))
 
 
-@pytest.mark.parametrize('relative', ['render/terminal_capture.py', 'ir/common.py'])
+@pytest.mark.parametrize('relative', ['render/terminal_capture.py', 'render/native_online_capture.py', 'ir/common.py'])
 def test_terminal_semantic_dependency_drift_rejects_new_freeze(tmp_path, monkeypatch, relative):
     from datafarm.judge.compiler import runtime_dependencies, verify_bundle
     from datafarm.expert.manifest import build_manifest
