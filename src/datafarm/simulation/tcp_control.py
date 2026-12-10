@@ -472,6 +472,9 @@ class TCPMotionService:
                     applied = {name: targets[name] for name in self.joint_names}
                 event['control_diagnostics'] = dict(
                     schema='control-step-diagnostics/1', control_mode=r['mode'],
+                    action_index=self.host.control_step, call_id=call_id,
+                    episode_id=getattr(getattr(self.host, 'recorder', None), 'setup', {}).get('episode_id'),
+                    run_id=getattr(self.host, 'run_id', None),
                     simulation_timestamp_s=self.host.control_step*self.profile.dt_s,
                     control_dt_s=self.profile.dt_s, current_joint_state=state['q'],
                     joint_names=state['joint_names'], target_joint_state=dict(targets),
@@ -496,6 +499,16 @@ class TCPMotionService:
                                and self._gripper_stalled(gripper_joint, state, after, gripper["speed_m_s"], gripper_joint_speed))
                     gripper_stuck = gripper_stuck + 1 if stalled else 0
                 dp, dr = pose_error(state["tcp"], after["tcp"])
+                self.host.emit(dict(kind='control_step_result', call_id=call_id,
+                                    action_index=self.host.control_step-1, control_step=self.host.control_step,
+                                    simulation_timestamp_s=self.host.control_step*self.profile.dt_s,
+                                    actual_joint_state=after['q'], actual_joint_velocity=after['dq'],
+                                    actual_tcp_pose=after['tcp'], actual_linear_m_s=dp/self.profile.dt_s,
+                                    actual_angular_rad_s=dr/self.profile.dt_s,
+                                    linear_limit_m_s=r['linear_speed_m_s'], angular_limit_rad_s=r['angular_speed_rad_s'],
+                                    error_code='SPEED_LIMIT' if (dp/self.profile.dt_s > r['linear_speed_m_s']+1e-6
+                                        or dr/self.profile.dt_s > r['angular_speed_rad_s']+1e-6) else None,
+                                    failure_stage='motion_control', state_source='owned_host_measured'))
                 if (dp/self.profile.dt_s > r["linear_speed_m_s"]+1e-6
                         or dr/self.profile.dt_s > r["angular_speed_rad_s"]+1e-6):
                     self._speed_fault("tcp_displacement", linear_speed_m_s=dp/self.profile.dt_s,

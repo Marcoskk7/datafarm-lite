@@ -317,6 +317,8 @@ class NativeScene:
                 {'position_m': candidate.xpos[body.id].tolist(),
                  'quaternion_xyzw': xyzw(candidate.xquat[body.id])}, tcp)}
             dp, dr = pose_error(state['tcp'], predicted_pose)
+            positions = {name: float(candidate.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
+                         for name in joint_limits}
             velocities = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
                           for name in joint_limits}
             acceptable = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
@@ -336,6 +338,8 @@ class NativeScene:
                     {'position_m': candidate.xpos[body.id].tolist(),
                      'quaternion_xyzw': xyzw(candidate.xquat[body.id])}, tcp)}
                 hp, hr = pose_error(previous_pose, next_pose)
+                hq = {name: float(candidate.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
+                      for name in joint_limits}
                 hv = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
                       for name in joint_limits}
                 safe = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
@@ -344,11 +348,11 @@ class NativeScene:
                         and hr / self.dt_s <= angular_limit + 1e-6
                         and all(hv[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
                 horizon.append(dict(linear_m_s=hp/self.dt_s, angular_rad_s=hr/self.dt_s,
-                                    joint_velocity=hv, acceptable=bool(safe)))
+                                    joint_velocity=hv, joint_position=hq, position_safe=position_safe(candidate), acceptable=bool(safe)))
                 acceptable = acceptable and safe
                 previous_pose = next_pose
             trials.append(dict(fraction=fraction, linear_m_s=dp / self.dt_s,
-                               angular_rad_s=dr / self.dt_s, joint_velocity=velocities,
+                               angular_rad_s=dr / self.dt_s, joint_velocity=velocities, joint_position=positions,
                                stationary_command_horizon=horizon, acceptable=bool(acceptable)))
             if acceptable:
                 return proposed, dict(schema='native-control-governor/1', trials=trials,
