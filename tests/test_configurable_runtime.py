@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import shlex
 from pathlib import Path
 import sys
 import threading
@@ -86,9 +87,13 @@ def test_native_command_has_explicit_resume_no_cap_or_credentials():
 
 def test_native_stream_retains_session_usage_and_resume(tmp_path, capsys):
     exe = tmp_path / 'fake-codex'
-    exe.write_text('#!' + sys.executable + '\nimport sys,json\nsys.stdin.read()\n'
+    script = tmp_path / 'fake-codex.py'
+    script.write_text('import sys,json\nsys.stdin.read()\n'
         'print(json.dumps({"type":"thread.started","thread_id":"saved-id"}))\n'
         'print(json.dumps({"type":"turn.completed","usage":{"input_tokens":17,"output_tokens":4}}))\n')
+    # A shell trampoline preserves the exact interpreter even when its path has spaces.
+    exe.write_text('#!/bin/sh\nexec ' + shlex.quote(sys.executable) + ' '
+        + shlex.quote(str(script)) + ' "$@"\n')
     exe.chmod(0o755)
     cfg = {'executable':str(exe)}
     folder = tmp_path / 'attempt1'; folder.mkdir()

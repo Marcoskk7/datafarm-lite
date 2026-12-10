@@ -1,0 +1,274 @@
+[
+  {
+    "render_manifest_ref": {
+      "kind": "ir.render-manifest",
+      "media_type": "application/json",
+      "sha256": "40355f3daecf00cc3d3e0f380ebb0beeb549a8b5ef53671277cb2e0f4dc555ce"
+    },
+    "state_playback": {
+      "max_joint_error": 0,
+      "max_position_error_m": 0,
+      "max_rotation_error_rad": 2.9802322387695312e-8,
+      "notes": "Native measured-state playback with complete root/joint/link readback and zero physics steps; clock restored from each source state",
+      "status": "verified",
+      "tolerance_m": 0.00001
+    },
+    "streams": [
+      {
+        "camera_id": "camera.head",
+        "view_id": "head",
+        "variant_id": "head.baseline",
+        "frame_count": 7,
+        "hdf5_frame_count_exact": true,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "ebf62a5ec4151eec3143a4e09edf2f24c7bc6ddfb64d85946fd99914bdc31b44"
+        },
+        "intrinsics": {
+          "cx": 326.01288,
+          "cy": 179.18658,
+          "fx": 260.77164,
+          "fy": 260.77164,
+          "height": 360,
+          "width": 640
+        },
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "915a122077ba239934e98989f8b593aa0e5503dbbb21873a95312e08ac6fe3a7"
+        },
+        "extrinsics_keys": [
+          "convention",
+          "frames"
+        ],
+        "hdf5_stream_attrs": {
+          "camera_convention": "opencv",
+          "extrinsics_ref": "{\"kind\": \"camera.extrinsics\", \"media_type\": \"application/json\", \"sha256\": \"915a122077ba239934e98989f8b593aa0e5503dbbb21873a95312e08ac6fe3a7\"}",
+          "fps": "30",
+          "intrinsics_ref": "{\"kind\": \"camera.intrinsics\", \"media_type\": \"application/json\", \"sha256\": \"ebf62a5ec4151eec3143a4e09edf2f24c7bc6ddfb64d85946fd99914bdc31b44\"}",
+          "video_ref": "{\"kind\": \"render.video\", \"media_type\": \"video/mp4\", \"sha256\": \"761851b9c684f699997907ef8091cb36c0f8157adc5423a73b137027f984ff2f\"}"
+        },
+        "extrinsics_rows_exact": true,
+        "intrinsics_ref_exact": true,
+        "extrinsics_ref_exact": true
+      },
+      {
+        "camera_id": "camera.left_wrist",
+        "view_id": "left_wrist",
+        "variant_id": "left_wrist.baseline",
+        "frame_count": 7,
+        "hdf5_frame_count_exact": true,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "2210dd47106be84e7276ee26e1b5c41ae5c4572fd5e138557cbfb4b6705477c9"
+        },
+        "intrinsics": {
+          "cx": 322.66602,
+          "cy": 253.66576,
+          "fx": 607.06732,
+          "fy": 606.77435,
+          "height": 480,
+          "width": 640
+        },
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "bfc246b4659659b50385c7efc8e58ad4a29e3553e14b8ced3dba40d57c73c07f"
+        },
+        "extrinsics_keys": [
+          "convention",
+          "frames"
+        ],
+        "hdf5_stream_attrs": {
+          "camera_convention": "opencv",
+          "extrinsics_ref": "{\"kind\": \"camera.extrinsics\", \"media_type\": \"application/json\", \"sha256\": \"bfc246b4659659b50385c7efc8e58ad4a29e3553e14b8ced3dba40d57c73c07f\"}",
+          "fps": "30",
+          "intrinsics_ref": "{\"kind\": \"camera.intrinsics\", \"media_type\": \"application/json\", \"sha256\": \"2210dd47106be84e7276ee26e1b5c41ae5c4572fd5e138557cbfb4b6705477c9\"}",
+          "video_ref": "{\"kind\": \"render.video\", \"media_type\": \"video/mp4\", \"sha256\": \"8bf2e0bf14f28b4a96849327f15ac72d289bdb76ed21d641b7d783efa0557ddb\"}"
+        },
+        "extrinsics_rows_exact": true,
+        "intrinsics_ref_exact": true,
+        "extrinsics_ref_exact": true
+      },
+      {
+        "camera_id": "view.third_person",
+        "view_id": "third_person",
+        "variant_id": "third_person.baseline",
+        "frame_count": 7,
+        "hdf5_frame_count_exact": true,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "4217a34fa067dfed5a01edcc084624487e2f2b80065e3e786d5fb0da8fce8f88"
+        },
+        "intrinsics": {
+          "cx": 320,
+          "cy": 240,
+          "fx": 420,
+          "fy": 420,
+          "height": 480,
+          "width": 640
+        },
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "3231ae35e421d9a8f617108380f40d53ed3ae76154ef24dcb01f7315d5762cb2"
+        },
+        "extrinsics_keys": [
+          "convention",
+          "frames"
+        ],
+        "hdf5_stream_attrs": {
+          "camera_convention": "opencv",
+          "extrinsics_ref": "{\"kind\": \"camera.extrinsics\", \"media_type\": \"application/json\", \"sha256\": \"3231ae35e421d9a8f617108380f40d53ed3ae76154ef24dcb01f7315d5762cb2\"}",
+          "fps": "30",
+          "intrinsics_ref": "{\"kind\": \"camera.intrinsics\", \"media_type\": \"application/json\", \"sha256\": \"4217a34fa067dfed5a01edcc084624487e2f2b80065e3e786d5fb0da8fce8f88\"}",
+          "video_ref": "{\"kind\": \"render.video\", \"media_type\": \"video/mp4\", \"sha256\": \"feba1e64ce282f5a38a3365e9d2bbb88064ca61b992e117f702106610ba00990\"}"
+        },
+        "extrinsics_rows_exact": true,
+        "intrinsics_ref_exact": true,
+        "extrinsics_ref_exact": true
+      }
+    ],
+    "hdf5_meta_episode_ref_exact": true,
+    "hdf5_meta_render_manifest_ref_exact": true
+  },
+  {
+    "render_manifest_ref": {
+      "kind": "ir.render-manifest",
+      "media_type": "application/json",
+      "sha256": "1006298eeb74df41c286a0468559f48f22987be8e7e17a51f4f09f6ba68c409e"
+    },
+    "state_playback": {
+      "max_joint_error": 0,
+      "max_position_error_m": 0,
+      "max_rotation_error_rad": 5.16191365590357e-8,
+      "notes": "Native measured-state playback with complete root/joint/link readback and zero physics steps; clock restored from each source state",
+      "status": "verified",
+      "tolerance_m": 0.00001
+    },
+    "streams": [
+      {
+        "camera_id": "camera.head",
+        "view_id": "head",
+        "variant_id": "head.m0.l0",
+        "frame_count": 100,
+        "hdf5_frame_count_exact": true,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "ebf62a5ec4151eec3143a4e09edf2f24c7bc6ddfb64d85946fd99914bdc31b44"
+        },
+        "intrinsics": {
+          "cx": 326.01288,
+          "cy": 179.18658,
+          "fx": 260.77164,
+          "fy": 260.77164,
+          "height": 360,
+          "width": 640
+        },
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "1592332fa3011309f3432f5b2c7f458650a2323c08044f57ed33df24cd0c4f7e"
+        },
+        "extrinsics_keys": [
+          "convention",
+          "frames"
+        ],
+        "hdf5_stream_attrs": {
+          "camera_convention": "opencv",
+          "extrinsics_ref": "{\"kind\": \"camera.extrinsics\", \"media_type\": \"application/json\", \"sha256\": \"1592332fa3011309f3432f5b2c7f458650a2323c08044f57ed33df24cd0c4f7e\"}",
+          "fps": "1",
+          "intrinsics_ref": "{\"kind\": \"camera.intrinsics\", \"media_type\": \"application/json\", \"sha256\": \"ebf62a5ec4151eec3143a4e09edf2f24c7bc6ddfb64d85946fd99914bdc31b44\"}",
+          "video_ref": "{\"kind\": \"render.video\", \"media_type\": \"video/mp4\", \"sha256\": \"a4798cca692449a16813fb11c156d4726b07d4fc1b849f351812b5cfe4535d8e\"}"
+        },
+        "extrinsics_rows_exact": true,
+        "intrinsics_ref_exact": true,
+        "extrinsics_ref_exact": true
+      },
+      {
+        "camera_id": "camera.left_wrist",
+        "view_id": "left_wrist",
+        "variant_id": "left_wrist.m0.l0",
+        "frame_count": 100,
+        "hdf5_frame_count_exact": true,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "2210dd47106be84e7276ee26e1b5c41ae5c4572fd5e138557cbfb4b6705477c9"
+        },
+        "intrinsics": {
+          "cx": 322.66602,
+          "cy": 253.66576,
+          "fx": 607.06732,
+          "fy": 606.77435,
+          "height": 480,
+          "width": 640
+        },
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "04e541f77ae64e5b304511334fcc6913343cc49b7402aba84803dd3a8c8fa7d8"
+        },
+        "extrinsics_keys": [
+          "convention",
+          "frames"
+        ],
+        "hdf5_stream_attrs": {
+          "camera_convention": "opencv",
+          "extrinsics_ref": "{\"kind\": \"camera.extrinsics\", \"media_type\": \"application/json\", \"sha256\": \"04e541f77ae64e5b304511334fcc6913343cc49b7402aba84803dd3a8c8fa7d8\"}",
+          "fps": "1",
+          "intrinsics_ref": "{\"kind\": \"camera.intrinsics\", \"media_type\": \"application/json\", \"sha256\": \"2210dd47106be84e7276ee26e1b5c41ae5c4572fd5e138557cbfb4b6705477c9\"}",
+          "video_ref": "{\"kind\": \"render.video\", \"media_type\": \"video/mp4\", \"sha256\": \"db0a09b899fa2eecc284444a9045de20b38342aa177bb233f60b3149ab684286\"}"
+        },
+        "extrinsics_rows_exact": true,
+        "intrinsics_ref_exact": true,
+        "extrinsics_ref_exact": true
+      },
+      {
+        "camera_id": "view.third_person",
+        "view_id": "third_person",
+        "variant_id": "third_person.m0.l0",
+        "frame_count": 100,
+        "hdf5_frame_count_exact": true,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "4217a34fa067dfed5a01edcc084624487e2f2b80065e3e786d5fb0da8fce8f88"
+        },
+        "intrinsics": {
+          "cx": 320,
+          "cy": 240,
+          "fx": 420,
+          "fy": 420,
+          "height": 480,
+          "width": 640
+        },
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "e2348201ff82a2493246a0aad87af28abd618cb9db932bb2cd7320cdad062b97"
+        },
+        "extrinsics_keys": [
+          "convention",
+          "frames"
+        ],
+        "hdf5_stream_attrs": {
+          "camera_convention": "opencv",
+          "extrinsics_ref": "{\"kind\": \"camera.extrinsics\", \"media_type\": \"application/json\", \"sha256\": \"e2348201ff82a2493246a0aad87af28abd618cb9db932bb2cd7320cdad062b97\"}",
+          "fps": "1",
+          "intrinsics_ref": "{\"kind\": \"camera.intrinsics\", \"media_type\": \"application/json\", \"sha256\": \"4217a34fa067dfed5a01edcc084624487e2f2b80065e3e786d5fb0da8fce8f88\"}",
+          "video_ref": "{\"kind\": \"render.video\", \"media_type\": \"video/mp4\", \"sha256\": \"92f7b2264a1ac2a72bd3a36f6642f569f5e15eca4ac25651dd53d5ef21f93d2f\"}"
+        },
+        "extrinsics_rows_exact": true,
+        "intrinsics_ref_exact": true,
+        "extrinsics_ref_exact": true
+      }
+    ],
+    "hdf5_meta_episode_ref_exact": true,
+    "hdf5_meta_render_manifest_ref_exact": true
+  }
+]

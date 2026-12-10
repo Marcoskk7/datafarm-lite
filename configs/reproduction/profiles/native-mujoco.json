@@ -1,0 +1,26 @@
+{
+  "schema": "datafarm.runtime-profile/1",
+  "profile": "native-mujoco",
+  "pip_extras": [
+    "dev",
+    "workflow",
+    "mujoco"
+  ],
+  "imports": [
+    "datafarm.entry.native_scene_rollout",
+    "mujoco",
+    "pxr.Usd",
+    "coacd",
+    "trimesh",
+    "h5py",
+    "numpy"
+  ],
+  "system_tools": [
+    "bwrap",
+    "ffmpeg",
+    "ffprobe"
+  ],
+  "provisioning": "pip",
+  "optional_agent_runtime": true,
+  "scope": "simulation-synthetic; runtime probe is not task acceptance"
+}

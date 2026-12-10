@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import shlex
 import stat
 import sys
 
@@ -57,7 +58,12 @@ def test_round_spec_reads_only_the_allowed_paths_and_hides_the_rest(tmp_path):
 
     assert spec.mode == "proot" and spec.base == "allowlist" and spec.ro_soft  # proot, no run_as
     snapshot = str(work / "sandbox" / "repo")
-    assert spec.ro == (snapshot, str(Path(BASE_PYTHON).parents[1]), "/opt/agent/bin/claude")
+    # System interpreter prefixes are already covered by system_ro; do not require
+    # a redundant broad /usr mount on Debian/Ubuntu system Python.
+    prefix = str(Path(BASE_PYTHON).parents[1])
+    expected_python = () if under(prefix, spec.system_ro) else (prefix,)
+    assert spec.ro == (snapshot, *expected_python, "/opt/agent/bin/claude")
+    assert not any(under(root, spec.system_ro) for root in spec.ro)
     assert spec.rw == (str(workspace), str(work / "sandbox" / "rounds" / "001" / "home"))
     assert spec.binds == () and spec.cwd == str(workspace)
     copied = sorted(p.relative_to(snapshot).as_posix() for p in Path(snapshot).rglob("*") if p.is_file())
@@ -210,7 +216,11 @@ os.execv(args[i], args[i:])
 def test_stub_backend_wraps_once_and_records_the_isolation_summary(tmp_path, monkeypatch):
     log = tmp_path / "stub.log"
     stub = tmp_path / "proot"
-    stub.write_text(STUB.format(python=sys.executable, log=str(log)))
+    worker = tmp_path / "proot-worker.py"
+    worker.write_text("import sys\nsys.argv = sys.argv[1:]\n"
+                      + STUB.format(python=sys.executable, log=str(log)).split("\n", 1)[1])
+    stub.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " "
+                    + shlex.quote(str(worker)) + " " + shlex.quote(str(stub)) + ' "$@"\n')
     stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setattr(scene_author_sandbox, "run_probe", lambda spec, **kw: ProbeResult(
         spec.mode, True, [], [], [], [], ["HIDDEN x"], ro_soft=spec.ro_soft))

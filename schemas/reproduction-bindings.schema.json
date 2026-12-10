@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "manifest_sha256",
+    "roots",
+    "resources",
+    "locator_mappings",
+    "artifact_stores",
+    "frozen_bytes_rewritten"
+  ],
+  "properties": {
+    "schema": {
+      "const": "datafarm.reproduction-bindings/1"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "roots": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sha256",
+          "physical_path"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "physical_path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "locator_mappings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "original",
+          "physical_path"
+        ],
+        "properties": {
+          "original": {
+            "type": "string"
+          },
+          "physical_path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "artifact_stores": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "frozen_bytes_rewritten": {
+      "const": false
+    }
+  }
+}

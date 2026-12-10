@@ -1,0 +1,21 @@
+{
+  "schema": "datafarm.runtime-profile/1",
+  "profile": "isaac-lab",
+  "pip_extras": [
+    "dev",
+    "workflow"
+  ],
+  "imports": [
+    "isaaclab",
+    "torch",
+    "warp",
+    "newton"
+  ],
+  "system_tools": [
+    "nvidia-smi",
+    "bwrap"
+  ],
+  "provisioning": "external",
+  "optional_agent_runtime": true,
+  "scope": "simulation-synthetic; runtime probe is not task acceptance"
+}

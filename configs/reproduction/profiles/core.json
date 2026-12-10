@@ -1,0 +1,22 @@
+{
+  "schema": "datafarm.runtime-profile/1",
+  "profile": "core",
+  "pip_extras": [
+    "dev",
+    "workflow"
+  ],
+  "imports": [
+    "datafarm.kernel.store",
+    "datafarm.ir.episode_state",
+    "numpy",
+    "pydantic",
+    "PIL",
+    "h5py",
+    "yaml",
+    "cv2"
+  ],
+  "system_tools": [],
+  "provisioning": "pip",
+  "optional_agent_runtime": true,
+  "scope": "simulation-synthetic; runtime probe is not task acceptance"
+}

@@ -1,0 +1,215 @@
+"""Deployment lifecycle tests; software fixtures, never Production evidence."""
+from pathlib import Path
+import sys
+import pytest
+from datafarm.entry.reproduction import Stages,write_new
+
+
+def test_no_overwrite_and_identity_resume(tmp_path):
+    out=tmp_path/'run';s=Stages(out,{'source':'a'})
+    with pytest.raises(ValueError,match='fresh'):Stages(out,{'source':'a'})
+    assert Stages(out,{'source':'a'},True).state==s.state
+    with pytest.raises(ValueError,match='identity'):Stages(out,{'source':'b'},True)
+    value=out/'input.json';write_new(value,{'x':1});before=value.read_bytes()
+    write_new(value,{'x':1})
+    with pytest.raises(ValueError,match='differs'):write_new(value,{'x':2})
+    assert value.read_bytes()==before
+
+
+def test_complete_reuse_checks_hash_and_failed_stage_not_replayed(tmp_path):
+    s=Stages(tmp_path/'run',{'a':1});target=s.output/'answer'
+    argv=[sys.executable,'-c',"from pathlib import Path; Path("+repr(str(target))+").write_text('ok')"]
+    s.stage('probe',argv,outputs=[target]);before=target.stat().st_mtime_ns
+    s.stage('probe',argv,outputs=[target]);assert target.stat().st_mtime_ns==before
+    target.write_text('changed')
+    with pytest.raises(ValueError,match='drifted'):s.stage('probe',argv,outputs=[target])
+    with pytest.raises(RuntimeError,match='failed'):s.stage('fault',[sys.executable,'-c','raise SystemExit(7)'])
+    assert s.state['stages']['fault']['returncode']==7
+    with pytest.raises(ValueError,match='retained'):s.stage('fault',[sys.executable,'-c','pass'])
+    assert s.state['status']=='failed'
+
+
+def test_interrupted_stage_cannot_self_certify(tmp_path):
+    s=Stages(tmp_path/'run',{'a':1});s.state['stages']['partial']={'status':'RUNNING','pid':123};s.save()
+    resumed=Stages(s.output,{'a':1},True)
+    with pytest.raises(ValueError,match='incomplete'):resumed.stage('partial',[sys.executable,'-c','pass'])
+
+
+def test_rejected_existing_run_never_changes_evidence(tmp_path,monkeypatch):
+    from datafarm.entry import reproduction as r
+    out=tmp_path/'prior';out.mkdir();marker=out/'run.json';marker.write_text('{"status":"complete"}')
+    before=marker.read_bytes()
+    monkeypatch.setattr(r,'preflight',lambda *a,**k: (_ for _ in ()).throw(AssertionError('must reject before preflight')))
+    assert r.main(['native','--restored',str(tmp_path/'missing'),'--output',str(out)])==2
+    assert marker.read_bytes()==before
+
+
+@pytest.fixture
+def image_source(tmp_path):
+    """Real tiny MP4s with synthetic IR; never a Production run."""
+    import json
+    from copy import deepcopy
+    from test_b_image_hdf5 import source
+    from test_render_isaac_plan import IDENTITY
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
+    # Reuse the established software fixture, then make camera motion source-consistent.
+    store, reference, manifest = source.__wrapped__(tmp_path)
+    spec = store.load(ArtifactRef.from_dict(manifest['render_spec']))
+    spec['engine'] = 'mujoco_native'; spec['lights'] = []
+    for view, variant, stream in zip(spec['views'], spec['variants'], manifest['streams'], strict=True):
+        camera = view.pop('camera_id')
+        view.update(kind='virtual', pose=deepcopy(IDENTITY), intrinsics={'fx':12,'fy':12,'cx':8,'cy':8,'width':16,'height':16})
+        stream['camera_id'] = 'view.'+view['view_id']; variant['light_set'] = []
+        stream['extrinsics'] = store.put_json('camera.extrinsics', {'convention':'opencv', 'frames':[
+            {'frame_index':i,'control_step':step,'T_world_camera':deepcopy(IDENTITY)} for i,step in enumerate((0,4,8))]}).to_dict()
+        for row in manifest['frame_map']:
+            if row['variant_id'] == stream['variant_id']:
+                row['camera_id'] = stream['camera_id']; row['extrinsics'] = stream['extrinsics']
+    manifest['render_spec'] = store.put_json('ir.render-spec',spec).to_dict()
+    manifest['engine'] = {'name':'mujoco_native','mujoco':'3.12.0'}
+    mref = store.put_json('ir.render-manifest',manifest).to_dict()
+    payload = store.document(ArtifactRef.from_dict(reference)).payload
+    path = tmp_path/'images.h5'
+    write_episode_hdf5(payload,path,episode_ref=reference,store=store,render_manifest_ref=mref)
+    return store,payload,reference,mref,path
+
+
+def test_source_video_all_pixels_and_calibration_match(image_source):
+    from datafarm.entry.reproduction import audit_source_images
+    rows = audit_source_images(*image_source)
+    assert len(rows) == 2
+    assert all(row['all_decoded_pixels']=='PASS' for row in rows)
+
+
+@pytest.mark.parametrize('change',['pixel','intrinsics-ref','intrinsics-value','extrinsics-ref','video-ref','pose','manifest-ref','fps','coverage'])
+def test_source_image_single_variable_tamper_is_rejected(image_source, change):
+    import h5py,json
+    from datafarm.entry.reproduction import audit_source_images
+    store,payload,reference,mref,path=image_source
+    with h5py.File(path,'r+') as h:
+        camera=next(iter(h['frames']));variant=next(iter(h['frames'][camera]));g=h['frames'][camera][variant]
+        if change=='pixel':g['rgb'][1,0,0,0]=(int(g['rgb'][1,0,0,0])+1)%256
+        elif change=='intrinsics-ref':g.attrs['intrinsics_ref']='{}'
+        elif change=='intrinsics-value':g['intrinsics'].attrs['fx']=99
+        elif change=='extrinsics-ref':g.attrs['extrinsics_ref']='{}'
+        elif change=='video-ref':g.attrs['video_ref']='{}'
+        elif change=='pose':g['T_world_camera'][0,0]=999
+        elif change=='manifest-ref':h['meta'].attrs['render_manifest_ref']='{}'
+        elif change=='fps':g.attrs['fps']=60
+        else:del h['frames'][camera]
+    with pytest.raises(ValueError):audit_source_images(store,payload,reference,mref,path)
+
+
+@pytest.mark.parametrize('change',['q','dq','applied','requested','episode-ref'])
+def test_complete_hdf5_state_action_tamper_is_rejected(image_source,change):
+    import h5py
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    store,payload,reference,mref,path=image_source
+    with h5py.File(path,'r+') as h:
+        if change=='episode-ref':h['meta'].attrs['episode_ref']='{}'
+        elif change in ('q','dq'):h['state/robots/robot/'+change][0,0]=9876
+        else:h['action/robots/robot/'+change][0,0]=1234
+    with pytest.raises(ValueError):audit_hdf5(payload,path,reference)
+
+
+def test_thin_production_run_cannot_self_certify(tmp_path):
+    from datafarm.entry.reproduction import audit_run_integrity
+    with pytest.raises(FileNotFoundError):audit_run_integrity(tmp_path,None,{}, {})
+
+
+def test_verify_missing_store_never_creates_it(tmp_path):
+    from datafarm.entry.reproduction import verify_native
+    with pytest.raises(ValueError,match='read-only'):verify_native(tmp_path/'absent')
+    assert not (tmp_path/'absent').exists()
+
+@pytest.fixture
+def deployment_source(tmp_path):
+    """Minimal source-binding unit fixture; no simulator/Judge success claim."""
+    import copy,json
+    from datafarm.entry import reproduction as r
+    from datafarm.kernel.io import sha256_file
+    run=tmp_path/'new'; work=run/'scene'; original=tmp_path/'restored'/'run'/'scene'
+    roots={'run':original.parent,'robot':tmp_path/'restored'/'robot','simready':tmp_path/'restored'/'simready'}
+    digest='a'*64; anchor='b'*64; expert=b'def run(actions): pass\n'
+    import hashlib
+    digest=hashlib.sha256(expert).hexdigest()
+    def write(path,value):
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text(json.dumps(value))
+    selected=roots['run']/'broker-attempt-101-position/expert_snapshot.py'; selected.parent.mkdir(parents=True);selected.write_bytes(expert)
+    (run/'broker').mkdir(parents=True);(run/'broker/expert_snapshot.py').write_bytes(expert)
+    (run/'broker/expert.sha256').write_text(digest+'  expert_snapshot.py\n')
+    write(run/'expert-source.json',{'source':str(selected),'sha256':digest,'new_model_calls':0})
+    runtime_ref={'kind':'sim.runtime-profile','sha256':'c'*64,'media_type':'application/json'}
+    scene_ref={'kind':'ir.scene-graph','sha256':'d'*64,'media_type':'application/json'}
+    settings={'control_profile':{'speed':0.15},'initial_joint_positions':{'q':0},'settle_steps':240,'solver':{'substeps':8}}
+    runtime={**copy.deepcopy(settings),'backend':'mujoco_native','control_dt_s':1/120}
+    setup={'scene_ref':scene_ref,'runtime_ref':runtime_ref,'expert_ref':{'kind':'expert','sha256':digest,'media_type':'text/x-python'},'control_profile':copy.deepcopy(settings['control_profile']),'control_dt_s':1/120,'initialization':{'settle_steps':240},'task_ref':{},'task_contract_ref':{},'attempt_id':'attempt.phase2.native.101'}
+    for path in (original/'run-config.json',work/'run-config.json'):write(path,settings)
+    for path in (original/'layout.json',work/'layout.json'):write(path,{'robot':{'node_id':'r'}})
+    for path in (original/'collision/r.usda',work/'collision/r.usda'):
+        path.parent.mkdir(parents=True,exist_ok=True);path.write_text('original collision bytes')
+    prepared={'assets':{'r':{'package':'/old/robot','wrapper':'/old/r.usda','record':scene_ref}}}
+    write(original/'prepared.json',prepared);write(work/'prepared.original.json',prepared)
+    relocated=copy.deepcopy(prepared);relocated['assets']['r'].update(package=str(roots['robot']),wrapper=str(work/'collision/r.usda'))
+    write(work/'prepared.json',relocated)
+    inputs={'resource_manifest':'e'*64,'factory_sha256':'f'*64}; bundle=run/'frozen'
+    write(run/'deployment-locators.json',{'original_manifest':inputs['resource_manifest'],'mappings':[{'asset':'r','package':str(roots['robot']),'source_root':None,'wrapper':str(work/'collision/r.usda')}],'frozen_ir_rewritten':False})
+    write(run/'deployment-config.json',r.native_deployment_config(work,setup['task_ref'],setup['task_contract_ref'],bundle,anchor))
+    config_hash=sha256_file(run/'deployment-config.json')
+    trusted={'configuration_sha256':config_hash,'entry':'datafarm.entry.scene_job','expert_isolation':'bwrap','factory_sha256':inputs['factory_sha256']}
+    argv=['python','--config',str(run/'deployment-config.json'),'--config-sha256',config_hash,'--factory-sha256',inputs['factory_sha256'],'--expert-isolation','bwrap','--expert','{run_dir}/expert_snapshot.py:{expert_class}']
+    write(run/'adapter.json',{'rollout':{'trusted_scene':trusted,'sim':{'argv':argv}},'isolation':{'rollout':{'mode':'bwrap'}}})
+    write(run/'broker/harness-job.json',{'seed':101,'purpose':'dev','attempt_id':setup['attempt_id']})
+    graph={'runtime_profile':runtime_ref}
+    class Store:
+        def load_bytes(self,ref):return expert
+        def load(self,ref):return graph if ref.sha256==scene_ref['sha256'] else runtime
+    return run,Store(),setup,roots,inputs,bundle,anchor,graph,runtime,write
+
+
+def test_complete_deployment_binding_positive(deployment_source):
+    from datafarm.entry.reproduction import audit_deployment_inputs
+    result=audit_deployment_inputs(*deployment_source[:7])
+    assert result['runtime_binding']=='PASS' and result['locator_mapping']=='PASS'
+
+
+@pytest.mark.parametrize('change',['snapshot','expert-hash','expert-ref','settle','control','solver','layout','runtime-ref','captured-control','prepared','mapping','wrapper','seed-map','budget','adapter-hash','broker-seed'])
+def test_deployment_input_single_variable_tamper_rejected(deployment_source,change):
+    import json
+    from datafarm.entry.reproduction import audit_deployment_inputs
+    run,store,setup,roots,inputs,bundle,anchor,graph,runtime,write=deployment_source
+    # The positive binding is checked first; negative cannot hide an earlier fixture failure.
+    audit_deployment_inputs(*deployment_source[:7])
+    def mutate(path,fn):
+        value=json.loads(path.read_text());fn(value);write(path,value)
+    if change=='snapshot':(run/'broker/expert_snapshot.py').write_bytes(b'raise RuntimeError()')
+    elif change=='expert-hash':(run/'broker/expert.sha256').write_text('0'*64+' expert_snapshot.py')
+    elif change=='expert-ref':setup['expert_ref']['sha256']='0'*64
+    elif change in ('settle','control','solver'):
+        key={'settle':'settle_steps','control':'control_profile','solver':'solver'}[change]
+        mutate(run/'scene/run-config.json',lambda v:v.update({key:999}))
+    elif change=='layout':write(run/'scene/layout.json',{'changed':True})
+    elif change=='runtime-ref':graph['runtime_profile']={'changed':True}
+    elif change=='captured-control':setup['control_profile']={'changed':True}
+    elif change=='prepared':write(run/'scene/prepared.json',{'changed':True})
+    elif change=='mapping':write(run/'deployment-locators.json',{'changed':True})
+    elif change=='wrapper':(run/'scene/collision/r.usda').write_text('different geometry')
+    elif change=='seed-map':mutate(run/'deployment-config.json',lambda v:v['scene_check_by_seed'].update({'102':'unchecked'}))
+    elif change=='budget':mutate(run/'deployment-config.json',lambda v:v['expert_budget'].update(max_calls=999))
+    elif change=='adapter-hash':mutate(run/'adapter.json',lambda v:v['rollout']['trusted_scene'].update(configuration_sha256='0'*64))
+    else:mutate(run/'broker/harness-job.json',lambda v:v.update(seed=102))
+    with pytest.raises(ValueError):audit_deployment_inputs(*deployment_source[:7])
+@pytest.mark.parametrize('name',['state/robots/robot/q','frames/view.head/head.m0.l0/rgb'])
+def test_image_audit_rejects_same_valued_external_dependency(image_source,tmp_path,name):
+    import h5py,shutil
+    from datafarm.entry.reproduction import audit_source_images
+    store,payload,reference,mref,path=image_source
+    with h5py.File(path,'r') as h:
+        if name.startswith('frames/'):
+            camera=next(iter(h['frames']));variant=next(iter(h['frames'][camera]));name=f'frames/{camera}/{variant}/rgb'
+    outside=tmp_path/'outside.h5';shutil.copyfile(path,outside)
+    with h5py.File(path,'r+') as h:
+        del h[name];h[name]=h5py.ExternalLink(str(outside),'/'+name)
+    with pytest.raises(ValueError,match='self-contained'):audit_source_images(store,payload,reference,mref,path)

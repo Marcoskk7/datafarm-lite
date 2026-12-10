@@ -1,0 +1,157 @@
+{
+  "schema": "datafarm.hostb-proot-public-evidence/1",
+  "executed_source": "9e58bc85e649a50d6cdc280df20741f99c497c18",
+  "private_raw_not_in_git": true,
+  "receipts": [
+    {
+      "relative_path": "proot-native-verify-01.json",
+      "bytes": 10174,
+      "sha256": "e8a68bec5d0d94f717d43e5e66b0c409864cdc1d35a9f38dd760c07ab2d2784e"
+    },
+    {
+      "relative_path": "proot-independent-native01-review-02.json",
+      "bytes": 32831,
+      "sha256": "16bc191462d7c857ef0091840a2e24a4e5823714750421e9afc6db652341faf3"
+    },
+    {
+      "relative_path": "proot-independent-native01-execution-01.json",
+      "bytes": 29634,
+      "sha256": "40ba77b17adfa0c8d559a2fbfd2ea70df32f2875cf21d383cd6ccb55fbd0044b"
+    },
+    {
+      "relative_path": "proot-independent-native01-execution-02.json",
+      "bytes": 4626,
+      "sha256": "3895a6745aff254cfc481ccda87d14a3bade760ade8b9ef6042f7af32137c88d"
+    },
+    {
+      "relative_path": "native01-ledger-finalize-01.json",
+      "bytes": 3205,
+      "sha256": "ec3d76fda519f6142228995aefd42c81a018bdef4c9dbb25ae691373889579d5"
+    },
+    {
+      "relative_path": "hosta-hostb-proot-comparison-01.json",
+      "bytes": 21519,
+      "sha256": "29bcc17d4490d14d07f0d22068202825ad1f8e208cafbfb3145b03e64e7b0aad"
+    },
+    {
+      "relative_path": "proot-native-run01-evidence.tar.gz",
+      "bytes": 1503817,
+      "sha256": "3984cdeec5575e44a165f7d63db10f547baaa4e9418fbdf7c28ace4837301aac"
+    },
+    {
+      "relative_path": "proot-candidate-01-full-tests.log",
+      "bytes": 4120,
+      "sha256": "c8a38a3304e62eead39d0a74361093ec23f05feb47e0a2275e0983e9a2438977"
+    },
+    {
+      "relative_path": "live06-live07-evidence-01.tar.gz",
+      "bytes": 3543615,
+      "sha256": "238dd716a3f316de5ead1551f18db395546818bb198eca9a853611b3eee3c69d"
+    },
+    {
+      "relative_path": "live08-final-evidence-01.tar.gz",
+      "bytes": 3573723,
+      "sha256": "7a23f58b7d1b94d4a00d504bc60e78998ef54d714e700236b10fdeaa319c22ae"
+    },
+    {
+      "relative_path": "live08-local/evidence/proot-independent-live08-review-02.json",
+      "bytes": 32857,
+      "sha256": "a989753403db69f351816571f13aa73e4894ddea3ad2c81a854c4c9495f2a5c6"
+    },
+    {
+      "relative_path": "live08-local/live-api-hostb-08-new-01/live-api-report.json",
+      "bytes": 8448,
+      "sha256": "480d706a30e8cc0b283915d27f9f12cb1278e0443194fee6e8f1011024582ba6"
+    },
+    {
+      "relative_path": "live08-local/live-api-hostb-08-new-01/native08-independent-verify.json",
+      "bytes": 10174,
+      "sha256": "10ca623a302a1bd6f5a067e53a21372d10834ce109e6b682ec9199064cfb4e83"
+    },
+    {
+      "relative_path": "hostb-live-api-06.py",
+      "bytes": 46594,
+      "sha256": "547c69e844fc219b3ecf21ea2aba1c835883e883500fc5560104a9f336ef798c"
+    },
+    {
+      "relative_path": "hostb-live-api-07.py",
+      "bytes": 52488,
+      "sha256": "9b1152d16aac66d62541a2b6d1d69587da8371fbe3fdbf0b9d60b07cc53a5168"
+    },
+    {
+      "relative_path": "hostb-live-api-08.py",
+      "bytes": 61655,
+      "sha256": "5a6e0a550f23829cfbeb307ffec140b7d26cdc13178577c5bbd42822f46117c4"
+    },
+    {
+      "relative_path": "hostb-proot-independent-review-02.py",
+      "bytes": 36347,
+      "sha256": "f315a13db71b37c0b08c054839d380b4bfb9f7afb4d11b87b26880a3f8e38ac6"
+    },
+    {
+      "relative_path": "live08-contact-sheet-01.png",
+      "bytes": 48620,
+      "sha256": "9668d9171d8c87013867c22cfdfc228bb02bc5f0abf91324dd475fc5ffa9e242"
+    },
+    {
+      "relative_path": "proot-lowlevel-02.json",
+      "bytes": 1442,
+      "sha256": "8fe7ebf243466ed2595cea9c48f2dbfefe25763cf11335903fd753e9e2f181c0"
+    },
+    {
+      "relative_path": "proot-canary-system-python-02.json",
+      "bytes": 3622,
+      "sha256": "45b0b50118d7555f5142c79ccd43978c3d267dd59e5549123c82d0ceab0bd51b"
+    },
+    {
+      "relative_path": "proot-native-l4-and-package-01.json",
+      "bytes": 39889,
+      "sha256": "0b9022bf9debf8a38786bf3afc5366c5c26a218298a546b2feb3897ef952bbd9"
+    },
+    {
+      "relative_path": "live08-ledger-finalize-and-source-clean-01.json",
+      "bytes": 2671,
+      "sha256": "08d724cd2d040b24b165d86afc68539aa1853a41ada872a65bd4362af9bd2313"
+    },
+    {
+      "relative_path": "live08-observation-01.json",
+      "bytes": 5170,
+      "sha256": "4a3d97ca840099525328774016ca7d6c0b2103124e979da0c473bd7c36ba78dc"
+    },
+    {
+      "relative_path": "run08-offline-tests.log",
+      "bytes": 4699,
+      "sha256": "0cce0bc3bb815135df35ba7c1b38c2e73099e249a6e3fdc7475f2f0b0da7beac"
+    },
+    {
+      "relative_path": "run08-repository-regression-01.log",
+      "bytes": 2443,
+      "sha256": "d885d403a1e0c91569fb368c8ed7fbecb3fff7b40797200e9f885a98a3d6f490"
+    },
+    {
+      "relative_path": "run07-repair.diff",
+      "bytes": 23416,
+      "sha256": "f53d9928f26eaeaff78946f9d32b1fb8b65fe5befc923ca71581f3a1f8b595c0"
+    },
+    {
+      "relative_path": "live08-api-independent-review-02.json",
+      "bytes": 31733,
+      "sha256": "9b6e1e11293d8a525deae7f1a5a4720adfdf8abf84777f4e4718e565f65f9c72"
+    },
+    {
+      "relative_path": "live08-api-independent-execution-02.json",
+      "bytes": 1207,
+      "sha256": "58740b62ab8a4aadafe5231821d99ff3f5a16484fd2079b105495d8d3938c560"
+    },
+    {
+      "relative_path": "hostb-live08-api-independent-review-01.py",
+      "bytes": 22461,
+      "sha256": "f74e3e88941667378b89eb6b6c12101bf2abcfb82d878eacd56d4096392c240e"
+    },
+    {
+      "relative_path": "LIVE08-API-SUMMARY.json",
+      "bytes": 16031,
+      "sha256": "8e18e4cd44e3b9a3f3d20a4e660c910ce85a667a8834a2e8102950f4f89afc41"
+    }
+  ]
+}

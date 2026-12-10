@@ -1,0 +1,698 @@
+{
+  "schema": "hostb.hosta-comparison-public/1",
+  "read_only_comparison": true,
+  "datasets": {
+    "action/call_id": {
+      "shape_a": [
+        25
+      ],
+      "shape_b": [
+        25
+      ],
+      "dtype_a": "object",
+      "dtype_b": "object",
+      "equal": false
+    },
+    "action/command": {
+      "shape_a": [
+        25
+      ],
+      "shape_b": [
+        25
+      ],
+      "dtype_a": "object",
+      "dtype_b": "object",
+      "equal": false
+    },
+    "action/interval_steps": {
+      "shape_a": [
+        25,
+        2
+      ],
+      "shape_b": [
+        25,
+        2
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "action/robots/robot.airbot/applied": {
+      "shape_a": [
+        25,
+        7
+      ],
+      "shape_b": [
+        25,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "action/robots/robot.airbot/requested": {
+      "shape_a": [
+        25,
+        6
+      ],
+      "shape_b": [
+        25,
+        6
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "contacts/records": {
+      "shape_a": [
+        26
+      ],
+      "shape_b": [
+        26
+      ],
+      "dtype_a": "object",
+      "dtype_b": "object",
+      "equal": true
+    },
+    "events/records": {
+      "shape_a": [
+        2
+      ],
+      "shape_b": [
+        2
+      ],
+      "dtype_a": "object",
+      "dtype_b": "object",
+      "equal": false
+    },
+    "frames/camera.head/head.m0.l0/T_world_camera": {
+      "shape_a": [
+        7,
+        7
+      ],
+      "shape_b": [
+        7,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.head/head.m0.l0/action_interval_steps": {
+      "shape_a": [
+        6,
+        2
+      ],
+      "shape_b": [
+        6,
+        2
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.head/head.m0.l0/control_step": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.head/head.m0.l0/frame_index": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.head/head.m0.l0/rgb": {
+      "shape_a": [
+        7,
+        360,
+        640,
+        3
+      ],
+      "shape_b": [
+        7,
+        360,
+        640,
+        3
+      ],
+      "dtype_a": "uint8",
+      "dtype_b": "uint8",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.head/head.m0.l0/time_s": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.left_wrist/left_wrist.m0.l0/T_world_camera": {
+      "shape_a": [
+        7,
+        7
+      ],
+      "shape_b": [
+        7,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.left_wrist/left_wrist.m0.l0/action_interval_steps": {
+      "shape_a": [
+        6,
+        2
+      ],
+      "shape_b": [
+        6,
+        2
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.left_wrist/left_wrist.m0.l0/control_step": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.left_wrist/left_wrist.m0.l0/frame_index": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.left_wrist/left_wrist.m0.l0/rgb": {
+      "shape_a": [
+        7,
+        480,
+        640,
+        3
+      ],
+      "shape_b": [
+        7,
+        480,
+        640,
+        3
+      ],
+      "dtype_a": "uint8",
+      "dtype_b": "uint8",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/camera.left_wrist/left_wrist.m0.l0/time_s": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/view.third_person/third_person.m0.l0/T_world_camera": {
+      "shape_a": [
+        7,
+        7
+      ],
+      "shape_b": [
+        7,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/view.third_person/third_person.m0.l0/action_interval_steps": {
+      "shape_a": [
+        6,
+        2
+      ],
+      "shape_b": [
+        6,
+        2
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/view.third_person/third_person.m0.l0/control_step": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/view.third_person/third_person.m0.l0/frame_index": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/view.third_person/third_person.m0.l0/rgb": {
+      "shape_a": [
+        7,
+        480,
+        640,
+        3
+      ],
+      "shape_b": [
+        7,
+        480,
+        640,
+        3
+      ],
+      "dtype_a": "uint8",
+      "dtype_b": "uint8",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "frames/view.third_person/third_person.m0.l0/time_s": {
+      "shape_a": [
+        7
+      ],
+      "shape_b": [
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/control_step": {
+      "shape_a": [
+        26
+      ],
+      "shape_b": [
+        26
+      ],
+      "dtype_a": "int64",
+      "dtype_b": "int64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.block.0/angular_velocity_rad_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.block.0/linear_velocity_m_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.block.0/pose_xyzw": {
+      "shape_a": [
+        26,
+        7
+      ],
+      "shape_b": [
+        26,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.block.1/angular_velocity_rad_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.block.1/linear_velocity_m_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.block.1/pose_xyzw": {
+      "shape_a": [
+        26,
+        7
+      ],
+      "shape_b": [
+        26,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.table/angular_velocity_rad_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.table/linear_velocity_m_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/object.table/pose_xyzw": {
+      "shape_a": [
+        26,
+        7
+      ],
+      "shape_b": [
+        26,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/robot.airbot/angular_velocity_rad_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/robot.airbot/joint_dq": {
+      "shape_a": [
+        26,
+        9
+      ],
+      "shape_b": [
+        26,
+        9
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/robot.airbot/joint_q": {
+      "shape_a": [
+        26,
+        9
+      ],
+      "shape_b": [
+        26,
+        9
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/robot.airbot/linear_velocity_m_s": {
+      "shape_a": [
+        26,
+        3
+      ],
+      "shape_b": [
+        26,
+        3
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/entities/robot.airbot/pose_xyzw": {
+      "shape_a": [
+        26,
+        7
+      ],
+      "shape_b": [
+        26,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/robots/robot.airbot/dq": {
+      "shape_a": [
+        26,
+        9
+      ],
+      "shape_b": [
+        26,
+        9
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/robots/robot.airbot/gripper_width_m": {
+      "shape_a": [
+        26
+      ],
+      "shape_b": [
+        26
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/robots/robot.airbot/q": {
+      "shape_a": [
+        26,
+        9
+      ],
+      "shape_b": [
+        26,
+        9
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/robots/robot.airbot/tcp_pose_xyzw": {
+      "shape_a": [
+        26,
+        7
+      ],
+      "shape_b": [
+        26,
+        7
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    },
+    "state/time_s": {
+      "shape_a": [
+        26
+      ],
+      "shape_b": [
+        26
+      ],
+      "dtype_a": "float64",
+      "dtype_b": "float64",
+      "equal": true,
+      "max_absolute_difference": 0.0,
+      "mean_absolute_difference": 0.0
+    }
+  },
+  "files": {
+    "episode.h5": {
+      "host_a": "fd8b356e339dd76b5d6a2ed6ec63f4a093d3057589009d5ed5b9feded502488b",
+      "host_b": "08f9352aeab2a4bd2606ad29ac2b1771992dd6cbb5b09c2e8edb68533384e11b",
+      "byte_equal": false
+    },
+    "run.json": {
+      "host_a": "5d3416c7d54c75a4777db98375e35556153e9cd8211664ec2879ded6f1303975",
+      "host_b": "f37dd876fc0ad1894c7d8fbd0980d5dc8750d9088ea1b8b4594410a67dd42661",
+      "byte_equal": false
+    },
+    "judge-verdict.json": {
+      "host_a": "0a888b1f6655bce28bc56b269fb1b749fde020ae47be014b2b51f935ccaad799",
+      "host_b": "90036df9bf7c325c1dc381c998884781f6f215fc652c9e5802670911950151da",
+      "byte_equal": false
+    },
+    "scene/check.json": {
+      "host_a": "455c1391862702f52675bfa80f69c0402de5909c48363feea852917d826a2dfd",
+      "host_b": "455c1391862702f52675bfa80f69c0402de5909c48363feea852917d826a2dfd",
+      "byte_equal": true
+    },
+    "expert-source.json": {
+      "host_a": "dff844afe87974c125b786907c5e8a9712167330f7caddfbbcf759da99b84ccc",
+      "host_b": "83e3954cda520c990028f0f2ef4ec4ff11dbb8a10c9c99ffcee5344e856a7737",
+      "byte_equal": false
+    }
+  },
+  "source_inputs": {
+    "host_a": {
+      "backend": "mujoco_native",
+      "environment": "1f220687579ef05b979316fc48ca1ff5b34a6938cbce5e1133e5251a2297fdf6",
+      "resource_manifest": "bb10870458c382cc23c71b87dc9aa1144af9b9feca7c3b39ef86af130c7be64b",
+      "source_sha": "b7e5d3d37467ee36a551a5c3282157df18548d21"
+    },
+    "host_b": {
+      "backend": "mujoco_native",
+      "environment": "71a3f58434866428e5018284a8cd7763768ce5dc8eb73e2b75423b1a2e6c19dd",
+      "execution_profile": "PROOT_COMPAT",
+      "resource_manifest": "bb10870458c382cc23c71b87dc9aa1144af9b9feca7c3b39ef86af130c7be64b",
+      "source_sha": "9e58bc85e649a50d6cdc280df20741f99c497c18"
+    }
+  },
+  "differences_explained": "Only action/call_id, action/command.call_id and events/records.call_id differ. All numeric datasets and three RGB arrays exactly equal. Raw HDF5/source/freeze/deployment hashes differ legitimately. No raw data rewritten.",
+  "same_TCP_metrics": true,
+  "comparison_not_action_replay": true
+}
