@@ -294,3 +294,75 @@ def test_png_decode_without_conversion_rejects_hash_valid_greyscale(tmp_path, mo
     reseal_manifest(case)
     with pytest.raises(ValueError, match="RGB PNG required"): write(case)
     assert not case.output.exists()
+
+
+def test_streaming_rgb_does_not_stack_or_retain_decoded_frames(tmp_path, monkeypatch):
+    import weakref
+
+    case = make_case(tmp_path, monkeypatch)
+    real_decode, real_write = export._decode_rgb, h5py.Dataset.__setitem__
+    live, decodes, writes = [], [], []
+
+    def decode(files, image, camera):
+        assert all(ref() is None for ref in live), "previous RGB array retained"
+        pixels = real_decode(files, image, camera)
+        live.append(weakref.ref(pixels))
+        decodes.append(image["path"])
+        return pixels
+
+    def write_frame(dataset, index, value):
+        if dataset.name.endswith("/online/rgb"):
+            assert type(index) is int and value.shape == (3, 5, 3)
+            writes.append((dataset.name, index, decodes[-1]))
+        return real_write(dataset, index, value)
+
+    def no_stack(*args, **kwargs):
+        raise AssertionError("export must not np.stack the RGB cohort")
+
+    monkeypatch.setattr(export, "_decode_rgb", decode)
+    monkeypatch.setattr(h5py.Dataset, "__setitem__", write_frame)
+    monkeypatch.setattr(np, "stack", no_stack)
+    result = write(case)
+    rows = case.manifest["frames"]
+    assert len(decodes) == 2*len(rows) and len(writes) == len(rows)
+    assert all(ref() is None for ref in live)
+    assert result["frames"] == len(rows)
+    with h5py.File(case.output) as h5:
+        for camera_id in ("camera.head", "camera.wrist"):
+            camera_rows = [r for r in rows if r["camera_id"] == camera_id]
+            dataset = h5[f"frames/{camera_id}/online/rgb"]
+            assert dataset.shape == (len(camera_rows), 3, 5, 3) and dataset.dtype == np.uint8
+            for index, row in enumerate(camera_rows):
+                np.testing.assert_array_equal(dataset[index], case.pixels[row["sequence"]])
+            assert [i for name, i, _ in writes if name == dataset.name] == list(range(len(camera_rows)))
+
+
+@pytest.mark.parametrize("when", ["before_write_decode", "after_last_frame_write"])
+def test_streaming_source_tamper_still_refuses_fresh_publication(tmp_path, monkeypatch, when):
+    case = make_case(tmp_path, monkeypatch)
+    target = Path(case.manifest["frames"][0]["image"]["path"])
+    real_decode, real_write = export._decode_rgb, h5py.Dataset.__setitem__
+    reads, writes = [], []
+
+    def decode(files, image, camera):
+        reads.append(image["path"])
+        if when == "before_write_decode" and len(reads) == len(case.manifest["frames"])+1:
+            target.write_bytes(b"tamper after validation before streaming write")
+        return real_decode(files, image, camera)
+
+    def write_frame(dataset, index, value):
+        result = real_write(dataset, index, value)
+        if dataset.name.endswith("/online/rgb"):
+            writes.append(index)
+            if when == "after_last_frame_write" and len(writes) == len(case.manifest["frames"]):
+                target.write_bytes(b"tamper after all RGB writes before final recheck")
+        return result
+
+    monkeypatch.setattr(export, "_decode_rgb", decode)
+    monkeypatch.setattr(h5py.Dataset, "__setitem__", write_frame)
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        write(case)
+    assert not case.output.exists() and target.read_bytes().startswith(b"tamper")
+    failures = list(tmp_path.glob("dataset.h5.failure-*.json"))
+    assert len(failures) == 1 and json.loads(failures[0].read_text())["status"] == "failed"
+    assert not list(tmp_path.glob("dataset.h5.*.partial"))

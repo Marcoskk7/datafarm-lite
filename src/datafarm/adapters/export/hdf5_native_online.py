@@ -109,9 +109,26 @@ def _projection(row):
     return result
 
 
-def _validate(payload, episode_ref, store, path, digest):
+def _decode_rgb(files, image, camera):
+    """Authenticate and decode one original PNG; the caller owns its lifetime."""
     import numpy as np
     from PIL import Image
+
+    data = files.read(image)
+    _check(image["media_type"] == "image/png" and image["bytes"] == len(data) and
+           data.startswith(b"\x89PNG\r\n\x1a\n"), "original PNG required")
+    with Image.open(BytesIO(data)) as png:
+        _check(png.format == "PNG" and png.mode == "RGB" and
+               getattr(png, "n_frames", 1) == 1, "single RGB PNG required")
+        pixels = np.array(png)
+    intrinsic = camera["intrinsics"]
+    _check(pixels.dtype == np.uint8 and pixels.shape ==
+           (intrinsic["height"], intrinsic["width"], 3), "PNG resolution/type")
+    return pixels
+
+
+def _validate(payload, episode_ref, store, path, digest):
+    import numpy as np
 
     episode = validate_episode(payload)
     event, _ = source_event(episode)
@@ -234,7 +251,7 @@ def _validate(payload, episode_ref, store, path, digest):
         _same(completion["source"], {k: reference[k] for k in ("path", "sha256")}, "completion source")
         _same(completion["host_timing"], {k: v for k, v in timings.items() if k != "completion_write"}, "completion timing snapshot")
         callback_map[cid] = (callback, reference, completion)
-    decoded, image_bytes_total = {}, 0
+    image_bytes_total = 0
     jsonl = [json.loads(line) for line in files.unpinned(path.parent / "frames.jsonl").splitlines()]
     _check(len(jsonl) == len(frames), "durable frame records coverage")
     for sequence, (row, exp) in enumerate(zip(frames, expected)):
@@ -272,15 +289,9 @@ def _validate(payload, episode_ref, store, path, digest):
         _same(receipt["host_timing"], {k: v for k, v in timing.items() if k != "frame_completion_write"}, "frame receipt timing snapshot")
         _same(_projection(jsonl[sequence]), _projection(row), "durable frame record")
         _same(jsonl[sequence]["host_timing"], {k: v for k, v in timing.items() if k not in ("frame_record_write", "frame_completion_write")}, "durable frame timing")
-        image = row["image"]
-        data = files.read(image)
-        image_bytes_total += len(data)
-        _check(image["media_type"] == "image/png" and image["bytes"] == len(data) and data.startswith(b"\x89PNG\r\n\x1a\n"), "original PNG required")
-        with Image.open(BytesIO(data)) as png:
-            _check(png.format == "PNG" and png.mode == "RGB" and getattr(png, "n_frames", 1) == 1, "single RGB PNG required")
-            pixels = np.array(png)
-        _check(pixels.dtype == np.uint8 and pixels.shape == (camera["intrinsics"]["height"], camera["intrinsics"]["width"], 3), "PNG resolution/type")
-        decoded[sequence] = pixels
+        pixels = _decode_rgb(files, row["image"], camera)
+        image_bytes_total += row["image"]["bytes"]
+        del pixels  # Validation retains hashes/metadata, never the RGB cohort.
     _check(image_bytes_total <= settings["max_bytes"], "image byte budget")
     for cid, (_, _, completion) in callback_map.items():
         _same(completion["frames"], [{"sequence": r["sequence"], "status": r["status"], "host_timing": r["host_timing"]}
@@ -301,7 +312,7 @@ def _validate(payload, episode_ref, store, path, digest):
     _within(_interval(receipt["host_timing"]["manifest_write"], complete=True), close_span, "manifest write")
     for close in closes:
         _within(_interval(close["renderer_close_flush"]), close_span, "renderer close")
-    return episode, manifest, decoded, files
+    return episode, manifest, files
 
 
 def write_native_online_hdf5(payload, output, *, episode_ref, store,
@@ -314,13 +325,15 @@ def write_native_online_hdf5(payload, output, *, episode_ref, store,
     Calibration is the effective capture-request calibration (explicit overrides
     are legal); pixel calibration/visual admission remain unverified. Historical
     source hashes are preserved, not silently rebound to the exporting checkout.
+    RGB memory is bounded by one frame (plus PNG/decoder workspace), not the
+    frame count. Episode/manifest metadata and state writer remain in memory.
     """
     output = Path(output).absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"{output} exists; exports are never overwritten")
     output.parent.mkdir(parents=True, exist_ok=True)
     try:
-        episode, manifest, decoded, files = _validate(payload, episode_ref, store,
+        episode, manifest, files = _validate(payload, episode_ref, store,
                                                      online_manifest_path, online_manifest_sha256)
         import h5py
         import numpy as np
@@ -351,7 +364,15 @@ def write_native_online_hdf5(payload, output, *, episode_ref, store,
                     group = handle.create_group(f"frames/{cid}/online")
                     group.attrs["camera_calibration"] = _json(camera)
                     group.attrs["mapping_semantics"] = "image at current state; preceding action [s-1,s), initial has none"
-                    group.create_dataset("rgb", data=np.stack([decoded[r["sequence"]] for r in rows]))
+                    intrinsic = camera["intrinsics"]
+                    rgb = group.create_dataset("rgb", shape=(len(rows), intrinsic["height"],
+                                                            intrinsic["width"], 3), dtype=np.uint8)
+                    for index, row in enumerate(rows):
+                        # Re-read/hash every source before writing one hyperslab.
+                        # No all-frame decoded list, np.stack, or resampling.
+                        pixels = _decode_rgb(files, row["image"], camera)
+                        rgb[index] = pixels
+                        del pixels
                     for key in ("sequence", "control_step"):
                         group.create_dataset(key, data=np.asarray([r[key] for r in rows], dtype=np.int64))
                     steps = [r["control_step"] for r in rows]
