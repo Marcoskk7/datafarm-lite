@@ -1,0 +1,17 @@
+fatal: not a git repository: /mnt/c/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/E:/Zdragon/CodeLLM-Driven animation/datafarm-lite/.git/worktrees/datafarm-reproduction-infrastructure3
+Traceback (most recent call last):
+  File "/mnt/c/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/tools/audit_instruction_layers.py", line 92, in <module>
+    if __name__ == '__main__': raise SystemExit(main())
+                                                ^^^^^^
+  File "/mnt/c/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/tools/audit_instruction_layers.py", line 87, in main
+    result = inventory()
+             ^^^^^^^^^^^
+  File "/mnt/c/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/tools/audit_instruction_layers.py", line 24, in inventory
+    names = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=ROOT).decode().split('\0')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z']' returned non-zero exit status 128.

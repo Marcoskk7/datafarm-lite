@@ -1,0 +1,10 @@
+usage: isaac-startup-diagnostic-01.py [-h] [--livestream {0,1,2}] [--xr]
+                                      [--device DEVICE]
+                                      [--visualizer VISUALIZER] [--verbose]
+                                      [--info] [--experience EXPERIENCE]
+                                      [--deterministic] [--kit_args KIT_ARGS]
+                                      [--anim_recording_enabled]
+                                      [--anim_recording_start_time ANIM_RECORDING_START_TIME]
+                                      [--anim_recording_stop_time ANIM_RECORDING_STOP_TIME]
+                                      [--max_visible_envs MAX_VISIBLE_ENVS]
+isaac-startup-diagnostic-01.py: error: unrecognized arguments: --headless

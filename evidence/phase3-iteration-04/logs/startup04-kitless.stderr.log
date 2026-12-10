@@ -1,0 +1,13 @@
+/root/datafarm-i04/tools/startup-diagnostic03-executed.py:178: DeprecationWarning: RigidBodyPropertiesCfg is deprecated. Use [UsdPhysicsRigidBodyCfg(...), PhysxRigidBodyCfg(...)] instead; RigidBodyPropertiesCfg will be removed in 3.2.
+  rigid_props=sim_utils.RigidBodyPropertiesCfg(),
+I: Initializing Version 2.74.0-release.7316+gl.ec99a64b
+I: Client ID: 51J50S23
+I: ThreadId(02) hub_client::client::Client::new Launching client mode=Shared with_cleaner=false cache_path=None cache_size=None
+I: ThreadId(03) launch self=Launcher { discovery_lock: RwLock { lock: RwLock { inner: File { fd: 50, path: "/tmp/hub-root.lock", read: false, write: true } } }, mode: Shared, with_cleaner: false, config_file: "/tmp/hub-root-F1F1CCB1.config.json" } cmd="hub" "--mode=shared" "--write-config" "/tmp/hub-root-F1F1CCB1.config.json" "--"
+I: Not using Hub: Hub not found
+I: Successfully created S3 provider for https://omniverse-content-production.s3-us-west-2.amazonaws.com
+I: Using CloudFront http://dcb18d6mfegct.cloudfront.net/, List = No
+Serving remote assets from the local cache under '/tmp'. Each copy is checked against the server before use; delete the directory to force a full re-download.
+/root/datafarm-i04/IsaacLab/source/isaaclab_newton/isaaclab_newton/cloner/newton_clone_utils.py:165: FutureWarning: Newton shape color replacement is enabled; this workaround will be deprecated in a future release.
+  replace_newton_builder_shape_colors(builder, stage)
+Warning: The rigid body at /World/StartupDiagnosticCube has a possibly invalid inertia tensor of {1.0, 1.0, 1.0}, small sphere approximated inertia was used. Either specify correct values in the mass properties, or add collider(s) to any shape(s) that you wish to automatically compute mass properties for. If you do not want the objects to collide, add colliders regardless then disable the 'enable collision' property. [python3.12]

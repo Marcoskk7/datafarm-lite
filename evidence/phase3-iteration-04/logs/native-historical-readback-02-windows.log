@@ -1,0 +1,8 @@
+Retaining already completed readback manual-online-hdf5-12.json pass_with_limitations
+2026-12-10T16:39:07.367624+00:00 cap-online-hdf5-16.json original_hashes PASS
+2026-12-10T16:39:32.638957+00:00 cap-online-hdf5-16.json current_episode_arrays_exact_readback PASS
+2026-12-10T16:39:32.971252+00:00 cap-online-hdf5-16.json all_frame_metadata_clock_and_camera_readback PASS
+2026-12-10T16:39:32.973253+00:00 cap-online-hdf5-16.json original_png_exact_pixel_spotchecks PASS
+2026-12-10T16:39:34.384199+00:00 cap-online-hdf5-16.json original_files_unchanged_after_readback PASS
+REPORT E:\Zdragon\CodeLLM-Driven animation\datafarm-runtime-20261209\phase3-native-research\iteration-04-camera-quality\reports\native-historical-readback-02.json pass_with_limitations
+READBACK_EXIT=0

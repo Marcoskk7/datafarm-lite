@@ -5,3 +5,6 @@
 
 # Preserve byte-hashed robot package artifacts on Windows checkouts.
 robot-assets/** -text
+
+# Preserve byte-hashed experiment logs and JSON receipts across checkouts.
+evidence/phase3-iteration-04/** -text

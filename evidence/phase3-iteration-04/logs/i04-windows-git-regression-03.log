@@ -1,0 +1,18 @@
+
+=================================== ERRORS ====================================
+_______________ ERROR collecting tests/test_task_cost_budget.py _______________
+ImportError while importing test module 'C:\Users\31557\.codex\worktrees\phase3-grasp-physical-reliability\datafarm-reproduction-infrastructure\tests\test_task_cost_budget.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_task_cost_budget.py:9: in <module>
+    from datafarm.orchestration.cost_budget import TaskBudget, micros, budget_for_work
+src\datafarm\orchestration\cost_budget.py:8: in <module>
+    import fcntl
+E   ModuleNotFoundError: No module named 'fcntl'
+=========================== short test summary info ===========================
+ERROR tests/test_task_cost_budget.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 1.01s

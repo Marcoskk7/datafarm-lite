@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/build-isaac-qualification-configs-01.py", line 545, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/build-isaac-qualification-configs-01.py", line 534, in main
+    result = self_test(args.root, args.output)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/build-isaac-qualification-configs-01.py", line 508, in self_test
+    verify_expert(local_strategy.read_bytes())
+  File "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/build-isaac-qualification-configs-01.py", line 65, in verify_expert
+    precheck_expert(source)
+  File "/mnt/c/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/src/datafarm/adapters/agent_harness/scene_execution.py", line 39, in precheck_expert
+    raise ExpertAuditRejected('expert source audit rejected: ' + str(exc)[:300]) from None
+datafarm.adapters.agent_harness.scene_execution.ExpertAuditRejected: expert source audit rejected: module-level run(actions) required

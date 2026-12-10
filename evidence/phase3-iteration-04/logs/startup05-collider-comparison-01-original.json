@@ -1,0 +1,122 @@
+{
+  "schema": "phase3.single-variable-collider-diagnostic/1",
+  "created_at": "2026-12-10T17:37:28.822855+00:00",
+  "baseline": "startup04",
+  "candidate": "startup05",
+  "single_variable": "Cuboid collision_props None -> UsdPhysicsCollisionCfg()",
+  "sourceSHA": "e542ba33559ad9867066107babc94fa615bb425497e08fadcd256d449c49d14b",
+  "rows": [
+    {
+      "mode": "kitless",
+      "baseline": {
+        "physics_step": 32,
+        "time_s": 0.26666666666666666,
+        "root_pos_w": [
+          [
+            0.0,
+            0.0,
+            -0.10970009863376617
+          ]
+        ],
+        "root_lin_vel_w": [
+          [
+            0.0,
+            0.0,
+            -2.615999937057495
+          ]
+        ]
+      },
+      "candidate": {
+        "physics_step": 32,
+        "time_s": 0.26666666666666666,
+        "root_pos_w": [
+          [
+            1.0102353398266928e-09,
+            -1.7018637610277665e-09,
+            0.019502365961670876
+          ]
+        ],
+        "root_lin_vel_w": [
+          [
+            -5.6249248814310704e-08,
+            5.459842711275087e-08,
+            0.1318136751651764
+          ]
+        ]
+      },
+      "RGB_nonzero": 49108,
+      "raw_files": [
+        {
+          "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kitless\\native-instance_segmentation.npy",
+          "sha256": "cf62bb1a3b8640e686b03764b2f1e0ec40f1ed0227818de08cc78240d91329ee"
+        },
+        {
+          "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kitless\\native-rgb.npy",
+          "sha256": "92bbdd72688f292e748ba86ffa334876557e731d34531c96b934239314f281d6"
+        },
+        {
+          "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kitless\\native-rgba.npy",
+          "sha256": "47449afd162f3feee42d382bad6a13ff6fb95ffa6c9fe2eea68419d3018a0f79"
+        }
+      ]
+    },
+    {
+      "mode": "kit-rtx",
+      "baseline": {
+        "physics_step": 32,
+        "time_s": 0.26666666666666666,
+        "root_pos_w": [
+          [
+            0.0,
+            0.0,
+            -0.10970009863376617
+          ]
+        ],
+        "root_lin_vel_w": [
+          [
+            0.0,
+            0.0,
+            -2.615999937057495
+          ]
+        ]
+      },
+      "candidate": {
+        "physics_step": 32,
+        "time_s": 0.26666666666666666,
+        "root_pos_w": [
+          [
+            1.0102353398266928e-09,
+            -1.7018637610277665e-09,
+            0.019502365961670876
+          ]
+        ],
+        "root_lin_vel_w": [
+          [
+            -5.6249248814310704e-08,
+            5.459842711275087e-08,
+            0.1318136751651764
+          ]
+        ]
+      },
+      "RGB_nonzero": 0,
+      "raw_files": [
+        {
+          "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kit-rtx\\native-instance_segmentation.npy",
+          "sha256": "08107f7a5d41b09ec4f8b081d7cbb8020d93e1bdcd98b9b9eb88122243e99465"
+        },
+        {
+          "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kit-rtx\\native-rgb.npy",
+          "sha256": "100ef2827bd7e77fab45b801e2b67ed4b3c439bb53d213fdfa0412344789af19"
+        },
+        {
+          "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kit-rtx\\native-rgba.npy",
+          "sha256": "96a907f30e6e95f9cedbdc5f75b7e5942b3dd26ca52d715c8dce1e91a70925a4"
+        }
+      ]
+    }
+  ],
+  "scope": "32step nativeGPUdiagnostic notAIRBOTtask/P0/Episode/HDF5",
+  "finding": "ground response appears; still upward0.1318mps at32, notstable; RTXallzero graphicsnotpassed",
+  "G1": "FAIL",
+  "G4": "NOT EXECUTED"
+}

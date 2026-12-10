@@ -1,0 +1,1015 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1796922852.112542    3575 descriptor_database.cc:633] File already exists in database: grpc/health/v1/health.proto
+W0000 00:00:1796922852.112610    3575 message.cc:301] Protobuf GeneratedMessageFactory: File is already registered: grpc/health/v1/health.proto
+2026-12-10T17:14:12Z [925ms] [Error] [carb] [Plugin: libcarb.glinterop.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.gpu_foundation-0.0.0+187cf21b.lx64.r.cp312/bin/deps/libcarb.glinterop.plugin.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:12Z [925ms] [Error] [omni.ext.plugin] [ext: omni.gpu_foundation-0.0.0] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.gpu_foundation-0.0.0+187cf21b.lx64.r.cp312/bin/deps/libcarb.glinterop.plugin.so
+2026-12-10T17:14:12Z [1,257ms] [Error] [omni.rtx] VkResult: ERROR_INCOMPATIBLE_DRIVER
+2026-12-10T17:14:12Z [1,257ms] [Error] [omni.rtx] vkCreateInstance failed. Vulkan 1.1 is not supported, or your driver requires an update.
+2026-12-10T17:14:12Z [1,257ms] [Error] [omni.rtx] carb::graphics::createInstance failed.
+2026-12-10T17:14:13Z [1,665ms] [Error] [omni.rtx] VkResult: ERROR_INCOMPATIBLE_DRIVER
+2026-12-10T17:14:13Z [1,666ms] [Error] [omni.rtx] vkCreateInstance failed. Vulkan 1.1 is not supported, or your driver requires an update.
+2026-12-10T17:14:13Z [1,666ms] [Error] [omni.rtx] carb::graphics::createInstance failed.
+2026-12-10T17:14:13Z [2,112ms] [Error] [omni.gpu_foundation_factory.plugin] Failed to create any GPU devices, including an attempt with compatibility mode.
+2026-12-10T17:14:14Z [2,585ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_tf.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_tf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__9pxr_boost6python7objects21py_function_impl_baseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,586ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_garch.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,587ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_work.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_work.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,587ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_js.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_js.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__21Tf_VerifyStringFormatEPKcz (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,588ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_trace.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_trace.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__15TfSimpleRefBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,588ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_plug.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_plug.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__9TfRefBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,589ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_gf.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_gf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_20TfScriptModuleLoaderEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,590ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vt.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vt.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__9pxr_boost6python7objects21py_function_impl_baseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,591ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_ar.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_ar.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,591ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hio.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hio.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,592ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_ts.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_ts.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8pxr_half4half5_eLutE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,593ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_sdf.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_sdf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__15TfBaseExceptionE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,594ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_glf.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,595ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pxOsd.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pxOsd.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,596ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_geomUtil.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pxOsd.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,597ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_cameraUtil.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_cameraUtil.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_20TfScriptModuleLoaderEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,597ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,598ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_sdr.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_sdr.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__9TfRefBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,599ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hd.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pxOsd.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,601ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hdsi.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_cameraUtil.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_20TfScriptModuleLoaderEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,602ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hgi.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hio.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,603ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hgiGL.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,605ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hgiInterop.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,605ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_kind.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_kind.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfMallocTag14_isInitializedE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,606ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pcp.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pcp.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__9TfRefBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,608ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usd.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usd.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__15TfBaseExceptionE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,609ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdGeom.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdGeom.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__8TfNotice14_DelivererBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,609ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdShade.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdShade.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__8TfNotice14_DelivererBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,611ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUtils.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUtils.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__9UsdTokensE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,611ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUI.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUI.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,614ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdMtlx.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUI.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,618ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hdMtlx.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUI.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,626ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hdSt.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,626ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdSkel.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdSkel.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__9TfRefBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,627ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,629ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdSkelValidators.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,633ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hdx.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,635ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vdf.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vdf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,638ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_ef.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vdf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,639ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hdGp.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pxOsd.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,640ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdMedia.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdMedia.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,641ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_esf.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_esf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8Sdf_PoolINS_15Sdf_PathPrimTagELj24ELj8ELj16384EE13_regionStartsE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,642ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_esfUsd.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_esf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8Sdf_PoolINS_15Sdf_PathPrimTagELj24ELj8ELj16384EE13_regionStartsE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,645ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_exec.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vdf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,649ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_execUsd.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_vdf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,651ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hdar.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_pxOsd.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__14TraceCollector10_isEnabledE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,652ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdLux.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdLux.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,653ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdRender.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdRender.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__8UsdTypedE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,653ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdVol.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdVol.so: undefined symbol: _ZNK35pxrInternal_v0_25_11__pxrReserved__8UsdTyped13_IsCompatibleEv (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,657ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdImaging.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,663ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdImagingGL.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,668ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdAppUtils.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,671ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdProc.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdProc.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdGeomBoundableE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,675ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdProcImaging.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,676ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdPhysics.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdPhysics.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,678ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUtilsValidators.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,678ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdSemantics.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdSemantics.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,682ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdVolImaging.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,684ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdGeomValidators.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,684ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libMaterialXRenderHw.so. Error: libXt.so.6: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,685ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libMaterialXRenderGlsl.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,686ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdShadeValidators.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,689ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdHydra.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdHydra.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,690ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdPhysicsValidators.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdValidation.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_15TfDiagnosticMgrEE9_instanceE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,691ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdRi.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdRi.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,696ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdBakeMtlx.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,698ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_execGeom.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_esf.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8Sdf_PoolINS_15Sdf_PathPrimTagELj24ELj8ELj16384EE13_regionStartsE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,703ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdSkelImaging.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,707ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdRiPxrImaging.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_hf.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,708ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/usd/usdAbc.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/usd/usdAbc.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__15SdfAbstractDataE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,709ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/usd/usdDraco.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/usd/usdDraco.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__13SdfFileFormatE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,711ms] [Error] [carb] [Plugin: libomni.usd-abi.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libomni.usd-abi.plugin.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libusd_usdUtils.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__9UsdTokensE (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:14Z [2,711ms] [Error] [omni.ext.plugin] [ext: omni.usd.libs-1.0.3] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin/libomni.usd-abi.plugin.so
+2026-12-10T17:14:14Z [2,716ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.iray.libs-0.0.1+187cf21b.lx64.r/bin/iray/libneuray.so. Error: libGL.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [2,938ms] [Error] [carb] [Plugin: librtx.usdmdl.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.mdl-1.1.12+187cf21b.lx64.r.cp312/bin/deps/librtx.usdmdl.plugin.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.mdl-1.1.12+187cf21b.lx64.r.cp312/bin/deps/libomni.usdMdl.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__6TfType11FactoryBaseE (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:14Z [2,938ms] [Error] [omni.ext.plugin] [ext: omni.kit.usd.mdl-1.1.12] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.mdl-1.1.12+187cf21b.lx64.r.cp312/bin/deps/librtx.usdmdl.plugin.so
+2026-12-10T17:14:14Z [2,941ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.UsdMdl. Error: libomni.usdMdl.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.mdl-1.1.12+187cf21b.lx64.r.cp312/omni/UsdMdl/__init__.py", line 3, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libomni.usdMdl.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:14Z [2,941ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.UsdMdl' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.mdl-1.1.12+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:14Z [2,941ms] [Error] [omni.ext.plugin] [ext: omni.kit.usd.mdl-1.1.12] Failed to startup python extension.
+2026-12-10T17:14:14Z [3,212ms] [Error] [omni.kit.renderer.plugin] GPU Foundation is not initialized!
+2026-12-10T17:14:14Z [3,229ms] [Error] [omni.kit.imgui_renderer.plugin] _prepareDefaultWindow: invalid device attached to the default window!
+2026-12-10T17:14:14Z [3,275ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.metrics.assembler-110.1.1+110.1.0.lx64.r.cp312.u7f4/bin/libmetricsAssembler.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.metrics.assembler-110.1.1+110.1.0.lx64.r.cp312.u7f4/bin/libmetricsAssembler.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__13SdfFileFormatE (note that this may be caused by a dependent library)
+2026-12-10T17:14:14Z [3,277ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.MetricsAssembler. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.metrics.assembler-110.1.1+110.1.0.lx64.r.cp312.u7f4/omni/MetricsAssembler/_metricsAssembler.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_20TfScriptModuleLoaderEE9_instanceE. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.metrics.assembler-110.1.1+110.1.0.lx64.r.cp312.u7f4/omni/MetricsAssembler/__init__.py", line 17, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.metrics.assembler-110.1.1+110.1.0.lx64.r.cp312.u7f4/omni/MetricsAssembler/_metricsAssembler.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfSingletonINS_20TfScriptModuleLoaderEE9_instanceE
+
+2026-12-10T17:14:14Z [3,277ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.MetricsAssembler' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.metrics.assembler-110.1.1+110.1.0.lx64.r.cp312.u7f4' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:14Z [3,277ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.metrics.assembler-110.1.1] Failed to startup python extension.
+2026-12-10T17:14:15Z [3,399ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.audio-0.0.1+187cf21b.lx64.r.cp312/lib/libomniAudioSchema.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.audio-0.0.1+187cf21b.lx64.r.cp312/lib/libomniAudioSchema.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdGeomXformableE (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,404ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module OmniAudioSchema. Error: libomniAudioSchema.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.audio-0.0.1+187cf21b.lx64.r.cp312/OmniAudioSchema/__init__.py", line 7, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libomniAudioSchema.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:15Z [3,404ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'OmniAudioSchema' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.audio-0.0.1+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:15Z [3,404ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.audio-0.0.1] Failed to startup python extension.
+2026-12-10T17:14:15Z [3,526ms] [Error] [carb] [Plugin: libcarb.usdresolver.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/lib/libcarb.usdresolver.plugin.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/lib/libomni_usd_resolver.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__7ArAssetE (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [3,526ms] [Error] [omni.ext.plugin] [ext: omni.usd_resolver-1.0.0] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/lib/libcarb.usdresolver.plugin.so
+2026-12-10T17:14:15Z [3,527ms] [Error] [carb] [Plugin: libomni.spectree.delegate.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/lib/libomni.spectree.delegate.plugin.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/lib/libomni.spectree.delegate.plugin.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__25SdfLayerStateDelegateBaseE (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [3,527ms] [Error] [omni.ext.plugin] [ext: omni.usd_resolver-1.0.0] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/lib/libomni.spectree.delegate.plugin.so
+2026-12-10T17:14:15Z [3,527ms] [Error] [carb] [Plugin: omni.ext-usdresolver.plugin] Dependency: [carb::usdresolver::IUsdResolver v1.1] failed to be resolved.
+2026-12-10T17:14:15Z [3,532ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.usd_resolver. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/omni/usd_resolver/../../lib/libomni_usd_resolver.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__7ArAssetE. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/omni/usd_resolver/__init__.py", line 26, in <module>
+    from ._omni_usd_resolver import *
+ImportError: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312/omni/usd_resolver/../../lib/libomni_usd_resolver.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__7ArAssetE
+
+2026-12-10T17:14:15Z [3,532ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.usd_resolver' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd_resolver-1.0.0+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:15Z [3,532ms] [Error] [omni.ext.plugin] [ext: omni.usd_resolver-1.0.0] Failed to startup python extension.
+2026-12-10T17:14:15Z [3,658ms] [Error] [carb] [Plugin: libomni.fabric.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.core-1.10.42+187cf21b.lx64.r/bin/fabric/libomni.fabric.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [3,658ms] [Error] [omni.ext.plugin] [ext: omni.usd.core-1.10.42] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.core-1.10.42+187cf21b.lx64.r/bin/fabric/libomni.fabric.plugin.so
+2026-12-10T17:14:15Z [3,659ms] [Error] [carb] [Plugin: libomni.usd.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.core-1.10.42+187cf21b.lx64.r/bin/libomni.usd.so. Error: libusd_hd.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [3,659ms] [Error] [omni.ext.plugin] [ext: omni.usd.core-1.10.42] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.core-1.10.42+187cf21b.lx64.r/bin/libomni.usd.so
+2026-12-10T17:14:15Z [3,670ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312/lib/libanimationSchema.so. Error: libusd_usdSkel.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,671ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312/lib/libanimationSchemaTools.so. Error: libanimationSchema.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,671ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312/lib/libomniSkelSchema.so. Error: libusd_usdSkel.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,672ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312/lib/libretargetingSchema.so. Error: libusd_usdSkel.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,672ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312/lib/libretargetingSchemaTools.so. Error: libusd_usdSkel.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,675ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module AnimationSchema. Error: libanimationSchema.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312/AnimationSchema/__init__.py", line 7, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libanimationSchema.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:15Z [3,675ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'AnimationSchema' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.anim-0.0.1+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:15Z [3,675ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.anim-0.0.1] Failed to startup python extension.
+2026-12-10T17:14:15Z [3,801ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.geospatial-0.0.1+187cf21b.lx64.r.cp312/lib/libomniGeospatial.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.geospatial-0.0.1+187cf21b.lx64.r.cp312/lib/libomniGeospatial.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,805ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module OmniGeospatial. Error: libomniGeospatial.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.geospatial-0.0.1+187cf21b.lx64.r.cp312/OmniGeospatial/__init__.py", line 7, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libomniGeospatial.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:15Z [3,805ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'OmniGeospatial' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.geospatial-0.0.1+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:15Z [3,805ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.geospatial-0.0.1] Failed to startup python extension.
+2026-12-10T17:14:15Z [3,931ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omnigraph-1.0.1+187cf21b.lx64.r.cp312/lib/libomniGraphSchema.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omnigraph-1.0.1+187cf21b.lx64.r.cp312/lib/libomniGraphSchema.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__8UsdTypedE (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,931ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omnigraph-1.0.1+187cf21b.lx64.r.cp312/lib/libomniGraphSchemaTools.so. Error: libomniGraphSchema.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [3,936ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module OmniGraphSchema. Error: libomniGraphSchema.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omnigraph-1.0.1+187cf21b.lx64.r.cp312/OmniGraphSchema/__init__.py", line 7, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libomniGraphSchema.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:15Z [3,936ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'OmniGraphSchema' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omnigraph-1.0.1+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:15Z [3,936ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.omnigraph-1.0.1] Failed to startup python extension.
+2026-12-10T17:14:15Z [4,051ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.semantics-0.0.0+187cf21b.lx64.r.cp312/lib/libsemantics.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.semantics-0.0.0+187cf21b.lx64.r.cp312/lib/libsemantics.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:15Z [4,055ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module Semantics. Error: libsemantics.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.semantics-0.0.0+187cf21b.lx64.r.cp312/Semantics/__init__.py", line 7, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libsemantics.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:15Z [4,055ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'Semantics' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.semantics-0.0.0+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:15Z [4,056ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.semantics-0.0.0] Failed to startup python extension.
+2026-12-10T17:14:15Z [4,185ms] [Error] [carb] [Plugin: libomni.hydra.scene_delegate.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.scene_delegate-0.3.5+187cf21b.lx64.r/bin/libomni.hydra.scene_delegate.plugin.so. Error: libusd_hd.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,185ms] [Error] [omni.ext.plugin] [ext: omni.hydra.scene_delegate-0.3.5] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.scene_delegate-0.3.5+187cf21b.lx64.r/bin/libomni.hydra.scene_delegate.plugin.so
+2026-12-10T17:14:15Z [4,185ms] [Error] [carb] [Plugin: libomni.fabric.endframe.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.scene_delegate-0.3.5+187cf21b.lx64.r/bin/libomni.fabric.endframe.plugin.so. Error: libomni.usd.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,185ms] [Error] [omni.ext.plugin] [ext: omni.hydra.scene_delegate-0.3.5] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.scene_delegate-0.3.5+187cf21b.lx64.r/bin/libomni.fabric.endframe.plugin.so
+2026-12-10T17:14:15Z [4,186ms] [Error] [carb] [Plugin: libusdrt.scenegraph.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/usdrt.scenegraph-7.6.3+187cf21b.lx64.r.cp312/bin/libusdrt.scenegraph.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,186ms] [Error] [omni.ext.plugin] [ext: usdrt.scenegraph-7.6.3] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/usdrt.scenegraph-7.6.3+187cf21b.lx64.r.cp312/bin/libusdrt.scenegraph.plugin.so
+2026-12-10T17:14:15Z [4,187ms] [Error] [carb] [Plugin: libusdrt.xformcache.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/usdrt.scenegraph-7.6.3+187cf21b.lx64.r.cp312/bin/libusdrt.xformcache.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,187ms] [Error] [omni.ext.plugin] [ext: usdrt.scenegraph-7.6.3] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/usdrt.scenegraph-7.6.3+187cf21b.lx64.r.cp312/bin/libusdrt.xformcache.plugin.so
+2026-12-10T17:14:15Z [4,237ms] [Error] [carb] [Plugin: libusdrt.population.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.population.plugin.so. Error: libusd_hd.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,237ms] [Error] [omni.ext.plugin] [ext: omni.hydra.usdrt_delegate-7.5.2] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.population.plugin.so
+2026-12-10T17:14:15Z [4,238ms] [Error] [carb] [Plugin: libusdrt.geopriority.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.geopriority.plugin.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.geopriority.plugin.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8Sdf_PoolINS_15Sdf_PathPrimTagELj24ELj8ELj16384EE13_regionStartsE (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,238ms] [Error] [omni.ext.plugin] [ext: omni.hydra.usdrt_delegate-7.5.2] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.geopriority.plugin.so
+2026-12-10T17:14:15Z [4,238ms] [Error] [carb] [Plugin: libusdrt.hierarchy.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.hierarchy.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,238ms] [Error] [omni.ext.plugin] [ext: omni.hydra.usdrt_delegate-7.5.2] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/plugins/libusdrt.hierarchy.plugin.so
+2026-12-10T17:14:15Z [4,239ms] [Error] [carb] [Plugin: libomni.hydra.usdrt_delegate.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/bin/libomni.hydra.usdrt_delegate.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:15Z [4,239ms] [Error] [omni.ext.plugin] [ext: omni.hydra.usdrt_delegate-7.5.2] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.hydra.usdrt_delegate-7.5.2+187cf21b.lx64.r.cp312/bin/libomni.hydra.usdrt_delegate.plugin.so
+2026-12-10T17:14:16Z [4,338ms] [Error] [carb] [Plugin: libomni.stageupdate.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312/bin/libomni.stageupdate.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:16Z [4,338ms] [Error] [omni.ext.plugin] [ext: omni.usd-1.19.11] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312/bin/libomni.stageupdate.plugin.so
+2026-12-10T17:14:16Z [4,338ms] [Error] [carb] [Plugin: libomni.usd.cppcommands.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312/bin/libomni.usd.cppcommands.plugin.so. Error: libomni.usd.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:16Z [4,338ms] [Error] [omni.ext.plugin] [ext: omni.usd-1.19.11] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312/bin/libomni.usd.cppcommands.plugin.so
+2026-12-10T17:14:16Z [4,342ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.usd. Error: libomni.usd.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312/omni/usd/__init__.py", line 44, in <module>
+    from ._impl import *
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312/omni/usd/_impl/__init__.py", line 9, in <module>
+    from .._usd import *
+ImportError: libomni.usd.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:16Z [4,342ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.usd' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd-1.19.11+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:16Z [4,342ms] [Error] [omni.ext.plugin] [ext: omni.usd-1.19.11] Failed to startup python extension.
+2026-12-10T17:14:16Z [4,481ms] [Error] [carb] [Plugin: libomni.graph.core.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.graph.core-3.1.8+187cf21b.lx64.r/bin/libomni.graph.core.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:16Z [4,481ms] [Error] [omni.ext.plugin] [ext: omni.graph.core-3.1.8] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.graph.core-3.1.8+187cf21b.lx64.r/bin/libomni.graph.core.plugin.so
+2026-12-10T17:14:16Z [4,502ms] [Error] [carb.scripting-python.plugin] AttributeError: module 'omni.usd' has no attribute 'get_context'
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.core.deprecation_manager/isaacsim/core/deprecation_manager/extension.py(72): on_startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(187): _startup_ext
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(251): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:16Z [4,502ms] [Error] [omni.ext.plugin] [ext: isaacsim.core.deprecation_manager-0.4.5] Failed to startup python extension.
+2026-12-10T17:14:16Z [4,738ms] [Error] [omni.ext._impl._internal] Failed to import python module omni.kit.asset_converter from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.asset_converter-6.1.0+110.1.1.lx64.r.cp312.u7f4. Error: libusd_usdLux.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py", line 212, in _custom_importer
+    return _import_public(ext_module.path, ext_module.name, reload_enabled)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py", line 111, in _import_public
+    module = import_module(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.asset_converter-6.1.0+110.1.1.lx64.r.cp312.u7f4/omni/kit/asset_converter/__init__.py", line 8, in <module>
+    from .impl import *
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.asset_converter-6.1.0+110.1.1.lx64.r.cp312.u7f4/omni/kit/asset_converter/impl/__init__.py", line 2, in <module>
+    from .extension import AssetImporterExtension, get_instance
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.asset_converter-6.1.0+110.1.1.lx64.r.cp312.u7f4/omni/kit/asset_converter/impl/extension.py", line 12, in <module>
+    import asset_converter_native_bindings
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.asset_converter-6.1.0+110.1.1.lx64.r.cp312.u7f4/asset_converter_native_bindings/__init__.py", line 115, in <module>
+    ctypes.CDLL(os.path.join(_libs_dir, "libusd_convert_asset.so"))
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/ctypes/__init__.py", line 379, in __init__
+    self._handle = _dlopen(self._name, mode)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: libusd_usdLux.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:16Z [4,739ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.kit.asset_converter' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.asset_converter-6.1.0+110.1.1.lx64.r.cp312.u7f4' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:16Z [4,739ms] [Error] [omni.ext.plugin] [ext: omni.kit.asset_converter-6.1.0] Failed to startup python extension.
+2026-12-10T17:14:16Z [4,890ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omni_sensors-0.0.0+187cf21b.lx64.r.cp312/bin/libomniSensorsSchema.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omni_sensors-0.0.0+187cf21b.lx64.r.cp312/bin/libomniSensorsSchema.so: undefined symbol: _ZNK35pxrInternal_v0_25_11__pxrReserved__8UsdTyped13_IsCompatibleEv (note that this may be caused by a dependent library)
+2026-12-10T17:14:16Z [4,895ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.sensors.schema. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omni_sensors-0.0.0+187cf21b.lx64.r.cp312/omni/sensors/schema/../../../bin/libomniSensorsSchema.so: undefined symbol: _ZNK35pxrInternal_v0_25_11__pxrReserved__8UsdTyped13_IsCompatibleEv. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omni_sensors-0.0.0+187cf21b.lx64.r.cp312/omni/sensors/schema/__init__.py", line 17, in <module>
+    Tf.PreparePythonModule("_omniSensorsSchema")
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omni_sensors-0.0.0+187cf21b.lx64.r.cp312/omni/sensors/schema/../../../bin/libomniSensorsSchema.so: undefined symbol: _ZNK35pxrInternal_v0_25_11__pxrReserved__8UsdTyped13_IsCompatibleEv
+
+2026-12-10T17:14:16Z [4,895ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.sensors.schema' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omni_sensors-0.0.0+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:16Z [4,895ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.omni_sensors-0.0.0] Failed to startup python extension.
+2026-12-10T17:14:16Z [5,040ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omniscripting-1.0.1+187cf21b.lx64.r.cp312/lib/libomniScriptingSchema.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omniscripting-1.0.1+187cf21b.lx64.r.cp312/lib/libomniScriptingSchema.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:16Z [5,041ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omniscripting-1.0.1+187cf21b.lx64.r.cp312/lib/libomniScriptingSchemaTools.so. Error: libomniScriptingSchema.so: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-10T17:14:16Z [5,045ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module OmniScriptingSchema. Error: libomniScriptingSchema.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omniscripting-1.0.1+187cf21b.lx64.r.cp312/OmniScriptingSchema/__init__.py", line 7, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libomniScriptingSchema.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:16Z [5,046ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'OmniScriptingSchema' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.omniscripting-1.0.1+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:16Z [5,046ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.omniscripting-1.0.1] Failed to startup python extension.
+2026-12-10T17:14:16Z [5,177ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physical_lighting-0.1.0+187cf21b.lx64.r.cp312/bin/libphysicalLightingSchema.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physical_lighting-0.1.0+187cf21b.lx64.r.cp312/bin/libphysicalLightingSchema.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:16Z [5,185ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module usd.schema.physical_lighting. Error: libphysicalLightingSchema.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physical_lighting-0.1.0+187cf21b.lx64.r.cp312/usd/schema/physical_lighting/__init__.py", line 11, in <module>
+    from physical_lighting.schema import *  # noqa: F401,F403
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physical_lighting-0.1.0+187cf21b.lx64.r.cp312/physical_lighting/schema/__init__.py", line 9, in <module>
+    Tf.PreparePythonModule("_physicalLightingSchema")
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImportError: libphysicalLightingSchema.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:16Z [5,185ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'usd.schema.physical_lighting' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physical_lighting-0.1.0+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:16Z [5,185ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.physical_lighting-0.1.0] Failed to startup python extension.
+2026-12-10T17:14:17Z [5,318ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libphysxSchema.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libphysxSchema.so: undefined symbol: _ZTIN35pxrInternal_v0_25_11__pxrReserved__16UsdAPISchemaBaseE (note that this may be caused by a dependent library)
+2026-12-10T17:14:17Z [5,319ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libphysicsSchemaTools.so. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libphysicsSchemaTools.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__11TfMallocTag14_isInitializedE (note that this may be caused by a dependent library)
+2026-12-10T17:14:17Z [5,324ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module pxr.PhysxSchema. Error: libphysxSchema.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/pxr/PhysxSchema/__init__.py", line 10, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 921, in _load_unlocked
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+  File "<frozen importlib._bootstrap_external>", line 1293, in create_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+ImportError: libphysxSchema.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:17Z [5,324ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'pxr.PhysxSchema' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:17Z [5,324ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.physx-110.4.4] Failed to startup python extension.
+2026-12-10T17:14:17Z [5,464ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module usd.schema.render_settings.rtx. Error: libusd_usdRender.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.render_settings.rtx-1.0.3+187cf21b/usd/schema/render_settings/rtx/__init__.py", line 15, in <module>
+    from pxr import Plug, Sdf, Usd, UsdGeom, UsdRender
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/pxr/UsdRender/__init__.py", line 8, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImportError: libusd_usdRender.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:17Z [5,464ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'usd.schema.render_settings.rtx' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.render_settings.rtx-1.0.3+187cf21b' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:17Z [5,465ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.render_settings.rtx-1.0.3] Failed to startup python extension.
+2026-12-10T17:14:17Z [5,600ms] [Error] [omni.ext._impl._internal] Failed to import python module usd.schema.usd_particle_field from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.usd_particle_field-1.0.0+187cf21b. Error: 
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleField' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleField', not 'UsdParticleFieldParticleField'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleField3DGaussianSplat' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleField3DGaussianSplat', not 'UsdParticleFieldParticleField3DGaussianSplat'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelBaseAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelBaseAPI', not 'UsdParticleFieldParticleFieldKernelBaseAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelConstantSurfletAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelConstantSurfletAPI', not 'UsdParticleFieldParticleFieldKernelConstantSurfletAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelGaussianEllipsoidAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelGaussianEllipsoidAPI', not 'UsdParticleFieldParticleFieldKernelGaussianEllipsoidAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelGaussianSurfletAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelGaussianSurfletAPI', not 'UsdParticleFieldParticleFieldKernelGaussianSurfletAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldOpacityAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldOpacityAttributeAPI', not 'UsdParticleFieldParticleFieldOpacityAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldOrientationAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldOrientationAttributeAPI', not 'UsdParticleFieldParticleFieldOrientationAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldPositionAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldPositionAttributeAPI', not 'UsdParticleFieldParticleFieldPositionAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldPositionBaseAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldPositionBaseAPI', not 'UsdParticleFieldParticleFieldPositionBaseAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldRadianceBaseAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldRadianceBaseAPI', not 'UsdParticleFieldParticleFieldRadianceBaseAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldScaleAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldScaleAttributeAPI', not 'UsdParticleFieldParticleFieldScaleAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldSphericalHarmonicsAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldSphericalHarmonicsAttributeAPI', not 'UsdParticleFieldParticleFieldSphericalHarmonicsAttributeAPI'.'. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py", line 212, in _custom_importer
+    return _import_public(ext_module.path, ext_module.name, reload_enabled)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py", line 111, in _import_public
+    module = import_module(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.usd_particle_field-1.0.0+187cf21b/usd/schema/usd_particle_field/__init__.py", line 23, in <module>
+    Plug.Registry().RegisterPlugins(path)
+pxr.Tf.ErrorException: 
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleField' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleField', not 'UsdParticleFieldParticleField'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleField3DGaussianSplat' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleField3DGaussianSplat', not 'UsdParticleFieldParticleField3DGaussianSplat'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelBaseAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelBaseAPI', not 'UsdParticleFieldParticleFieldKernelBaseAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelConstantSurfletAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelConstantSurfletAPI', not 'UsdParticleFieldParticleFieldKernelConstantSurfletAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelGaussianEllipsoidAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelGaussianEllipsoidAPI', not 'UsdParticleFieldParticleFieldKernelGaussianEllipsoidAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldKernelGaussianSurfletAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldKernelGaussianSurfletAPI', not 'UsdParticleFieldParticleFieldKernelGaussianSurfletAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldOpacityAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldOpacityAttributeAPI', not 'UsdParticleFieldParticleFieldOpacityAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldOrientationAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldOrientationAttributeAPI', not 'UsdParticleFieldParticleFieldOrientationAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldPositionAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldPositionAttributeAPI', not 'UsdParticleFieldParticleFieldPositionAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldPositionBaseAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldPositionBaseAPI', not 'UsdParticleFieldParticleFieldPositionBaseAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldRadianceBaseAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldRadianceBaseAPI', not 'UsdParticleFieldParticleFieldRadianceBaseAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldScaleAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldScaleAttributeAPI', not 'UsdParticleFieldParticleFieldScaleAttributeAPI'.'
+	Error in 'pxrInternal_v0_26_8__pxrReserved__::TfType::AddAlias' at line 1168 in file .conan2/data/b/openu6ff0a704ef94d/b/pxr/base/tf/type.cpp : 'Cannot set alias 'ParticleFieldSphericalHarmonicsAttributeAPI' under 'UsdSchemaBase', because it is already set to 'UsdVolParticleFieldSphericalHarmonicsAttributeAPI', not 'UsdParticleFieldParticleFieldSphericalHarmonicsAttributeAPI'.'
+
+2026-12-10T17:14:17Z [5,600ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'usd.schema.usd_particle_field' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.schema.usd_particle_field-1.0.0+187cf21b' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:17Z [5,600ms] [Error] [omni.ext.plugin] [ext: omni.usd.schema.usd_particle_field-1.0.0] Failed to startup python extension.
+2026-12-10T17:14:17Z [5,811ms] [Error] [carb] [Plugin: libomni.kit.usd.layers.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/bin/libomni.kit.usd.layers.plugin.so. Error: libomni.usd.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:17Z [5,811ms] [Error] [omni.ext.plugin] [ext: omni.kit.usd.layers-2.7.9] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/bin/libomni.kit.usd.layers.plugin.so
+2026-12-10T17:14:17Z [5,827ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.kit.usd.layers. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/omni/kit/usd/layers/__init__.py", line 9, in <module>
+    from ._impl import *
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/omni/kit/usd/layers/_impl/__init__.py", line 9, in <module>
+    from .extension import *
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/omni/kit/usd/layers/_impl/extension.py", line 21, in <module>
+    from .layers_interface import Layers, LiveSyncing, LayersState, AutoAuthoring
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/omni/kit/usd/layers/_impl/layers_interface.py", line 17, in <module>
+    from .layers_state import LayersState
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/omni/kit/usd/layers/_impl/layers_state.py", line 23, in <module>
+    from .layer_utils import LayerUtils
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312/omni/kit/usd/layers/_impl/layer_utils.py", line 18, in <module>
+    from pxr import Sdf, Usd, UsdUtils
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/pxr/UsdUtils/__init__.py", line 8, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImportError: libusd_usdUtils.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:17Z [5,828ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.kit.usd.layers' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.usd.layers-2.7.9+187cf21b.lx64.r.cp312' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:17Z [5,828ms] [Error] [omni.ext.plugin] [ext: omni.kit.usd.layers-2.7.9] Failed to startup python extension.
+2026-12-10T17:14:17Z [5,996ms] [Error] [carb.scripting-python.plugin] ImportError: libusd_usdLux.so: cannot open shared object file: No such file or directory
+
+At:
+  /root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py(90): import_module
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py(106): PreparePythonModule
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/pxr/UsdLux/__init__.py(8): <module>
+  <frozen importlib._bootstrap>(488): _call_with_frames_removed
+  <frozen importlib._bootstrap_external>(999): exec_module
+  <frozen importlib._bootstrap>(950): _load_unlocked
+  <frozen importlib._bootstrap>(1334): _find_and_load_unlocked
+  <frozen importlib._bootstrap>(1360): _find_and_load
+  <frozen importlib._bootstrap>(488): _call_with_frames_removed
+  <frozen importlib._bootstrap>(1416): _handle_fromlist
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.stage_templates-2.0.3+187cf21b/omni/kit/stage_templates/templates/sunlight.py(3): <module>
+  <frozen importlib._bootstrap>(488): _call_with_frames_removed
+  <frozen importlib._bootstrap_external>(999): exec_module
+  <frozen importlib._bootstrap>(950): _load_unlocked
+  <frozen importlib._bootstrap>(1334): _find_and_load_unlocked
+  <frozen importlib._bootstrap>(1360): _find_and_load
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.stage_templates-2.0.3+187cf21b/omni/kit/stage_templates/new_stage.py(106): _load_templates
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.kit.stage_templates-2.0.3+187cf21b/omni/kit/stage_templates/new_stage.py(49): on_startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(187): _startup_ext
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(251): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:17Z [5,996ms] [Error] [omni.ext.plugin] [ext: omni.kit.stage_templates-2.0.3] Failed to startup python extension.
+2026-12-10T17:14:17Z [6,205ms] [Error] [carb] [Plugin: libomni.usd.metrics.assembler.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.metrics.assembler-110.1.2+110.1.0.lx64.r.cp312.u7f4/bin/libomni.usd.metrics.assembler.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:17Z [6,205ms] [Error] [omni.ext.plugin] [ext: omni.usd.metrics.assembler-110.1.2] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.metrics.assembler-110.1.2+110.1.0.lx64.r.cp312.u7f4/bin/libomni.usd.metrics.assembler.plugin.so
+2026-12-10T17:14:17Z [6,211ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.metrics.assembler.core. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.metrics.assembler-110.1.2+110.1.0.lx64.r.cp312.u7f4/omni/metrics/assembler/core/bindings/_metricsAssembler.cpython-312-x86_64-linux-gnu.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8Sdf_PoolINS_15Sdf_PathPrimTagELj24ELj8ELj16384EE13_regionStartsE. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.metrics.assembler-110.1.2+110.1.0.lx64.r.cp312.u7f4/omni/metrics/assembler/core/__init__.py", line 11, in <module>
+    from .bindings._metricsAssembler import MetricsAssembler, acquire_metrics_assembler_interface
+ImportError: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.metrics.assembler-110.1.2+110.1.0.lx64.r.cp312.u7f4/omni/metrics/assembler/core/bindings/_metricsAssembler.cpython-312-x86_64-linux-gnu.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__8Sdf_PoolINS_15Sdf_PathPrimTagELj24ELj8ELj16384EE13_regionStartsE
+
+2026-12-10T17:14:17Z [6,211ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.metrics.assembler.core' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.metrics.assembler-110.1.2+110.1.0.lx64.r.cp312.u7f4' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:17Z [6,211ms] [Error] [omni.ext.plugin] [ext: omni.usd.metrics.assembler-110.1.2] Failed to startup python extension.
+2026-12-10T17:14:18Z [6,351ms] [Error] [carb] [Plugin: libomni.convexdecomposition.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.convexdecomposition-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.convexdecomposition.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:18Z [6,351ms] [Error] [omni.ext.plugin] [ext: omni.convexdecomposition-110.4.4] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.convexdecomposition-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.convexdecomposition.plugin.so
+2026-12-10T17:14:18Z [6,354ms] [Error] [carb.scripting-python.plugin] RuntimeError: Failed to acquire interface: omni::convexdecomposition::ConvexDecomposition (pluginName: nullptr)
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.convexdecomposition-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/convexdecomposition/scripts/extension.py(12): on_startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(189): _startup_ext
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(251): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:18Z [6,354ms] [Error] [omni.ext.plugin] [ext: omni.convexdecomposition-110.4.4] Failed to startup python extension.
+2026-12-10T17:14:18Z [6,505ms] [Error] [carb] [Plugin: libomni.usdphysics.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usdphysics-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.usdphysics.plugin.so. Error: libphysicsSchemaTools.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:18Z [6,505ms] [Error] [omni.ext.plugin] [ext: omni.usdphysics-110.4.4] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usdphysics-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.usdphysics.plugin.so
+2026-12-10T17:14:18Z [6,507ms] [Error] [carb] [Plugin: libomni.physx.cooking.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx.cooking-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physx.cooking.plugin.so. Error: libphysicsSchemaTools.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:18Z [6,507ms] [Error] [omni.ext.plugin] [ext: omni.physx.cooking-110.4.4] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx.cooking-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physx.cooking.plugin.so
+2026-12-10T17:14:18Z [6,509ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.physxcooking. Error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx.cooking-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/physxcooking/bindings/_physxCooking.cpython-312-x86_64-linux-gnu.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__9pxr_boost6python9converter8registry6lookupENS1_9type_infoE. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx.cooking-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/physxcooking/__init__.py", line 5, in <module>
+    from .bindings._physxCooking import PhysxCookingServicePrivate, acquire_physx_cooking_service_private
+ImportError: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx.cooking-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/physxcooking/bindings/_physxCooking.cpython-312-x86_64-linux-gnu.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__9pxr_boost6python9converter8registry6lookupENS1_9type_infoE
+
+2026-12-10T17:14:18Z [6,509ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.physxcooking' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx.cooking-110.4.4+110.4.0.lx64.r.cp312.u7f4' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:18Z [6,509ms] [Error] [omni.ext.plugin] [ext: omni.physx.cooking-110.4.4] Failed to startup python extension.
+2026-12-10T17:14:18Z [6,650ms] [Error] [carb] [Plugin: libomni.physx.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physx.plugin.so. Error: libphysicsSchemaTools.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:18Z [6,650ms] [Error] [omni.ext.plugin] [ext: omni.physx-110.4.4] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physx.plugin.so
+2026-12-10T17:14:18Z [6,663ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module omni.physx. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory. Traceback:
+Traceback (most recent call last):
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 107, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/physx/__init__.py", line 7, in <module>
+    from .scripts.ifaces import *
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/physx/scripts/__init__.py", line 5, in <module>
+    from .utils import safe_import_tests
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/omni/physx/scripts/utils.py", line 7, in <module>
+    from pxr import Usd, UsdGeom, UsdShade, Sdf, Tf, Gf, UsdPhysics, PhysxSchema, UsdUtils
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/pxr/UsdUtils/__init__.py", line 8, in <module>
+    Tf.PreparePythonModule()
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/pxr/Tf/__init__.py", line 86, in PreparePythonModule
+    module = importlib.import_module(
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/environment/python/cpython-3.12.12-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImportError: libusd_usdUtils.so: cannot open shared object file: No such file or directory
+
+2026-12-10T17:14:18Z [6,663ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'omni.physx' in '/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4' failed to load.
+
+At:
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(240): startup
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(366): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(599): _start_app
+  /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(294): __init__
+  /root/datafarm-i04/tools/rtx-library-order-01.py(24): <module>
+
+2026-12-10T17:14:18Z [6,663ms] [Error] [omni.ext.plugin] [ext: omni.physx-110.4.4] Failed to startup python extension.
+2026-12-10T17:14:18Z [6,804ms] [Error] [carb] [Plugin: libomni.physics.physx.plugin.so] Could not load the dynamic library from /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physics.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physics.physx.plugin.so. Error: libusd_usdUtils.so: cannot open shared object file: No such file or directory (Additional information may be available by running the process with the LD_DEBUG environment variable set)
+2026-12-10T17:14:18Z [6,805ms] [Error] [omni.ext.plugin] [ext: omni.physics.physx-110.4.4] failed to load native plugin: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physics.physx-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physics.physx.plugin.so
+/root/datafarm-i04/venv/bin/python: symbol lookup error: /root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.physics.stageupdate-110.4.4+110.4.0.lx64.r.cp312.u7f4/bin/libomni.physics.stageupdate.plugin.so: undefined symbol: _ZN35pxrInternal_v0_25_11__pxrReserved__9pxr_boost6python9converter8registry6lookupENS1_9type_infoE

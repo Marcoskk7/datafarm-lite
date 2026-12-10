@@ -1,0 +1,37 @@
+I: Initializing Version 2.74.0-release.7316+gl.ec99a64b
+I: Client ID: MEF9F0AK
+I: ThreadId(02) hub_client::client::Client::new Launching client mode=Shared with_cleaner=false cache_path=None cache_size=None
+I: ThreadId(03) launch self=Launcher { discovery_lock: RwLock { lock: RwLock { inner: File { fd: 50, path: "/tmp/hub-root.lock", read: false, write: true } } }, mode: Shared, with_cleaner: false, config_file: "/tmp/hub-root-DBC276F9.config.json" } cmd="hub" "--mode=shared" "--write-config" "/tmp/hub-root-DBC276F9.config.json" "--"
+I: Not using Hub: Hub not found
+I: Successfully created S3 provider for https://omniverse-content-production.s3-us-west-2.amazonaws.com
+I: Using CloudFront http://dcb18d6mfegct.cloudfront.net/, List = No
+/root/datafarm-i04/tools/startup-diagnostic02.py:241: DeprecationWarning: RigidBodyPropertiesCfg is deprecated. Use [UsdPhysicsRigidBodyCfg(...), PhysxRigidBodyCfg(...)] instead; RigidBodyPropertiesCfg will be removed in 3.2.
+  rigid_props=sim_utils.RigidBodyPropertiesCfg(),
+Traceback (most recent call last):
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/app/sim_launcher.py", line 677, in launch_simulation
+    yield physics_cfg
+  File "/root/datafarm-i04/tools/startup-diagnostic02.py", line 248, in worker
+    sim.reset()
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/sim/simulation_context.py", line 711, in reset
+    self.physics_manager.reset(soft)
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab_newton/isaaclab_newton/physics/newton_manager.py", line 621, in reset
+    cls.start_simulation()
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab_newton/isaaclab_newton/physics/newton_manager.py", line 1260, in start_simulation
+    cls.dispatch_event(PhysicsEvent.PHYSICS_READY)
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/physics/physics_manager.py", line 300, in dispatch_event
+    callback(payload)
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/assets/asset_base.py", line 368, in <lambda>
+    lambda payload: PhysicsManager.safe_callback_invoke(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/physics/physics_manager.py", line 630, in safe_callback_invoke
+    fn(*args)
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/assets/asset_base.py", line 364, in _invoke
+    getattr(obj_ref, callback_name)(event)
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab/isaaclab/assets/asset_base.py", line 404, in _initialize_callback
+    self._initialize_impl()
+  File "/root/datafarm-i04/IsaacLab/source/isaaclab_newton/isaaclab_newton/assets/rigid_object/rigid_object.py", line 1073, in _initialize_impl
+    self._root_view = ArticulationView(
+                      ^^^^^^^^^^^^^^^^^
+  File "/root/datafarm-i04/venv/lib/python3.12/site-packages/newton/_src/utils/selection.py", line 636, in __init__
+    raise KeyError(f"No articulations matching pattern '{pattern}'")
+KeyError: "No articulations matching pattern '/World/StartupDiagnosticCube'"

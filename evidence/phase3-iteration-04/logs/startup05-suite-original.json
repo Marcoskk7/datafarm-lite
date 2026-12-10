@@ -1,0 +1,187 @@
+{
+  "schema": "datafarm.isaac-startup-diagnostic-suite/1",
+  "created_at": "2026-12-10T17:34:28.236347+00:00",
+  "boundary": {
+    "scope": "STARTUP_DIAGNOSTIC_ONLY_NOT_EPISODE_NOT_QUALIFICATION",
+    "G1": "FAIL",
+    "G4": "NOT EXECUTED",
+    "qualification": "NOT EXECUTED",
+    "dataset_admission": "NOT REQUESTED",
+    "task_execution": "NOT EXECUTED",
+    "reason": "known real pip conflicts; diagnostic success cannot relax strict readiness"
+  },
+  "status": "DIAGNOSTIC_COMPLETED_NOT_QUALIFIED",
+  "preflight": {
+    "audit_path": "/root/datafarm-i04/environment/verification03/environment-verification.json",
+    "audit_sha256": "b42e774117e5248fcb5e48d67af1c70b2a2f79f5d1b38e37d6f06e7d3301e358",
+    "audit_status": "FAIL",
+    "pip_check": [
+      {
+        "check": "pip_check",
+        "status": "FAIL",
+        "command_label": "pip-check-00"
+      }
+    ],
+    "source_pin_check": {
+      "check": "lab_source_pin",
+      "status": "PASS",
+      "method": "official-codeload-full-tree/1",
+      "actual_commit": "e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4",
+      "actual_release": "3.0.0",
+      "required_commit": "e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4",
+      "required_release": "3.0.0",
+      "required_archive_sha256": "3c85f8a2914bd0e8ef75cd7c4a739e5f6546a055f6c8b9e12e19bd4c9811a508",
+      "required_url": "https://codeload.github.com/isaac-sim/IsaacLab/tar.gz/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4",
+      "archive_sha256": "3c85f8a2914bd0e8ef75cd7c4a739e5f6546a055f6c8b9e12e19bd4c9811a508",
+      "archive_bytes": 28822389,
+      "tree_sha256": "8ee23ffe6302e3aa11d1f0ce996c0b6172702515419a93360915d593664a9792",
+      "compared_entries": 5424,
+      "source": "/root/datafarm-i04/IsaacLab",
+      "url": "https://codeload.github.com/isaac-sim/IsaacLab/tar.gz/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4",
+      "evidence": {
+        "path": "/root/datafarm-i04/environment/verification03/lab-archive-source-binding.json",
+        "sha256": "d21c8e7ed7d7b197b9c909b06512357e8e943c6528f66bbc8a8579b64ef348ea",
+        "byte_count": 1221728
+      }
+    },
+    "local_lab_root": "/root/datafarm-i04/IsaacLab",
+    "local_release": "3.0.0",
+    "checked_api_files": [
+      {
+        "path": "source/isaaclab/isaaclab/app/sim_launcher.py",
+        "sha256": "2cc71aba238f930bf5658cdbf60e4800ed3f587b1ce2acebd88682efe9b65c7f"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/sim/simulation_cfg.py",
+        "sha256": "df4c2f3d8b2fb8ca639190acbed588b9d5640134b0b96c9ab9f4281da1cc8eed"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/sim/simulation_context.py",
+        "sha256": "4878dabac6e761437717ca037a763886c448b90d705cae3d58dcef50bb992ded"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/sensors/camera/camera_cfg.py",
+        "sha256": "9f8ff32ec2b331a499bf03831bd425153bb47237b426d3e391fdfbbfeba8993c"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/sim/spawners/sensors/sensors_cfg.py",
+        "sha256": "5bcd95546d83240f26f0b16865c2becfd2fb427d3eb868e64e7de556993ec4bd"
+      },
+      {
+        "path": "source/isaaclab_newton/isaaclab_newton/physics/newton_manager_cfg.py",
+        "sha256": "bf3597578cefc80530dc973cc8fd35eb686aa8550665b138ee06acf85aba6831"
+      },
+      {
+        "path": "source/isaaclab_newton/isaaclab_newton/physics/mjwarp_manager_cfg.py",
+        "sha256": "920f8d0c07039348fa43989674c8eb1a457fdd87ad1e57ec8c6848e0228b985b"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/cloner/replicate_session.py",
+        "sha256": "62eefea7fa3501b609f7ff5e7f26dd37f5b450784b2142207176a1b80bfaa5e1"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/cloner/cloner_cfg.py",
+        "sha256": "0690ff2a208635493158fdd50a96419eca8d8977aaa3902eaa799abbd13c777b"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/scene/interactive_scene.py",
+        "sha256": "b82eae6c023f6604f0f8db319650f98775274ac9a082819205756eb154e0e2c8"
+      },
+      {
+        "path": "source/isaaclab/isaaclab/assets/asset_base_cfg.py",
+        "sha256": "8e34e82fb1483cfb0bfa896c5d8a28f10511543f7a9d38a38676cf6491eba617"
+      },
+      {
+        "path": "source/isaaclab_newton/isaaclab_newton/assets/rigid_object/rigid_object.py",
+        "sha256": "1f8a900b90a29b95743dd2c2d60446b0588ccea0e6dc5571755395899c7fd8ab"
+      },
+      {
+        "path": "source/isaaclab_newton/isaaclab_newton/physics/newton_manager.py",
+        "sha256": "20cf0270ad6074ec031edf4ccb1fb6543b55bd0924b18917ed5d629665cc65c6"
+      },
+      {
+        "path": "source/isaaclab_newton/isaaclab_newton/cloner/newton_clone_utils.py",
+        "sha256": "daf38a0e26646e19d4552f3333ace0cfa3a00c883589ecdba7eb6ee83ad2ce35"
+      }
+    ],
+    "local_source_check_scope": "selected pinned API files plus VERSION, not a new full-tree qualification"
+  },
+  "script_sha256": "e542ba33559ad9867066107babc94fa615bb425497e08fadcd256d449c49d14b",
+  "runs": [
+    {
+      "mode": "kitless",
+      "status": "CHILD_EXITED",
+      "started_at": "2026-12-10T17:34:28.243097+00:00",
+      "timeout_s": 600,
+      "command": [
+        "/root/datafarm-i04/venv/bin/python",
+        "-I",
+        "-B",
+        "/root/datafarm-i04/tools/startup-diagnostic04-executed.py",
+        "--worker",
+        "--mode",
+        "kitless",
+        "--device",
+        "cuda:0",
+        "--lab-source",
+        "/root/datafarm-i04/IsaacLab",
+        "--environment-audit",
+        "/root/datafarm-i04/environment/verification03/environment-verification.json",
+        "--output",
+        "/root/datafarm-i04/diagnostics/startup05/kitless",
+        "--ack-g1-fail",
+        "--deadline-s",
+        "600"
+      ],
+      "returncode": 0,
+      "finished_at": "2026-12-10T17:34:54.189528+00:00",
+      "worker_report": "kitless/isaac-startup-worker.json",
+      "worker_report_sha256": "f69f7b669db4f91ee21f39e2af3c94b55b6751206ff2c88f35aede53b95ebb88",
+      "observed_worker_status": "STARTUP_32STEP_COMPLETED_NOT_QUALIFIED",
+      "steps_completed": 32,
+      "stage": "runtime_teardown_returned",
+      "startup_diagnostic_completed": true
+    },
+    {
+      "mode": "kit-rtx",
+      "status": "CHILD_EXITED",
+      "started_at": "2026-12-10T17:34:54.197808+00:00",
+      "timeout_s": 600,
+      "command": [
+        "/root/datafarm-i04/venv/bin/python",
+        "-I",
+        "-B",
+        "/root/datafarm-i04/tools/startup-diagnostic04-executed.py",
+        "--worker",
+        "--mode",
+        "kit-rtx",
+        "--device",
+        "cuda:0",
+        "--lab-source",
+        "/root/datafarm-i04/IsaacLab",
+        "--environment-audit",
+        "/root/datafarm-i04/environment/verification03/environment-verification.json",
+        "--output",
+        "/root/datafarm-i04/diagnostics/startup05/kit-rtx",
+        "--ack-g1-fail",
+        "--deadline-s",
+        "600"
+      ],
+      "process_library_environment": "kit-rtx/process-library-environment.json",
+      "process_library_environment_sha256": "782aba003301ada51259e5b28260b5f4c3d9c46728be5f5047315837432c4234",
+      "returncode": 0,
+      "finished_at": "2026-12-10T17:35:24.900654+00:00",
+      "worker_report": "kit-rtx/isaac-startup-worker.json",
+      "worker_report_sha256": "0c47877c9d95555cf718b1cbea160b8125f00f3a5ae6424565f6c110873a0577",
+      "observed_worker_status": "STARTUP_32STEP_COMPLETED_NOT_QUALIFIED",
+      "steps_completed": 32,
+      "stage": "completed_before_runtime_teardown",
+      "startup_diagnostic_completed": true
+    }
+  ],
+  "execution_order": [
+    "kitless",
+    "kit-rtx"
+  ],
+  "finished_at": "2026-12-10T17:35:24.909038+00:00"
+}

@@ -1,0 +1,2649 @@
+{
+  "schema": "datafarm.phase3-i04-acceptance-evidence/1",
+  "snapshot_at_utc": "2026-12-10T17:37:39.194Z",
+  "snapshot_clock": "local host Date UTC; source execution times retained separately",
+  "overall_acceptance": "INCOMPLETE",
+  "scope": "independent read-only evidence consolidation; no new tests, simulator, server, capture or export in this review",
+  "provenance": {
+    "repository": "Marcoskk7/datafarm-lite",
+    "branch": "feat/phase3-i04-camera-quality-gate",
+    "approved_baseline_commit": "2408e609d743da3731986206266a1d1ca2d9b129",
+    "observed_git_head": "2408e609d743da3731986206266a1d1ca2d9b129",
+    "candidate_commit": null,
+    "candidate_state": "UNCOMMITTED_DIRTY_CHECKOUT",
+    "head_is_not_candidate_code": true,
+    "candidate_files": [
+      {
+        "relative_path": "src/datafarm/adapters/export/hdf5_episode.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\export\\hdf5_episode.py",
+        "sha256": "d72279752f3a219627c912c42529980f73af7aed76a4f6ee58efef60e32db17e",
+        "byte_count": 11691,
+        "mtime_utc": "2026-12-10T15:09:39.623Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/export/hdf5_frames.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\export\\hdf5_frames.py",
+        "sha256": "a40c35ac53f9549b89fef120d2eabdea8fb3fc14ca956072783f06b0fb0834f0",
+        "byte_count": 18313,
+        "mtime_utc": "2026-12-10T15:37:58.486Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/export/quality_hdf5.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\export\\quality_hdf5.py",
+        "sha256": "396e15e5bff092a0c7ccb0d588b2b3319bbd08a83d82ba7f7524ccb39cb99a6f",
+        "byte_count": 12378,
+        "mtime_utc": "2026-12-10T16:14:25.087Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/render/h3/BUNDLE-SCHEMA.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\render\\h3\\BUNDLE-SCHEMA.md",
+        "sha256": "d75cf017fdefaa421c6ca99f40542845787e75be9ce09d652f9734b4c5173726",
+        "byte_count": 8389,
+        "mtime_utc": "2026-12-10T15:43:48.280Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/render/h3/h3_episode_references.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\render\\h3\\h3_episode_references.py",
+        "sha256": "4c59805b78be15ab93ae828005b90dee06713411229a260302278a6c25125a7d",
+        "byte_count": 30089,
+        "mtime_utc": "2026-12-10T15:51:47.275Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/render/h3/h3_spatial.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\render\\h3\\h3_spatial.py",
+        "sha256": "46d976430f9afb15599a69d342407f6eb545c5291ebfdc1738e31c5200551882",
+        "byte_count": 3778,
+        "mtime_utc": "2026-12-10T15:43:48.271Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/render/h3/h3_wrist_crop.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\render\\h3\\h3_wrist_crop.py",
+        "sha256": "dbbcb60573d781c0aeb8b1ce91e58d24e491eef6beebda376471e34358be16c0",
+        "byte_count": 6739,
+        "mtime_utc": "2026-12-10T15:47:59.840Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/render/isaac/online_capture.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\render\\isaac\\online_capture.py",
+        "sha256": "1f92bf9a8bd01dac72983dc75b7117c8b63e5c8787c413a6198ddacea834bae8",
+        "byte_count": 24456,
+        "mtime_utc": "2026-12-10T16:22:02.150Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/render/native_visibility.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\render\\native_visibility.py",
+        "sha256": "b4f5229d21266c66707776087bdbe9aa8d68c0405eed6b8a21ae653a14fce762",
+        "byte_count": 12366,
+        "mtime_utc": "2026-12-10T16:27:47.429Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "src/datafarm/adapters/sim/sapien_replay.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\sim\\sapien_replay.py",
+        "sha256": "350f76609b38a39225ae887edcba4b0c3ade8a94f73135da4fa1ef1a96c76927",
+        "byte_count": 47717,
+        "mtime_utc": "2026-12-10T15:51:47.274Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/entry/episode_export.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\entry\\episode_export.py",
+        "sha256": "4dc38efe487c3db4e805ef7f4b1eb0f2c60d6a3b33c2eb179481a9273ba2e3bc",
+        "byte_count": 4009,
+        "mtime_utc": "2026-12-10T15:44:58.665Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/entry/observation_quality_cli.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\entry\\observation_quality_cli.py",
+        "sha256": "720811fe170c7bd5c781644db697097de2c16de8abf16c54e41b77b63bd2b244",
+        "byte_count": 2497,
+        "mtime_utc": "2026-12-10T15:27:23.981Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "src/datafarm/entry/quality_export.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\entry\\quality_export.py",
+        "sha256": "7674e62cb2157c3d8eb6c5d9a55ad93c7239727bfcf6f7a201816a87efca95d4",
+        "byte_count": 1534,
+        "mtime_utc": "2026-12-10T15:44:58.646Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "src/datafarm/ir/render_spec.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\ir\\render_spec.py",
+        "sha256": "3a8f30ed6eddffc72f8625d56b503945c01512e6b55dbd2f2e3537a8aeafb692",
+        "byte_count": 19787,
+        "mtime_utc": "2026-12-10T15:09:39.621Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "src/datafarm/render/image_transforms.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\render\\image_transforms.py",
+        "sha256": "cb3f2e4fe7ec68ffec8d26122a13281e111e51d84347ed69b22491b04447428a",
+        "byte_count": 9136,
+        "mtime_utc": "2026-12-10T15:47:59.844Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "src/datafarm/task/observation_quality.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\task\\observation_quality.py",
+        "sha256": "56a254ce31171b3728afd14764d73c3c0105629ae059d4048a90f95bc68eb924",
+        "byte_count": 47756,
+        "mtime_utc": "2026-12-10T16:21:13.327Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_camera_decoupling.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_camera_decoupling.py",
+        "sha256": "ba7210c6e81e4d9a4c7574a8729a3c9c9047cb0572d540621c4188d36557d8ee",
+        "byte_count": 25119,
+        "mtime_utc": "2026-12-10T15:52:05.097Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_camera_transform_contract.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_camera_transform_contract.py",
+        "sha256": "19680ad0bad12ea4864916353704ba89795627db31d730b4378d8a4db0594d40",
+        "byte_count": 17491,
+        "mtime_utc": "2026-12-10T15:47:59.911Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_h3_carrier_quality.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_h3_carrier_quality.py",
+        "sha256": "f27de67699328cea317c14fcbb42b692d06ce106a03ba1e0b80eebf6a191b812",
+        "byte_count": 31276,
+        "mtime_utc": "2026-12-10T15:59:55.399Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "modified_tracked"
+      },
+      {
+        "relative_path": "tests/test_isaac_environment_audit.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_isaac_environment_audit.py",
+        "sha256": "ed4058d86232618da05f8b7740dcbc044204a63ddfd244c2dd61439b5874bca5",
+        "byte_count": 33169,
+        "mtime_utc": "2026-12-10T16:50:13.532Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_isaac_qualification_contract.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_isaac_qualification_contract.py",
+        "sha256": "4a71be0a5a0d8af7ca97c0c0e7341db0263fbb5901ca82b97f3fb193096edab8",
+        "byte_count": 48212,
+        "mtime_utc": "2026-12-10T17:37:38.561Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_native_visibility.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_native_visibility.py",
+        "sha256": "b11784e7530349d3df6a04c6acb2c794630d1228deac261a3bc12117c0750ec7",
+        "byte_count": 20766,
+        "mtime_utc": "2026-12-10T16:29:14.497Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_observation_quality.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_observation_quality.py",
+        "sha256": "1d25a601ad7e6e1061065bf6fdca58d3949c5bc5c392554a4a778f2a77a3c6a5",
+        "byte_count": 35837,
+        "mtime_utc": "2026-12-10T16:23:21.290Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tests/test_quality_hdf5.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_quality_hdf5.py",
+        "sha256": "07de3aaa3c9587d85d0a191a57bdddbec0893d651487110b8fab6c923feea121",
+        "byte_count": 14571,
+        "mtime_utc": "2026-12-10T16:48:06.735Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tools/export_quality_sample.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tools\\export_quality_sample.py",
+        "sha256": "9b9a7cd402a821e99766d436dc550611be43f327739d11c1e4df80165d55a380",
+        "byte_count": 198,
+        "mtime_utc": "2026-12-10T15:44:58.649Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tools/isaac_environment_audit.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tools\\isaac_environment_audit.py",
+        "sha256": "b78c649043ecef0ab03a9bcaf37947808aff651ce2b68b3869d88dc0a4c7d911",
+        "byte_count": 52658,
+        "mtime_utc": "2026-12-10T16:49:38.043Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tools/isaac_lab_qualification.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tools\\isaac_lab_qualification.py",
+        "sha256": "2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265",
+        "byte_count": 43560,
+        "mtime_utc": "2026-12-10T17:37:38.561Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      },
+      {
+        "relative_path": "tools/observation_quality.py",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tools\\observation_quality.py",
+        "sha256": "ab72bbccc000f4944ca8d4e5f81bbe4042b9f847e9d579aa4f20a659933a4916",
+        "byte_count": 317,
+        "mtime_utc": "2026-12-10T15:27:23.983Z",
+        "observed_at_utc": "2026-12-10T17:37:39.194Z",
+        "git_state": "untracked"
+      }
+    ],
+    "goal": {
+      "path": "C:/Users/31557/.codex/attachments/adcee8d1-4106-4d03-9d6f-5b6b4f8b3239/goal-objective.md",
+      "sha256": "2b02d22272efef3065675a0b10a35a626eb9edcae7acf45baf948edc01621383",
+      "byte_count": 20495,
+      "mtime_utc": "2026-12-10T14:29:31.267Z",
+      "observed_at_utc": "2026-12-10T17:32:47.894Z"
+    },
+    "goal_original": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\manifests\\goal-objective-original.md",
+      "sha256": "2b02d22272efef3065675a0b10a35a626eb9edcae7acf45baf948edc01621383",
+      "byte_count": 20495,
+      "mtime_utc": "2026-12-10T14:29:31.267Z",
+      "observed_at_utc": "2026-12-10T17:32:47.894Z"
+    },
+    "docs00_06_sources": [
+      {
+        "relative_path": "docs/phase3/iteration-04/00-goal-and-scope.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\00-goal-and-scope.md",
+        "sha256": "cf6673d9c4320883553483b7a1fdd310cde16e52e7c41df05f04dd78e89eac77",
+        "byte_count": 2670,
+        "mtime_utc": "2026-12-10T15:44:58.651Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      {
+        "relative_path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\01-environment-isolation.md",
+        "sha256": "fe8eb50067284cadce03e9e9d0bd2a7da1e1dffdb9d7160e0c0996d140b73012",
+        "byte_count": 22413,
+        "mtime_utc": "2026-12-10T16:51:54.902Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      {
+        "relative_path": "docs/phase3/iteration-04/02-camera-contract.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\02-camera-contract.md",
+        "sha256": "e94ed57c3feefdb2c2ef13bef04cc52392c912764947bb03908fb62ee2f40f45",
+        "byte_count": 13085,
+        "mtime_utc": "2026-12-10T15:56:04.447Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      {
+        "relative_path": "docs/phase3/iteration-04/03-image-preprocessing.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\03-image-preprocessing.md",
+        "sha256": "5090cacd15b6f21cea2384ff73cd6840329512e40a77f03a6b913c59d90945b7",
+        "byte_count": 17418,
+        "mtime_utc": "2026-12-10T16:31:01.728Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      {
+        "relative_path": "docs/phase3/iteration-04/04-observation-quality-gate.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\04-observation-quality-gate.md",
+        "sha256": "390ffea831b6675e1ac30dc001f033c6983f9db5a21b7dc0b18562a32e4b5556",
+        "byte_count": 17613,
+        "mtime_utc": "2026-12-10T16:24:08.390Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      {
+        "relative_path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\05-isaac-lab-e2e.md",
+        "sha256": "75e05e17ff1abd4cc130d2b5440f0724f0c7f104969cf7b3ecc8d50bd8057b71",
+        "byte_count": 23508,
+        "mtime_utc": "2026-12-10T17:07:03.007Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      {
+        "relative_path": "docs/phase3/iteration-04/06-regression-results.md",
+        "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\06-regression-results.md",
+        "sha256": "b21528414ba45a4545d8a6ae79c8ae06e9c0243461c70ccdd65e50514b254ed4",
+        "byte_count": 8340,
+        "mtime_utc": "2026-12-10T16:40:43.789Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      }
+    ],
+    "note": "Candidate hashes are local observation snapshot, NOT execution source pins or a fabricated candidate commit. Historical source pins remain in their original reports.",
+    "candidate_hash_change_observations": [
+      {
+        "relative_path": "tests/test_isaac_qualification_contract.py",
+        "earlier": {
+          "sha256": "35a5f58435dd79ad9665ac00b0e6247e017f0a7e5260cc4c23303aafa56f78a2",
+          "observed_at_utc": "2026-12-10T17:14:38.577Z"
+        },
+        "latest": {
+          "relative_path": "tests/test_isaac_qualification_contract.py",
+          "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_isaac_qualification_contract.py",
+          "sha256": "4a71be0a5a0d8af7ca97c0c0e7341db0263fbb5901ca82b97f3fb193096edab8",
+          "byte_count": 48212,
+          "mtime_utc": "2026-12-10T17:37:38.561Z",
+          "observed_at_utc": "2026-12-10T17:37:39.194Z",
+          "git_state": "untracked"
+        }
+      },
+      {
+        "relative_path": "tools/isaac_lab_qualification.py",
+        "earlier": {
+          "sha256": "f1cb2377c86cc3b8a24db000176ff4ec675b54013526f0b723e8e20f6a2b19a9",
+          "observed_at_utc": "2026-12-10T17:14:38.577Z"
+        },
+        "latest": {
+          "relative_path": "tools/isaac_lab_qualification.py",
+          "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tools\\isaac_lab_qualification.py",
+          "sha256": "2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265",
+          "byte_count": 43560,
+          "mtime_utc": "2026-12-10T17:37:38.561Z",
+          "observed_at_utc": "2026-12-10T17:37:39.194Z",
+          "git_state": "untracked"
+        }
+      }
+    ],
+    "candidate_files_observed_at_utc": "2026-12-10T17:37:39.194Z",
+    "test_binding_warning": "Current candidate hash observation is not a historical execution pin; at least tools/isaac_lab_qualification.py changed after recorded regression. New source commit pin and fresh tests required."
+  },
+  "security": {
+    "copy_policy": "explicit allowlist of inspected text/log/XML; no SSH-access files, credentials, private keys, environment credential inventories, archives or HDF5 copied",
+    "historical_iteration03": "READ_REFERENCES_ONLY_NOT_MODIFIED"
+  },
+  "test_count_policy": "Each invocation has its own denominator. 381 and 394 are successive overlapping eight-file runs; 67 dedicated runner executions overlap that suite. Never sum 381+67, 381+394 or other overlapping suites.",
+  "refresh_required": [
+    "post-startup04 production USD fix / collision single-variable diagnostics and actual qualified physics/camera evidence",
+    "official corrected same-release dependency metadata plus clean original pip check and new environment verification",
+    "authorized strong-isolation resolution; bwrap remains BLOCKED",
+    "actual server prepare/check refs and regenerated source-bound config hashes",
+    "Isaac C1-C6/Q1-Q8 full Episode/capture/gate/export/readback",
+    "complete broad regression recheck or explicit unresolved failures",
+    "new actual source commit pin after dirty checkout is committed; never rewrite historical execution pins"
+  ],
+  "kind": "quality_software_and_qualification_matrix",
+  "status": "SOFTWARE_AND_SMALL_NATIVE_EVIDENCE_ONLY_ISAAC_NOT_EXECUTED",
+  "gate": "G3",
+  "matrix": [
+    {
+      "id": "Q1",
+      "required": "visible target and useful motion",
+      "software_or_native_result": "PASS state_action/RGB in CPU fixture; failed terminal alone not discarded",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q1_visible_positive_failed_terminal_preserves_useful_attempt",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q2",
+      "required": "target all-view physically occluded",
+      "software_or_native_result": "CPU RGB fail/state_action retained; Native blocked-camera negative, not Isaac all-view occluder",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q2_all_occluded_state_action_survives",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q3",
+      "required": "only one view sees target",
+      "software_or_native_result": "CPU and small Native pooled RGB pass; per-camera fail/pass separate",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q3_one_of_two_views_visible",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q4",
+      "required": "brief grasp occlusion with actual event context",
+      "software_or_native_result": "CPU sourced pre/post window pass; physical contact/occlusion unexecuted",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q4_short_grasp_occlusion_with_pre_post_evidence",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q5",
+      "required": "empty/static/no useful progress",
+      "software_or_native_result": "CPU fail; reused real strategy cannot be relabelled Q5",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q5_empty_static_excluded",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q6",
+      "required": "partially invalid trajectory",
+      "software_or_native_result": "CPU contiguous core/context eligibility; no stitching; physical test-action case unexecuted",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q6_partial_contiguous_segments_preserve_source_steps",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q7",
+      "required": "segmentation absent/unreliable",
+      "software_or_native_result": "CPU and small Native missing-seg sidecar RGB abstain, no projective pass",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q7_missing_segmentation_abstains_not_projective_pass",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    },
+    {
+      "id": "Q8",
+      "required": "image/action time mismatch",
+      "software_or_native_result": "CPU fail and Native metadata-negative rejection; no genuine Isaac timing defect measured",
+      "isaac_gpu_status": "NOT EXECUTED",
+      "isaac_episode_ref": null,
+      "isaac_receipt_ref": null,
+      "cpu_test_source": "tests/test_observation_quality.py",
+      "cpu_test_name": "test_q8_time_mismatch_fails_only_rgb",
+      "evidence_invocations": [
+        "logs/observation-camera-selection-02.log",
+        "logs/i04-candidate-regression-02.log"
+      ],
+      "physical_qualification": "NOT EXECUTED on Isaac"
+    }
+  ],
+  "suites": [
+    {
+      "log": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\observation-camera-selection-02.log",
+        "sha256": "e5e1e6253e614f140c2b13ff9335254c29004ae8e909afaf0cd7ea3440e93644",
+        "byte_count": 100,
+        "mtime_utc": "2026-12-10T16:23:36.323Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "junit": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\observation-camera-selection-02.xml",
+        "sha256": "c84ab21c6e308a74f04a59123408831e7b19d5e5cc0e5203091c464de93d1cb8",
+        "byte_count": 9421,
+        "mtime_utc": "2026-12-10T16:23:36.268Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "pytest_summary": "72 passed in 10.64s",
+      "junit_header": "<testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"72\" time=\"10.604\" timestamp=\"2026-12-11T00:23:42.493615+08:00\" hostname=\"ubuntu-clean\">",
+      "source_pin_note": "Log/JUnit proves the recorded invocation/count only. Current local candidate hash snapshot is not proof that this exact revision was tested."
+    },
+    {
+      "log": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-final-components-01.log",
+        "sha256": "fcdcfb922ced54ea7d947028813611560ed65cad5d51f442da187da2950feb7d",
+        "byte_count": 346,
+        "mtime_utc": "2026-12-10T16:56:32.893Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "junit": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-final-components-01.xml",
+        "sha256": "8734786cb6402d5e50def757f42faa39abfbd98d6c4ef846aefc1183381d7267",
+        "byte_count": 29835,
+        "mtime_utc": "2026-12-10T16:56:32.746Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "pytest_summary": "218 passed in 21.91s",
+      "junit_header": "<testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"218\" time=\"21.791\" timestamp=\"2026-12-11T00:56:10.950200+08:00\" hostname=\"Zdragon\">",
+      "source_pin_note": "Log/JUnit proves the recorded invocation/count only. Current local candidate hash snapshot is not proof that this exact revision was tested."
+    },
+    {
+      "log": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-02.log",
+        "sha256": "462c74a07fd1ddbfc216b971cc5412080ba4f6e78f80a602042df5527b725405",
+        "byte_count": 519,
+        "mtime_utc": "2026-12-10T17:13:04.413Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "junit": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-02.xml",
+        "sha256": "21d2723dda69f7bfa4c1eaafbdd228cd2269f56f8c8335e7b089068cb4b2138c",
+        "byte_count": 54076,
+        "mtime_utc": "2026-12-10T17:13:03.521Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "pytest_summary": "394 passed in 101.48s (0:01:41)",
+      "junit_header": "<testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"394\" time=\"101.371\" timestamp=\"2026-12-11T01:11:29.483539+08:00\" hostname=\"ubuntu-clean\">",
+      "source_pin_note": "Log/JUnit proves the recorded invocation/count only. Current local candidate hash snapshot is not proof that this exact revision was tested."
+    }
+  ],
+  "independent_review": {
+    "initial": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\quality-export-independent-review-01.md",
+      "sha256": "9bfd76b7cb18c9bb0d483e735f5b770dc4e94698d1747481ceba6ee446694555",
+      "byte_count": 7431,
+      "mtime_utc": "2026-12-10T16:02:10.479Z",
+      "observed_at_utc": "2026-12-10T17:32:47.894Z"
+    },
+    "recheck": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\quality-export-independent-review-02.md",
+      "sha256": "aafe2361a9c155a1b48be329d4023df0d2c368a397cb84ec6f0c4e3ba7e99279",
+      "byte_count": 10621,
+      "mtime_utc": "2026-12-10T16:36:18.480Z",
+      "observed_at_utc": "2026-12-10T17:32:47.894Z"
+    },
+    "findings": "P1 exact subset role/event omission bypass and P2 complementary-view false rejection fixed in review02 pinned CPU revision; no physical qualification inferred",
+    "review02_fixture_outputs": "temporary and removed; durable review report only"
+  },
+  "native_visibility": {
+    "source": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\native-visibility-integration-01.json",
+      "sha256": "a46eacd33d9010250f3960cc79f597cf5d0181ca0f8fbf595a67dab655a7fe96",
+      "byte_count": 58717,
+      "mtime_utc": "2026-12-10T16:31:01.667Z",
+      "observed_at_utc": "2026-12-10T17:32:47.894Z"
+    },
+    "recorded_counts": {
+      "tests": 130,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    "scope": "real_small_native_MuJoCo_EGL_not_full_AIRBOT_or_Isaac_GPU",
+    "cases": [
+      {
+        "status": "pass",
+        "steps": 4,
+        "visibility_first": false,
+        "model_sha256": "71c2d725d3246a32d0fc9ceb81c142c3a03c1225a8eae6c69589089e9ed06bdb",
+        "episode_ref": {
+          "kind": "episode-ir",
+          "sha256": "58dc1fbcca1e9d317e31e62fbb952fd15f212ee0824ac71e1360c5f521e5ae57",
+          "media_type": "application/json"
+        },
+        "capture_ref": {
+          "kind": "observation-capture",
+          "sha256": "f7fd612f2e1c571442064c284dd46403db14f33b84cde39fe82d051c4cd1b9d1",
+          "media_type": "application/json"
+        },
+        "quality_spec_ref": {
+          "kind": "task-quality-spec",
+          "sha256": "d1b94ed9f54a005d65586d0a266f5890f08eb29d69cd5065326d1bf2d9e7da62",
+          "media_type": "application/json"
+        },
+        "state_action": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "useful_actions": 4
+        },
+        "rgb": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "roles": [
+            {
+              "role": "interaction",
+              "entity_id": "object.a",
+              "status": "pass",
+              "eligible": true,
+              "reason_codes": [],
+              "first_visible_step": 0,
+              "last_visible_step": 4,
+              "visible_samples": 3,
+              "invisible_intervals": [],
+              "untolerated_invisible_intervals": [],
+              "tolerated_invisible_steps": [],
+              "unknown_steps": [],
+              "pixels": [
+                {
+                  "control_step": 0,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 2,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 4,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                }
+              ],
+              "event_windows": [
+                {
+                  "id": "translate",
+                  "event_step": 4,
+                  "start_step": 2,
+                  "end_step": 4,
+                  "visible_samples": 2,
+                  "occlusion_tolerated": false,
+                  "status": "pass",
+                  "eligible": true,
+                  "reason_codes": []
+                }
+              ]
+            }
+          ]
+        },
+        "per_camera": [
+          {
+            "camera_id": "sensor.blocked",
+            "view_id": "view.blocked",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "fail",
+                "eligible": false,
+                "reason_codes": [
+                  "ENTITY_INVISIBLE_ALL_SAMPLES",
+                  "EVENT_VISUAL_COVERAGE_MISSING",
+                  "INSUFFICIENT_VISIBLE_SAMPLES",
+                  "LONG_INVISIBLE_INTERVAL"
+                ],
+                "first_visible_step": null,
+                "last_visible_step": null,
+                "visible_samples": 0,
+                "invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 4
+                  }
+                ],
+                "untolerated_invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 4
+                  }
+                ],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 4,
+                    "start_step": 2,
+                    "end_step": 4,
+                    "visible_samples": 0,
+                    "occlusion_tolerated": false,
+                    "status": "fail",
+                    "eligible": false,
+                    "reason_codes": [
+                      "EVENT_VISUAL_COVERAGE_MISSING"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "status": "fail",
+            "eligible": false,
+            "reason_codes": [
+              "ENTITY_INVISIBLE_ALL_SAMPLES",
+              "EVENT_VISUAL_COVERAGE_MISSING",
+              "INSUFFICIENT_VISIBLE_SAMPLES",
+              "LONG_INVISIBLE_INTERVAL"
+            ]
+          },
+          {
+            "camera_id": "sensor.clear",
+            "view_id": "view.clear",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "pass",
+                "eligible": true,
+                "reason_codes": [],
+                "first_visible_step": 0,
+                "last_visible_step": 4,
+                "visible_samples": 3,
+                "invisible_intervals": [],
+                "untolerated_invisible_intervals": [],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 416,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 418,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 4,
+                    "start_step": 2,
+                    "end_step": 4,
+                    "visible_samples": 2,
+                    "occlusion_tolerated": false,
+                    "status": "pass",
+                    "eligible": true,
+                    "reason_codes": []
+                  }
+                ]
+              }
+            ],
+            "status": "pass",
+            "eligible": true,
+            "reason_codes": []
+          }
+        ],
+        "qualification": "real_small_MuJoCo_not_full_AIRBOT_or_Isaac"
+      },
+      {
+        "status": "pass",
+        "steps": 4,
+        "visibility_first": false,
+        "model_sha256": "71c2d725d3246a32d0fc9ceb81c142c3a03c1225a8eae6c69589089e9ed06bdb",
+        "episode_ref": {
+          "kind": "episode-ir",
+          "sha256": "e047342bb499676d69dc9874d757c939f5d90f58f97325c5f3d99b9d0da73a12",
+          "media_type": "application/json"
+        },
+        "capture_ref": {
+          "kind": "observation-capture",
+          "sha256": "55e04cdd7e419f6734fb01b12f40fa0d1a5326cc37743d3abda31b08d7f3eb03",
+          "media_type": "application/json"
+        },
+        "quality_spec_ref": {
+          "kind": "task-quality-spec",
+          "sha256": "d1b94ed9f54a005d65586d0a266f5890f08eb29d69cd5065326d1bf2d9e7da62",
+          "media_type": "application/json"
+        },
+        "state_action": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "useful_actions": 4
+        },
+        "rgb": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "roles": [
+            {
+              "role": "interaction",
+              "entity_id": "object.a",
+              "status": "pass",
+              "eligible": true,
+              "reason_codes": [],
+              "first_visible_step": 0,
+              "last_visible_step": 4,
+              "visible_samples": 3,
+              "invisible_intervals": [],
+              "untolerated_invisible_intervals": [],
+              "tolerated_invisible_steps": [],
+              "unknown_steps": [],
+              "pixels": [
+                {
+                  "control_step": 0,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 2,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 4,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                }
+              ],
+              "event_windows": [
+                {
+                  "id": "translate",
+                  "event_step": 4,
+                  "start_step": 2,
+                  "end_step": 4,
+                  "visible_samples": 2,
+                  "occlusion_tolerated": false,
+                  "status": "pass",
+                  "eligible": true,
+                  "reason_codes": []
+                }
+              ]
+            }
+          ]
+        },
+        "per_camera": [
+          {
+            "camera_id": "sensor.blocked",
+            "view_id": "view.blocked",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "fail",
+                "eligible": false,
+                "reason_codes": [
+                  "ENTITY_INVISIBLE_ALL_SAMPLES",
+                  "EVENT_VISUAL_COVERAGE_MISSING",
+                  "INSUFFICIENT_VISIBLE_SAMPLES",
+                  "LONG_INVISIBLE_INTERVAL"
+                ],
+                "first_visible_step": null,
+                "last_visible_step": null,
+                "visible_samples": 0,
+                "invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 4
+                  }
+                ],
+                "untolerated_invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 4
+                  }
+                ],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 4,
+                    "start_step": 2,
+                    "end_step": 4,
+                    "visible_samples": 0,
+                    "occlusion_tolerated": false,
+                    "status": "fail",
+                    "eligible": false,
+                    "reason_codes": [
+                      "EVENT_VISUAL_COVERAGE_MISSING"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "status": "fail",
+            "eligible": false,
+            "reason_codes": [
+              "ENTITY_INVISIBLE_ALL_SAMPLES",
+              "EVENT_VISUAL_COVERAGE_MISSING",
+              "INSUFFICIENT_VISIBLE_SAMPLES",
+              "LONG_INVISIBLE_INTERVAL"
+            ]
+          },
+          {
+            "camera_id": "sensor.clear",
+            "view_id": "view.clear",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "pass",
+                "eligible": true,
+                "reason_codes": [],
+                "first_visible_step": 0,
+                "last_visible_step": 4,
+                "visible_samples": 3,
+                "invisible_intervals": [],
+                "untolerated_invisible_intervals": [],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 416,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 418,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 4,
+                    "start_step": 2,
+                    "end_step": 4,
+                    "visible_samples": 2,
+                    "occlusion_tolerated": false,
+                    "status": "pass",
+                    "eligible": true,
+                    "reason_codes": []
+                  }
+                ]
+              }
+            ],
+            "status": "pass",
+            "eligible": true,
+            "reason_codes": []
+          }
+        ],
+        "qualification": "real_small_MuJoCo_not_full_AIRBOT_or_Isaac"
+      },
+      {
+        "status": "pass",
+        "steps": 4,
+        "visibility_first": true,
+        "model_sha256": "71c2d725d3246a32d0fc9ceb81c142c3a03c1225a8eae6c69589089e9ed06bdb",
+        "episode_ref": {
+          "kind": "episode-ir",
+          "sha256": "2099f4c5c5ab4119a58b0a4835dabceaa8d1c651d2e50a47a3aa9af93463e6f0",
+          "media_type": "application/json"
+        },
+        "capture_ref": {
+          "kind": "observation-capture",
+          "sha256": "05f8fac7a7728db8c1f4af38a1641236dbde8bb51c165a26dc5225a94a5c58a3",
+          "media_type": "application/json"
+        },
+        "quality_spec_ref": {
+          "kind": "task-quality-spec",
+          "sha256": "d1b94ed9f54a005d65586d0a266f5890f08eb29d69cd5065326d1bf2d9e7da62",
+          "media_type": "application/json"
+        },
+        "state_action": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "useful_actions": 4
+        },
+        "rgb": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "roles": [
+            {
+              "role": "interaction",
+              "entity_id": "object.a",
+              "status": "pass",
+              "eligible": true,
+              "reason_codes": [],
+              "first_visible_step": 0,
+              "last_visible_step": 4,
+              "visible_samples": 3,
+              "invisible_intervals": [],
+              "untolerated_invisible_intervals": [],
+              "tolerated_invisible_steps": [],
+              "unknown_steps": [],
+              "pixels": [
+                {
+                  "control_step": 0,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 2,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 4,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                }
+              ],
+              "event_windows": [
+                {
+                  "id": "translate",
+                  "event_step": 4,
+                  "start_step": 2,
+                  "end_step": 4,
+                  "visible_samples": 2,
+                  "occlusion_tolerated": false,
+                  "status": "pass",
+                  "eligible": true,
+                  "reason_codes": []
+                }
+              ]
+            }
+          ]
+        },
+        "per_camera": [
+          {
+            "camera_id": "sensor.blocked",
+            "view_id": "view.blocked",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "fail",
+                "eligible": false,
+                "reason_codes": [
+                  "ENTITY_INVISIBLE_ALL_SAMPLES",
+                  "EVENT_VISUAL_COVERAGE_MISSING",
+                  "INSUFFICIENT_VISIBLE_SAMPLES",
+                  "LONG_INVISIBLE_INTERVAL"
+                ],
+                "first_visible_step": null,
+                "last_visible_step": null,
+                "visible_samples": 0,
+                "invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 4
+                  }
+                ],
+                "untolerated_invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 4
+                  }
+                ],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 4,
+                    "start_step": 2,
+                    "end_step": 4,
+                    "visible_samples": 0,
+                    "occlusion_tolerated": false,
+                    "status": "fail",
+                    "eligible": false,
+                    "reason_codes": [
+                      "EVENT_VISUAL_COVERAGE_MISSING"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "status": "fail",
+            "eligible": false,
+            "reason_codes": [
+              "ENTITY_INVISIBLE_ALL_SAMPLES",
+              "EVENT_VISUAL_COVERAGE_MISSING",
+              "INSUFFICIENT_VISIBLE_SAMPLES",
+              "LONG_INVISIBLE_INTERVAL"
+            ]
+          },
+          {
+            "camera_id": "sensor.clear",
+            "view_id": "view.clear",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "pass",
+                "eligible": true,
+                "reason_codes": [],
+                "first_visible_step": 0,
+                "last_visible_step": 4,
+                "visible_samples": 3,
+                "invisible_intervals": [],
+                "untolerated_invisible_intervals": [],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 416,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 418,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 4,
+                    "start_step": 2,
+                    "end_step": 4,
+                    "visible_samples": 2,
+                    "occlusion_tolerated": false,
+                    "status": "pass",
+                    "eligible": true,
+                    "reason_codes": []
+                  }
+                ]
+              }
+            ],
+            "status": "pass",
+            "eligible": true,
+            "reason_codes": []
+          }
+        ],
+        "qualification": "real_small_MuJoCo_not_full_AIRBOT_or_Isaac"
+      },
+      {
+        "status": "pass",
+        "steps": 5,
+        "visibility_first": false,
+        "model_sha256": "71c2d725d3246a32d0fc9ceb81c142c3a03c1225a8eae6c69589089e9ed06bdb",
+        "episode_ref": {
+          "kind": "episode-ir",
+          "sha256": "b2068ccee54464a97eb5ae1c8135b9f89d15c64eaaf73a5322d85e597d90736d",
+          "media_type": "application/json"
+        },
+        "capture_ref": {
+          "kind": "observation-capture",
+          "sha256": "be1a297201e8026581707fa8e492ba0f10e151f75a1784909ec9ecb70e107d07",
+          "media_type": "application/json"
+        },
+        "quality_spec_ref": {
+          "kind": "task-quality-spec",
+          "sha256": "d1b94ed9f54a005d65586d0a266f5890f08eb29d69cd5065326d1bf2d9e7da62",
+          "media_type": "application/json"
+        },
+        "state_action": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "useful_actions": 5
+        },
+        "rgb": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "roles": [
+            {
+              "role": "interaction",
+              "entity_id": "object.a",
+              "status": "pass",
+              "eligible": true,
+              "reason_codes": [],
+              "first_visible_step": 0,
+              "last_visible_step": 5,
+              "visible_samples": 4,
+              "invisible_intervals": [],
+              "untolerated_invisible_intervals": [],
+              "tolerated_invisible_steps": [],
+              "unknown_steps": [],
+              "pixels": [
+                {
+                  "control_step": 0,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 2,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 4,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 5,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                }
+              ],
+              "event_windows": [
+                {
+                  "id": "translate",
+                  "event_step": 5,
+                  "start_step": 3,
+                  "end_step": 5,
+                  "visible_samples": 2,
+                  "occlusion_tolerated": false,
+                  "status": "pass",
+                  "eligible": true,
+                  "reason_codes": []
+                }
+              ]
+            }
+          ]
+        },
+        "per_camera": [
+          {
+            "camera_id": "sensor.blocked",
+            "view_id": "view.blocked",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "fail",
+                "eligible": false,
+                "reason_codes": [
+                  "ENTITY_INVISIBLE_ALL_SAMPLES",
+                  "EVENT_VISUAL_COVERAGE_MISSING",
+                  "INSUFFICIENT_VISIBLE_SAMPLES",
+                  "LONG_INVISIBLE_INTERVAL"
+                ],
+                "first_visible_step": null,
+                "last_visible_step": null,
+                "visible_samples": 0,
+                "invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 5
+                  }
+                ],
+                "untolerated_invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 5
+                  }
+                ],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 5,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 5,
+                    "start_step": 3,
+                    "end_step": 5,
+                    "visible_samples": 0,
+                    "occlusion_tolerated": false,
+                    "status": "fail",
+                    "eligible": false,
+                    "reason_codes": [
+                      "EVENT_VISUAL_COVERAGE_MISSING"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "status": "fail",
+            "eligible": false,
+            "reason_codes": [
+              "ENTITY_INVISIBLE_ALL_SAMPLES",
+              "EVENT_VISUAL_COVERAGE_MISSING",
+              "INSUFFICIENT_VISIBLE_SAMPLES",
+              "LONG_INVISIBLE_INTERVAL"
+            ]
+          },
+          {
+            "camera_id": "sensor.clear",
+            "view_id": "view.clear",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "pass",
+                "eligible": true,
+                "reason_codes": [],
+                "first_visible_step": 0,
+                "last_visible_step": 5,
+                "visible_samples": 4,
+                "invisible_intervals": [],
+                "untolerated_invisible_intervals": [],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 416,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 418,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 5,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 5,
+                    "start_step": 3,
+                    "end_step": 5,
+                    "visible_samples": 2,
+                    "occlusion_tolerated": false,
+                    "status": "pass",
+                    "eligible": true,
+                    "reason_codes": []
+                  }
+                ]
+              }
+            ],
+            "status": "pass",
+            "eligible": true,
+            "reason_codes": []
+          }
+        ],
+        "qualification": "real_small_MuJoCo_not_full_AIRBOT_or_Isaac"
+      },
+      {
+        "status": "pass",
+        "steps": 5,
+        "visibility_first": true,
+        "model_sha256": "71c2d725d3246a32d0fc9ceb81c142c3a03c1225a8eae6c69589089e9ed06bdb",
+        "episode_ref": {
+          "kind": "episode-ir",
+          "sha256": "191c0bba278ed3ad9cd2c8debbf883a975bf86303b0e429c765349d277a6e193",
+          "media_type": "application/json"
+        },
+        "capture_ref": {
+          "kind": "observation-capture",
+          "sha256": "0b2ccf0ca8ad66e7dff68bcbcad6bc3271e1f86e70f6e989de2b3f152cb17189",
+          "media_type": "application/json"
+        },
+        "quality_spec_ref": {
+          "kind": "task-quality-spec",
+          "sha256": "d1b94ed9f54a005d65586d0a266f5890f08eb29d69cd5065326d1bf2d9e7da62",
+          "media_type": "application/json"
+        },
+        "state_action": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "useful_actions": 5
+        },
+        "rgb": {
+          "status": "pass",
+          "eligible": true,
+          "reason_codes": [],
+          "roles": [
+            {
+              "role": "interaction",
+              "entity_id": "object.a",
+              "status": "pass",
+              "eligible": true,
+              "reason_codes": [],
+              "first_visible_step": 0,
+              "last_visible_step": 5,
+              "visible_samples": 4,
+              "invisible_intervals": [],
+              "untolerated_invisible_intervals": [],
+              "tolerated_invisible_steps": [],
+              "unknown_steps": [],
+              "pixels": [
+                {
+                  "control_step": 0,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 2,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 4,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                },
+                {
+                  "control_step": 5,
+                  "pixel_count": null,
+                  "visible_ratio": null
+                }
+              ],
+              "event_windows": [
+                {
+                  "id": "translate",
+                  "event_step": 5,
+                  "start_step": 3,
+                  "end_step": 5,
+                  "visible_samples": 2,
+                  "occlusion_tolerated": false,
+                  "status": "pass",
+                  "eligible": true,
+                  "reason_codes": []
+                }
+              ]
+            }
+          ]
+        },
+        "per_camera": [
+          {
+            "camera_id": "sensor.blocked",
+            "view_id": "view.blocked",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "fail",
+                "eligible": false,
+                "reason_codes": [
+                  "ENTITY_INVISIBLE_ALL_SAMPLES",
+                  "EVENT_VISUAL_COVERAGE_MISSING",
+                  "INSUFFICIENT_VISIBLE_SAMPLES",
+                  "LONG_INVISIBLE_INTERVAL"
+                ],
+                "first_visible_step": null,
+                "last_visible_step": null,
+                "visible_samples": 0,
+                "invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 5
+                  }
+                ],
+                "untolerated_invisible_intervals": [
+                  {
+                    "start_step": 0,
+                    "end_step": 5
+                  }
+                ],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 5,
+                    "pixel_count": 0,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 5,
+                    "start_step": 3,
+                    "end_step": 5,
+                    "visible_samples": 0,
+                    "occlusion_tolerated": false,
+                    "status": "fail",
+                    "eligible": false,
+                    "reason_codes": [
+                      "EVENT_VISUAL_COVERAGE_MISSING"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "status": "fail",
+            "eligible": false,
+            "reason_codes": [
+              "ENTITY_INVISIBLE_ALL_SAMPLES",
+              "EVENT_VISUAL_COVERAGE_MISSING",
+              "INSUFFICIENT_VISIBLE_SAMPLES",
+              "LONG_INVISIBLE_INTERVAL"
+            ]
+          },
+          {
+            "camera_id": "sensor.clear",
+            "view_id": "view.clear",
+            "variant_id": "raw",
+            "roles": [
+              {
+                "role": "interaction",
+                "entity_id": "object.a",
+                "status": "pass",
+                "eligible": true,
+                "reason_codes": [],
+                "first_visible_step": 0,
+                "last_visible_step": 5,
+                "visible_samples": 4,
+                "invisible_intervals": [],
+                "untolerated_invisible_intervals": [],
+                "tolerated_invisible_steps": [],
+                "unknown_steps": [],
+                "pixels": [
+                  {
+                    "control_step": 0,
+                    "pixel_count": 416,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 2,
+                    "pixel_count": 418,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 4,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  },
+                  {
+                    "control_step": 5,
+                    "pixel_count": 412,
+                    "visible_ratio": null
+                  }
+                ],
+                "event_windows": [
+                  {
+                    "id": "translate",
+                    "event_step": 5,
+                    "start_step": 3,
+                    "end_step": 5,
+                    "visible_samples": 2,
+                    "occlusion_tolerated": false,
+                    "status": "pass",
+                    "eligible": true,
+                    "reason_codes": []
+                  }
+                ]
+              }
+            ],
+            "status": "pass",
+            "eligible": true,
+            "reason_codes": []
+          }
+        ],
+        "qualification": "real_small_MuJoCo_not_full_AIRBOT_or_Isaac"
+      }
+    ],
+    "limits": [
+      "Real NativeScene.step/snapshot, EpisodeRecorder, NativeOnlineCapture, VisibilityCapture, PNG/ID artifacts and gate evaluation; small XML motor wiring is fixture-specific.",
+      "Host callbacks explicitly chained in test; NativeOnlineCapture/record_native_episode unmodified; production entry not invoked.",
+      "Internal segmentation only; no depth/VLA modality; immutable raw RGB and Episode retained.",
+      "No full AIRBOT, Isaac GPU, hardware data, independent acceptance or production visual/physical qualification."
+    ]
+  },
+  "raw_log_copies": [
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-01.log",
+        "sha256": "4e7483f8fdad48ffb7526bab1ae5a2f8ac0ba6b93a4e7cf8883b9e46e9d19b4a",
+        "byte_count": 519,
+        "mtime_utc": "2026-12-10T17:03:50.429Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/i04-candidate-regression-01.log",
+      "copied_sha256": "4e7483f8fdad48ffb7526bab1ae5a2f8ac0ba6b93a4e7cf8883b9e46e9d19b4a",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 519,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-02.log",
+        "sha256": "462c74a07fd1ddbfc216b971cc5412080ba4f6e78f80a602042df5527b725405",
+        "byte_count": 519,
+        "mtime_utc": "2026-12-10T17:13:04.413Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/i04-candidate-regression-02.log",
+      "copied_sha256": "462c74a07fd1ddbfc216b971cc5412080ba4f6e78f80a602042df5527b725405",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 519,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-final-components-01.log",
+        "sha256": "fcdcfb922ced54ea7d947028813611560ed65cad5d51f442da187da2950feb7d",
+        "byte_count": 346,
+        "mtime_utc": "2026-12-10T16:56:32.893Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/i04-final-components-01.log",
+      "copied_sha256": "fcdcfb922ced54ea7d947028813611560ed65cad5d51f442da187da2950feb7d",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 346,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\observation-camera-selection-02.log",
+        "sha256": "e5e1e6253e614f140c2b13ff9335254c29004ae8e909afaf0cd7ea3440e93644",
+        "byte_count": 100,
+        "mtime_utc": "2026-12-10T16:23:36.323Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/observation-camera-selection-02.log",
+      "copied_sha256": "e5e1e6253e614f140c2b13ff9335254c29004ae8e909afaf0cd7ea3440e93644",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 100,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\native-visibility-integration-01-regression.log",
+        "sha256": "b50589d7e0337bea104aaa95b5040b189c0cc6a9b969db99b665805dabf43652",
+        "byte_count": 181,
+        "mtime_utc": "2026-12-10T16:29:56.767Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/native-visibility-regression-01.log",
+      "copied_sha256": "b50589d7e0337bea104aaa95b5040b189c0cc6a9b969db99b665805dabf43652",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 181,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-02.xml",
+        "sha256": "21d2723dda69f7bfa4c1eaafbdd228cd2269f56f8c8335e7b089068cb4b2138c",
+        "byte_count": 54076,
+        "mtime_utc": "2026-12-10T17:13:03.521Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/i04-candidate-regression-02.xml",
+      "copied_sha256": "21d2723dda69f7bfa4c1eaafbdd228cd2269f56f8c8335e7b089068cb4b2138c",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 54076,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\native-visibility-integration-01-regression.xml",
+        "sha256": "f8552827d763b80f8be55db902d52db4065a588655a27b85691dd32ea89a49a9",
+        "byte_count": 17544,
+        "mtime_utc": "2026-12-10T16:29:56.718Z",
+        "observed_at_utc": "2026-12-10T17:14:38.577Z"
+      },
+      "copied_path": "logs/native-visibility-regression-01.xml",
+      "copied_sha256": "f8552827d763b80f8be55db902d52db4065a588655a27b85691dd32ea89a49a9",
+      "copy_kind": "exact_bytes",
+      "copied_byte_count": 17544,
+      "verified_at_utc": "2026-12-10T17:37:39.194Z"
+    }
+  ],
+  "acceptance_gates": [
+    {
+      "id": "G1",
+      "status": "FAIL"
+    },
+    {
+      "id": "G2",
+      "status": "PARTIAL_SOFTWARE_EVIDENCE"
+    },
+    {
+      "id": "G3",
+      "status": "PARTIAL_SOFTWARE_AND_SMALL_NATIVE_EVIDENCE"
+    },
+    {
+      "id": "G4",
+      "status": "NOT EXECUTED"
+    },
+    {
+      "id": "G5",
+      "status": "PARTIAL"
+    }
+  ],
+  "goal_checklist": [
+    {
+      "id": "G1.1",
+      "requirement": "新服务器环境审计完成",
+      "status": "PASS (inventory only)",
+      "evidence": "raw-audit01 原始 OS/kernel/GPU/GLIBC/解释器等已记录；不是 simulator 合格"
+    },
+    {
+      "id": "G1.2",
+      "requirement": "基础镜像与项目环境隔离",
+      "status": "PASS (Python isolation)",
+      "evidence": "verification03 venv/no-system-site/user-site/origin/official source checks；bwrap 另为 BLOCKED"
+    },
+    {
+      "id": "G1.3",
+      "requirement": "Isaac Sim / Isaac Lab 正常运行",
+      "status": "FAIL",
+      "evidence": "startup03 0step失败；startup04真实CUDA32steps但cube低于ground、Kit-RTX RGB/RGBA/IDs全zero，不是qualification"
+    },
+    {
+      "id": "G1.4",
+      "requirement": "GPU 实际可用",
+      "status": "PASS (Torch only)",
+      "evidence": "Torch CUDA tensor PASS；另有startup04 CUDA solver32steps诊断，未证明G4完整任务/RTX数据"
+    },
+    {
+      "id": "G1.5",
+      "requirement": "依赖版本可复现",
+      "status": "FAIL",
+      "evidence": "版本/lock/source 已记录，但原始 pip check 两官方 metadata 冲突未消除"
+    },
+    {
+      "id": "G2.1",
+      "requirement": "不再要求 Head / Wrist 固定组合",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "动态选择 SceneGraph/RenderSpec/Manifest；真实 Isaac NOT EXECUTED"
+    },
+    {
+      "id": "G2.2",
+      "requirement": "单相机和多相机正常工作",
+      "status": "PARTIAL",
+      "evidence": "CPU 合约及小 Native 双路；真实 Isaac C1/C2 NOT EXECUTED"
+    },
+    {
+      "id": "G2.3",
+      "requirement": "Camera ID 不再隐式决定功能",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "显式 per-camera FOV/视图/布局；非名称推断"
+    },
+    {
+      "id": "G2.4",
+      "requirement": "Isaac 与 Native 使用统一导出契约",
+      "status": "PARTIAL",
+      "evidence": "共享 HDF5 合约实现/测试；真实 Isaac export/readback NOT EXECUTED"
+    },
+    {
+      "id": "G2.5",
+      "requirement": "原始 RGB 不被默认裁切或覆盖",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "raw PNG 精确像素与显式派生变换；历史 12-frame spotcheck"
+    },
+    {
+      "id": "G2.6",
+      "requirement": "旧数据与 PI0.5 适配器兼容",
+      "status": "PARTIAL",
+      "evidence": "PI0.5 保持模型专用三视图；旧 Native 读回有限通过；无模型训练/真实 Isaac C6"
+    },
+    {
+      "id": "G3.1",
+      "requirement": "目标物体可见性检查",
+      "status": "PARTIAL",
+      "evidence": "CPU + 小 Native 真实几何 ID；Isaac 真实 IDs NOT EXECUTED"
+    },
+    {
+      "id": "G3.2",
+      "requirement": "识别全程遮挡",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "CPU Q2 all-view fail；小 Native blocked-view negative；真实 Isaac Q2 NOT EXECUTED"
+    },
+    {
+      "id": "G3.3",
+      "requirement": "识别关键阶段视觉证据缺失",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "roles/events/windows 与 exact camera subset；真实任务事件 NOT EXECUTED"
+    },
+    {
+      "id": "G3.4",
+      "requirement": "识别无意义静止及无效运动",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "actual q/dq/entity pose/applied action 单关节归一化及 sourced floors；真实 Isaac Q5 NOT EXECUTED"
+    },
+    {
+      "id": "G3.5",
+      "requirement": "Episode / Segment 两级排除",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "独立 core/context、单一连续区间、禁止非连续拼接；真实 Isaac Q6 NOT EXECUTED"
+    },
+    {
+      "id": "G3.6",
+      "requirement": "保证 State / Action / RGB 对齐",
+      "status": "PARTIAL",
+      "evidence": "CPU tamper negatives、小 Native clocks、历史全部 frame metadata；真实 Isaac NOT EXECUTED"
+    },
+    {
+      "id": "G3.7",
+      "requirement": "模态和相机独立准入",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "state/action 与 RGB 分开；missing segmentation abstain；互补 view pooling/exact subset"
+    },
+    {
+      "id": "G3.8",
+      "requirement": "可追溯 Quality Receipt",
+      "status": "SOFTWARE VERIFIED",
+      "evidence": "Episode/spec/capture/code hashes 与统计/intervals；单独软件进程不等于敌对进程隔离"
+    },
+    {
+      "id": "G4.1",
+      "requirement": "真实 GPU 运行完整任务",
+      "status": "NOT EXECUTED",
+      "evidence": "Torch kernel / Kit updates 不替代真实 Isaac Episode"
+    },
+    {
+      "id": "G4.2",
+      "requirement": "完整 Episode 生成",
+      "status": "NOT EXECUTED",
+      "evidence": "无验收用真实 Isaac sealed Episode ref"
+    },
+    {
+      "id": "G4.3",
+      "requirement": "任意命名相机成功采集",
+      "status": "NOT EXECUTED",
+      "evidence": "无验收用真实 Isaac RGB/ID capture ref"
+    },
+    {
+      "id": "G4.4",
+      "requirement": "RGB 成功导出 HDF5",
+      "status": "NOT EXECUTED",
+      "evidence": "无验收用真实 Isaac HDF5 hash"
+    },
+    {
+      "id": "G4.5",
+      "requirement": "State / Action 正确关联",
+      "status": "NOT EXECUTED",
+      "evidence": "无真实 Isaac 完整轨迹可核对"
+    },
+    {
+      "id": "G4.6",
+      "requirement": "HDF5 实际读回验证",
+      "status": "NOT EXECUTED",
+      "evidence": "历史 Native/CPU HDF5 不替代 Isaac"
+    },
+    {
+      "id": "G4.7",
+      "requirement": "Quality Gate 实际执行",
+      "status": "NOT EXECUTED",
+      "evidence": "无验收用真实 Isaac 独立 quality receipt"
+    },
+    {
+      "id": "G5.1",
+      "requirement": "Native MuJoCo 回归通过",
+      "status": "PARTIAL",
+      "evidence": "小模型 EGL scoped suite + 历史 readback；宽回归仍有失败/错误"
+    },
+    {
+      "id": "G5.2",
+      "requirement": "旧 Head/Wrist 数据兼容",
+      "status": "PASS WITH LIMITATIONS",
+      "evidence": "两历史 HDF5 原文件 read-only 精确 clock/state/action + 12 RGB samples"
+    },
+    {
+      "id": "G5.3",
+      "requirement": "CPU 合成测试通过",
+      "status": "PASS (scoped)",
+      "evidence": "最新八文件 394 passed 101.48s；不是全仓通过"
+    },
+    {
+      "id": "G5.4",
+      "requirement": "完整技术文档",
+      "status": "PARTIAL",
+      "evidence": "00–06 已有、07 初稿；未执行项/版本差异仍需后续刷新"
+    },
+    {
+      "id": "G5.5",
+      "requirement": "Phase3 最终验收报告",
+      "status": "DRAFT INCOMPLETE",
+      "evidence": "本报告交付不等于验收通过，不冻结 Phase3"
+    }
+  ],
+  "latest_static_audits": {
+    "rules02": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-lint-rules-02.log",
+        "sha256": "443d0d4631ac8f344e0829f35a2677567affcc71ab55d980d414571491d725b0",
+        "byte_count": 74,
+        "mtime_utc": "2026-12-10T17:15:23.047Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "rules": 11,
+      "new_violations": 0,
+      "known": 0,
+      "waived": 0
+    },
+    "imports02": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-lint-imports-02.log",
+        "sha256": "49d15d98ffd124147dae5ac3ca27d9f165af27e511d7e41bacf1e45426939f8a",
+        "byte_count": 1244,
+        "mtime_utc": "2026-12-10T17:15:26.274Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "contracts_kept": 7,
+      "broken": 0
+    },
+    "instruction03": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-instruction-audit-03.log",
+        "sha256": "553f9601849839b60215d21760d078e4f13d60dda87830f9d029edae4a650d4a",
+        "byte_count": 81,
+        "mtime_utc": "2026-12-10T17:17:04.498Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "host": "Windows",
+      "files": 872,
+      "embedded_prompts": 54,
+      "roles": 8,
+      "errors": []
+    },
+    "instruction02": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-instruction-audit-02.log",
+        "sha256": "3639d190d3466652fc47ad7c47e1700928e03230078415a5e93d4da2477764ef",
+        "byte_count": 1693,
+        "mtime_utc": "2026-12-10T17:15:28.127Z",
+        "observed_at_utc": "2026-12-10T17:32:47.894Z"
+      },
+      "host": "WSL",
+      "status": "FAIL",
+      "git_returncode": 128,
+      "prior_copy": "logs/i04-instruction-audit-02.log",
+      "latest_failure_copy": "logs/i04-instruction-audit-02-wsl-failure.log",
+      "note": "Inspected original source and saved initial copy are both the actual WSL gitfile failure, same SHA256; descriptive-name second copy keeps same bytes. Prior summary of successful 863-file copy was not supported and is not evidence."
+    }
+  },
+  "latest_rtx_diagnosis": {
+    "source": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\rtx-library-order-diagnosis-01.md",
+      "sha256": "8b0a271448579e01191ef5e29e8b3e07fa98e59e7b7b4c7bc8da0c25afc0e2b5",
+      "byte_count": 2041,
+      "mtime_utc": "2026-12-10T17:21:56.494Z",
+      "observed_at_utc": "2026-12-10T17:32:47.894Z"
+    },
+    "status": "DIAGNOSTIC_ONLY_NOT_EPISODE",
+    "G1": "FAIL",
+    "G4": "NOT EXECUTED"
+  },
+  "snapshot_history": [
+    "2026-12-10T17:24:54.596Z",
+    "2026-12-10T17:32:47.894Z",
+    "2026-12-10T17:35:45.493Z"
+  ],
+  "bounded_refresh": {
+    "snapshot_id": "i04-final-bounded-refresh-01",
+    "observed_at_utc": "2026-12-10T17:43:27.893Z",
+    "scope": "docs07/evidence only; no new execution/installation/source edits/git write; preserve original dirty snapshot and old failures",
+    "source_pin": {
+      "relative_path": "source-pin-latest.json",
+      "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\source-pin-latest.json",
+      "sha256": "bb72aada5fc4524ef2fa0f63109c1112a453ed5f9f0ca568e94003b3d3d47d09",
+      "byte_count": 27290,
+      "mtime_utc": "2026-12-10T17:44:55.912Z",
+      "observed_at_utc": "2026-12-10T17:43:27.893Z",
+      "actual_source_commit": "ad84e22dbf2217f89990b559992643ba62c5be20"
+    },
+    "latest_eight_file_regression": {
+      "log": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-03.log",
+        "sha256": "d8817abe1a32d0880dba79bdd690e22082f2efd16bfcdc76e509780efb500b8c",
+        "byte_count": 519,
+        "mtime_utc": "2026-12-10T17:40:40.291Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "junit": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-03.xml",
+        "sha256": "a4b72c12da878ab171f5b1294a49a0a46261d53d015b63ed7f6a21a5db149ec6",
+        "byte_count": 59266,
+        "mtime_utc": "2026-12-10T17:40:39.143Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "status": "PASS_SCOPED_CPU_NATIVE_ONLY",
+      "passed": 428,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "duration_s": 106.64,
+      "test_files": [
+        "tests/test_camera_decoupling.py",
+        "tests/test_camera_transform_contract.py",
+        "tests/test_isaac_environment_audit.py",
+        "tests/test_isaac_qualification_contract.py",
+        "tests/test_native_visibility.py",
+        "tests/test_observation_quality.py",
+        "tests/test_quality_hdf5.py",
+        "tests/test_h3_carrier_quality.py"
+      ],
+      "junit_header": "<testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"428\" time=\"106.499\" timestamp=\"2026-12-11T01:38:56.851251+08:00\" hostname=\"ubuntu-clean\">",
+      "count_policy": "428 is latest overlapping eight-file invocation; Boyle101 included, never add 101 to428 or add older381/394/67; not Isaac GPU E2E."
+    },
+    "latest_static_audits": {
+      "rules03": {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-lint-rules-03.log",
+          "sha256": "443d0d4631ac8f344e0829f35a2677567affcc71ab55d980d414571491d725b0",
+          "byte_count": 74,
+          "mtime_utc": "2026-12-10T17:39:48.075Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "rules": 11,
+        "violations": 0
+      },
+      "imports03": {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-lint-imports-03.log",
+          "sha256": "0742fdf7280086ccb540e32a018ce383a11b74947aa0e4070467299799d97f5f",
+          "byte_count": 608,
+          "mtime_utc": "2026-12-10T17:39:48.939Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "contracts_kept": 7,
+        "broken": 0,
+        "ignored_imports": 6
+      },
+      "instruction04": {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-instruction-audit-04.log",
+          "sha256": "be3d442ab7b029848d4f0f5f9676a352139c0d636c739b2c80397b8390b6ef6f",
+          "byte_count": 81,
+          "mtime_utc": "2026-12-10T17:39:51.449Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "host": "Windows",
+        "files": 883,
+        "embedded_prompts": 54,
+        "roles": 8,
+        "errors": []
+      }
+    },
+    "startup06": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\isaac-startup-diagnostic.json",
+        "sha256": "331a7ba322f9da6dd60df937ad78e76e167d08f4fb0079b68365d61c82fc4fba",
+        "byte_count": 6376,
+        "mtime_utc": "2026-12-10T17:41:42.041Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "worker_source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\isaac-startup-worker.json",
+        "sha256": "af9ffc93001a271607e9133c8d5d5b4b706f0c53e7c65fa67cf5bffd17a493ea",
+        "byte_count": 46429,
+        "mtime_utc": "2026-12-10T17:41:41.938Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "process_library_environment": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\process-library-environment.json",
+        "sha256": "03ed69ca50cb278e36c76f14925cecf84d74cc84c91d3c10f83164876b609fb5",
+        "byte_count": 1904,
+        "mtime_utc": "2026-12-10T17:41:41.991Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "status": "DIAGNOSTIC_COMPLETED_NOT_QUALIFIED",
+      "created_at": "2026-12-10T17:40:48.630616+00:00",
+      "finished_at": "2026-12-10T17:41:18.287730+00:00",
+      "script_sha256": "e542ba33559ad9867066107babc94fa615bb425497e08fadcd256d449c49d14b",
+      "mode": "kit-rtx",
+      "process_exit": 0,
+      "actual_physics_steps": 32,
+      "change": "graphics01 child-process library paths only relative to startup05",
+      "change_basis": "direct user handoff; process-library-environment source retained",
+      "outputs": {
+        "rgba": {
+          "shape": [
+            1,
+            128,
+            128,
+            4
+          ],
+          "dtype": "uint8",
+          "file": "native-rgba.npy",
+          "sha256": "96a907f30e6e95f9cedbdc5f75b7e5942b3dd26ca52d715c8dce1e91a70925a4",
+          "source": {
+            "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\native-rgba.npy",
+            "sha256": "96a907f30e6e95f9cedbdc5f75b7e5942b3dd26ca52d715c8dce1e91a70925a4",
+            "byte_count": 65664,
+            "mtime_utc": "2026-12-10T17:41:41.762Z",
+            "observed_at_utc": "2026-12-10T17:43:27.893Z"
+          },
+          "nonzero_elements": 0,
+          "independent_local_payload_nonzero": 0,
+          "all_zero": true
+        },
+        "instance_segmentation": {
+          "shape": [
+            1,
+            128,
+            128,
+            1
+          ],
+          "dtype": "int32",
+          "file": "native-instance_segmentation.npy",
+          "sha256": "08107f7a5d41b09ec4f8b081d7cbb8020d93e1bdcd98b9b9eb88122243e99465",
+          "source": {
+            "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\native-instance_segmentation.npy",
+            "sha256": "08107f7a5d41b09ec4f8b081d7cbb8020d93e1bdcd98b9b9eb88122243e99465",
+            "byte_count": 65664,
+            "mtime_utc": "2026-12-10T17:41:41.695Z",
+            "observed_at_utc": "2026-12-10T17:43:27.893Z"
+          },
+          "nonzero_elements": 0,
+          "independent_local_payload_nonzero": 0,
+          "all_zero": true
+        },
+        "rgb": {
+          "shape": [
+            1,
+            128,
+            128,
+            3
+          ],
+          "dtype": "uint8",
+          "file": "native-rgb.npy",
+          "sha256": "100ef2827bd7e77fab45b801e2b67ed4b3c439bb53d213fdfa0412344789af19",
+          "source": {
+            "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\native-rgb.npy",
+            "sha256": "100ef2827bd7e77fab45b801e2b67ed4b3c439bb53d213fdfa0412344789af19",
+            "byte_count": 49280,
+            "mtime_utc": "2026-12-10T17:41:41.610Z",
+            "observed_at_utc": "2026-12-10T17:43:27.893Z"
+          },
+          "nonzero_elements": 0,
+          "independent_local_payload_nonzero": 0,
+          "all_zero": true
+        }
+      },
+      "stderr_findings": {
+        "libGL_missing_present": false,
+        "vulkan_error_incompatible_driver": true
+      },
+      "not_episode": true,
+      "G1": "FAIL",
+      "G4": "NOT EXECUTED"
+    },
+    "graphics_environment_diagnostic": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\rtx-graphics-environment-diagnostic-01.md",
+        "sha256": "f98121b67212dc2765c4dd689240cc95261b16a42c12e9dc9d3035633bed45cb",
+        "byte_count": 12029,
+        "mtime_utc": "2026-12-10T17:39:35.347Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "manifest": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\rtx-graphics-diagnostic-01\\evidence-manifest.json",
+        "sha256": "3f61a9ba3e85ebab22145720958435699d23e9003d8972a647f9b12e09b761b0",
+        "byte_count": 52516,
+        "mtime_utc": "2026-12-10T17:39:35.346Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "status": "BLOCKED_NO_GPU_GRAPHICS",
+      "generic_libraries_load": {
+        "count": 4,
+        "status": "PASS_GENERIC_ONLY",
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-graphics-diagnostic-01\\generic-gl-dlopen.stdout.txt",
+          "sha256": "268709feff8d954154830eea038ac20b10efba0d46443b8333be29fb04c32d46",
+          "byte_count": 33,
+          "mtime_utc": "2026-12-10T17:37:47.686Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        }
+      },
+      "vulkaninfo": {
+        "returncode": 1,
+        "enumeration": "NOT SUCCEEDED",
+        "icd": "NO_FILES_FOUND",
+        "stderr": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-graphics-diagnostic-01\\vulkaninfo-summary.stderr.txt",
+          "sha256": "2ac8af315bf0f6c2da46886134ff2d16fa4cf5d39a04fe1a790c0246873f7133",
+          "byte_count": 257,
+          "mtime_utc": "2026-12-10T17:37:47.692Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "loader_debug": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-graphics-diagnostic-01\\vulkaninfo-loader-debug.stderr.txt",
+          "sha256": "fb437d8767d11866cf828959b60cb5173c9c4ce56fc774fd9b075657ea3e4395",
+          "byte_count": 1617,
+          "mtime_utc": "2026-12-10T17:37:47.691Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        }
+      },
+      "finding": "Container-visible graphics vendor libraries/ICD not exposed in checked paths; compute/NVML is not graphics. Host filesystem/Docker configuration not inspected; do not claim host driver absent.",
+      "limits": [
+        "No system apt/driver/metadata change; project GL loader not complete vendor graphics driver or full dpkg installation.",
+        "No fakeICD/softwareGPU fallback or administrator container changes performed.",
+        "Current graphics blocker precedes unresolved driver-tested-version risk; not proof driver upgrade required."
+      ]
+    },
+    "startup05_collider_comparison": {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\startup05-collider-comparison-01.json",
+        "sha256": "de7c4008671d470da33a6b0c7d12ab1bb450bbbe92845be08172789f4ee3b72e",
+        "byte_count": 4239,
+        "mtime_utc": "2026-12-10T17:37:28.824Z",
+        "observed_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      "result": {
+        "schema": "phase3.single-variable-collider-diagnostic/1",
+        "created_at": "2026-12-10T17:37:28.822855+00:00",
+        "baseline": "startup04",
+        "candidate": "startup05",
+        "single_variable": "Cuboid collision_props None -> UsdPhysicsCollisionCfg()",
+        "sourceSHA": "e542ba33559ad9867066107babc94fa615bb425497e08fadcd256d449c49d14b",
+        "rows": [
+          {
+            "mode": "kitless",
+            "baseline": {
+              "physics_step": 32,
+              "time_s": 0.26666666666666666,
+              "root_pos_w": [
+                [
+                  0,
+                  0,
+                  -0.10970009863376617
+                ]
+              ],
+              "root_lin_vel_w": [
+                [
+                  0,
+                  0,
+                  -2.615999937057495
+                ]
+              ]
+            },
+            "candidate": {
+              "physics_step": 32,
+              "time_s": 0.26666666666666666,
+              "root_pos_w": [
+                [
+                  1.0102353398266928e-9,
+                  -1.7018637610277665e-9,
+                  0.019502365961670876
+                ]
+              ],
+              "root_lin_vel_w": [
+                [
+                  -5.6249248814310704e-8,
+                  5.459842711275087e-8,
+                  0.1318136751651764
+                ]
+              ]
+            },
+            "RGB_nonzero": 49108,
+            "raw_files": [
+              {
+                "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kitless\\native-instance_segmentation.npy",
+                "sha256": "cf62bb1a3b8640e686b03764b2f1e0ec40f1ed0227818de08cc78240d91329ee"
+              },
+              {
+                "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kitless\\native-rgb.npy",
+                "sha256": "92bbdd72688f292e748ba86ffa334876557e731d34531c96b934239314f281d6"
+              },
+              {
+                "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kitless\\native-rgba.npy",
+                "sha256": "47449afd162f3feee42d382bad6a13ff6fb95ffa6c9fe2eea68419d3018a0f79"
+              }
+            ]
+          },
+          {
+            "mode": "kit-rtx",
+            "baseline": {
+              "physics_step": 32,
+              "time_s": 0.26666666666666666,
+              "root_pos_w": [
+                [
+                  0,
+                  0,
+                  -0.10970009863376617
+                ]
+              ],
+              "root_lin_vel_w": [
+                [
+                  0,
+                  0,
+                  -2.615999937057495
+                ]
+              ]
+            },
+            "candidate": {
+              "physics_step": 32,
+              "time_s": 0.26666666666666666,
+              "root_pos_w": [
+                [
+                  1.0102353398266928e-9,
+                  -1.7018637610277665e-9,
+                  0.019502365961670876
+                ]
+              ],
+              "root_lin_vel_w": [
+                [
+                  -5.6249248814310704e-8,
+                  5.459842711275087e-8,
+                  0.1318136751651764
+                ]
+              ]
+            },
+            "RGB_nonzero": 0,
+            "raw_files": [
+              {
+                "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kit-rtx\\native-instance_segmentation.npy",
+                "sha256": "08107f7a5d41b09ec4f8b081d7cbb8020d93e1bdcd98b9b9eb88122243e99465"
+              },
+              {
+                "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kit-rtx\\native-rgb.npy",
+                "sha256": "100ef2827bd7e77fab45b801e2b67ed4b3c439bb53d213fdfa0412344789af19"
+              },
+              {
+                "file": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup05\\kit-rtx\\native-rgba.npy",
+                "sha256": "96a907f30e6e95f9cedbdc5f75b7e5942b3dd26ca52d715c8dce1e91a70925a4"
+              }
+            ]
+          }
+        ],
+        "scope": "32step nativeGPUdiagnostic notAIRBOTtask/P0/Episode/HDF5",
+        "finding": "ground response appears; still upward0.1318mps at32, notstable; RTXallzero graphicsnotpassed",
+        "G1": "FAIL",
+        "G4": "NOT EXECUTED"
+      },
+      "status": "NOT_P0_NOT_STABLE_BOUNCING",
+      "not_episode": true
+    },
+    "raw_log_copies": [
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-03.log",
+          "sha256": "d8817abe1a32d0880dba79bdd690e22082f2efd16bfcdc76e509780efb500b8c",
+          "byte_count": 519,
+          "mtime_utc": "2026-12-10T17:40:40.291Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/i04-candidate-regression-03.log",
+        "copied_sha256": "d8817abe1a32d0880dba79bdd690e22082f2efd16bfcdc76e509780efb500b8c",
+        "copied_byte_count": 519,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-candidate-regression-03.xml",
+          "sha256": "a4b72c12da878ab171f5b1294a49a0a46261d53d015b63ed7f6a21a5db149ec6",
+          "byte_count": 59266,
+          "mtime_utc": "2026-12-10T17:40:39.143Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/i04-candidate-regression-03.xml",
+        "copied_sha256": "a4b72c12da878ab171f5b1294a49a0a46261d53d015b63ed7f6a21a5db149ec6",
+        "copied_byte_count": 59266,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-lint-rules-03.log",
+          "sha256": "443d0d4631ac8f344e0829f35a2677567affcc71ab55d980d414571491d725b0",
+          "byte_count": 74,
+          "mtime_utc": "2026-12-10T17:39:48.075Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/i04-lint-rules-03.log",
+        "copied_sha256": "443d0d4631ac8f344e0829f35a2677567affcc71ab55d980d414571491d725b0",
+        "copied_byte_count": 74,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-lint-imports-03.log",
+          "sha256": "0742fdf7280086ccb540e32a018ce383a11b74947aa0e4070467299799d97f5f",
+          "byte_count": 608,
+          "mtime_utc": "2026-12-10T17:39:48.939Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/i04-lint-imports-03.log",
+        "copied_sha256": "0742fdf7280086ccb540e32a018ce383a11b74947aa0e4070467299799d97f5f",
+        "copied_byte_count": 608,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-instruction-audit-04.log",
+          "sha256": "be3d442ab7b029848d4f0f5f9676a352139c0d636c739b2c80397b8390b6ef6f",
+          "byte_count": 81,
+          "mtime_utc": "2026-12-10T17:39:51.449Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/i04-instruction-audit-04.log",
+        "copied_sha256": "be3d442ab7b029848d4f0f5f9676a352139c0d636c739b2c80397b8390b6ef6f",
+        "copied_byte_count": 81,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\stdout.log",
+          "sha256": "e509e54f07b68a1e113592c75e2ddab9cf421f1925277177e5a34803394dae60",
+          "byte_count": 8922,
+          "mtime_utc": "2026-12-10T17:41:41.815Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/startup06-kit-rtx.stdout.log",
+        "copied_sha256": "e509e54f07b68a1e113592c75e2ddab9cf421f1925277177e5a34803394dae60",
+        "copied_byte_count": 8922,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\kit-rtx\\stderr.log",
+          "sha256": "c06c029bb6a231dd8a0da42af07c1ff7689694cbf397fb98c13cd8dee783c53c",
+          "byte_count": 13956,
+          "mtime_utc": "2026-12-10T17:41:41.866Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/startup06-kit-rtx.stderr.log",
+        "copied_sha256": "c06c029bb6a231dd8a0da42af07c1ff7689694cbf397fb98c13cd8dee783c53c",
+        "copied_byte_count": 13956,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-graphics-diagnostic-01\\generic-gl-dlopen.stdout.txt",
+          "sha256": "268709feff8d954154830eea038ac20b10efba0d46443b8333be29fb04c32d46",
+          "byte_count": 33,
+          "mtime_utc": "2026-12-10T17:37:47.686Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/graphics01-generic-gl-dlopen.stdout.txt",
+        "copied_sha256": "268709feff8d954154830eea038ac20b10efba0d46443b8333be29fb04c32d46",
+        "copied_byte_count": 33,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-graphics-diagnostic-01\\vulkaninfo-summary.stderr.txt",
+          "sha256": "2ac8af315bf0f6c2da46886134ff2d16fa4cf5d39a04fe1a790c0246873f7133",
+          "byte_count": 257,
+          "mtime_utc": "2026-12-10T17:37:47.692Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/graphics01-vulkaninfo-summary.stderr.txt",
+        "copied_sha256": "2ac8af315bf0f6c2da46886134ff2d16fa4cf5d39a04fe1a790c0246873f7133",
+        "copied_byte_count": 257,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-graphics-diagnostic-01\\vulkaninfo-loader-debug.stderr.txt",
+          "sha256": "fb437d8767d11866cf828959b60cb5173c9c4ce56fc774fd9b075657ea3e4395",
+          "byte_count": 1617,
+          "mtime_utc": "2026-12-10T17:37:47.691Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/graphics01-vulkaninfo-loader-debug.stderr.txt",
+        "copied_sha256": "fb437d8767d11866cf828959b60cb5173c9c4ce56fc774fd9b075657ea3e4395",
+        "copied_byte_count": 1617,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\startup05-collider-comparison-01.json",
+          "sha256": "de7c4008671d470da33a6b0c7d12ab1bb450bbbe92845be08172789f4ee3b72e",
+          "byte_count": 4239,
+          "mtime_utc": "2026-12-10T17:37:28.824Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/startup05-collider-comparison-01-original.json",
+        "copied_sha256": "de7c4008671d470da33a6b0c7d12ab1bb450bbbe92845be08172789f4ee3b72e",
+        "copied_byte_count": 4239,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      },
+      {
+        "source": {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\environment\\startup06\\isaac-startup-diagnostic.json",
+          "sha256": "331a7ba322f9da6dd60df937ad78e76e167d08f4fb0079b68365d61c82fc4fba",
+          "byte_count": 6376,
+          "mtime_utc": "2026-12-10T17:41:42.041Z",
+          "observed_at_utc": "2026-12-10T17:43:27.893Z"
+        },
+        "copied_path": "logs/startup06-suite-original.json",
+        "copied_sha256": "331a7ba322f9da6dd60df937ad78e76e167d08f4fb0079b68365d61c82fc4fba",
+        "copied_byte_count": 6376,
+        "copy_kind": "exact_bytes",
+        "verified_at_utc": "2026-12-10T17:43:27.893Z"
+      }
+    ],
+    "acceptance": {
+      "overall": "INCOMPLETE",
+      "G1": "FAIL",
+      "expert_isolation": "BLOCKED",
+      "G4": "NOT EXECUTED"
+    },
+    "remaining": [
+      "administrator graphics-capable container/real NVIDIA ICD validation",
+      "strict original pip-check0 and source-bound environment verification",
+      "authorized expert strong-isolation resolution",
+      "stable collision/contact beyond32steps; no P0pass from bounce",
+      "actual full Isaac Episode/nativeRGB+IDs/independentQuality/admittedHDF5/readback C1-C6 Q1-Q8",
+      "main owns separate docs/evidence commit; no push by this review"
+    ]
+  },
+  "latest_source_pin": "source-pin-latest.json",
+  "history_preservation": "Original provenance/snapshot/status/matrices and execution evidence above remain historical. bounded_refresh contains later actualcommit/test/diagnostic observations, not a retroactive dirty-pin replacement."
+}

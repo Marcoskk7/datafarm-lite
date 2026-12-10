@@ -1,0 +1,120 @@
+{
+  "schema": "datafarm.config-generation-cpu-validation/1",
+  "status": "CPU_SCHEMA_REFS_VALIDATED",
+  "checks": [
+    {
+      "case": "C1/Q1",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C1/Q7",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C1/Q8",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C2/Q1",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C2/Q7",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C2/Q8",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C3/Q1",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C3/Q7",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C3/Q8",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C4/Q1",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C4/Q7",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C4/Q8",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C5/Q1",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C5/Q7",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C5/Q8",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C6/Q1",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C6/Q7",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "case": "C6/Q8",
+      "status": "CPU_SCHEMA_REFS_VALIDATED"
+    },
+    {
+      "check": "missing_actual_scenecheck_rejected",
+      "status": "PASS"
+    },
+    {
+      "check": "changed_reused_expert_rejected",
+      "status": "PASS"
+    },
+    {
+      "check": "failed_scenecheck_rejected",
+      "status": "PASS"
+    },
+    {
+      "check": "check_index_evidence_mismatch_rejected",
+      "status": "PASS"
+    },
+    {
+      "check": "missing_source_ref_rejected",
+      "status": "PASS"
+    },
+    {
+      "check": "corrupt_source_hash_rejected",
+      "status": "PASS"
+    },
+    {
+      "check": "fresh_attempt_ids_and_source_preservation",
+      "status": "PASS"
+    },
+    {
+      "check": "runner_explicit_entrypoint_pinned_strategy_audit",
+      "status": "PASS"
+    },
+    {
+      "check": "pinned_reused_strategy_source_audit",
+      "status": "PASS",
+      "sha256": "4027ed63be3ec40f7c0d79478c41145ee282a162841026936e264de612ccbda6"
+    }
+  ],
+  "case_count": 18,
+  "gpu": "NOT EXECUTED",
+  "server_source": "NOT READ",
+  "actual_scene_check": "NOT EXECUTED",
+  "generator_hash": "afc88e4fce4d46fcc9221d7db9f131a57b7afa532c9de1a3fa820a38686d52a6"
+}
