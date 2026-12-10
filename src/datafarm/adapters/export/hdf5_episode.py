@@ -15,6 +15,7 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 from datafarm.expert.episode import validate_episode
+from datafarm.kernel.artifacts import ArtifactRef
 
 EXPORT_SCHEMA = "datafarm.episode-hdf5/1"
 IMAGE_EXPORT_SCHEMA = "datafarm.episode-hdf5/2"
@@ -143,6 +144,9 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
         streams = load_streams(store, payload, episode_ref, render_manifest_ref, variants)
         attrs["export_schema"] = IMAGE_EXPORT_SCHEMA
         attrs["render_manifest_ref"] = _json(render_manifest_ref)
+        capture = store.load(ArtifactRef.from_dict(render_manifest_ref)).get("terminal_capture")
+        attrs["terminal_capture"] = _json(capture) if capture is not None else ""
+        attrs["image_completeness"] = "complete" if capture is not None else "unknown_legacy"
         attrs["render_variants"] = _json({stream["camera_id"]: stream["variant_id"] for stream, *_ in streams})
     elif variants:
         raise ValueError("Render variants require a RenderManifest")
@@ -171,9 +175,11 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
                         shapes[f"frames/{name}"] = list(obj.shape)
 
                 handle["frames"].visititems(image_shape)
+            handle.flush()
         manifest = {"schema": attrs["export_schema"], "path": str(output.resolve()), "sha256": sha256_file(temporary),
                     "episode_id": attrs["episode_id"], "datasets": shapes}
         if streams is not None:
+            manifest["image_completeness"] = attrs["image_completeness"]
             manifest.update(episode_ref=dict(episode_ref), render_manifest_ref=dict(render_manifest_ref))
         if manifest_path is None:
             _publish_fresh(temporary, output)
