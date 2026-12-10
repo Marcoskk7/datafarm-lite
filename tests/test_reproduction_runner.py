@@ -68,11 +68,77 @@ def image_source(tmp_path):
                 row['camera_id'] = stream['camera_id']; row['extrinsics'] = stream['extrinsics']
     manifest['render_spec'] = store.put_json('ir.render-spec',spec).to_dict()
     manifest['engine'] = {'name':'mujoco_native','mujoco':'3.12.0'}
-    mref = store.put_json('ir.render-manifest',manifest).to_dict()
     payload = store.document(ArtifactRef.from_dict(reference)).payload
+    # Author new synthetic terminal images through the real capture API. This
+    # exercises serialization and binding, not a live renderer or physical run.
+    import numpy as np
+    from datafarm.render import terminal_capture as tc
+    event, origin = tc.source_event(payload)
+    terminal_views = []
+    for index, stream in enumerate(manifest['streams']):
+        calibration = store.load(ArtifactRef.from_dict(stream['intrinsics']))
+        pixels = np.full((calibration['height'], calibration['width'], 3),
+                         event['control_step'] + 20 * index, dtype=np.uint8)
+        row = tc.capture_view(event, stream['camera_id'], stream['variant_id'],
+                              stream['intrinsics'], calibration, ['rgb'],
+                              lambda: ({'rgb': pixels.copy()}, deepcopy(IDENTITY)), store)
+        assert row['status'] == 'ok', row['reason']
+        terminal_views.append(row)
+    manifest['terminal_capture'] = tc.receipt(
+        event=event, origin=origin, episode_ref=reference,
+        scene_ref=manifest['scene_graph'], spec_ref=manifest['render_spec'],
+        views=terminal_views, encode_complete=True, write_complete=True)
+    mref = store.put_json('ir.render-manifest',manifest).to_dict()
     path = tmp_path/'images.h5'
     write_episode_hdf5(payload,path,episode_ref=reference,store=store,render_manifest_ref=mref)
     return store,payload,reference,mref,path
+
+
+def test_synthetic_terminal_fixture_closes_actual_episode_tail(image_source):
+    import h5py
+    import numpy as np
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.render import terminal_capture as tc
+    store,payload,reference,mref,path=image_source
+    manifest=store.load(ArtifactRef.from_dict(mref))
+    capture=manifest['terminal_capture']
+    event,origin=tc.source_event(payload)
+    assert capture['event']==event and capture['event_origin']==origin=='recorded'
+    assert capture['episode']==reference and capture['status']=='complete'
+    assert capture['flush']=={'encode':'complete','write':'complete','pending':0}
+    with h5py.File(path,'r') as h:
+        for index,stream in enumerate(manifest['streams']):
+            group=h[f"frames/{stream['camera_id']}/{stream['variant_id']}"]
+            assert group['control_step'][:].tolist()==[0,4,8]
+            terminal=group['terminal']
+            assert terminal['control_step'][()]==len(payload['actions'])==9
+            assert terminal['time_s'][()]==payload['state_trace'][-1]['time_s']
+            assert terminal.attrs['state_sha256']==event['state_sha256']
+            np.testing.assert_array_equal(terminal['rgb'][:],np.full(
+                (16,16,3),9+20*index,dtype=np.uint8))
+            assert group['observation_intervals/end_step'][-1]==9
+            assert group['observation_intervals/end_kind'].asstr()[-1]=='terminal'
+
+
+@pytest.mark.parametrize('change',['missing','incomplete','state','time'])
+def test_synthetic_terminal_fixture_still_rejects_invalid_capture(image_source,tmp_path,change):
+    from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
+    from datafarm.kernel.artifacts import ArtifactRef
+    store,payload,reference,mref,path=image_source
+    manifest=store.load(ArtifactRef.from_dict(mref))
+    capture=manifest['terminal_capture']
+    if change=='missing':del manifest['terminal_capture']
+    elif change=='incomplete':
+        capture.update(status='failed',reason='SYNTHETIC_CAPTURE_FAILURE')
+        capture['flush']['write']='failed'
+    elif change=='state':capture['event']['state_sha256']='0'*64
+    else:capture['views'][0]['time_s']+=1
+    broken_ref=store.put_json('ir.render-manifest',manifest).to_dict()
+    output=tmp_path/'rejected-terminal.h5'
+    with pytest.raises(ValueError,match='terminal|capture'):
+        write_episode_hdf5(payload,output,episode_ref=reference,store=store,render_manifest_ref=broken_ref)
+    assert not output.exists()
+    assert not list(tmp_path.glob('*.partial'))
 
 
 def test_source_video_all_pixels_and_calibration_match(image_source):
