@@ -63,14 +63,20 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
     ref(document["episode"], "episode")
     ref(document["scene_graph"], "scene_graph")
 
-    cameras = {c["camera_id"]: c for c in scene_graph["cameras"]} if scene_graph is not None else None
+    cameras = _unique(scene_graph["cameras"], "camera_id", "scene cameras") if scene_graph is not None else None
     tags = {n["semantic_tag"] for n in scene_graph["nodes"]} if scene_graph is not None else None
     views = _unique(document["views"], "view_id", "views")
     check(bool(views), "views must be non-empty")
+    sync_fps = {}
     for view_id, view in views.items():
         where = f"views.{view_id}"
         check(view.get("kind") in ("physical", "virtual"), f"{where}.kind must be physical or virtual")
         _fps(view.get("fps"), f"{where}.fps")
+        if "sync_group" in view:
+            group = identifier(view["sync_group"], f"{where}.sync_group")
+            check(group not in sync_fps or sync_fps[group] == view["fps"],
+                  f"sync group {group!r}: views must have identical fps")
+            sync_fps[group] = view["fps"]
         if "near_clip_m" in view:
             check(document["engine"] == ENGINE,
                   f"{where}.near_clip_m requires isaac_rtx: Newton Warp does not apply a near plane")
@@ -183,10 +189,20 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         where = f"streams.{variant_id}"
         require(stream, ("view_id", "camera_id", "video", "intrinsics", "extrinsics", "frame_count"), where)
         identifier(stream["camera_id"], f"{where}.camera_id")
+        identifier(stream["view_id"], f"{where}.view_id")
+        if "sync_group" in stream:
+            identifier(stream["sync_group"], f"{where}.sync_group")
         for key in ("video", "intrinsics", "extrinsics"):
             ref(stream[key], f"{where}.{key}")
         check(stream["video"]["media_type"] == "video/mp4", f"{where}.video must be video/mp4")
-        check(isinstance(stream["frame_count"], int) and stream["frame_count"] > 0, f"{where}.frame_count must be > 0")
+        check(type(stream["frame_count"]) is int and stream["frame_count"] > 0, f"{where}.frame_count must be > 0")
+        if "rgb_frames" in stream:
+            images = stream["rgb_frames"]
+            check(isinstance(images, list) and len(images) == stream["frame_count"],
+                  f"{where}.rgb_frames must contain one raw PNG ref per periodic frame")
+            for index, image in enumerate(images):
+                ref(image, f"{where}.rgb_frames[{index}]")
+                check(image["media_type"] == "image/png", f"{where}.rgb_frames must reference raw RGB PNGs")
 
     by_variant: dict[str, list[Mapping[str, Any]]] = {v: [] for v in streams}
     check(isinstance(document["frame_map"], list), "frame_map must be a list")
@@ -207,10 +223,10 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         by_variant[entry["variant_id"]].append(entry)
     for variant_id, entries in by_variant.items():
         indices = [e["frame_index"] for e in entries]
-        check(indices == list(range(streams[variant_id]["frame_count"])),
+        check(all(type(i) is int for i in indices) and indices == list(range(streams[variant_id]["frame_count"])),
               f"variant {variant_id}: frame_index must run 0..frame_count-1 once each")
         steps = [e["control_step"] for e in entries]
-        check(all(isinstance(s, int) for s in steps) and steps == sorted(set(steps)),
+        check(all(type(s) is int for s in steps) and steps == sorted(set(steps)),
               f"variant {variant_id}: control_step must strictly increase")
 
     playback = document["state_playback"]
@@ -222,13 +238,26 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         variants = {v["variant_id"]: v for v in spec["variants"]}
         views = {v["view_id"]: v for v in spec["views"]}
         check(set(streams) == set(variants), "manifest streams must cover exactly the spec's variants")
+        sync_clocks = {}
         for variant_id, stream in streams.items():
             view = views[variants[variant_id]["view"]]
             check(stream["view_id"] == view["view_id"], f"stream {variant_id}: view differs from the spec")
+            camera_id = view["camera_id"] if view["kind"] == "physical" else "view." + view["view_id"]
+            identifier(camera_id, f"stream {variant_id}.camera_id")
+            check(stream["camera_id"] == camera_id, f"stream {variant_id}: camera differs from the bound view")
+            if "sync_group" in stream:
+                check(stream["sync_group"] == view.get("sync_group"),
+                      f"stream {variant_id}: sync_group differs from the bound view")
             stride = CONTROL_HZ // view["fps"]
             steps = [e["control_step"] for e in by_variant[variant_id]]
             check(steps == [k * stride for k in range(len(steps))],
                   f"stream {variant_id}: control_step must be 0, {stride}, {2 * stride}, ... for {view['fps']} fps")
+            if "sync_group" in view:
+                group = identifier(view["sync_group"], f"stream {variant_id}.sync_group")
+                clock = (steps, view["fps"])
+                check(group not in sync_clocks or sync_clocks[group] == clock,
+                      f"sync group {group!r}: camera streams are not synchronized")
+                sync_clocks[group] = clock
 
     if spec is not None and "capture" in spec:
         check("terminal_capture" in document, "required terminal capture missing")

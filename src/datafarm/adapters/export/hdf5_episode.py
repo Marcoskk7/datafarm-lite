@@ -116,8 +116,12 @@ def _publish_with_manifest(temporary: Path, output: Path, manifest: dict[str, An
 def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episode_ref: Mapping[str, Any] | None = None,
                        judge_result: Mapping[str, Any] | None = None, store=None,
                        render_manifest_ref: Mapping[str, Any] | None = None, variants=(),
-                       manifest_path: Path | None = None) -> dict[str, Any]:
-    """Write a fresh HDF5 file and optionally publish its JSON manifest."""
+                       manifest_path: Path | None = None, camera_ids=()) -> dict[str, Any]:
+    """Write a fresh HDF5 file and optionally publish its JSON manifest.
+
+    Image selection accepts variant identifiers and optional camera_ids; virtual
+    cameras use view.<view_id>. See hdf5_frames.load_streams for selection rules.
+    """
     try:
         import h5py
         import numpy as np
@@ -141,15 +145,19 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
 
         if store is None or episode_ref is None:
             raise ValueError("Image export requires the ArtifactStore and source Episode reference")
-        streams = load_streams(store, payload, episode_ref, render_manifest_ref, variants)
+        streams = load_streams(store, payload, episode_ref, render_manifest_ref, variants, camera_ids=camera_ids)
         attrs["export_schema"] = IMAGE_EXPORT_SCHEMA
         attrs["render_manifest_ref"] = _json(render_manifest_ref)
         capture = store.load(ArtifactRef.from_dict(render_manifest_ref)).get("terminal_capture")
         attrs["terminal_capture"] = _json(capture) if capture is not None else ""
         attrs["image_completeness"] = "complete" if capture is not None else "unknown_legacy"
         attrs["render_variants"] = _json({stream["camera_id"]: stream["variant_id"] for stream, *_ in streams})
-    elif variants:
-        raise ValueError("Render variants require a RenderManifest")
+        attrs["camera_sync_groups"] = _json({stream["camera_id"]: stream.get("sync_group")
+                                            for stream, *_ in streams})
+        attrs["camera_rgb_sources"] = _json({stream["camera_id"]: "raw_png" if "rgb_frames" in stream
+                                            else "legacy_decoded_mp4" for stream, *_ in streams})
+    elif variants or camera_ids:
+        raise ValueError("Render variants and camera selection require a RenderManifest")
     shapes = {}
     with NamedTemporaryFile(dir=output.parent, prefix=output.name + ".", suffix=".partial", delete=False) as file:
         temporary = Path(file.name)

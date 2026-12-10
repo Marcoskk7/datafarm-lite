@@ -1,7 +1,14 @@
-"""H3 渲染工具共享的像素布局：T-layout 源栅格与 H3 画布（仅用标准库）。"""
+"""H3-only legacy T-layout preset; never a core RGB/HDF5 camera contract.
+
+Panel names here are declared layout slots, not inferred camera roles. Existing
+H3 callers select this preset by using this adapter; arbitrary core views need
+not be composed into it. The historical H3 raster algorithms remain unchanged.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+LEGACY_LAYOUT_PRESET = "h3-legacy-t-layout-v1"
 
 # 1280x1080 T layout 的相机面板：view -> (y0, y1, x0, x1)
 T_LAYOUT_PANELS = {"head": (0, 720, 0, 1280), "left_wrist": (720, 1080, 0, 640), "right_wrist": (720, 1080, 640, 1280)}
@@ -46,6 +53,8 @@ class H3SpatialContract:
     def to_dict(self) -> dict[str, int | str | list[int]]:
         return {
             "contract_id": self.contract_id,
+            "layout_preset": LEGACY_LAYOUT_PRESET,
+            "scope": "h3-adapter-only",
             "source_active_size": [self.active_width, self.active_height],
             "padded_size": [self.padded_width, self.padded_height],
             "input_gutter_px": self.input_gutter,

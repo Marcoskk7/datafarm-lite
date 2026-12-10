@@ -1,0 +1,837 @@
+"""CPU synthetic contract tests only: NOT Isaac/GPU/physical qualification."""
+from copy import deepcopy
+import importlib.util
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+import sys
+
+import numpy as np
+import pytest
+
+from datafarm.adapters.render.isaac import online_capture as capture
+from datafarm.expert.episode import EpisodeRecorder
+from datafarm.kernel.artifacts import ArtifactRef
+from datafarm.kernel.io import sha256_json
+from datafarm.kernel.store import ArtifactStore
+from b_contract_fixtures import SETUP, state
+
+ROOT = Path(__file__).resolve().parents[1]
+loader = importlib.util.spec_from_file_location("isaac_qualification_tool", ROOT / "tools/isaac_lab_qualification.py")
+runner = importlib.util.module_from_spec(loader)
+loader.loader.exec_module(runner)
+
+
+def graph_spec():
+    k = {"width": 4, "height": 4, "fx": 3., "fy": 3., "cx": 2., "cy": 2.}
+    graph = {"nodes": [{"node_id": "robot", "semantic_tag": "robot"},
+                       {"node_id": "object.a", "semantic_tag": "task_object"}], "frames": [],
+             "cameras": [{"camera_id": "camera.overhead", "kind": "physical", "fps": 30,
+                 "intrinsics": k, "mount": "object.a", "link": None,
+                 "offset": {"position_m": [0., 0., 1.], "quaternion_xyzw": [0., 0., 0., 1.]},
+                 "optical_frame": {"convention": "opencv"}}]}
+    spec = {"schema": "datafarm.render-spec/1", "engine": "newton_warp",
+            "episode": SETUP["task_ref"], "scene_graph": SETUP["scene_ref"],
+            "views": [{"view_id": "top", "kind": "physical", "camera_id": "camera.overhead", "fps": 30}],
+            "materials": [], "lights": [], "variants": [{"variant_id": "top.raw", "view": "top",
+                "material_set": [], "light_set": []}], "output": {"format": "mp4", "codec": "h264", "crf": 18, "pixel_format": "yuv420p"}}
+    return graph, spec
+
+
+@pytest.mark.parametrize("shape", [(4, 5), (1, 4, 5), (4, 5, 1), (1, 4, 5, 1)])
+def test_native_id_axes_preserve_integer_pixels(shape):
+    raw = np.arange(20, dtype=np.int32).reshape(shape)
+    actual = capture.native_labels(raw, 4, 5)
+    assert actual.dtype == raw.dtype
+    assert np.array_equal(actual, raw.reshape(4, 5))
+
+
+@pytest.mark.parametrize("value", [np.zeros((1, 4, 5, 4), dtype=np.uint8),
+                                   -np.ones((4, 5), dtype=np.int32), np.ones((4, 5), dtype=float)])
+def test_reject_colorized_negative_float_segmentation(value):
+    with pytest.raises(ValueError):
+        capture.native_labels(value, 4, 5)
+
+
+def test_invisible_entity_id_is_explicit_native_mapping_not_invented():
+    paths = {"object.a": "/World/envs/env_0/ObjectA", "robot": "/World/envs/env_0/Robot"}
+    info = {"idToLabels": {"0": "BACKGROUND", "9": paths["object.a"], "12": paths["robot"] + "/finger"}}
+    labels = np.full((4, 4), 12, dtype=np.int32)
+    entries, background, reasons = capture.native_mapping(info, paths, labels)
+    assert entries == [{"object_id": 9, "entity_id": "object.a"}, {"object_id": 12, "entity_id": "robot"}]
+    assert background == [0] and reasons == []
+    assert not np.any(labels == 9)
+
+
+@pytest.mark.parametrize("info", [None, {"idToLabels": {"0": "BACKGROUND"}},
+    {"idToLabels": {"2": "/World/envs/env_0/ObjectAB"}},
+    {"idToLabels": {"2": {"class": "object.a"}}}])
+def test_absent_or_semantic_name_mapping_cannot_prove_invisibility(info):
+    entries, _, reasons = capture.native_mapping(info, {"object.a": "/World/envs/env_0/ObjectA"},
+                                                 np.zeros((4, 4), dtype=np.int32))
+    assert reasons
+    assert not entries
+
+
+def test_unknown_visible_id_is_not_repaired_or_backgrounded():
+    _, _, reasons = capture.native_mapping({"idToLabels": {"0": "BACKGROUND", "4": "/World/A"}},
+                                          {"a": "/World/A"}, np.full((2, 2), 77, dtype=np.uint32))
+    assert "VISIBLE_NATIVE_IDS_UNMAPPED" in reasons
+
+
+def test_physical_mount_follows_measured_entity_not_scene_initial_pose():
+    graph, spec = graph_spec()
+    first = state(0)
+    moved = state(1)
+    moved["entities"]["object.a"]["position_m"] = [1., 2., 3.]
+    pose0 = capture.measured_camera_world(spec["views"][0], graph, first)
+    pose1 = capture.measured_camera_world(spec["views"][0], graph, moved)
+    assert pose0[:3, 3].tolist() == [0., 0., 1.]
+    assert pose1[:3, 3].tolist() == [1., 2., 4.]
+
+
+def test_virtual_view_does_not_require_hardware_name():
+    graph, spec = graph_spec()
+    view = {"view_id": "arbitrary", "kind": "virtual", "pose": {
+        "frame_id": "world", "position_m": [3., 2., 1.], "quaternion_xyzw": [0., 0., 0., 1.]}}
+    assert capture.measured_camera_world(view, graph, state(0))[:3, 3].tolist() == [3., 2., 1.]
+
+
+def test_baseline_only_spec_no_offline_replay_policy():
+    graph, spec = graph_spec()
+    capture.validate_capture_spec(spec, graph)
+    spec["variants"].append(deepcopy(spec["variants"][0]))
+    with pytest.raises(ValueError):
+        capture.validate_capture_spec(spec, graph)
+
+
+def test_modules_import_without_isaac_startup():
+    assert not any(key.startswith("isaaclab") for key in sys.modules)
+    source = (ROOT / "src/datafarm/adapters/render/isaac/online_capture.py").read_text(encoding="utf-8-sig")
+    assert "write_joint_position_to_sim" not in source
+    assert "write_root_pose_to_sim" not in source
+    assert "Playback(" not in source
+    assert "instance_segmentation_fast" not in source
+
+
+class FakeEncoder:
+    """Contract sink only, NEVER a real video or GPU evidence."""
+    def __init__(self, *args, **kwargs):
+        self.rows = []
+    def write(self, rgb):
+        self.rows.append(rgb.copy())
+    def close(self):
+        return b"CPU_CONTRACT_FAKE_VIDEO_NOT_GPU"
+
+
+class FakeCamera:
+    def __init__(self):
+        self.is_initialized = True
+        self.data = SimpleNamespace(intrinsic_matrices=np.array([[[3., 0., 2.], [0., 3., 2.], [0., 0., 1.]]]),
+            pos_w=np.array([[0., 0., 1.]]), quat_w_ros=np.array([[0., 0., 0., 1.]]),
+            output={"rgb": np.full((1, 4, 4, 3), 173, dtype=np.uint8),
+                    "instance_segmentation": np.full((1, 4, 4, 1), 9, dtype=np.int32)},
+            info={"instance_segmentation": {"idToLabels": {"0": "BACKGROUND", "9": "/World/envs/env_0/ObjectA",
+                                                                     "12": "/World/envs/env_0/Robot"}}})
+    def update(self, *args, **kwargs):
+        pass
+    def set_world_poses(self, position, orientation, **kwargs):
+        self.data.pos_w = position
+        self.data.quat_w_ros = orientation
+
+
+def test_sidecar_source_binding_raw_ids_and_terminal_off_stride(tmp_path, monkeypatch):
+    from datafarm.adapters.render.isaac import video
+    monkeypatch.setattr(video, "Encoder", FakeEncoder)
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(tensor=lambda value, **kw: np.array(value)))
+    graph, spec = graph_spec()
+    store = ArtifactStore(tmp_path / "store")
+    online = capture.IsaacOnlineCapture(store=store, sim=SimpleNamespace(device="cpu", render=lambda: None),
+        graph=graph, scene_ref=SETUP["scene_ref"], spec=spec, cameras={"top": FakeCamera()}, output=tmp_path / "media")
+    setup = deepcopy(SETUP)
+    setup["control_dt_s"] = 1 / 120
+    recorder = EpisodeRecorder(setup, max_steps=10, max_bytes=100000)
+    states = []
+    for i in range(6):
+        s = state(i)
+        s["time_s"] = i / 120
+        states.append(s)
+        if not i:
+            recorder.initial(s)
+        else:
+            recorder.input({"joint": i * .01}, {"joint": i * .009}, {"phase": "CPU_FIXTURE"})
+            recorder.measured(s)
+        online.on_state(s)
+    episode = recorder.finish("completed", "CPU_FIXTURE_ONLY")
+    er = store.put_document(recorder.document(episode, created_at="2026-12-10T00:00:00Z")).to_dict()
+    result = online.finish(episode_ref=er, episode=episode, engine={"newton": "CPU_FIXTURE", "isaac_lab": "CPU_FIXTURE"})
+    sidecar = store.load(ArtifactRef.from_dict(result["capture_ref"]))
+    rows = sidecar["cameras"][0]["frames"]
+    assert [r["control_step"] for r in rows] == [0, 4, 5]
+    assert [r["frame_index"] for r in rows] == [0, 1, 2]
+    for r in rows:
+        assert r["state_sha256"] == sha256_json(states[r["control_step"]])
+        mapping = store.load(ArtifactRef.from_dict(r["segmentation"]["mapping_ref"]))
+        assert mapping["episode_ref"] == er and mapping["reliable"] is True
+        labels = np.load(BytesIO(store.load_bytes(ArtifactRef.from_dict(r["segmentation"]["ref"]))), allow_pickle=False)
+        assert np.array_equal(labels, np.full((4, 4), 9, dtype=np.int32))
+    manifest = store.load(ArtifactRef.from_dict(result["render_manifest"]))
+    assert [r["control_step"] for r in manifest["frame_map"]] == [0, 4]
+    assert manifest["state_playback"]["status"] == "unverified"
+    periodic_ext = store.load(ArtifactRef.from_dict(manifest["streams"][0]["extrinsics"]))
+    sidecar_ext = store.load(ArtifactRef.from_dict(sidecar["cameras"][0]["extrinsics_ref"]))
+    assert [r["control_step"] for r in periodic_ext["frames"]] == [0, 4]
+    assert [r["control_step"] for r in sidecar_ext["frames"]] == [0, 4, 5]
+    assert result["dataset_admission"] == "unverified"
+    original = store.load(ArtifactRef.from_dict(result["capture_ref"]))
+    for mode in ("missing_segmentation", "time_corruption"):
+        negative = runner.derive_negative(store, result["capture_ref"], mode)
+        assert negative != result["capture_ref"]
+        assert store.load(ArtifactRef.from_dict(result["capture_ref"])) == original
+        assert store.load(ArtifactRef.from_dict(er))["payload"] == episode
+
+
+def test_execution_requires_server_ready_before_isaac_import(tmp_path):
+    with pytest.raises(SystemExit):
+        runner.main(["--execute", str(tmp_path / "never-read.json"), "--output", str(tmp_path / "output")])
+    assert not (tmp_path / "output").exists()
+
+
+def test_fake_readiness_flag_cannot_authorize_execution(tmp_path):
+    path = tmp_path / "ready.json"
+    path.write_text('{"ready":true,"status":"PASS","mode":"verify","checks":[]}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        runner.readiness(path)
+
+def test_unlabelled_native_pixels_have_explicit_unknown_owner_not_guessed():
+    mapping, background, reasons = capture.native_mapping({"idToLabels": {
+        "0": "BACKGROUND", "1": "UNLABELLED", "9": "/World/A"}}, {"a": "/World/A"},
+        np.full((2, 2), 1, dtype=np.int32))
+    assert {"object_id": 1, "entity_id": None} in mapping
+    assert background == [0] and reasons == []
+
+
+def test_capture_callback_clock_gaps_fail_before_render(tmp_path):
+    graph, spec = graph_spec()
+    sim = SimpleNamespace(device="cpu", render=lambda: pytest.fail("must not render a skipped source state"))
+    online = capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=sim, graph=graph,
+        scene_ref=SETUP["scene_ref"], spec=spec, cameras={"top": FakeCamera()}, output=tmp_path / "media")
+    with pytest.raises(ValueError, match="every measured control step"):
+        skipped = state(2)
+        skipped["time_s"] = 2 / 120
+        online.on_state(skipped)
+    assert online.frames == {"top": []}
+
+
+def test_cpu_fixture_raw_png_readback_and_pixel_corruption(tmp_path):
+    # Self-contained readback fixture: no dynamic/gate/export certification.
+    import h5py
+    import json
+    from test_quality_hdf5 import sources
+    from datafarm.adapters.export.hdf5_episode import episode_arrays
+    from datafarm.adapters.export.hdf5_frames import decode_image
+    store, er, rr, _ = sources(tmp_path)
+    episode = store.document(ArtifactRef.from_dict(er)).payload
+    quality = store.load(ArtifactRef.from_dict(rr))
+    sidecar = store.load(ArtifactRef.from_dict(quality["capture_ref"]))
+    camera = sidecar["cameras"][0]
+    calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
+    file = tmp_path / "cpu-fixture.h5"
+    with h5py.File(file, "w") as h:
+        h.create_group("meta").attrs["source_context_interval"] = json.dumps([0, 4])
+        h["meta"].attrs["qualification"] = "CPU_FIXTURE_NOT_EXPORTED_OR_GPU_QUALIFIED"
+        for key, (rows, dtype) in episode_arrays(episode)["datasets"].items():
+            if dtype != "utf8":
+                h.create_dataset(key, data=np.asarray(rows, dtype=dtype))
+        group = h.create_group("frames/camera.0/raw")
+        group.attrs["intrinsics"] = json.dumps(calibration)
+        frames = camera["frames"]
+        group.create_dataset("rgb_frame_refs", data=np.asarray([json.dumps(f["rgb_ref"]) for f in frames],
+                                                              dtype=h5py.string_dtype("utf-8")))
+        group.create_dataset("state_sha256", data=np.asarray([f["state_sha256"] for f in frames],
+                                                             dtype=h5py.string_dtype("utf-8")))
+        for key in ("time_s", "control_step"):
+            group.create_dataset(key, data=np.asarray([f[key] for f in frames]))
+        group.create_dataset("rgb", data=np.asarray([decode_image(store, f["rgb_ref"], "rgb", calibration)
+                                                     for f in frames]))
+    receipt = runner.readback(file, episode, store=store)
+    assert receipt["rgb_frames_compared_pixel_exact"] == 5
+    assert receipt["status"] == "READ_BACK"
+    with h5py.File(file, "r+") as h:
+        h["frames/camera.0/raw/rgb"][0, 0, 0, 0] = 0
+    with pytest.raises(ValueError, match="raw PNG pixel mismatch"):
+        runner.readback(file, episode, store=store)
+
+
+def test_quality_export_tool_called_without_archival_replay_bypass(tmp_path, monkeypatch):
+    from test_quality_hdf5 import sources
+    store, er, rr, _ = sources(tmp_path / "source")
+    receipt = store.load(ArtifactRef.from_dict(rr))
+    out = tmp_path / "out"
+    out.mkdir()
+    commands = []
+
+    def run(command, **kwargs):
+        commands.append(command)
+        if "--review" in command:
+            quality = out / "quality"
+            quality.mkdir()
+            (quality / "quality-ref.json").write_text(__import__("json").dumps({"quality_receipt_ref": rr}))
+            return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=2, stdout="", stderr="CPU_FIXTURE_GATE_REJECTION")
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    report = {"capture": {"capture_ref": receipt["capture_ref"], "episode_ref": er,
+                          "render_manifest": SETUP["scene_ref"]}}
+    runner.finish_pipeline(report, {"quality_spec_ref": receipt["quality_spec_ref"], "export": True}, store, out)
+    assert commands[-1][1].endswith("export_quality_sample.py")
+    assert report["export"]["status"] == "BLOCKED"
+    assert "render_manifest_ref" not in commands[-1]
+    assert store.document(ArtifactRef.from_dict(er)).payload["replay"]["state_playback"] == "unverified"
+
+
+def test_existing_recorder_hook_is_scoped_and_restored(tmp_path, monkeypatch):
+    from datafarm.entry import scene_rollout
+    from datafarm.adapters.agent_harness import scene_execution
+    original = scene_rollout.EpisodeRecorder
+    seen = []
+
+    def record_scene_episode(**kwargs):
+        r = scene_rollout.EpisodeRecorder(deepcopy(SETUP), max_steps=8, max_bytes=100000)
+        r.initial(state(0))
+        r.input({"joint": .1}, {"joint": .09}, {"phase": "CPU_FIXTURE"})
+        r.measured(state(1))
+        r.event({"kind": "expert_execution_end", "status": "completed"})
+        assert r.events[-1]["control_step"] == 1 and r.events[-1]["time_s"] == .1
+        kwargs["expert_executor"]("actions-port", b"pinned-expert")
+        r.finish("completed", "CPU_FIXTURE")
+        return {"episode_ref": SETUP["scene_ref"]}
+
+    monkeypatch.setattr(scene_rollout, "record_scene_episode", record_scene_episode)
+    monkeypatch.setattr(scene_execution, "run_expert", lambda *a, **kw: seen.append((a, kw)))
+    fake = SimpleNamespace(on_state=lambda s, **kw: seen.append((s["control_step"], kw)))
+    config = {"attempt_id": "attempt.a", "expert": "explicit-manual.py",
+              "expert_budget": {"timeout_s": 1, "max_calls": 2}}
+    runner.record_online({}, fake, config)
+    assert seen[0] == (0, {}) and seen[1] == (1, {}) and seen[-1] == (1, {"terminal": True})
+    assert seen[2][1]["expected_source"] == b"pinned-expert"
+    assert scene_rollout.EpisodeRecorder is original
+
+def test_invalid_runner_config_has_no_implicit_task_registry_or_motion_defaults():
+    with pytest.raises(ValueError, match="request missing"):
+        runner.validate_config({"schema": runner.SCHEMA, "camera_case": "C1", "quality_case": "Q1"})
+    with pytest.raises(ValueError, match="schema"):
+        runner.validate_config({"task_name": "grasp", "steps": 3})
+
+
+def test_capture_rejects_nonfresh_media_before_encoder(tmp_path):
+    graph, spec = graph_spec()
+    folder = tmp_path / "media"
+    folder.mkdir()
+    existing = folder / "prior-frame.png"
+    existing.write_bytes(b"preserve-original")
+    with pytest.raises(FileExistsError):
+        capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=None, graph=graph,
+            scene_ref=SETUP["scene_ref"], spec=spec, cameras={"top": FakeCamera()}, output=folder)
+    assert existing.read_bytes() == b"preserve-original"
+
+
+def test_unsupported_segmentation_stays_missing_not_zero_ids(tmp_path, monkeypatch):
+    from datafarm.adapters.render.isaac import video
+    monkeypatch.setattr(video, "Encoder", FakeEncoder)
+    graph, spec = graph_spec()
+    camera = FakeCamera()
+    camera.data.output.pop("instance_segmentation")
+    online = capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=None, graph=graph,
+        scene_ref=SETUP["scene_ref"], spec=spec, cameras={"top": camera}, output=tmp_path / "media")
+    online._capture(spec["views"][0], state(0))
+    row = online.frames["top"][0]
+    assert row["segmentation"] == {} and row["native_mapping"]["reliable"] is False
+    assert row["native_mapping"]["reason_codes"] == ["NATIVE_SEGMENTATION_UNAVAILABLE"]
+    journal = __import__("json").loads((tmp_path / "media/frame-0-0.json").read_text())
+    assert journal["rgb_ref"] == row["rgb_ref"] and journal["segmentation"] == {}
+
+
+def test_actual_source_mismatch_cannot_seal_capture(tmp_path):
+    graph, spec = graph_spec()
+    online = capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=None, graph=graph,
+        scene_ref=SETUP["scene_ref"], spec=spec, cameras={"top": FakeCamera()}, output=tmp_path / "media")
+    episode = {"setup": {"scene_ref": {**SETUP["scene_ref"], "sha256": "c" * 64}}}
+    with pytest.raises(ValueError, match="scene differs"):
+        online.finish(episode_ref=SETUP["scene_ref"], episode=episode, engine={})
+
+@pytest.mark.parametrize("supported,expected", [(True, ["rgb", "instance_segmentation"]), (False, ["rgb"])])
+def test_official_v3_camera_config_uses_native_ids_or_explicit_missing(tmp_path, monkeypatch, supported, expected):
+    graph, spec = graph_spec()
+    calls = []
+
+    class RendererCfg:
+        def __init__(self, **kw):
+            assert kw == {"colorize_instance_segmentation": False, "semantic_filter": "datafarm_entity:*"}
+        def supported_output_types(self):
+            return {"rgb": None, **({"instance_segmentation": None} if supported else {})}
+
+    class Pinhole:
+        @staticmethod
+        def from_intrinsic_matrix(matrix, **kw):
+            assert matrix == [3., 0., 2., 0., 3., 2., 0., 0., 1.]
+            return SimpleNamespace(distortion=None)
+
+    fake_modules = {
+        "isaaclab": SimpleNamespace(), "isaaclab.sim": SimpleNamespace(PinholeCameraCfg=Pinhole),
+        "isaaclab.sensors": SimpleNamespace(CameraCfg=lambda **kw: kw, Camera=lambda cfg: calls.append(cfg) or cfg),
+        "isaaclab.sim.spawners": SimpleNamespace(), "isaaclab.sim.spawners.sensors": SimpleNamespace(),
+        "isaaclab.sim.spawners.sensors.sensors_cfg": SimpleNamespace(OpenCvPinholeDistortionCfg=lambda **kw: kw),
+        "isaaclab_newton": SimpleNamespace(), "isaaclab_newton.renderers": SimpleNamespace(NewtonWarpRendererCfg=RendererCfg)}
+    from types import ModuleType
+    modules = {}
+    for name, values in fake_modules.items():
+        module = ModuleType(name)
+        module.__dict__.update(vars(values))
+        module.__path__ = []
+        modules[name] = module
+        monkeypatch.setitem(sys.modules, name, module)
+    for name, module in modules.items():
+        if "." in name:
+            parent, child = name.rsplit(".", 1)
+            setattr(modules[parent], child, module)
+    cameras = capture.create_cameras(None, spec, graph)
+    assert cameras["top"]["data_types"] == expected
+    assert calls[0]["prim_path"] == "/World/envs/env_0/QualificationCamTop"
+    assert isinstance(calls[0]["renderer_cfg"], RendererCfg)
+    assert calls[0]["spawn"].distortion == {"fx": 3., "fy": 3., "cx": 2., "cy": 2.,
+                                           "image_size": (4, 4), "apply_lens_distortion": False}
+
+
+def test_clockless_boundary_event_is_bound_without_inventing_task_progress(monkeypatch):
+    from datafarm.entry import scene_rollout
+    from datafarm.adapters.agent_harness import scene_execution
+    saved = scene_rollout.EpisodeRecorder
+    fake = SimpleNamespace(on_state=lambda *a, **kw: None)
+
+    def record_scene_episode(**kw):
+        r = scene_rollout.EpisodeRecorder(deepcopy(SETUP), max_steps=8, max_bytes=100000)
+        r.setup["source_sha256"] = {"original": "a" * 64}  # actual existing measurement branch refresh
+        r.initial(state(0))
+        assert "tools.isaac_lab_qualification" in r.setup["source_sha256"]
+        r.event({"kind": "expert_execution_end", "status": "failed"})
+        assert r.events == [{"kind": "expert_execution_end", "status": "failed", "control_step": 0, "time_s": 0.0}]
+        return {}
+
+    monkeypatch.setattr(scene_rollout, "record_scene_episode", record_scene_episode)
+    monkeypatch.setattr(scene_execution, "run_expert", lambda *a, **kw: None)
+    runner.record_online({}, fake, {"attempt_id": "attempt.a", "expert": "explicit.py", "expert_budget": {}})
+    assert scene_rollout.EpisodeRecorder is saved
+
+
+@pytest.mark.parametrize("engine,backend_key,backend_version", [
+    ("newton_warp", "newton", "1.6.1"), ("isaac_rtx", "isaac_sim", "6.2.0")])
+def test_manifest_release_and_component_metadata_are_distinct(engine, backend_key, backend_version):
+    from datafarm.render import plan
+    from datafarm.ir import render_spec
+    provenance = {"lab_source_release": "3.0.0", "lab_source_commit": capture.OFFICIAL_COMMIT,
+                  "versions": {"isaaclab": "28.0.0", "newton": "1.6.1", "isaacsim": "6.2.0"}}
+    before = deepcopy(provenance)
+    metadata = runner.manifest_engine_versions(provenance, engine)
+    assert metadata == {"isaac_lab": "3.0.0", "isaac_lab_component_version": "28.0.0",
+                        backend_key: backend_version}
+    graph, spec = graph_spec()
+    spec["engine"] = engine
+    ref = SETUP["scene_ref"]
+    stream = {"camera_id": "camera.overhead", "view_id": "top", "variant_id": "top.raw",
+              "video": {**ref, "media_type": "video/mp4"}, "intrinsics": ref,
+              "extrinsics": ref, "frame_count": 1}
+    manifest = plan.manifest(spec_ref=ref, spec=spec, engine=metadata, streams=[stream],
+        frames={"top.raw": [{"frame_index": 0, "control_step": 0, "status": "ok"}]},
+        playback={"status": "unverified", "max_position_error_m": 0., "max_joint_error": 0.,
+                  "tolerance_m": 0., "notes": "CPU manifest contract fixture only"})
+    render_spec.validate_manifest(manifest, spec)
+    assert manifest["engine"]["isaac_lab"] == "3.0.0"
+    # The existing IR validator only requires nonempty strings: 28 was NOT rejected.
+    # The repair removes semantic ambiguity, rather than relaxing the validator.
+    manifest["engine"]["isaac_lab"] = "28.0.0"
+    render_spec.validate_manifest(manifest, spec)
+    assert provenance == before
+
+
+@pytest.mark.parametrize("change", ["release", "pin", "component", "backend", "engine"])
+def test_manifest_version_provenance_missing_or_wrong_is_not_invented(change):
+    provenance = {"lab_source_release": "3.0.0", "lab_source_commit": capture.OFFICIAL_COMMIT,
+                  "versions": {"isaaclab": "28.0.0", "newton": "1.6.1"}}
+    engine = "newton_warp"
+    if change == "release": provenance["lab_source_release"] = "28.0.0"
+    if change == "pin": provenance["lab_source_commit"] = "f" * 40
+    if change == "component": provenance["versions"]["isaaclab"] = None
+    if change == "backend": provenance["versions"]["newton"] = None
+    if change == "engine": engine = "mujoco"
+    with pytest.raises(ValueError):
+        runner.manifest_engine_versions(provenance, engine)
+
+
+# Exact run-local reused strategy snapshot: audit-only CPU regression. This does
+# NOT execute the strategy/physics or declare a successful manipulation Episode.
+REUSED_MANUAL_SOURCE = b'class TaskExpert:\n    def move(self, robot, position, quat):\n        result = robot.move_tcp({"schema_version":"tcp-motion-request/1", "target_pose":{"frame_id":"world","position_m":position,"quaternion_xyzw":quat}, "mode":"position", "linear_speed_m_s":0.03,"angular_speed_rad_s":0.5,"max_control_steps":2400,"settle_steps":12,"position_tolerance_m":0.002,"orientation_tolerance_rad":0.08})\n        if result["status"] != "completed":\n            raise ValueError("motion stage failed")\n    def grip(self, robot, width):\n        result = robot.move_gripper({"schema_version":"gripper-motion-request/1","width_m":width,"speed_m_s":0.002,"tolerance_m":0.0007,"settle_steps":12,"max_control_steps":2400})\n        if result["status"] not in ("completed","blocked"):\n            raise ValueError("gripper stage failed")\n    def run(self, robot):\n        state = robot.observe()\n        initial = state["entities"]["object.block.0"]["position_m"]\n        quat = state["robot"]["tcp"]["quaternion_xyzw"]\n        self.move(robot,[initial[0],initial[1],initial[2]+0.055],quat)\n        self.move(robot,[initial[0],initial[1],initial[2]+0.020],quat)\n        self.grip(robot,0.044)\n        state = robot.observe()\n        p = state["robot"]["tcp"]["position_m"]\n        self.move(robot,[p[0],p[1],p[2]+0.060],quat)\n        state = robot.observe()\n        if state["entities"]["object.block.0"]["position_m"][2]-initial[2]<0.05:\n            raise ValueError("actual lift failed")\n        p = state["robot"]["tcp"]["position_m"]\n        self.move(robot,[p[0]+0.04,p[1],p[2]],quat)\n        state = robot.observe();p = state["robot"]["tcp"]["position_m"]\n        self.move(robot,[p[0],p[1],initial[2]+0.020],quat)\n        self.grip(robot,0.060)\n        state = robot.observe();p = state["robot"]["tcp"]["position_m"]\n        self.move(robot,[p[0],p[1],p[2]+0.12],quat)\n        state = robot.observe()\n        retreat_step=state["control_step"]\n        tail=robot.move_tcp({"schema_version":"tcp-motion-request/1","target_pose":state["robot"]["tcp"],"mode":"position","linear_speed_m_s":0.03,"angular_speed_rad_s":0.5,"max_control_steps":2400,"settle_steps":121,"position_tolerance_m":0.002,"orientation_tolerance_rad":0.08})\n        if tail["status"]!="completed":\n            raise ValueError("tail failed")\n        state=robot.observe()\n        if (state["control_step"]-retreat_step)/120.0<1.0:\n            raise ValueError("tail shorter than 1s")\n'
+REUSED_MANUAL_SHA256 = "4027ed63be3ec40f7c0d79478c41145ee282a162841026936e264de612ccbda6"
+
+
+def test_actual_reused_manual_strategy_requires_explicit_class_audit():
+    import hashlib
+    from datafarm.adapters.agent_harness.scene_execution import precheck_expert, ExpertAuditRejected
+    assert hashlib.sha256(REUSED_MANUAL_SOURCE).hexdigest() == REUSED_MANUAL_SHA256
+    with pytest.raises(ExpertAuditRejected, match="module-level run"):
+        precheck_expert(REUSED_MANUAL_SOURCE)
+    assert runner.expert_class_name({"expert_class": "TaskExpert"}) == "TaskExpert"
+    precheck_expert(REUSED_MANUAL_SOURCE, class_name="TaskExpert")
+
+
+@pytest.mark.parametrize("name", [None, "", "_TaskExpert", "TaskExpert.run", "a-b", "class", "a/b", "9Class", "A"*129, 3, True])
+def test_invalid_explicit_expert_class_rejected_before_source_reads(name):
+    assert runner.expert_class_name({}) is None
+    with pytest.raises(ValueError, match="safe public Python identifier"):
+        runner.expert_class_name({"expert_class": name})
+
+
+def test_resolve_inputs_binds_explicit_class_to_original_source_audit(tmp_path, monkeypatch):
+    from datafarm.adapters.sim import scene_runtime
+    from datafarm.task import request_profile
+    from datafarm.adapters.agent_harness import scene_execution
+    class Audited(Exception):
+        pass
+    expert = tmp_path / "unchanged-manual.py"
+    expert.write_bytes(REUSED_MANUAL_SOURCE)
+    config = {"store": str(tmp_path / "store"), "prepared": str(tmp_path),
+              "scene_ref": SETUP["scene_ref"], "task_ref": SETUP["task_ref"],
+              "expert": str(expert), "expert_class": "TaskExpert",
+              "strategy_provenance": {"source_ref": SETUP["task_ref"]}}
+    monkeypatch.setattr(runner, "validate_config", lambda value: value)
+    monkeypatch.setattr(runner, "read_json", lambda path: {})
+    monkeypatch.setattr(runner, "ArtifactStore", lambda path: SimpleNamespace(
+        load=lambda ref: {"payload": {}}, load_bytes=lambda ref: REUSED_MANUAL_SOURCE))
+    monkeypatch.setattr(scene_runtime, "asset_roots", lambda prepared: {})
+    monkeypatch.setattr(scene_runtime, "load_scene", lambda *a, **kw: {"graph": {"scene_id": "scene.a"}})
+    monkeypatch.setattr(request_profile, "validate_task_payload", lambda payload: {"scene_id": "scene.a"})
+    original = scene_execution.precheck_expert
+    seen = []
+    def audit(source, class_name=None):
+        original(source, class_name=class_name)
+        seen.append((source, class_name))
+        raise Audited()  # stop before ControlProfile/Isaac/runtime creation
+    monkeypatch.setattr(scene_execution, "precheck_expert", audit)
+    with pytest.raises(Audited):
+        runner.resolve_inputs(config)
+    assert seen == [(REUSED_MANUAL_SOURCE, "TaskExpert")]
+
+
+@pytest.mark.parametrize("class_name", [None, "TaskExpert"])
+def test_recorder_executor_preserves_explicit_class_and_source_binding(monkeypatch, class_name):
+    from datafarm.entry import scene_rollout
+    from datafarm.adapters.agent_harness import scene_execution
+    seen = []
+    original = scene_rollout.EpisodeRecorder
+    def record(**kwargs):
+        kwargs["expert_executor"]("actual-actions-port", REUSED_MANUAL_SOURCE)
+        return {"episode_ref": SETUP["scene_ref"]}
+    monkeypatch.setattr(scene_rollout, "record_scene_episode", record)
+    monkeypatch.setattr(scene_execution, "run_expert", lambda *a, **kw: seen.append((a, kw)))
+    config = {"attempt_id": "attempt.a", "expert": "unchanged-manual.py",
+              "expert_budget": {"timeout_s": 17, "max_calls": 19}, "expert_runtime": {"explicit": True}}
+    if class_name is not None:
+        config["expert_class"] = class_name
+    runner.record_online({}, SimpleNamespace(on_state=lambda *a, **kw: None), config)
+    assert seen == [(("unchanged-manual.py", "actual-actions-port"), {
+        "expected_source": REUSED_MANUAL_SOURCE, "runtime": {"explicit": True},
+        "class_name": class_name, "timeout_s": 17, "max_calls": 19})]
+    assert scene_rollout.EpisodeRecorder is original
+
+
+def official_launcher_parser_fixture(parser, *, headless=False):
+    """CPU parser shape from pinned KitLauncher: no native module/startup."""
+    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--visualizer", "--viz", dest="visualizer", default=None)
+    parser.add_argument("--kit_args", default=None)
+    if headless:
+        parser.add_argument("--headless", action="store_true")
+
+
+@pytest.mark.parametrize("declared", [False, True])
+def test_launcher_default_headless_works_with_current_and_legacy_parser(declared):
+    args = runner.parse_launcher_args(lambda p: official_launcher_parser_fixture(p, headless=declared))
+    assert args.headless is True and args.device == "cuda:0" and args.visualizer is None
+
+
+@pytest.mark.parametrize("declared", [False, True])
+def test_launcher_explicit_headless_preserves_other_official_arguments(declared):
+    argv = ["--device", "cuda:2", "--headless", "--viz", "none", "--kit_args=--/app/quitAfter=32"]
+    before = list(argv)
+    args = runner.parse_launcher_args(lambda p: official_launcher_parser_fixture(p, headless=declared), argv)
+    assert args.headless is True and args.device == "cuda:2" and args.visualizer == "none"
+    assert args.kit_args == "--/app/quitAfter=32" and argv == before
+
+
+def test_launcher_viz_none_without_legacy_flag_stays_official():
+    args = runner.parse_launcher_args(official_launcher_parser_fixture, ["--viz", "none"])
+    assert args.visualizer == "none" and not hasattr(args, "headless")
+    assert not hasattr(runner.parse_launcher_args(official_launcher_parser_fixture, []), "headless")
+
+
+@pytest.mark.parametrize("declared", [False, True])
+@pytest.mark.parametrize("extra", [["--unknown"], ["--headless=true"], ["--dev", "cuda:1"], ["--", "--headless"]])
+def test_launcher_never_drops_unknowns_or_abbreviates(declared, extra):
+    with pytest.raises(SystemExit) as exc:
+        runner.parse_launcher_args(lambda p: official_launcher_parser_fixture(p, headless=declared),
+                                   ["--headless", "--viz", "none", *extra])
+    assert exc.value.code == 2
+
+
+# Process-launch and filesystem spies only; no native Isaac/USD imports or GPU claims.
+def rtx_layout(tmp_path, monkeypatch):
+    root = tmp_path / "isaacsim"
+    extension = root / "extscache" / "omni.usd.libs-test"
+    library = extension / "bin/libusd_tf.so"
+    tf = extension / "pxr/Tf/__init__.py"
+    usd = extension / "pxr/Usd/__init__.py"
+    plugins = root / "kit/kernel/plugins"
+    for path in (library, tf, usd):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"filesystem contract only not native USD")
+    plugins.mkdir(parents=True)
+    def dist(name):
+        assert name == "isaacsim-kernel"
+        def locate(path):
+            assert path == "isaacsim"
+            return root
+        return SimpleNamespace(version="6.2.0.0", locate_file=locate)
+    monkeypatch.setattr(runner.importlib.metadata, "distribution", dist)
+    monkeypatch.setattr(runner.importlib.metadata, "version", lambda name: "6.2.0.0")
+    return SimpleNamespace(root=root, extension=extension, library=library, tf=tf, usd=usd, plugins=plugins)
+
+
+def test_rtx_binding_exact_metadata_and_hashes(tmp_path, monkeypatch):
+    layout = rtx_layout(tmp_path, monkeypatch)
+    binding = runner.rtx_usd_binding()
+    assert binding["paths"] == [str(layout.library.parent), str(layout.plugins)]
+    assert binding["tf_source_sha256"] == runner.sha256_file(layout.tf)
+    assert binding["usd_tf_sha256"] == runner.sha256_file(layout.library)
+    assert binding["lab_source_commit"] == runner.OFFICIAL_COMMIT
+
+
+@pytest.mark.parametrize("change", ["missing_lib", "missing_tf", "multi_lib", "multi_tf", "different_root",
+                                    "missing_plugins", "wrong_backend", "foreign_pxr"])
+def test_rtx_binding_negative_inputs_fail_before_native_import(tmp_path, monkeypatch, change):
+    layout = rtx_layout(tmp_path, monkeypatch)
+    if change == "missing_lib": layout.library.unlink()
+    elif change == "missing_tf": layout.tf.unlink()
+    elif change == "missing_plugins": layout.plugins.rmdir()
+    elif change == "wrong_backend": monkeypatch.setattr(runner.importlib.metadata, "version", lambda n:"6.1.0")
+    elif change == "foreign_pxr": monkeypatch.setitem(sys.modules,"pxr",SimpleNamespace(__file__=str(tmp_path/"foreign")))
+    else:
+        path = layout.root / "extscache/omni.usd.libs-other" / ("bin/libusd_tf.so" if change == "multi_lib" else "pxr/Tf/__init__.py")
+        path.parent.mkdir(parents=True); path.write_bytes(b"alternate")
+        if change == "different_root": layout.tf.unlink()
+    with pytest.raises((ValueError, RuntimeError, FileNotFoundError)):
+        runner.rtx_usd_binding()
+
+
+def rtx_parent_inputs(tmp_path, monkeypatch, engine="isaac_rtx"):
+    config = {"schema":"CPU_spy"}
+    args = SimpleNamespace(output=tmp_path/"output", execute=tmp_path/"config.json",
+                           server_ready=tmp_path/"ready.json", rtx_worker_binding=None)
+    args.output.mkdir(); args.execute.write_text("{}"); args.server_ready.write_text("{}")
+    monkeypatch.setattr(runner,"resolve_inputs",lambda c:(c,None,None,None,{"engine":engine}))
+    return config,args,{"path":str(args.server_ready),"sha256":"a"*64}
+
+
+@pytest.mark.parametrize("original", [None,"","/driver::/path with spaces:/tail/"])
+def test_rtx_parent_launch_preserves_env_and_provenance_before_single_child(tmp_path, monkeypatch, original):
+    rtx_layout(tmp_path,monkeypatch)
+    config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
+    if original is None: monkeypatch.delenv("LD_LIBRARY_PATH",raising=False)
+    else: monkeypatch.setenv("LD_LIBRARY_PATH",original)
+    before=dict(runner.os.environ); calls=[]
+    def run(command,env,stdout,stderr,timeout):
+        assert timeout == 600
+        binding=runner.read_json(args.output/"rtx-process-binding.json")
+        assert env is not runner.os.environ and dict(runner.os.environ)==before
+        assert env["LD_LIBRARY_PATH"]==binding["child_ld_library_path"]
+        assert binding["original_ld_library_path"]==original
+        assert env["LD_LIBRARY_PATH"]==":".join(binding["selected"]["paths"]+([original] if original else []))
+        assert command.count("--rtx-worker-binding")==1 and command[1:3]==["-I","-B"]
+        assert binding["server_ready"]==ready and binding["config_sha256"]==sha256_json(config)
+        runner.atomic_write_json(args.output/"isaac-lab-e2e.json",{"provenance":{"rtx_process":{"process_binding":binding}}})
+        calls.append(command)
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(runner.subprocess,"run",run)
+    runner.execute_request(config,ready,args)
+    assert len(calls)==1 and dict(runner.os.environ)==before
+
+
+def test_newton_path_never_locates_preloads_or_launches_rtx(tmp_path,monkeypatch):
+    config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch,"newton_warp")
+    monkeypatch.setattr(runner,"rtx_usd_binding",lambda:pytest.fail("Newton must not bind Kit"))
+    monkeypatch.setattr(runner.subprocess,"run",lambda *a,**kw:pytest.fail("no RTX child"))
+    monkeypatch.setattr(runner,"live_run",lambda *a:{"unchanged_newton":True})
+    assert runner.execute_request(config,ready,args)=={"unchanged_newton":True}
+    args.rtx_worker_binding=args.output/"rtx-process-binding.json"
+    with pytest.raises(ValueError,match="NON_RTX"): runner.execute_request(config,ready,args)
+
+
+def test_rtx_worker_failure_never_retries(tmp_path,monkeypatch):
+    rtx_layout(tmp_path,monkeypatch);config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
+    calls=[]
+    def run(*a,**kw): calls.append(a);return SimpleNamespace(returncode=127)
+    monkeypatch.setattr(runner.subprocess,"run",run)
+    with pytest.raises(RuntimeError,match="exit 127"): runner.execute_request(config,ready,args)
+    assert len(calls)==1 and runner.read_json(args.output/"rtx-worker-process.json")["returncode"]==127
+
+
+def rtx_worker_inputs(tmp_path,monkeypatch):
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+    config={"CPU_spy":True};ready={"path":"actual-ready","sha256":"a"*64}
+    binding={"schema":"datafarm.isaac-rtx-process-binding/1","selected":selected,
+             "parent_pid":runner.os.getppid(),"config_sha256":sha256_json(config),
+             "runner_sha256":runner.sha256_file(runner.__file__),"server_ready":ready,
+             "original_ld_library_path":"/driver","child_ld_library_path":":".join(selected["paths"]+["/driver"])}
+    monkeypatch.setenv("LD_LIBRARY_PATH",binding["child_ld_library_path"])
+    return layout,config,ready,binding
+
+
+@pytest.mark.parametrize("change", ["schema","selected","parent_pid","config_sha256","runner_sha256","server_ready","env"])
+def test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop(tmp_path,monkeypatch,change):
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+    if change=="env": monkeypatch.setenv("LD_LIBRARY_PATH","/wrong")
+    else: binding[change]=None
+    before=list(sys.path)
+    with pytest.raises(ValueError): runner.preload_rtx_usd(binding,config,ready)
+    assert sys.path==before
+
+
+def test_rtx_worker_preloads_verified_sources_and_never_respawns(tmp_path,monkeypatch):
+    import builtins
+    layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+    _,args,_=rtx_parent_inputs(tmp_path,monkeypatch)
+    args.rtx_worker_binding=args.output/"rtx-process-binding.json"
+    runner.atomic_write_json(args.rtx_worker_binding,binding)
+    monkeypatch.setattr(sys,"path",list(sys.path));original_import=builtins.__import__;calls=[]
+    def importer(name,globals=None,locals=None,fromlist=(),level=0):
+        if name=="pxr":
+            assert sys.path[0]==str(layout.extension)
+            calls.append(name)
+            return SimpleNamespace(Tf=SimpleNamespace(__file__=str(layout.tf)),Usd=SimpleNamespace(__file__=str(layout.usd)))
+        return original_import(name,globals,locals,fromlist,level)
+    monkeypatch.setattr(builtins,"__import__",importer)
+    monkeypatch.setattr(runner.subprocess,"run",lambda *a,**kw:pytest.fail("worker cannot spawn again"))
+    monkeypatch.setattr(runner,"live_run",lambda *a,**kw:kw)
+    actual=runner.execute_request(config,ready,args)
+    assert actual["rtx_process"]["actual_Tf"]["file"]==str(layout.tf) and calls==["pxr"]
+
+
+def test_failed_readiness_blocks_before_any_rtx_binding(tmp_path,monkeypatch):
+    config=tmp_path/"config.json";config.write_text("{}")
+    ready=tmp_path/"ready.json";ready.write_text('{"status":"FAIL","mode":"verify"}')
+    monkeypatch.setattr(runner,"rtx_usd_binding",lambda:pytest.fail("readiness must be first"))
+    with pytest.raises(ValueError,match="passing environment"):
+        runner.main(["--execute",str(config),"--server-ready",str(ready),"--output",str(tmp_path/"out")])
+
+
+def test_rtx_worker_marker_cannot_be_used_for_validate(tmp_path):
+    with pytest.raises(SystemExit):
+        runner.main(["--validate",str(tmp_path/"config"),"--output",str(tmp_path/"out"),
+                     "--rtx-worker-binding",str(tmp_path/"binding")])
+
+
+@pytest.mark.parametrize("kind",["missing_distribution","wrong_kernel"])
+def test_rtx_kernel_metadata_missing_or_wrong_is_not_guessed(tmp_path,monkeypatch,kind):
+    layout=rtx_layout(tmp_path,monkeypatch)
+    if kind=="missing_distribution":
+        def missing(name): raise runner.importlib.metadata.PackageNotFoundError(name)
+        monkeypatch.setattr(runner.importlib.metadata,"distribution",missing)
+    else:
+        monkeypatch.setattr(runner.importlib.metadata,"distribution",lambda n:SimpleNamespace(version="7.0",locate_file=lambda p:layout.root))
+    with pytest.raises((ValueError,runner.importlib.metadata.PackageNotFoundError)):
+        runner.rtx_usd_binding()
+
+
+@pytest.mark.parametrize("wrong",["Tf","Usd"])
+def test_rtx_actual_wrong_loaded_source_fails_without_simulator_import(tmp_path,monkeypatch,wrong):
+    import builtins
+    layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+    foreign=tmp_path/"foreign.py";foreign.write_text("wrong source")
+    original=builtins.__import__;monkeypatch.setattr(sys,"path",list(sys.path))
+    def importer(name,globals=None,locals=None,fromlist=(),level=0):
+        if name=="pxr":
+            return SimpleNamespace(Tf=SimpleNamespace(__file__=str(foreign if wrong=="Tf" else layout.tf)),
+                                   Usd=SimpleNamespace(__file__=str(foreign if wrong=="Usd" else layout.usd)))
+        return original(name,globals,locals,fromlist,level)
+    monkeypatch.setattr(builtins,"__import__",importer)
+    with pytest.raises(RuntimeError,match="WRONG_LOADED_KIT_USD"):
+        runner.preload_rtx_usd(binding,config,ready)
+
+
+def test_rtx_already_loaded_foreign_usd_library_fails_readonly(tmp_path,monkeypatch):
+    layout=rtx_layout(tmp_path,monkeypatch)
+    original=Path.is_file;read=Path.read_text
+    def is_file(path): return True if path.as_posix()=="/proc/self/maps" else original(path)
+    def read_text(path,*a,**kw):
+        return "0000-1111 r-xp 0000 00:00 1 /foreign/usd_exchange.libs/libusd_tf.so" if path.as_posix()=="/proc/self/maps" else read(path,*a,**kw)
+    monkeypatch.setattr(Path,"is_file",is_file);monkeypatch.setattr(Path,"read_text",read_text)
+    with pytest.raises(RuntimeError,match="FOREIGN_USD_LIBRARY"):
+        runner.rtx_usd_binding()
+
+
+def test_readiness_wrong_source_pin_blocks_child(tmp_path,monkeypatch):
+    config=tmp_path/"config.json";config.write_text("{}")
+    ready=tmp_path/"ready.json"
+    ready.write_text('{"status":"PASS","mode":"verify","checks":[{"check":"lab_source_pin","status":"PASS","actual_commit":"wrong","actual_release":"3.0.0"}]}')
+    monkeypatch.setattr(runner,"rtx_usd_binding",lambda:pytest.fail("pin must be first"))
+    with pytest.raises(ValueError,match="source commit"):
+        runner.main(["--execute",str(config),"--server-ready",str(ready),"--output",str(tmp_path/"out")])
+
+
+
+def test_direct_rtx_live_entry_cannot_bypass_fresh_process(tmp_path,monkeypatch):
+    monkeypatch.setattr(runner,"resolve_inputs",lambda c:(c,None,None,None,{"engine":"isaac_rtx"}))
+    monkeypatch.setattr(runner,"runtime_provenance",lambda *a:pytest.fail("must not import runtime"))
+    with pytest.raises(ValueError,match="VERIFIED_FRESH_PROCESS"):
+        runner.live_run({}, {}, tmp_path)
+
+
+def test_internal_worker_also_rechecks_strict_readiness_before_preload(tmp_path,monkeypatch):
+    output=tmp_path/"output";output.mkdir()
+    binding=output/"rtx-process-binding.json";binding.write_text("{}")
+    config=tmp_path/"config.json";config.write_text("{}")
+    ready=tmp_path/"ready.json";ready.write_text('{"status":"FAIL","mode":"verify"}')
+    monkeypatch.setattr(runner,"preload_rtx_usd",lambda *a:pytest.fail("strict readiness must run first"))
+    with pytest.raises(ValueError,match="passing environment"):
+        runner.main(["--execute",str(config),"--server-ready",str(ready),"--output",str(output),
+                     "--rtx-worker-binding",str(binding)])
+
+
+def test_production_source_preload_precedes_live_imports_and_no_worker_env_write():
+    import ast
+    text=Path(runner.__file__).read_text(encoding="utf-8");tree=ast.parse(text)
+    functions={n.name:ast.get_source_segment(text,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    assert functions["main"].index("ready = readiness(") < functions["main"].index("execute_request(")
+    assert functions["execute_request"].index("preload_rtx_usd(") < functions["execute_request"].index("rtx_process=proof")
+    assert "os.environ[" not in functions["preload_rtx_usd"]
+    assert "sys.modules.pop" not in functions["preload_rtx_usd"]
+    assert functions["execute_request"].count("subprocess.run(")==1
+
+
+
+def test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite(tmp_path,monkeypatch):
+    rtx_layout(tmp_path,monkeypatch);config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
+    progress={"status":"CAPTURED_UNQUALIFIED","actual_progress":"CPU test marker not native evidence"}
+    runner.atomic_write_json(args.output/"isaac-lab-e2e.json",progress)
+    calls=[]
+    def run(command,**kw):
+        assert kw["timeout"] == 600 and runner.RTX_CHILD_TIMEOUT_S == 600
+        assert kw["stdout"].name.endswith("rtx-worker.stdout.log")
+        calls.append(command)
+        raise runner.subprocess.TimeoutExpired(command,kw["timeout"])
+    monkeypatch.setattr(runner.subprocess,"run",run)
+    with pytest.raises(RuntimeError,match="RTX_WORKER_TIMEOUT"):
+        runner.execute_request(config,ready,args)
+    error=runner.read_json(args.output/"rtx-worker-process.json")
+    assert error["status"]=="RTX_WORKER_TIMEOUT" and error["timeout_s"]==600
+    assert error["method"]=="single_child_no_retry" and len(calls)==1
+    assert runner.read_json(args.output/"isaac-lab-e2e.json")==progress

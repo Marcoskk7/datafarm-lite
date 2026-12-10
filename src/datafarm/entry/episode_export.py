@@ -8,7 +8,8 @@ Usage::
 
 ``--episode-ref`` accepts the bare ref or the ``episode-ref.json`` written by
 ``datafarm.entry.scene_job``. The Judge verdict is copied into ``/meta`` only when given;
-export never certifies success or replay. Passing the A-line render manifest adds image streams.
+export never certifies success or replay. This entry is archival, NOT training admission;
+use tools/export_quality_sample.py with an independently generated quality receipt for training samples. Passing the A-line render manifest adds image streams.
 """
 from __future__ import annotations
 
