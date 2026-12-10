@@ -395,6 +395,13 @@ class NativeScene:
         candidates = [('scaled_reference', f, {**original, **{n:measured[n]+f*(original[n]-measured[n]) for n in joint_limits}})
                       for f in (tuple(i/16 for i in range(16, -1, -1)) if gripper_width_limit is not None
                                 else (1., .75, .5, .25, .125, .0625, 0.))]
+        if gripper_width_limit is not None:
+            # Preserve the servo preload rather than re-anchor every reference at
+            # measured q. The latter can drift away from a closing target under
+            # gravity/equality load even when every predicted interval is safe.
+            candidates = [('continuous_reference', f, {**original, **{
+                n: previous[n]+f*(original[n]-previous[n]) for n in joint_limits}})
+                for f in (1., .75, .5, .25, .125, .0625, .03125, .015625, 0.)] + candidates
         candidates += [('signed_velocity_brake', f, {**original, **{n:measured[n]-f*velocity[n]*self.dt_s for n in joint_limits}})
                        for f in (.5, 1., 2., 3.)]
         for strategy, fraction, proposed in candidates:

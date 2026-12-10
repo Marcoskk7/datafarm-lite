@@ -194,7 +194,7 @@ def test_keyword_bounds_actual_aperture_on_every_shadow_tick_or_rejects(directio
         rows = independent_horizon(host, targets)
         assert all(abs(row['delta']) <= .012*DT+1e-6 for row in rows)
     assert_protected(host, saved)
-    assert evidence['prediction_substeps'] <= 504
+    assert evidence['prediction_substeps'] <= 720
     for trial in evidence['trials']:
         for tick in (trial, *trial['stationary_command_horizon']):
             assert tick['gripper_width_limit_m_s'] == .012
@@ -373,8 +373,8 @@ def test_width_displacement_slop_matches_one_micron_postcheck(slop_used_m, accep
     assert_protected(host, saved)
 
 @pytest.mark.parametrize('width_limit,candidate_count,budget',
-                         [(None, 11, 264), (.012, 21, 504)],
-                         ids=['legacy-five-argument-264', 'width-keyword-504'])
+                         [(None, 11, 264), (.012, 30, 720)],
+                         ids=['legacy-five-argument-264', 'width-keyword-720'])
 def test_exhausted_search_keeps_width_specific_and_legacy_budgets(width_limit, candidate_count, budget):
     host = make_host()
     # An already-fast arm forces bounded rejection without changing any model
@@ -397,16 +397,19 @@ def test_exhausted_search_keeps_width_specific_and_legacy_budgets(width_limit, c
     assert len(trials) == candidate_count
     scales = ([i/16 for i in range(16, -1, -1)] if width_limit is not None
               else [1., .75, .5, .25, .125, .0625, 0.])
+    continuous = ([1., .75, .5, .25, .125, .0625, .03125, .015625, 0.]
+                  if width_limit is not None else [])
     assert [(t['strategy'], t['fraction']) for t in trials] == (
-        [('scaled_reference', fraction) for fraction in scales]
+        [('continuous_reference', fraction) for fraction in continuous]
+        + [('scaled_reference', fraction) for fraction in scales]
         + [('signed_velocity_brake', fraction) for fraction in (.5, 1., 2., 3.)])
     assert event['prediction_substeps'] <= budget == candidate_count*3*SUBSTEPS
     assert all(t['gripper_width_limit_m_s'] == width_limit for t in trials)
     assert_protected(host, saved)
 
 
-@pytest.mark.parametrize('width_limit,budget', [(None, 264), (.012, 504)],
-                         ids=['legacy-receipt-264', 'width-receipt-504'])
+@pytest.mark.parametrize('width_limit,budget', [(None, 264), (.012, 720)],
+                         ids=['legacy-receipt-264', 'width-receipt-720'])
 def test_accepted_search_reports_correct_maximum_prediction_budget(width_limit, budget):
     host = make_host()
     state = host.observe()
