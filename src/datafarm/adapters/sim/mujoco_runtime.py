@@ -303,6 +303,10 @@ class NativeScene:
                                                    max(previous[name] - joint_limits[name] * self.dt_s,
                                                        measured[name] + fraction * (original[name] - measured[name])))
                                       for name in joint_limits}}
+            for name in joint_limits:
+                bounds = self.binding['effective_position_limits'][name]
+                if bounds is not None:
+                    proposed[name] = min(bounds[1], max(bounds[0], proposed[name]))
             validate_targets(self.binding, proposed)
             self.mj.mj_copyData(candidate, self.model, self.data)
             for name, value in proposed.items():
