@@ -9,6 +9,7 @@ transport or API credential is imported here.
 """
 from copy import deepcopy
 import math
+import hashlib
 from pathlib import Path
 
 from .io import digest
@@ -124,11 +125,14 @@ def public_request(request):
     if value.get('observation_mode') != 'privileged_state':
         raise ValueError('This provider requires explicit privileged_state mode')
     # Defensive rejection: state is privileged physics, not privileged evaluation.
-    forbidden = {'judge','judge_source','hidden_seeds','heldout','evaluation_seeds','api_key','password',
-                 'credentials','image_inputs','images','image_url','video','frame_map'}
+    forbidden = {'judge','judge_source','judge_code','hidden_seeds','hidden_seed','heldout','holdout',
+                 'evaluation_seeds','api_key','password','credentials','provider_sessions',
+                 'image_inputs','images','image_url','video','frame_map'}
     def check(item):
         if isinstance(item, dict):
-            if set(item) & forbidden:
+            if any(type(key) is not str for key in item):
+                raise ValueError('Provider request requires string JSON keys')
+            if {key.lower().replace('-', '_') for key in item} & forbidden:
                 raise ValueError('Private evaluation, credential or visual input in provider context')
             for child in item.values(): check(child)
         elif isinstance(item, list):
@@ -183,16 +187,66 @@ def validate_decision(value, request):
 class CodexProvider:
     """CaP 决策角色：先经 public_request 白名单，再交给注入的结构化调用执行。"""
 
-    def __init__(self, config, call, *, gateway=None):
+    def __init__(self, config, call, *, gateway=None, context_guard=None):
         if not callable(call):
             raise ValueError('CodexProvider needs an injected structured call')
         self.config = deepcopy(config)
         self.call = call
         self.gateway = gateway
+        if context_guard is not None and not callable(context_guard):
+            raise ValueError('context_guard must be callable')
+        self.context_guard = context_guard
 
     def decide(self, request):
-        request = public_request(request)
-        schema = response_schema(request['role'], request.get('task', {}).get('api'))
-        return self.call(request, config=self.config, system=SYSTEM, schema=schema, validator=validate_decision,
-                         role=request['role'], source_digest=digest(Path(__file__).read_text(encoding='utf-8')),
-                         gateway=self.gateway)
+        from .context_projection import (project_context, restore_context, projection_statistics,
+                                         META, INSTRUCTION, check_persistable_context, private_projection_folder)
+        from .io import write_json, read_json
+        original = public_request(request)
+        check_persistable_context(original)
+        if self.context_guard is not None:
+            self.context_guard(original)
+        projected = project_context(original)
+        schema = response_schema(original['role'], original.get('task', {}).get('api'))
+        system = SYSTEM + (INSTRUCTION if META in projected else '')
+        sources = {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+                   for name in ('codex_provider.py', 'context_projection.py')}
+        statistics = projection_statistics(original, projected, system=SYSTEM, schema=schema)
+        # Bound to original content and representation source, not to a private
+        # API config dump. The model receives all table values in REQUEST JSON.
+        identity = digest({'original': original, 'projected': projected,
+                           'sources': sources, 'system': system, 'schema': schema,
+                           'config_sha256': digest(self.config)})
+        if not self.config.get('work_root'):
+            raise ValueError('CodexProvider needs work_root for projection receipts')
+        folder = Path(self.config['work_root']) / 'context-projections' / identity
+        receipt = {'schema': 'datafarm.cap.context-projection-receipt/1',
+                   'identity': identity, 'role': original['role'], 'sources_sha256': sources,
+                   'original_request_sha256': digest(original),
+                   'projected_request_sha256': digest(projected),
+                   'system_sha256': digest(system), 'response_schema_sha256': digest(schema),
+                   'lossless_reconstruction': restore_context(projected) == original,
+                   'statistics': statistics,
+                   'scope': 'prompt-only public data; not API completion or task success'}
+        documents = {'original-request.json': original, 'projected-request.json': projected,
+                     'projection-receipt.json': receipt}
+        exists = folder.exists()
+        folder = private_projection_folder(self.config['work_root'], identity)
+        if exists:
+            if any((folder/name).is_symlink() or not (folder/name).is_file() or read_json(folder/name) != value
+                   for name, value in documents.items()):
+                raise ValueError('Changed or incomplete context projection receipt')
+        else:
+            folder = private_projection_folder(self.config['work_root'], identity)
+            for name, value in documents.items():
+                write_json(folder/name, value)
+        if not statistics['within_known_char_cap']:
+            raise ValueError('Lossless public context still exceeds bounded size; no truncation or API dispatch')
+
+        def original_validator(value, transmitted):
+            if restore_context(transmitted) != original:
+                raise ValueError('Transmitted context differs from original public request')
+            return validate_decision(value, original)
+
+        return self.call(projected, config=self.config, system=system, schema=schema,
+                         validator=original_validator, role=original['role'],
+                         source_digest=digest(sources), gateway=self.gateway)

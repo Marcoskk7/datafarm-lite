@@ -7,6 +7,8 @@ source-bound call evidence and an explicit independently reviewed host trust pol
 """
 from __future__ import annotations
 
+import os
+
 from datafarm.adapters.llm import responses
 from datafarm.cap.codex_provider import CodexProvider
 from datafarm.judge.provider import JudgeCodexProvider
@@ -27,7 +29,10 @@ def build_provider(config, *, gateway=None) -> ResearchCodexProvider:
     responses._tokens(config.get("output_tokens"))
     if gateway is not None:
         raise ValueError("Use explicit base_url, not a CLI gateway")
-    return ResearchCodexProvider(config, responses.structured_call)
+    def context_guard(request):
+        if responses._safe(request, os.environ.get(config['api_key_env'], '')) != request:
+            raise ValueError('Credential-bearing public context cannot be persisted')
+    return ResearchCodexProvider(config, responses.structured_call, context_guard=context_guard)
 
 
 def build_judge_provider(config, *, gateway=None) -> ResearchJudgeProvider:
