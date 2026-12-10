@@ -328,9 +328,9 @@ class NativeScene:
                 if bounds[name] is not None:
                     lower, upper = bounds[name]
                     lag = previous[name]-measured[name]
-                    lower_reserve = (max(0., lag) + max(0., -velocity[name])*3*self.dt_s + 2*slop
+                    lower_reserve = (max(0., -lag) + max(0., -velocity[name])*3*self.dt_s + 2*slop
                                      if name in self.joint_names else 0.)
-                    upper_reserve = (max(0., -lag) + max(0., velocity[name])*3*self.dt_s + 2*slop
+                    upper_reserve = (max(0., lag) + max(0., velocity[name])*3*self.dt_s + 2*slop
                                      if name in self.joint_names else 0.)
                     lower_ref = min(upper, lower+lower_reserve)
                     upper_ref = max(lower_ref, upper-upper_reserve)
