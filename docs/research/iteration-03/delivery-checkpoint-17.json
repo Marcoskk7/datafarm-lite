@@ -10,82 +10,82 @@
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/iteration-03-plan.md",
       "sha256": "8465e38c59201ed4b685f80cf57f1907c488e88dcdc42f9ff0aef408f42b8cf6",
-      "bytes": 0
+      "bytes": 1973
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/ci-failure-triage.md",
       "sha256": "7398969aaca9c514926b00cc7ff51a2a0449966fdd06c29a923bfcec0a3d04d5",
-      "bytes": 0
+      "bytes": 4229
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/control-physical-compliance.md",
       "sha256": "dbc45bd7a029c54e2e1bcd086d4ba4802d26c83757414d506693ba4fb2837481",
-      "bytes": 0
+      "bytes": 1445
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/grasp-physics-root-cause.md",
       "sha256": "9a64303395ceb0523aa1c9f23befaee5589ce492a8aa86816bad6707d931f4a6",
-      "bytes": 0
+      "bytes": 1887
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/grasp-stage-validation.md",
       "sha256": "d052cfbfc5a37651fc071b4eef7016b3f909417ca69a5c6900766b455f50edff",
-      "bytes": 0
+      "bytes": 1442
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/cap-context-projection.md",
       "sha256": "6eb52047f61f38214a585bdb7f8ba17b52b300b16370557af39514d705865991",
-      "bytes": 0
+      "bytes": 1243
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/online-camera-capture-validation.md",
       "sha256": "4e9a2899f9d3b49b7fa3445e7ecef675540e9bdcf84dd818e69ec3d2e85587d3",
-      "bytes": 0
+      "bytes": 2765
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/judge-ground-truth-validation.md",
       "sha256": "8c7208ba876b2d3c0def94e9a81c4ba32867c305c8d1cf0d3a07ee32afd47641",
-      "bytes": 0
+      "bytes": 1403
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/dev-experiment-results.md",
       "sha256": "db56da5bd21cb03c37b28731be80d76ddbd1f85f0e1a16ab55a012a0dff083b7",
-      "bytes": 0
+      "bytes": 1864
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/iteration-03-final-delivery.md",
-      "sha256": "32a946a4636bac094cb79a2c6b73daf6919fb5bd4ec1ec06f97bcfd841ae5f14",
-      "bytes": 0
+      "sha256": "d960d8d5420f0be5d4886a52b078d94e7cdece3482126455c168beb808578483",
+      "bytes": 10321
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/simulator-config-regression.md",
       "sha256": "ffab57d0f81511d38128a16c3a64eb86f83124e58bd26225cc0b5c4b0cce9ce9",
-      "bytes": 0
+      "bytes": 7273
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/robot-mimic-gripper-validation.md",
       "sha256": "8dad93e213cc485cf0846a21d8b15f23077b570ce74b67345933225a33214ef5",
-      "bytes": 0
+      "bytes": 6266
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/object-dynamics-validation.md",
       "sha256": "8c8f2fbc90cad91fa1c4e6270fc01e2ce793825d09e2f8875d72e5292cc3ee95",
-      "bytes": 0
+      "bytes": 4714
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/contact-solver-diagnostics.md",
       "sha256": "acd10b64d8e7d672f753385d286906deeca540a63cdde5e6d8bf7ee0f9ff63a3",
-      "bytes": 0
+      "bytes": 4148
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/grasp-following-validation.md",
       "sha256": "bee95480f2e11d7e434f4695bc1942f567900f5c4372d23310c87aeb0272f4c8",
-      "bytes": 0
+      "bytes": 6946
     },
     {
       "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/reports/known-good-vs-current-config.md",
       "sha256": "8598c24e96a1dbde7c8318e47455fa8ba17be105067c0a05d0293cbd5fd58c98",
-      "bytes": 0
+      "bytes": 5402
     }
   ],
   "cap_successes": 3,
@@ -113,5 +113,6 @@
   },
   "fullCPU18": "running_no_full_result",
   "remote_push": "pending",
-  "artifact_index_scope": "public16reports hashes only; raw HDF5/source artifacts independently pinned in their manifests"
+  "artifact_index_scope": "public16reports hashes only; raw HDF5/source artifacts independently pinned in their manifests",
+  "index_correction": "PowerShell cannot directly resolve /mnt/e paths; failed refresh retained as tool evidence, complete refresh performed in WSL with all16files actual hash/size. Original independent data/raw untouched."
 }
