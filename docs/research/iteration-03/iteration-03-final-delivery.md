@@ -1,6 +1,6 @@
-# Iteration03 交付检查点 — 完整物理链首次通过
+# Iteration03 当前范围交付 — 完整物理链与工程验证
 
-**当前结论：按用户最新暂缓速度范围，完整物理操作链 INITIAL SUCCESS；工程收尾尚在进行，Goal保持active。**
+**当前结论：完整物理链 INITIAL SUCCESS；代码 CI 已通过。速度按用户要求暂缓。此交付仅当前配置/物理链/真实 CaP Dev 与工程修复范围，不是所有阶段端到端通过或数据集 admission。**
 全部交付为仿真合成数据，不是real-ready、不是真机可靠性认证。
 
 ## 1. 版本与有效范围
@@ -24,9 +24,9 @@
 |HDF5及数值对齐|限定通过|manual3134frames/2.761GB；CaP181092464frames/2.175GB，独立全部数值/帧映射，RGB抽样范围另列|
 |视觉可用性/像素标定/腕部遮挡|未验证|关键帧定位与字节一致不冒充亲眼视觉；工具当前返回encodedpayload；不扩大几何/RTX修复|
 |导出器内存修复|软件通过|627288a：逐帧decode+HDF5hyperslab；70tests/no skips；独立静态reviewpass，不声称生产RSSbenchmark|
-|CPU全量|运行中，未通过认证|fullCPU18 source627288a，串行，2329collected/1collectionskip，完整结果尚未到；旧06失败及11SIGTERM保留|
-|lint/audit|通过|11rules0violations；7contractskept0broken；809files/54embeddedprompts/8roles/0errors|
-|远程交付|待验证|普通push本独立分支，不创建PR；最终remoteSHA以readback为准|
+|CPU全量|远程通过；本地超时|CI48522582840 sourcec01090b：2295passed/35skipped/161subtests；本地CPU18在1800s/~59%超时，1385已完成pass，不称本地全绿；旧06/11保留|
+|lint/audit|通过|CI11rules0violations、824files/54prompts/8roles/0errors；WSL7contracts kept0broken、835files/54prompts/8roles/0errors|
+|远程交付|代码已推送；文档收尾单独读回|代码c01090b远程一致且CI已通过；仅普通push本独立分支，不创建PR、不改main|
 
 ## 3. 真正使用的物理参数与快照
 实际control dt=1/120s，physics dt=1/960s，8substeps；implicitfast；Newton solver100iterations、tolerance1e-8；elliptic cone、impratio10。Gravity[0,0,-9.81]；contactcondim3、solref[.005,1]、solimp[.95,.99,.001,.5,2]；disableflags0包含multiccd未禁用。两个joint equality follower→master multiplier.5，masterkp6000/kv35，6armkp4000/kv80。
@@ -80,7 +80,7 @@ manualHDF5 SHA `a76940ebf1102573089b088b87b3c509b4928afb9cd335cb261fa3380f58fc39
 - CPU06原13failed/2141passed/12skipped/34errors；CPU11约34%SIGTERM没有result，不能称pass。
 - SIGTERM独立triage确认同秒globalOOM，2GBswap耗尽；直接sender和OOM→TERM链未确证。POSIXsession不等于cgroup隔离，当前/init.scope OOMPolicy=stop值得后续资源隔离诊断，不擅改系统policy掩盖失败。
 - exporter全decodedRGB+stack是明确源码资源风险；改为逐帧后softwarepass，Episode/manifest仍驻内存，不称总体O(1)或所有OOM消除。
-- 目前不再长期卡在抓取/P0/Judge冻结。未完成的是全量CPU结果与视觉质量/遮挡后续资格；后者不混当前物理链通过。
+- 目前不再长期卡在抓取/P0/Judge冻结/远程CI。WSL本地全量suite的9P跨盘I/O仍是基础设施限制，视觉质量/遮挡/RTX仍未认证；这些限制不混为当前物理链失败。
 
 ## 7. 实际命令与最短复核
 本run全部launch脚本含register+ledgerlaunch，已使用的runID不可重复launch。恢复先查当前ID，不重复付费/API：
@@ -100,4 +100,25 @@ P0实际运行launch-p0-duration-06.py/p0-contact-duration-06.py；freshB07 laun
 
 独立review原件：P0-final-verdict-09、manual-online-physical-review-12、cap-physical-ground-truth-11、cap-independent-dev-11、native-online-hdf5-independent-review-12、manual-online-image-alignment-review-12、cap-online-hdf5-independent-review-16、native-online-hdf5-streaming-independent-review-17、concurrent-worker-sigterm-triage-13。
 
-这是**工程检查点，不是全阶段最终PASS**。CPU结果/remotehead收尾后追加；不运行Holdout。
+这是**当前范围的工程交付，不是全阶段最终PASS**。不运行Holdout。
+
+
+## 9. 最终软件验证与范围声明（20）
+
+- 验证代码SHA：`c01090ba95470bb58da77d2e11fe3159cf1eb582`；实际 [CI48522582840](https://github.com/Marcoskk7/datafarm-lite/actions/runs/48522582840) **success**，2295passed/35skipped/161subtests passed，454.86s。
+- 原27个缺少MuJoCo失败已由显式安装3.12.0与版本检查修复；旧日志保留。没有删除或skip新增回归测试。
+- WSL独立软件gates19全部exit0；本地fullCPU18只完成1385passnodes后1800s超时，不能拿远程全suite通过涂改它。
+- 最终文档提交仅docs，不改变已测src/tests/.github配置。后续CI若运行，需另列commit/run，不冒充上面已通过的CI。
+- 真实CaP仅一个API生成、一个candidate、三个公共Dev；三条固定scene状态相同。**3/3只表示这次固定场景的链路/初步能力结果，不是泛化成功率**。
+- 速度原needs_fix及每条8cycles超速保留；当前暂缓不等于修复或安全认证。原Robot Limits不改；contextprojection源码已撤销，不恢复仓库上下文专项。
+- 原始生产Episode与HDF5绑定ae01e5b；后续627288a导出内存修复仅有软件/静态审查与CI证据，未重跑大型生产RSS，不能把旧文件算新导出器产物。
+- Native EGL在线采集与有界HDF5对齐通过；视觉可辨、像素标定、腕部遮挡、Isaac RTX、正式dataset admission、真机可用性均未认证。未创建全阶段delivery/admission证书。
+- 独立公开证据副本位于`independent-evidence/`；新报告/哈希索引为`iteration03-ci-final-20.md`、`delivery-checkpoint-20.json`。旧checkpoint17及旧失败不覆盖。
+
+### 最短状态复核（只读，无重采集）
+```powershell
+git status --short
+git rev-parse HEAD
+git ls-remote origin refs/heads/feat/phase3-grasp-physical-reliability
+gh run view 48522582840 --repo Marcoskk7/datafarm-lite --json status,conclusion,headSha,url
+```
