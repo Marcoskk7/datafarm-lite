@@ -58,3 +58,16 @@ def test_service_uses_native_prediction_then_keeps_poststep_checks(tmp_path):
     result=h.move_tcp({'target_pose':target,'mode':'position','linear_speed_m_s':.02,'max_control_steps':200})
     assert result['status']=='completed' and result['reason_code']=='TARGET_REACHED'
     assert h.control_step>0 and not any(e['kind']=='measured_speed_limit' for e in events)
+
+
+def test_prediction_checks_original_position_limits_in_horizon(tmp_path):
+    h=host(tmp_path);h.data.qpos[0]=.09999;h.data.ctrl[0]=.09999;h.data.qvel[0]=.08;h.mj.mj_forward(h.model,h.data)
+    before=h.observe();original=h.profile.to_dict()
+    try:
+        targets,evidence=h.govern_targets({'slide':.1},before,.1,1.,{'slide':.1})
+    except ControlFault as error:
+        assert error.code=='CONTROL_SPEED_UNACHIEVABLE'
+    else:
+        h.step(targets,{})
+        assert -.1-1e-7<=h.data.qpos[0]<=.1+1e-7
+    assert h.profile.to_dict()==original

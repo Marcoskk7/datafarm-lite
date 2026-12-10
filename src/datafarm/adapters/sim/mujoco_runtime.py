@@ -288,6 +288,15 @@ class NativeScene:
         original = dict(targets)
         measured = {name: state['q'][indices[name]] for name in joint_limits}
         previous = self.begin(joint_limits)
+        def position_safe(data):
+            for name in joint_limits:
+                bounds = self.binding['effective_position_limits'][name]
+                position = float(data.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
+                slop = self.profile.measured_joint_position_slop
+                if bounds is not None and not bounds[0]-slop <= position <= bounds[1]+slop:
+                    return False
+            return True
+
         trials = []
         for fraction in (1.0, .75, .5, .25, .125, .0625, 0.0, -.0625, -.125, -.25, -.5):
             proposed = {**original, **{name: min(previous[name] + joint_limits[name] * self.dt_s,
@@ -307,7 +316,7 @@ class NativeScene:
             velocities = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
                           for name in joint_limits}
             acceptable = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
-                          and np.isfinite(candidate.qvel).all()
+                          and np.isfinite(candidate.qvel).all() and position_safe(candidate)
                           and dp / self.dt_s <= linear_limit + 1e-6
                           and dr / self.dt_s <= angular_limit + 1e-6
                           and all(velocities[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
@@ -326,7 +335,7 @@ class NativeScene:
                 hv = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
                       for name in joint_limits}
                 safe = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
-                        and np.isfinite(candidate.qvel).all()
+                        and np.isfinite(candidate.qvel).all() and position_safe(candidate)
                         and hp / self.dt_s <= linear_limit + 1e-6
                         and hr / self.dt_s <= angular_limit + 1e-6
                         and all(hv[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
