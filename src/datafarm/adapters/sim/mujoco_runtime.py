@@ -289,7 +289,7 @@ class NativeScene:
         measured = {name: state['q'][indices[name]] for name in joint_limits}
         previous = self.begin(joint_limits)
         trials = []
-        for fraction in (1.0, .75, .5, .25, .125, .0625, 0.0):
+        for fraction in (1.0, .75, .5, .25, .125, .0625, 0.0, -.0625, -.125, -.25, -.5):
             proposed = {**original, **{name: min(previous[name] + joint_limits[name] * self.dt_s,
                                                    max(previous[name] - joint_limits[name] * self.dt_s,
                                                        measured[name] + fraction * (original[name] - measured[name])))
@@ -311,8 +311,32 @@ class NativeScene:
                           and dp / self.dt_s <= linear_limit + 1e-6
                           and dr / self.dt_s <= angular_limit + 1e-6
                           and all(velocities[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
+            # A reference safe only for the current tick may leave no feasible
+            # braking reference on the next tick. Require a short stationary-
+            # command horizon as well, without advancing the owned simulation.
+            horizon = []
+            previous_pose = predicted_pose
+            for _ in range(2):
+                self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
+                self.mj.mj_forward(self.model, candidate)
+                next_pose = {'frame_id':'world', **compose(
+                    {'position_m': candidate.xpos[body.id].tolist(),
+                     'quaternion_xyzw': xyzw(candidate.xquat[body.id])}, tcp)}
+                hp, hr = pose_error(previous_pose, next_pose)
+                hv = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
+                      for name in joint_limits}
+                safe = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
+                        and np.isfinite(candidate.qvel).all()
+                        and hp / self.dt_s <= linear_limit + 1e-6
+                        and hr / self.dt_s <= angular_limit + 1e-6
+                        and all(hv[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
+                horizon.append(dict(linear_m_s=hp/self.dt_s, angular_rad_s=hr/self.dt_s,
+                                    joint_velocity=hv, acceptable=bool(safe)))
+                acceptable = acceptable and safe
+                previous_pose = next_pose
             trials.append(dict(fraction=fraction, linear_m_s=dp / self.dt_s,
-                               angular_rad_s=dr / self.dt_s, joint_velocity=velocities, acceptable=bool(acceptable)))
+                               angular_rad_s=dr / self.dt_s, joint_velocity=velocities,
+                               stationary_command_horizon=horizon, acceptable=bool(acceptable)))
             if acceptable:
                 return proposed, dict(schema='native-control-governor/1', trials=trials,
                                       adjusted=proposed != original, physical_state_mutated=False,
