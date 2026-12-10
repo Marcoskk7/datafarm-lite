@@ -66,8 +66,38 @@ def test_prediction_checks_original_position_limits_in_horizon(tmp_path):
     try:
         targets,evidence=h.govern_targets({'slide':.1},before,.1,1.,{'slide':.1})
     except ControlFault as error:
-        assert error.code=='CONTROL_SPEED_UNACHIEVABLE'
+        assert error.code=='CONTROL_POSITION_UNACHIEVABLE'
     else:
         h.step(targets,{})
         assert -.1-1e-7<=h.data.qpos[0]<=.1+1e-7
     assert h.profile.to_dict()==original
+
+
+def test_prediction_rejects_cancelled_without_real_step(tmp_path):
+    h=host(tmp_path);h._cancel=lambda:True
+    with pytest.raises(ControlFault,match='CANCELLED'):
+        h.govern_targets({'slide':.05},h.observe(),.02,1.,{'slide':.1})
+    assert h.control_step==h.step_attempts==0
+
+
+def test_prediction_reports_position_causes_and_bounded_cost(tmp_path):
+    h=host(tmp_path);h.data.qpos[0]=.09999;h.data.ctrl[0]=.09999;h.data.qvel[0]=.08
+    h.mj.mj_forward(h.model,h.data);events=[];h.emit=events.append
+    with pytest.raises(ControlFault,match='CONTROL_POSITION_UNACHIEVABLE'):
+        h.govern_targets({'slide':.1},h.observe(),.1,1.,{'slide':.1})
+    e=events[-1];assert 'POSITION_UNSAFE' in e['rejection_causes']
+    assert e['prediction_substeps']<=264 and e['global_infeasibility_proven'] is False
+    for t in e['trials']:
+        assert t['candidate_targets'] and t['position_bounds']['slide']==[-.1,.1]
+        assert 'finite_state' in t and 'warnings' in t and 'signed_joint_velocity' in t
+
+
+def test_prediction_preserves_all_integration_state_and_model(tmp_path):
+    h=host(tmp_path);mj=h.mj
+    spec=mj.mjtState.mjSTATE_INTEGRATION;before=np.zeros(mj.mj_stateSize(h.model,spec))
+    mj.mj_getState(h.model,h.data,before,spec)
+    arrays={k:getattr(h.model,k).copy() for k in ('jnt_range','dof_damping','actuator_gainprm','actuator_biasprm','geom_friction','body_mass')}
+    h.govern_targets({'slide':.05},h.observe(),.02,1.,{'slide':.1})
+    after=np.zeros_like(before);mj.mj_getState(h.model,h.data,after,spec)
+    np.testing.assert_array_equal(before,after)
+    for k,v in arrays.items():np.testing.assert_array_equal(getattr(h.model,k),v)

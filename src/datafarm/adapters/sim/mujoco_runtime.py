@@ -268,100 +268,148 @@ class NativeScene:
         if self.profile.joint_limit_avoidance_gain:
             push = np.maximum(0., lower + margin - q) - np.maximum(0., q - upper + margin)
             delta += self.profile.joint_limit_avoidance_gain * ((np.eye(len(q)) - inverse @ jacobian) @ push)
+        # Clipping an unconstrained IK answer discards the task contribution of
+        # a saturated joint. Resolve that residual on the remaining joints rather
+        # than repeatedly driving into the same source boundary.
+        free = np.ones(len(q), dtype=bool)
+        fixed_delta = np.zeros(len(q))
+        for _ in range(len(q)):
+            saturated = free & ((q + delta < lower) | (q + delta > upper))
+            if not saturated.any():
+                break
+            fixed_delta[saturated] = np.clip(q[saturated]+delta[saturated],
+                                              lower[saturated], upper[saturated])-q[saturated]
+            free[saturated] = False
+            delta = fixed_delta.copy()
+            if not free.any():
+                break
+            reduced = jacobian[:, free]
+            residual = error-jacobian @ fixed_delta
+            delta[free] = reduced.T @ np.linalg.solve(
+                reduced @ reduced.T + self.profile.damping**2*np.eye(len(error)), residual)
         target_q = np.clip(q + delta, lower, upper)
         return dict(zip(self.joint_names, target_q.tolist(), strict=True))
 
     def govern_targets(self, targets, state, linear_limit, angular_limit, joint_limits):
-        """Predict one owned control interval before applying actuator references.
+        """Bound predicted response on owned shadow data, not just reference rate.
 
-        Rate limits on position references do not bound dynamic tracking speed.
-        Trials use an independent MjData copy including integration/warmstart state;
-        they never mutate the live simulation, record actions, or change limits.
+        A finite local search is not a global feasibility proof. Tracking-lag and
+        signed-velocity candidates preserve the source limits and physics; all
+        real steps still undergo the original measured safety checks.
         """
         import numpy as np
         from datafarm.simulation.tcp_control import pose_error
 
+        started = time.monotonic()
         candidate = self.mj.MjData(self.model)
         indices = {name: self.binding['joint_index'][name] for name in joint_limits}
         tcp = self.binding['semantics']['tcp']
         body = self.bodies[self.robot_prefix + tcp['link']]
         original = dict(targets)
         measured = {name: state['q'][indices[name]] for name in joint_limits}
+        velocity = {name: state['dq'][indices[name]] for name in joint_limits}
         previous = self.begin(joint_limits)
-        def position_safe(data):
+        slop = self.profile.measured_joint_position_slop
+        bounds = {name: self.binding['effective_position_limits'][name] for name in joint_limits}
+        shadow_steps = 0
+
+        def check_cancelled():
+            if self.cancelled():
+                raise ControlFault('CANCELLED')
+            deadline = getattr(self, 'control_prediction_deadline', None)
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ControlFault('WALL_TIME_LIMIT')
+
+        def constrain(proposed):
+            # Measured servo lag and signed speed determine a command reserve,
+            # not a new hardware position limit or a mutation of source actions.
             for name in joint_limits:
-                bounds = self.binding['effective_position_limits'][name]
-                position = float(data.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
-                slop = self.profile.measured_joint_position_slop
-                if bounds is not None and not bounds[0]-slop <= position <= bounds[1]+slop:
-                    return False
-            return True
+                lo, hi = previous[name]-joint_limits[name]*self.dt_s, previous[name]+joint_limits[name]*self.dt_s
+                if bounds[name] is not None:
+                    lower, upper = bounds[name]
+                    lag = previous[name]-measured[name]
+                    lower_reserve = (max(0., lag) + max(0., -velocity[name])*3*self.dt_s + 2*slop
+                                     if name in self.joint_names else 0.)
+                    upper_reserve = (max(0., -lag) + max(0., velocity[name])*3*self.dt_s + 2*slop
+                                     if name in self.joint_names else 0.)
+                    lower_ref = min(upper, lower+lower_reserve)
+                    upper_ref = max(lower_ref, upper-upper_reserve)
+                    value = min(upper_ref, max(lower_ref, proposed[name]))
+                    # Preserve rate and exact range even if reserve is infeasible.
+                    proposed[name] = min(upper, max(lower, min(hi, max(lo, value))))
+                else:
+                    proposed[name] = min(hi, max(lo, proposed[name]))
+            return proposed
+
+        def pose_at(data):
+            return {'frame_id': 'world', **compose(
+                {'position_m': data.xpos[body.id].tolist(),
+                 'quaternion_xyzw': xyzw(data.xquat[body.id])}, tcp)}
+
+        def inspect(data, last_pose):
+            current_pose = pose_at(data)
+            dp, dr = pose_error(last_pose, current_pose)
+            positions = {name: float(data.qpos[self.joints[self.robot_prefix+name].qposadr[0]]) for name in joint_limits}
+            signed = {name: float(data.qvel[self.joints[self.robot_prefix+name].dofadr[0]]) for name in joint_limits}
+            warnings = data.warning.number.tolist()
+            finite_state = bool(np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()
+                                and np.isfinite(data.ctrl).all() and np.isfinite([dp, dr]).all())
+            position_ok = all(bounds[n] is None or bounds[n][0]-slop <= q <= bounds[n][1]+slop for n,q in positions.items())
+            causes = []
+            if any(warnings): causes.append('SIMULATION_WARNING')
+            if not finite_state: causes.append('NONFINITE_STATE')
+            if not position_ok: causes.append('POSITION_UNSAFE')
+            if dp/self.dt_s > linear_limit+1e-6 or dr/self.dt_s > angular_limit+1e-6: causes.append('TCP_SPEED_UNSAFE')
+            if any(abs(signed[n]) > v+1e-6 for n,v in joint_limits.items()): causes.append('JOINT_SPEED_UNSAFE')
+            return current_pose, dict(linear_m_s=dp/self.dt_s, angular_rad_s=dr/self.dt_s,
+                joint_velocity={n:abs(v) for n,v in signed.items()}, signed_joint_velocity=signed,
+                joint_position=positions, position_bounds=bounds, measured_position_slop=slop,
+                position_safe=bool(position_ok), finite_state=finite_state, warnings=warnings,
+                rejection_causes=causes, acceptable=not causes)
 
         trials = []
-        for fraction in (1.0, .75, .5, .25, .125, .0625, 0.0, -.0625, -.125, -.25, -.5):
-            proposed = {**original, **{name: min(previous[name] + joint_limits[name] * self.dt_s,
-                                                   max(previous[name] - joint_limits[name] * self.dt_s,
-                                                       measured[name] + fraction * (original[name] - measured[name])))
-                                      for name in joint_limits}}
-            for name in joint_limits:
-                bounds = self.binding['effective_position_limits'][name]
-                if bounds is not None:
-                    proposed[name] = min(bounds[1], max(bounds[0], proposed[name]))
+        candidates = [('scaled_reference', f, {**original, **{n:measured[n]+f*(original[n]-measured[n]) for n in joint_limits}})
+                      for f in (1., .75, .5, .25, .125, .0625, 0.)]
+        candidates += [('signed_velocity_brake', f, {**original, **{n:measured[n]-f*velocity[n]*self.dt_s for n in joint_limits}})
+                       for f in (.5, 1., 2., 3.)]
+        for strategy, fraction, proposed in candidates:
+            check_cancelled()
+            proposed = constrain(proposed)
             validate_targets(self.binding, proposed)
             self.mj.mj_copyData(candidate, self.model, self.data)
-            for name, value in proposed.items():
-                candidate.ctrl[self.drives[name]] = value
-            self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
-            self.mj.mj_forward(self.model, candidate)
-            predicted_pose = {'frame_id': 'world', **compose(
-                {'position_m': candidate.xpos[body.id].tolist(),
-                 'quaternion_xyzw': xyzw(candidate.xquat[body.id])}, tcp)}
-            dp, dr = pose_error(state['tcp'], predicted_pose)
-            positions = {name: float(candidate.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
-                         for name in joint_limits}
-            velocities = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
-                          for name in joint_limits}
-            acceptable = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
-                          and np.isfinite(candidate.qvel).all() and position_safe(candidate)
-                          and dp / self.dt_s <= linear_limit + 1e-6
-                          and dr / self.dt_s <= angular_limit + 1e-6
-                          and all(velocities[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
-            # A reference safe only for the current tick may leave no feasible
-            # braking reference on the next tick. Require a short stationary-
-            # command horizon as well, without advancing the owned simulation.
-            horizon = []
-            previous_pose = predicted_pose
-            for _ in range(2):
+            for name, value in proposed.items(): candidate.ctrl[self.drives[name]] = value
+            last_pose = state['tcp']
+            ticks = []
+            for _ in range(3):
+                check_cancelled()
                 self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
+                shadow_steps += SUBSTEPS
                 self.mj.mj_forward(self.model, candidate)
-                next_pose = {'frame_id':'world', **compose(
-                    {'position_m': candidate.xpos[body.id].tolist(),
-                     'quaternion_xyzw': xyzw(candidate.xquat[body.id])}, tcp)}
-                hp, hr = pose_error(previous_pose, next_pose)
-                hq = {name: float(candidate.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
-                      for name in joint_limits}
-                hv = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
-                      for name in joint_limits}
-                safe = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
-                        and np.isfinite(candidate.qvel).all() and position_safe(candidate)
-                        and hp / self.dt_s <= linear_limit + 1e-6
-                        and hr / self.dt_s <= angular_limit + 1e-6
-                        and all(hv[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
-                horizon.append(dict(linear_m_s=hp/self.dt_s, angular_rad_s=hr/self.dt_s,
-                                    joint_velocity=hv, joint_position=hq, position_safe=position_safe(candidate), acceptable=bool(safe)))
-                acceptable = acceptable and safe
-                previous_pose = next_pose
-            trials.append(dict(fraction=fraction, linear_m_s=dp / self.dt_s,
-                               angular_rad_s=dr / self.dt_s, joint_velocity=velocities, joint_position=positions,
-                               stationary_command_horizon=horizon, acceptable=bool(acceptable)))
+                last_pose, tick = inspect(candidate, last_pose)
+                ticks.append(tick)
+                if not tick['acceptable']: break
+            check_cancelled()
+            acceptable = len(ticks)==3 and all(t['acceptable'] for t in ticks)
+            trials.append(dict(strategy=strategy, fraction=fraction, candidate_targets=proposed,
+                **ticks[0], stationary_command_horizon=ticks[1:],
+                all_ticks_acceptable=acceptable))
+            # Keep the historical trial acceptable field as full-horizon result.
+            trials[-1]['acceptable'] = acceptable
             if acceptable:
                 return proposed, dict(schema='native-control-governor/1', trials=trials,
-                                      adjusted=proposed != original, physical_state_mutated=False,
-                                      limits_changed=False)
+                    adjusted=proposed != original, physical_state_mutated=False, limits_changed=False,
+                    prediction_substeps=shadow_steps, prediction_candidates=len(trials),
+                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=264)
+        causes = sorted({c for t in trials for tick in [t, *t['stationary_command_horizon']] for c in tick['rejection_causes']})
         self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
-                       cause='controller_dynamic_response', trials=trials,
-                       linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
-        raise ControlFault('CONTROL_SPEED_UNACHIEVABLE')
+            cause='controller_dynamic_response', rejection_causes=causes, search_exhausted=True,
+            global_infeasibility_proven=False, candidate_targets=original, trials=trials,
+            prediction_substeps=shadow_steps, prediction_elapsed_s=time.monotonic()-started,
+            linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
+        reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR' if any(c in causes for c in ('NONFINITE_STATE','SIMULATION_WARNING'))
+                  else 'CONTROL_POSITION_UNACHIEVABLE' if 'POSITION_UNSAFE' in causes
+                  else 'CONTROL_SPEED_UNACHIEVABLE')
+        raise ControlFault(reason)
 
     def _advance(self):
         import numpy as np
