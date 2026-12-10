@@ -271,6 +271,57 @@ class NativeScene:
         target_q = np.clip(q + delta, lower, upper)
         return dict(zip(self.joint_names, target_q.tolist(), strict=True))
 
+    def govern_targets(self, targets, state, linear_limit, angular_limit, joint_limits):
+        """Predict one owned control interval before applying actuator references.
+
+        Rate limits on position references do not bound dynamic tracking speed.
+        Trials use an independent MjData copy including integration/warmstart state;
+        they never mutate the live simulation, record actions, or change limits.
+        """
+        import numpy as np
+        from datafarm.simulation.tcp_control import pose_error
+
+        candidate = self.mj.MjData(self.model)
+        indices = {name: self.binding['joint_index'][name] for name in joint_limits}
+        tcp = self.binding['semantics']['tcp']
+        body = self.bodies[self.robot_prefix + tcp['link']]
+        original = dict(targets)
+        measured = {name: state['q'][indices[name]] for name in joint_limits}
+        previous = self.begin(joint_limits)
+        trials = []
+        for fraction in (1.0, .75, .5, .25, .125, .0625, 0.0):
+            proposed = {**original, **{name: min(previous[name] + joint_limits[name] * self.dt_s,
+                                                   max(previous[name] - joint_limits[name] * self.dt_s,
+                                                       measured[name] + fraction * (original[name] - measured[name])))
+                                      for name in joint_limits}}
+            validate_targets(self.binding, proposed)
+            self.mj.mj_copyData(candidate, self.model, self.data)
+            for name, value in proposed.items():
+                candidate.ctrl[self.drives[name]] = value
+            self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
+            self.mj.mj_forward(self.model, candidate)
+            predicted_pose = {'frame_id': 'world', **compose(
+                {'position_m': candidate.xpos[body.id].tolist(),
+                 'quaternion_xyzw': xyzw(candidate.xquat[body.id])}, tcp)}
+            dp, dr = pose_error(state['tcp'], predicted_pose)
+            velocities = {name: abs(float(candidate.qvel[self.joints[self.robot_prefix + name].dofadr[0]]))
+                          for name in joint_limits}
+            acceptable = (not candidate.warning.number.any() and np.isfinite(candidate.qpos).all()
+                          and np.isfinite(candidate.qvel).all()
+                          and dp / self.dt_s <= linear_limit + 1e-6
+                          and dr / self.dt_s <= angular_limit + 1e-6
+                          and all(velocities[name] <= limit + 1e-6 for name, limit in joint_limits.items()))
+            trials.append(dict(fraction=fraction, linear_m_s=dp / self.dt_s,
+                               angular_rad_s=dr / self.dt_s, joint_velocity=velocities, acceptable=bool(acceptable)))
+            if acceptable:
+                return proposed, dict(schema='native-control-governor/1', trials=trials,
+                                      adjusted=proposed != original, physical_state_mutated=False,
+                                      limits_changed=False)
+        self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
+                       cause='controller_dynamic_response', trials=trials,
+                       linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
+        raise ControlFault('CONTROL_SPEED_UNACHIEVABLE')
+
     def _advance(self):
         import numpy as np
 

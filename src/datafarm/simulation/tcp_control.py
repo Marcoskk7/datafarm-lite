@@ -224,6 +224,12 @@ class TCPMotionService:
         for k, maximum in limits.items():
             r[k] = number(r.get(k, maximum), positive=True)
             if r[k] > maximum:
+                self.host.emit(dict(kind='command_limit_violation', control_step=self.host.control_step,
+                                    parameter=k, commanded=r[k], frozen_limit=maximum,
+                                    origin='host_request_validation', raw_request=deepcopy(value),
+                                    unit={'linear_speed_m_s':'m/s', 'angular_speed_rad_s':'rad/s',
+                                          'position_tolerance_m':'m', 'orientation_tolerance_rad':'rad',
+                                          'max_wall_time_s':'s'}[k]))
                 raise ControlFault("INVALID_ARGUMENT")
         r["max_control_steps"] = integer(r.get("max_control_steps", cfg.max_control_steps))
         r["settle_steps"] = integer(r.get("settle_steps", cfg.settle_steps))
@@ -458,6 +464,26 @@ class TCPMotionService:
                     gripper_reference += max(-gripper_increment, min(gripper_increment, delta))
                     targets = {**applied, gripper_joint: gripper_reference}
                     event["gripper_target_width_m"] = gripper["width_m"]
+                governor = getattr(self.host, 'govern_targets', None)
+                if governor is not None:
+                    targets, prediction = governor(targets, state, r['linear_speed_m_s'],
+                                                   r['angular_speed_rad_s'], r['joint_speed_limits'])
+                    event['control_prediction'] = prediction
+                    applied = {name: targets[name] for name in self.joint_names}
+                event['control_diagnostics'] = dict(
+                    schema='control-step-diagnostics/1', control_mode=r['mode'],
+                    simulation_timestamp_s=self.host.control_step*self.profile.dt_s,
+                    control_dt_s=self.profile.dt_s, current_joint_state=state['q'],
+                    joint_names=state['joint_names'], target_joint_state=dict(targets),
+                    current_tcp_pose=state['tcp'], target_tcp_pose=resolved,
+                    commanded_joint_velocity={name: (applied[name]-previous[name])/self.profile.dt_s
+                                              for name in self.joint_names},
+                    actual_joint_velocity=state['dq'], commanded_acceleration=None,
+                    acceleration_limits=None, linear_limit_m_s=r['linear_speed_m_s'],
+                    angular_limit_rad_s=r['angular_speed_rad_s'], joint_velocity_limits=r['joint_speed_limits'],
+                    units={'joint_position':'rad', 'joint_velocity':'rad/s', 'tcp_position':'m',
+                           'tcp_angular_velocity':'rad/s', 'time':'s'},
+                    failure_stage='motion_control', error_code=None)
                 after = self.host.step(targets, event)
                 previous = applied
                 self._state(after, r["joint_speed_limits"])
