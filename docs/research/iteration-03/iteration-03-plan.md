@@ -2,6 +2,9 @@
 
 All data simulation-synthetic, not real-ready. Base is remote observed Iteration02 HEAD `1aadcf310f6c370d456269cdc1955fc2c6d7d463`, not main. Independent worktree and branch `feat/phase3-grasp-physical-reliability`; old branches/data/limits/physics untouched.
 
+## Task3.0 precedence (latest user authority)
+Simulator configuration integrity and pure-contact grasp following P0 are mandatory before new CaP/API calls. Restore actual runtime configuration, audit mimic/actuators/object dynamics/contact, compare one variable at a time, and independently review A–F plus post-retreat stability. Manual reference success is not original-interface qualification. Keep all failed attempts and old0/5; do not start Holdout. Required six P0 reports are run outputs under the E-drive runtime reports directory.
+
 ## Ordered execution
 1. Triage actual CI run48461573773/job148862976769: 2070passed81skipped17errors161subtests. All17 setup errors occur in reproduction-runner image fixture missing required terminal_capture. Fix new fixture only, retain strict production failclosed checks; no skipping tests.
 2. Unify native TCP and measured two-finger width prediction with postcheck. Main works on control/runtime and contact geometry; do not tune CaP before interface qualification. Preserve DT120Hz/SUBSTEPS8/original limits/solver/assets.

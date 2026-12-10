@@ -358,7 +358,7 @@ class TCPMotionService:
                     control_binding_sha256=self.backend.manifest["sha256"])
 
     def _attempt(self, targets, state, event, *, call_id, mode, request,
-                 deadline, linear_limit, angular_limit, speeds, check):
+                 deadline, linear_limit, angular_limit, speeds, check, gripper_width_limit=None):
         """One source-bound attempt; prediction is not an applied action.
 
         Applied is None if a host step was attempted but its outcome is unknown.
@@ -378,7 +378,8 @@ class TCPMotionService:
                        raw_request=deepcopy(request), raw_pre=deepcopy(state),
                        requested_targets=deepcopy(targets),
                        linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit,
-                       joint_velocity_limits=deepcopy(speeds))
+                       joint_velocity_limits=deepcopy(speeds),
+                       gripper_width_limit_m_s=gripper_width_limit)
         current = prediction = None
         applied_targets = None
         error = None
@@ -395,7 +396,11 @@ class TCPMotionService:
             self._check_attempt_deadline(effective_deadline)
             governor = getattr(self.host, "govern_targets", None)
             if governor is not None:
-                targets, prediction = governor(targets, state, linear_limit, angular_limit, speeds)
+                if gripper_width_limit is not None and getattr(self.host, "govern_gripper_width", False):
+                    targets, prediction = governor(targets, state, linear_limit, angular_limit, speeds,
+                                                   gripper_width_limit=gripper_width_limit)
+                else:
+                    targets, prediction = governor(targets, state, linear_limit, angular_limit, speeds)
             stage = "pre_apply"
             self._check_attempt_deadline(effective_deadline)
             targets = validate_targets(self.binding, targets)
@@ -628,7 +633,8 @@ class TCPMotionService:
                 after, targets = self._attempt(targets, state, event, call_id=call_id,
                     mode=r["mode"], request=request, deadline=started+r["max_wall_time_s"],
                     linear_limit=r["linear_speed_m_s"], angular_limit=r["angular_speed_rad_s"],
-                    speeds=speeds, check=postcheck)
+                    speeds=speeds, check=postcheck,
+                    gripper_width_limit=gripper["speed_m_s"] if gripper is not None else None)
                 applied = {name: targets[name] for name in self.joint_names}
                 previous = applied
                 if gripper is not None:
@@ -781,7 +787,7 @@ class TCPMotionService:
                             deadline=start+cfg.max_wall_time_s,
                             linear_limit=cfg.max_linear_speed_m_s,
                             angular_limit=cfg.max_angular_speed_rad_s, speeds=speeds,
-                            check=postcheck)
+                            check=postcheck, gripper_width_limit=speed)
                         reference = targets[name]
                         width = current["gripper"]["width_m"]
                     except ControlFault:
