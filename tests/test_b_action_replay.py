@@ -3,6 +3,7 @@
 from copy import deepcopy
 import pytest
 from datafarm.expert.replay import verify_action_replay, TOLERANCES
+from datafarm.render.terminal_capture import terminal_event
 import b_contract_fixtures as f
 
 
@@ -139,6 +140,11 @@ def test_fail_closed(kind):
                 "verification": "fixture",
                 "within_defined_range": True,
             }
+
+        # TCP/gripper fields define a new valid source fixture. Seal it before
+        # corrupting only the replay host's observations below; the negative is
+        # missing/nonfinite/wrong-frame readback, not source-event tampering.
+        p["termination"]["event"] = terminal_event(p)
 
         def snapshot(i):
             value = old(i)
@@ -278,3 +284,19 @@ def test_source_change_after_acquisition():
         == "error"
     )
     assert h.released
+
+
+@pytest.mark.parametrize("change", ["terminal_state", "termination_reason"])
+def test_replay_rejects_unresealed_source_before_host_acquire(change):
+    """Do not repair raw tampering: the strict source seal must reject first."""
+    p = payload()
+    if change == "terminal_state":
+        p["state_trace"][-1]["entities"]["object.a"]["position_m"][0] += 0.1
+    else:
+        p["termination"]["reason_code"] = "TAMPERED_REASON"
+    before = deepcopy(p)
+    h = Host(p)
+    h.acquire = lambda: pytest.fail("unsealed source reached replay host")
+    with pytest.raises(ValueError, match="terminal event differs"):
+        verify_action_replay(p, h, {k: 0 for k in TOLERANCES}, verifier_id="v")
+    assert p == before

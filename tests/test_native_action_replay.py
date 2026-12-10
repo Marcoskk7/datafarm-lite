@@ -10,6 +10,7 @@ import pytest
 
 from datafarm.entry import native_action_replay as replay
 from datafarm.expert.episode import EpisodeRecorder
+from datafarm.render.terminal_capture import source_event, terminal_event
 from datafarm.expert.replay import TOLERANCES
 from datafarm.ir.episode_state import UNITS
 from datafarm.kernel.io import sha256_file
@@ -531,6 +532,13 @@ def test_real_mujoco_fixed_root_is_not_teleported_to_source(tmp_path, monkeypatc
     payload = captured_native_episode(binding, fresh)
     for measured in payload['state_trace']:
         measured['entities']['cabinet']['position_m'][0] += .2
+    # The intended negative compares a newly authored, shifted source fixture
+    # with an unmodified fixed-root model. An old terminal seal must reject;
+    # reseal the synthetic fixture, never disable the production source check.
+    with pytest.raises(ValueError, match='terminal event differs'):
+        source_event(payload)
+    payload['termination']['event'] = terminal_event(payload)
+    source_event(payload)
     host = replay.NativeActionReplayHost(setup=binding, config={}, seed=0, qualification='software_fixture')
     report = replay.verify_native_action_replay(payload, host, TOL, verifier_id='fixture.reviewer')
     assert report['status'] == 'rejected' and 0 in report['mismatched_steps']
@@ -552,3 +560,17 @@ def test_entry_retains_host_initialization_failure(tmp_path, monkeypatch):
     assert report['native_diagnostics']['source_qualification'] == 'failed'
     assert 'fingerprint mismatch' in report['native_diagnostics']['failures'][0]['reason']
     assert store.load(receipt) == report
+
+
+def test_shifted_fixed_root_source_fixture_requires_new_terminal_seal():
+    """Software-only seal regression; does not qualify native fixed-root physics."""
+    payload = episode()
+    old_event = deepcopy(payload['termination']['event'])
+    for measured in payload['state_trace']:
+        measured['entities']['robot']['position_m'][0] += .2
+    with pytest.raises(ValueError, match='terminal event differs'):
+        source_event(payload)
+    payload['termination']['event'] = terminal_event(payload)
+    event, origin = source_event(payload)
+    assert origin == 'recorded' and event['event_id'] != old_event['event_id']
+    assert payload['state_trace'][-1]['entities']['robot']['position_m'][0] == .2
