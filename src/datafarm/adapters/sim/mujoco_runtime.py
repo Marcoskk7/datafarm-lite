@@ -393,7 +393,8 @@ class NativeScene:
 
         trials = []
         candidates = [('scaled_reference', f, {**original, **{n:measured[n]+f*(original[n]-measured[n]) for n in joint_limits}})
-                      for f in (1., .75, .5, .25, .125, .0625, 0.)]
+                      for f in (tuple(i/16 for i in range(16, -1, -1)) if gripper_width_limit is not None
+                                else (1., .75, .5, .25, .125, .0625, 0.))]
         candidates += [('signed_velocity_brake', f, {**original, **{n:measured[n]-f*velocity[n]*self.dt_s for n in joint_limits}})
                        for f in (.5, 1., 2., 3.)]
         for strategy, fraction, proposed in candidates:
@@ -424,7 +425,7 @@ class NativeScene:
                 return proposed, dict(schema='native-control-governor/1', trials=trials,
                     adjusted=proposed != original, physical_state_mutated=False, limits_changed=False,
                     prediction_substeps=shadow_steps, prediction_candidates=len(trials),
-                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=264)
+                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=24*len(candidates))
         causes = sorted({c for t in trials for tick in [t, *t['stationary_command_horizon']] for c in tick['rejection_causes']})
         self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
             cause='controller_dynamic_response', rejection_causes=causes, search_exhausted=True,

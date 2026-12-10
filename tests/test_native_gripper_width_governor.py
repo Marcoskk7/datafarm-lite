@@ -167,6 +167,8 @@ def test_soft_mimic_actual_width_not_master_old_contract_misses_overspeed(direct
     targets, evidence = host.govern_targets({'arm_joint': 0., 'drive': .04}, state,
                                            .1, 1., {'arm_joint': .1, 'drive': .012})
     assert evidence['trials'][-1]['acceptable']
+    assert evidence['maximum_prediction_substeps'] == 264
+    assert evidence['prediction_substeps'] <= 264
     assert_protected(host, saved)
     rows = independent_horizon(host, targets)
     assert all(abs(row['master_velocity']) <= .012+1e-6 for row in rows)
@@ -192,7 +194,7 @@ def test_keyword_bounds_actual_aperture_on_every_shadow_tick_or_rejects(directio
         rows = independent_horizon(host, targets)
         assert all(abs(row['delta']) <= .012*DT+1e-6 for row in rows)
     assert_protected(host, saved)
-    assert evidence['prediction_substeps'] <= 264
+    assert evidence['prediction_substeps'] <= 504
     for trial in evidence['trials']:
         for tick in (trial, *trial['stationary_command_horizon']):
             assert tick['gripper_width_limit_m_s'] == .012
@@ -368,4 +370,53 @@ def test_width_displacement_slop_matches_one_micron_postcheck(slop_used_m, accep
     assert ticks[-1]['gripper_width_safe'] is accepted
     assert trial['all_ticks_acceptable'] is accepted
     assert ticks[-1]['gripper_width_displacement_slop_m'] == 1e-6
+    assert_protected(host, saved)
+
+@pytest.mark.parametrize('width_limit,candidate_count,budget',
+                         [(None, 11, 264), (.012, 21, 504)],
+                         ids=['legacy-five-argument-264', 'width-keyword-504'])
+def test_exhausted_search_keeps_width_specific_and_legacy_budgets(width_limit, candidate_count, budget):
+    host = make_host()
+    # An already-fast arm forces bounded rejection without changing any model
+    # or physics setting. This tests the full candidate list, not early success.
+    arm = host.joints[host.robot_prefix + 'arm_joint']
+    host.data.qvel[arm.dofadr[0]] = 2.
+    host.mj.mj_forward(host.model, host.data)
+    state = host.observe()
+    saved = protected_state(host)
+    args = ({'arm_joint': 0., 'drive': .04}, state, .001, 1.,
+            {'arm_joint': .001, 'drive': .012})
+    with pytest.raises(ControlFault, match='CONTROL_SPEED_UNACHIEVABLE'):
+        if width_limit is None:
+            host.govern_targets(*args)  # Actual original five-argument call.
+        else:
+            host.govern_targets(*args, gripper_width_limit=width_limit)
+    event = host.events[-1]
+    trials = event['trials']
+    assert event['search_exhausted'] is True
+    assert len(trials) == candidate_count
+    scales = ([i/16 for i in range(16, -1, -1)] if width_limit is not None
+              else [1., .75, .5, .25, .125, .0625, 0.])
+    assert [(t['strategy'], t['fraction']) for t in trials] == (
+        [('scaled_reference', fraction) for fraction in scales]
+        + [('signed_velocity_brake', fraction) for fraction in (.5, 1., 2., 3.)])
+    assert event['prediction_substeps'] <= budget == candidate_count*3*SUBSTEPS
+    assert all(t['gripper_width_limit_m_s'] == width_limit for t in trials)
+    assert_protected(host, saved)
+
+
+@pytest.mark.parametrize('width_limit,budget', [(None, 264), (.012, 504)],
+                         ids=['legacy-receipt-264', 'width-receipt-504'])
+def test_accepted_search_reports_correct_maximum_prediction_budget(width_limit, budget):
+    host = make_host()
+    state = host.observe()
+    saved = protected_state(host)
+    args = ({'arm_joint': 0., 'drive': .04}, state, .1, 1.,
+            {'arm_joint': .1, 'drive': .012})
+    if width_limit is None:
+        _, evidence = host.govern_targets(*args)
+    else:
+        _, evidence = host.govern_targets(*args, gripper_width_limit=width_limit)
+    assert evidence['maximum_prediction_substeps'] == budget
+    assert evidence['prediction_substeps'] <= budget
     assert_protected(host, saved)
