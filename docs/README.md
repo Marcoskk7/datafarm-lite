@@ -1,7 +1,18 @@
 # DataFarm documentation
 
-Start with [quickstart](quickstart.md), [deployment](deployment.md) and [architecture](architecture.md).
+Start with the [fork quickstart](../README.md#quickstart), [deployment](deployment.md)
+and [architecture](architecture.md). The [legacy quickstart](quickstart.md) describes
+the upstream calibration-episode workflow, not the fork YAML entrypoint.
 [Troubleshooting](troubleshooting.md) maps runtime statuses to recovery steps, and [development](development.md) lists the rules for changing this code.
+
+## Deployment and reproduction
+
+The [Phase 2 reproduction guide and one-page summary](reproduction/README.md)
+links the maintained installation, resource, backup, selected-runtime preflight,
+Native capture/verify and backend-interface guides. Dated audit/Host B reports and
+raw-run indexes are linked there at a fixed Git commit rather than duplicated in
+this live documentation tree. Raw data never committed still require the private
+experiment archive. This cleanup does not certify Phase 3 or VLA training.
 
 ## Phase 3
 

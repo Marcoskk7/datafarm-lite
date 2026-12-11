@@ -165,6 +165,7 @@ tests/                 CPU test suite
 | [Fork quickstart](#quickstart), [docs/troubleshooting.md](docs/troubleshooting.md) | Current task entry points and runtime troubleshooting |
 | [docs/quickstart.md](docs/quickstart.md) | Legacy calibration-episode orchestration reference; not the fork quickstart |
 | [docs/deployment.md](docs/deployment.md) | Runtime bindings and the external components the code expects |
+| [Phase 2 reproduction guide](docs/reproduction/README.md) | Isolated deployment, resource recovery, Native/PRoot capture and independent readback; fixed historical-report archive |
 | [docs/architecture.md](docs/architecture.md) | How the stages, records and runtimes fit together |
 | [docs/reference/](docs/README.md#reference) | One note per component: guarantees, data model, entry points, configuration, failure behaviour, limitations |
 | [docs/development.md](docs/development.md) | Rules for changing this code |
