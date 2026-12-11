@@ -31,6 +31,17 @@ check, Python source defining check(episode) that decides task success from the
 public episode evidence only (episode.execution, episode.trace and
 episode.privileged_state). Allowed: plain functions, constants, import math,
 safe builtins; no other imports, I/O, classes, reflection or underscore names.
+Self-check AST restrictions: no yield or yield from, with/async with,
+async def/await, global/nonlocal, del, match, decorators or *args/**kwargs.
+Do not use generator functions: build a list with append in an ordinary loop
+and return it. Comprehensions and generator expressions are allowed; yield
+statements are not. Default arguments must be constants. Calls must target a
+safe builtin, a named function defined in the source, a named assigned lambda,
+or a public attribute. For sorted(..., key=...), use a named helper function.
+Self-check classes are forbidden. Expert code must also avoid yield/yield from,
+async, with, global/nonlocal, del, match and nonconstant defaults when using the
+restricted native program_contract; it must obey the supplied program_contract.
+Plain expert classes are allowed only when program_contract explicitly requests a class.
 Return a bool or {"success": bool, "score": 0..1, "reason": str}. Derive it from
 task.instruction and success criteria in the task, not from a particular program,
 so it stays fair across repairs. It is frozen after your first proposal; when

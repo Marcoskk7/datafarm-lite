@@ -68,6 +68,18 @@ class BrokerFixture(unittest.TestCase):
 
 
 class BrokerTests(BrokerFixture):
+    def test_logical_profile_attempt_reaches_native_identity_without_rewrite(self):
+        from datafarm.kernel.identifiers import logical_id
+        self.adapter.raw["identity_profile"] = "datafarm.logical-identity/1"
+        self.adapter.rollout["trusted_scene"] = {"entry": "datafarm.entry.scene_job"}
+        answer = self.ask("rollout", {"seed": 3, "hypothesis": "identity regression"})
+        self.assertEqual(answer["status"], "accepted")
+        self.assertEqual(answer["attempt_id"], "a-0001")
+        self.assertEqual(logical_id(answer["attempt_id"]), answer["attempt_id"])
+        record = self.state.data["attempts"][answer["attempt_id"]]
+        self.assertEqual(record["attempt_id"], answer["attempt_id"])
+        self.assertIn("a-0001", record["run_dir"])
+
     def test_rollout_is_snapshotted_launched_and_ledgered(self) -> None:
         answer = self.ask("rollout", {"seed": 3, "note": "first", "hypothesis": "passes"})
         self.assertEqual((answer["status"], answer["attempt_id"], answer["state"]), ("accepted", "A-0001", "running"))

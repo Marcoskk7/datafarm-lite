@@ -21,6 +21,7 @@ from datafarm.kernel.artifacts import ArtifactRef
 from datafarm.kernel.io import atomic_write_json
 from datafarm.kernel.store import ArtifactStore
 from datafarm.render import plan
+from datafarm.render import terminal_capture as terminal
 from datafarm.render.episode_binding import episode_ref as parse_episode_ref
 
 
@@ -190,7 +191,8 @@ class Playback:
                 'quaternion_xyzw': plan.matrix_to_quat(optical[:3, :3])}
 
 
-def render(work, episode_document, output, *, spec_document=None):
+def _render(work, episode_document, output, *, spec_document=None, allow_legacy_terminal=False,
+           depth=False, encode_timeout_s=120):
     import mujoco
 
     store = ArtifactStore(work / 'store')
@@ -199,8 +201,8 @@ def render(work, episode_document, output, *, spec_document=None):
     scene_ref = episode['setup']['scene_ref']
     graph = store.load(ArtifactRef.from_dict(scene_ref))
     scene_graph.validate(graph)
-    if graph['backend'] != scene_graph.NATIVE_MUJOCO_BACKEND or not episode['termination']['trace_complete']:
-        raise ValueError('complete native MuJoCo Episode required')
+    if graph['backend'] != scene_graph.NATIVE_MUJOCO_BACKEND:
+        raise ValueError('native MuJoCo Episode required')
     from datafarm.render.episode_binding import check_resolved
     check_resolved(episode, {'scene_ref': scene_ref, 'graph': graph,
                             'asset_refs': [row['record'] for row in graph['assets']]})
@@ -214,6 +216,13 @@ def render(work, episode_document, output, *, spec_document=None):
 
     from datafarm.expert.episode import validate_episode
     validate_episode(episode)
+    event, event_origin = terminal.source_event(episode, allow_legacy=allow_legacy_terminal)
+    if not event['trace_complete']:
+        output.mkdir(parents=True)
+        atomic_write_json(output / 'capture-failure.json', {
+            'mode': terminal.MODE, 'episode': ref, 'event': event, 'status': 'failed',
+            'reason': 'TERMINAL_STATE_UNAVAILABLE', 'image_completeness': 'failed'})
+        raise ValueError('TERMINAL_STATE_UNAVAILABLE; no full tail export')
     states = episode['state_trace']
     states_by_step = {state['control_step']: state for state in states}
     if len(states_by_step) != len(states):
@@ -238,6 +247,12 @@ def render(work, episode_document, output, *, spec_document=None):
                     'variant_id': variant['variant_id']}
                    for variant in spec['variants']
                    for v in spec['views'] if v['view_id'] == variant['view']]
+    # Never mutate an input spec or source Episode; persist a new capture-bound spec.
+    from copy import deepcopy
+    spec = deepcopy(spec)
+    spec['capture'] = {'schema': 'datafarm.capture-policy/1', 'terminal_required': True}
+    for view in spec['views']:
+        view['modalities'] = ['rgb', 'depth'] if depth else view.get('modalities', ['rgb'])
     render_spec.validate(spec, graph)
     if any(c.get('distortion', {}).get('model', 'none') != 'none' for c in cameras):
         raise ValueError('native replay requires undistorted selected cameras')
@@ -251,14 +266,17 @@ def render(work, episode_document, output, *, spec_document=None):
         player.restore(state)
     output.mkdir(parents=True)
     spec_ref = store.put_json('ir.render-spec', spec).to_dict()
-    streams, frame_map = [], {}
+    streams, frame_map, terminal_views = [], {}, []
     for camera in cameras:
         name, calibration = camera.get('variant_id', camera['camera_id']), camera['intrinsics']
         camera_id = camera['camera_id']
         height, width = calibration['height'], calibration['width']
         steps = render_spec.frame_steps([s['control_step'] for s in states], camera['fps'])
         encoder = Encoder(output / f'{name}.mp4', width=width, height=height, fps=camera['fps'], crf=spec['output']['crf'])
-        frames, poses = [], []
+        frames, poses, depth_frames = [], [], []
+        intrinsics_ref = store.put_json('camera.intrinsics', calibration).to_dict()
+        view = next(v for v in spec['views'] if v['view_id'] == camera.get('view_id', camera_id))
+        modalities = view.get('modalities', ['rgb'])
         try:
             with mujoco.Renderer(model, height, width) as renderer:
                 for index, step in enumerate(steps):
@@ -266,12 +284,38 @@ def render(work, episode_document, output, *, spec_document=None):
                     camera_pose = player.place_camera(camera, states_by_step[step])
                     renderer.update_scene(player.data, camera=camera_id)
                     encoder.write(renderer.render())
+                    if 'depth' in modalities:
+                        renderer.enable_depth_rendering()
+                        try:
+                            data, media, kind = terminal.image_bytes(renderer.render().copy(), 'depth')
+                            depth_frames.append(store.put_bytes(kind, data, media_type=media).to_dict())
+                        finally:
+                            renderer.disable_depth_rendering()
                     frames.append(dict(frame_index=index, control_step=step, status='ok'))
                     poses.append(dict(frame_index=index, control_step=step, T_world_camera=camera_pose))
                     if index % 300 == 0:
                         print(f'{name}: {index}/{len(steps)}', flush=True)
-            video = encoder.close()
-        except BaseException:
+                def render_terminal():
+                    # Fresh restore and render even if the periodic grid hit this step.
+                    player.restore(states_by_step[event['control_step']])
+                    transform = player.place_camera(camera, states_by_step[event['control_step']])
+                    renderer.update_scene(player.data, camera=camera_id)
+                    pixels = {'rgb': renderer.render().copy()}
+                    if 'depth' in modalities:
+                        renderer.enable_depth_rendering()
+                        try:
+                            pixels['depth'] = renderer.render().copy()
+                        finally:
+                            renderer.disable_depth_rendering()
+                    return pixels, transform
+                terminal_views.append(terminal.capture_view(
+                    event, camera_id, name, intrinsics_ref, calibration, modalities, render_terminal, store))
+            video = terminal.flush_encoder(encoder, encode_timeout_s)
+        except BaseException as exc:
+            atomic_write_json(output / 'capture-failure.json', {
+                'mode': terminal.MODE, 'episode': ref, 'event': event, 'views': terminal_views,
+                'failed_variant': name, 'status': 'failed',
+                'reason': f'{type(exc).__name__}: {exc}', 'image_completeness': 'failed'})
             if encoder.process.poll() is None:
                 encoder.process.kill()
             encoder.process.wait()
@@ -279,26 +323,65 @@ def render(work, episode_document, output, *, spec_document=None):
         frame_map[name] = frames
         streams.append({'camera_id': camera_id, 'view_id': camera.get('view_id', camera_id), 'variant_id': name, 'frame_count': len(steps),
                         'video': store.put_bytes('render.video', video, media_type='video/mp4').to_dict(),
-                        'intrinsics': store.put_json('camera.intrinsics', calibration).to_dict(),
-                        'extrinsics': store.put_json('camera.extrinsics', {'convention': 'opencv', 'frames': poses}).to_dict()})
+                        'intrinsics': intrinsics_ref,
+                        'extrinsics': store.put_json('camera.extrinsics', {'convention': 'opencv', 'frames': poses}).to_dict(),
+                        **({'depth_frames': depth_frames} if 'depth' in modalities else {})})
     if max(player.worst.values()) > player.TOLERANCE:
         raise ValueError(f'recorded-state readback failed: {player.worst}')
-    manifest = plan.manifest(spec_ref=spec_ref, spec=spec, engine={'mujoco': mujoco.__version__}, streams=streams,
+    capture = terminal.receipt(event=event, origin=event_origin, episode_ref=ref, scene_ref=scene_ref,
+                               spec_ref=spec_ref, views=terminal_views, encode_complete=True, write_complete=True)
+    manifest = plan.manifest(terminal_capture=capture, spec_ref=spec_ref, spec=spec, engine={'mujoco': mujoco.__version__}, streams=streams,
                              frames=frame_map, playback={'status': 'verified', 'max_position_error_m': player.worst['position_m'],
                                  'max_joint_error': player.worst['joint'], 'max_rotation_error_rad': player.worst['angle_rad'],
                                  'tolerance_m': player.TOLERANCE, 'notes': 'Native measured-state playback with complete root/joint/link readback and zero physics steps; clock restored from each source state'})
     manifest_ref = store.put_json('ir.render-manifest', manifest).to_dict()
     atomic_write_json(output / 'manifest.json', {'render_manifest': manifest_ref})
+    atomic_write_json(output / 'capture.json', capture)
+    if capture['status'] != 'complete':
+        raise ValueError('TERMINAL_CAPTURE_INCOMPLETE; manifest retained, no full tail export')
     return ref, manifest_ref
 
 
-def main():
+
+def render(work, episode_document, output, **options):
+    """Fresh capture only; preserve a source-bound failure sidecar at every stage."""
+    if output.exists():
+        raise FileExistsError('capture output must be fresh; old attempts are never overwritten')
+    try:
+        return _render(work, episode_document, output, **options)
+    except Exception as exc:
+        output.mkdir(parents=True, exist_ok=True)
+        # This is a diagnostic receipt, never a complete RenderManifest.
+        source = parse_episode_ref(json.loads(episode_document.read_bytes()))
+        atomic_write_json(output / 'capture-error.json', {
+            'mode': terminal.MODE, 'episode': source, 'status': 'failed',
+            'stage': 'native_capture', 'reason': f'{type(exc).__name__}: {exc}',
+            'image_completeness': 'failed'})
+        raise
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('work', 'episode-ref', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--hdf5', type=Path)
-    args = parser.parse_args()
-    ref, manifest_ref = render(args.work, args.episode_ref, args.output)
+    parser.add_argument('--spec', type=Path, help='capture-bound native RenderSpec JSON or reference')
+    parser.add_argument('--allow-legacy-terminal-replay', action='store_true',
+                        help='explicitly derive terminal event for old sealed Episodes; not online capture')
+    parser.add_argument('--depth', action='store_true', help='capture periodic and terminal metric depth')
+    parser.add_argument('--encode-timeout-s', type=float, default=120)
+    args = parser.parse_args(argv)
+    if not math.isfinite(args.encode_timeout_s) or args.encode_timeout_s <= 0:
+        parser.error('encode timeout must be finite and positive')
+    spec = None
+    if args.spec:
+        spec = json.loads(args.spec.read_text(encoding='utf-8'))
+        if 'render_spec' in spec:
+            spec = ArtifactStore(args.work / 'store').load(ArtifactRef.from_dict(spec['render_spec']))
+        elif 'sha256' in spec:
+            spec = ArtifactStore(args.work / 'store').load(ArtifactRef.from_dict(spec))
+    ref, manifest_ref = render(args.work, args.episode_ref, args.output, spec_document=spec,
+                              allow_legacy_terminal=args.allow_legacy_terminal_replay,
+                              depth=args.depth, encode_timeout_s=args.encode_timeout_s)
     if args.hdf5:
         result = export_episode(ArtifactStore(args.work / 'store'), ref, args.hdf5, render_manifest_ref=manifest_ref)
         atomic_write_json(args.output / 'hdf5.json', result)

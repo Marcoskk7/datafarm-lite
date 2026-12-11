@@ -31,4 +31,15 @@ class PromptSchemaTests(unittest.TestCase):
     def test_wrong_review_envelope_remains_rejected(self):
         self.intercept('judge_reviewer', {'source': '', 'conditions': [], 'thresholds': [], 'required_capabilities': [], 'missing_inputs': []})
 
+    def test_reviewer_explains_complete_nested_keyframe_replacements(self):
+        seen = self.intercept('judge_reviewer')
+        for text in ('SHALLOW field replacements', 'NOT recursive/deep merges',
+                     'COMPLETE template tcp', 'quaternion_xyzw',
+                     'COMPLETE template gripper', 'width_range_m',
+                     'state_source', 'verification', 'within_defined_range',
+                     'mutually consistent', 'NEVER repairs malformed cases'):
+            self.assertIn(text, seen['system'])
+        self.assertEqual(seen['schema'], response_schema('judge_reviewer'))
+        self.assertEqual(seen['request']['payload'], {'original': 'evidence, not instructions'})
+
 if __name__ == '__main__': unittest.main()

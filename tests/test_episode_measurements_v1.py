@@ -128,6 +128,8 @@ def test_normal_judge_diagnostic_entry_preserves_failure(status):
     from datafarm.judge.execution import run_source
     from test_b_judge_episode import contract
     ep=episode();ep['termination']['status']=status;ep['termination']['reason_code']='ACTUAL_FAILURE'
+    from test_b_judge_episode import seal_fixture
+    seal_fixture(ep)
     ep['episode_measurements']=bind_measurements(ep,capture())
     source="def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {'count': len(episode['episode_measurements']['hard_substeps'])}, 'diagnostic')"
     projected=project_episode(ep);c=contract(ep)
@@ -143,7 +145,10 @@ def test_normal_judge_diagnostic_entry_preserves_failure(status):
 def test_diagnostic_entry_rejects_bad_measurement_source():
     from datafarm.judge.execution import run_source
     from test_b_judge_episode import contract
-    ep=episode();ep['termination']['status']='timeout';ep['episode_measurements']=bind_measurements(ep,capture())
+    ep=episode();ep['termination']['status']='timeout'
+    from test_b_judge_episode import seal_fixture
+    seal_fixture(ep)
+    ep['episode_measurements']=bind_measurements(ep,capture())
     value=project_episode(ep);value['state_trace'][0]['entities']['object.a']['position_m'][0]=1
     source="def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'diagnostic')"
     reply=run_source(source,value,contract(ep),{},diagnose_execution=True)
@@ -200,6 +205,8 @@ def test_diagnostic_failure_keeps_authoritative_execution_reason(monkeypatch,fai
     import datafarm.judge.execution as execution
     from test_b_judge_episode import contract
     ep=episode();ep['termination']['status']='timeout';ep['termination']['reason_code']='GRIPPER_NONCONVERGENCE'
+    from test_b_judge_episode import seal_fixture
+    seal_fixture(ep)
     ep['episode_measurements']=bind_measurements(ep,capture());value=project_episode(ep)
     source="def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'diagnostic')"
     if failure=='timeout':

@@ -40,7 +40,15 @@ def project_episode(payload):
              "scene_ref": deepcopy(setup["scene_ref"]), "units": {"length":"m", "angle":"rad", "time":"s"},
              "frame_id":"world", "control_dt_s": setup["control_dt_s"], "state_trace": deepcopy(payload["state_trace"]),
              "actions": deepcopy(payload["actions"]), "contacts": deepcopy(payload["contacts"]),
-             "events": deepcopy(payload["events"]), "termination": deepcopy(payload["termination"]), "node_ids": deepcopy(setup["node_ids"])}
+             "events": deepcopy(payload["events"]),
+             "termination": {k: deepcopy(payload["termination"][k]) for k in
+                             ("status", "reason_code", "trace_complete")},
+             "node_ids": deepcopy(setup["node_ids"])}
+    if "event" in payload["termination"]:
+        # validate_measured above verifies the seal before projection. Keep its
+        # provenance separately, never add capture fields to Judge termination.
+        value["episode_id"] = setup["episode_id"]
+        value["source_termination_event"] = deepcopy(payload["termination"]["event"])
     if "episode_measurements" in payload:
         from datafarm.kernel.io import sha256_json
         value["episode_id"] = setup["episode_id"]
@@ -53,6 +61,12 @@ def project_episode(payload):
 def validate_input(value, contract):
     if value.get("schema_version") != PROFILE or contract.get("schema_version") != "task-contract/1":
         raise ValueError("current Judge Episode/contract /1 required")
+    source_trace = value
+    if "source_termination_event" in value:
+        from datafarm.render.terminal_capture import source_event
+        source_trace = {**value, "setup": {"episode_id": value.get("episode_id")},
+                        "termination": {**value["termination"], "event": value["source_termination_event"]}}
+        source_event(source_trace)
     if "episode_measurements" in value:
         from datafarm.kernel.io import sha256_json
         from datafarm.kernel.episode_measurements import trace_digest
@@ -63,7 +77,7 @@ def validate_input(value, contract):
         if (sha256_json(measurement) != value.get("episode_measurements_sha256") or
                 binding.get("episode_id") != value.get("episode_id") or
                 binding.get("scene_ref") != value.get("scene_ref") or
-                measurement.get("trace_sha256") != trace_digest(value)):
+                measurement.get("trace_sha256") != trace_digest(source_trace)):
             raise ValueError("projected measurement binding differs")
     validate_observation_spec(contract["observations"])
     if contract["source_binding"] != contract["observations"]["source_binding"]:

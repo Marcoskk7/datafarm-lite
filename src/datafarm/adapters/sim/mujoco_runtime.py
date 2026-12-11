@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from threading import Lock
 import time
+import math
 
 from datafarm.adapters.sim.isaac_ik import control_chain
 from datafarm.ir.episode_state import UNITS
@@ -118,6 +119,7 @@ class NativeScene:
         self.command_pending = False
         self.deadline = None
         self.latest_observation = None
+        self.on_state_call = None  # Opt-in same-host capture; absent by default.
         self._lock = Lock()
         self.robot_node = next(n['node_id'] for n in graph['nodes'] if n['semantic_tag'] == 'robot')
         self.robot_prefix = self.robot_node + '/'
@@ -195,11 +197,7 @@ class NativeScene:
         gripper = self.binding['semantics']['gripper']
         if gripper is not None:
             measured = gripper.get('width_observation')
-            index = self.binding['joint_index']
-            if measured:
-                width = measured['offset_m'] + sum(c * q[index[n]] for n, c in measured['joint_coefficients'].items())
-            else:
-                width = (q[index[gripper['master_joint']]] - gripper['joint_offset']) / gripper['joint_per_m']
+            width = self._gripper_width(self.data)
             low, high = gripper['width_range_m']
             result['gripper'] = dict(width_m=width, width_range_m=[low, high],
                                      state_source='measured_finger_joints' if measured else 'measured_master_joint',
@@ -207,6 +205,21 @@ class NativeScene:
                                      within_defined_range=low - 1e-8 <= width <= high + 1e-8)
         self.latest_observation = result
         return result
+
+    # Opt-in preserves the five-argument contract of other simulator hosts.
+    govern_gripper_width = True
+
+    def _gripper_width(self, data):
+        """Use identical measured finger semantics for prediction and readback."""
+        gripper = self.binding['semantics']['gripper']
+        measured = gripper.get('width_observation')
+        def position(name):
+            return float(data.qpos[self.joints[self.robot_prefix + name].qposadr[0]])
+        if measured:
+            return measured['offset_m'] + sum(
+                coefficient * position(name)
+                for name, coefficient in measured['joint_coefficients'].items())
+        return (position(gripper['master_joint']) - gripper['joint_offset']) / gripper['joint_per_m']
 
     def snapshot(self, step, dt):
         import numpy as np
@@ -268,8 +281,169 @@ class NativeScene:
         if self.profile.joint_limit_avoidance_gain:
             push = np.maximum(0., lower + margin - q) - np.maximum(0., q - upper + margin)
             delta += self.profile.joint_limit_avoidance_gain * ((np.eye(len(q)) - inverse @ jacobian) @ push)
+        # Clipping an unconstrained IK answer discards the task contribution of
+        # a saturated joint. Resolve that residual on the remaining joints rather
+        # than repeatedly driving into the same source boundary.
+        free = np.ones(len(q), dtype=bool)
+        fixed_delta = np.zeros(len(q))
+        for _ in range(len(q)):
+            saturated = free & ((q + delta < lower) | (q + delta > upper))
+            if not saturated.any():
+                break
+            fixed_delta[saturated] = np.clip(q[saturated]+delta[saturated],
+                                              lower[saturated], upper[saturated])-q[saturated]
+            free[saturated] = False
+            delta = fixed_delta.copy()
+            if not free.any():
+                break
+            reduced = jacobian[:, free]
+            residual = error-jacobian @ fixed_delta
+            delta[free] = reduced.T @ np.linalg.solve(
+                reduced @ reduced.T + self.profile.damping**2*np.eye(len(error)), residual)
         target_q = np.clip(q + delta, lower, upper)
         return dict(zip(self.joint_names, target_q.tolist(), strict=True))
+
+    def govern_targets(self, targets, state, linear_limit, angular_limit, joint_limits, *, gripper_width_limit=None):
+        """Bound predicted response on owned shadow data, not just reference rate.
+
+        A finite local search is not a global feasibility proof. Tracking-lag and
+        signed-velocity candidates preserve the source limits and physics; all
+        real steps still undergo the original measured safety checks.
+        """
+        import numpy as np
+        from datafarm.simulation.tcp_control import pose_error
+
+        if gripper_width_limit is not None:
+            if (not math.isfinite(gripper_width_limit) or gripper_width_limit <= 0
+                    or self.binding['semantics']['gripper'] is None):
+                raise ControlFault('INVALID_ARGUMENT')
+        started = time.monotonic()
+        candidate = self.mj.MjData(self.model)
+        indices = {name: self.binding['joint_index'][name] for name in joint_limits}
+        tcp = self.binding['semantics']['tcp']
+        body = self.bodies[self.robot_prefix + tcp['link']]
+        original = dict(targets)
+        measured = {name: state['q'][indices[name]] for name in joint_limits}
+        velocity = {name: state['dq'][indices[name]] for name in joint_limits}
+        previous = self.begin(joint_limits)
+        slop = self.profile.measured_joint_position_slop
+        bounds = {name: self.binding['effective_position_limits'][name] for name in joint_limits}
+        shadow_steps = 0
+
+        def check_cancelled():
+            if self.cancelled():
+                raise ControlFault('CANCELLED')
+            deadline = getattr(self, 'control_prediction_deadline', None)
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ControlFault('WALL_TIME_LIMIT')
+
+        def constrain(proposed):
+            # Measured servo lag and signed speed determine a command reserve,
+            # not a new hardware position limit or a mutation of source actions.
+            for name in joint_limits:
+                lo, hi = previous[name]-joint_limits[name]*self.dt_s, previous[name]+joint_limits[name]*self.dt_s
+                if bounds[name] is not None:
+                    lower, upper = bounds[name]
+                    lag = previous[name]-measured[name]
+                    lower_reserve = (max(0., -lag) + max(0., -velocity[name])*3*self.dt_s + 2*slop
+                                     if name in self.joint_names else 0.)
+                    upper_reserve = (max(0., lag) + max(0., velocity[name])*3*self.dt_s + 2*slop
+                                     if name in self.joint_names else 0.)
+                    lower_ref = min(upper, lower+lower_reserve)
+                    upper_ref = max(lower_ref, upper-upper_reserve)
+                    value = min(upper_ref, max(lower_ref, proposed[name]))
+                    # Preserve rate and exact range even if reserve is infeasible.
+                    proposed[name] = min(upper, max(lower, min(hi, max(lo, value))))
+                else:
+                    proposed[name] = min(hi, max(lo, proposed[name]))
+            return proposed
+
+        def pose_at(data):
+            return {'frame_id': 'world', **compose(
+                {'position_m': data.xpos[body.id].tolist(),
+                 'quaternion_xyzw': xyzw(data.xquat[body.id])}, tcp)}
+
+        def inspect(data, last_pose, last_width):
+            current_pose = pose_at(data)
+            dp, dr = pose_error(last_pose, current_pose)
+            positions = {name: float(data.qpos[self.joints[self.robot_prefix+name].qposadr[0]]) for name in joint_limits}
+            signed = {name: float(data.qvel[self.joints[self.robot_prefix+name].dofadr[0]]) for name in joint_limits}
+            warnings = data.warning.number.tolist()
+            finite_state = bool(np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()
+                                and np.isfinite(data.ctrl).all() and np.isfinite([dp, dr]).all())
+            position_ok = all(bounds[n] is None or bounds[n][0]-slop <= q <= bounds[n][1]+slop for n,q in positions.items())
+            width = self._gripper_width(data) if gripper_width_limit is not None else None
+            width_delta = abs(width-last_width) if width is not None else None
+            width_safe = (width is None or (math.isfinite(width)
+                          and width_delta <= gripper_width_limit*self.dt_s+1e-6))
+            causes = []
+            if not width_safe: causes.append('GRIPPER_WIDTH_SPEED_UNSAFE')
+            if any(warnings): causes.append('SIMULATION_WARNING')
+            if not finite_state: causes.append('NONFINITE_STATE')
+            if not position_ok: causes.append('POSITION_UNSAFE')
+            if dp/self.dt_s > linear_limit+1e-6 or dr/self.dt_s > angular_limit+1e-6: causes.append('TCP_SPEED_UNSAFE')
+            if any(abs(signed[n]) > v+1e-6 for n,v in joint_limits.items()): causes.append('JOINT_SPEED_UNSAFE')
+            return current_pose, width, dict(gripper_width_m=width,
+                gripper_width_velocity_m_s=width_delta/self.dt_s if width_delta is not None else None,
+                gripper_width_limit_m_s=gripper_width_limit, gripper_width_safe=width_safe,
+                gripper_width_displacement_slop_m=1e-6, linear_m_s=dp/self.dt_s, angular_rad_s=dr/self.dt_s,
+                joint_velocity={n:abs(v) for n,v in signed.items()}, signed_joint_velocity=signed,
+                joint_position=positions, position_bounds=bounds, measured_position_slop=slop,
+                position_safe=bool(position_ok), finite_state=finite_state, warnings=warnings,
+                rejection_causes=causes, acceptable=not causes)
+
+        trials = []
+        candidates = [('scaled_reference', f, {**original, **{n:measured[n]+f*(original[n]-measured[n]) for n in joint_limits}})
+                      for f in (tuple(i/16 for i in range(16, -1, -1)) if gripper_width_limit is not None
+                                else (1., .75, .5, .25, .125, .0625, 0.))]
+        if gripper_width_limit is not None:
+            # Preserve the servo preload rather than re-anchor every reference at
+            # measured q. The latter can drift away from a closing target under
+            # gravity/equality load even when every predicted interval is safe.
+            candidates = [('continuous_reference', f, {**original, **{
+                n: previous[n]+f*(original[n]-previous[n]) for n in joint_limits}})
+                for f in (1., .75, .5, .25, .125, .0625, .03125, .015625, 0.)] + candidates
+        candidates += [('signed_velocity_brake', f, {**original, **{n:measured[n]-f*velocity[n]*self.dt_s for n in joint_limits}})
+                       for f in (.5, 1., 2., 3.)]
+        for strategy, fraction, proposed in candidates:
+            check_cancelled()
+            proposed = constrain(proposed)
+            validate_targets(self.binding, proposed)
+            self.mj.mj_copyData(candidate, self.model, self.data)
+            for name, value in proposed.items(): candidate.ctrl[self.drives[name]] = value
+            last_pose = state['tcp']
+            last_width = self._gripper_width(self.data) if gripper_width_limit is not None else None
+            ticks = []
+            for _ in range(3):
+                check_cancelled()
+                self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
+                shadow_steps += SUBSTEPS
+                self.mj.mj_forward(self.model, candidate)
+                last_pose, last_width, tick = inspect(candidate, last_pose, last_width)
+                ticks.append(tick)
+                if not tick['acceptable']: break
+            check_cancelled()
+            acceptable = len(ticks)==3 and all(t['acceptable'] for t in ticks)
+            trials.append(dict(strategy=strategy, fraction=fraction, candidate_targets=proposed,
+                **ticks[0], stationary_command_horizon=ticks[1:],
+                all_ticks_acceptable=acceptable))
+            # Keep the historical trial acceptable field as full-horizon result.
+            trials[-1]['acceptable'] = acceptable
+            if acceptable:
+                return proposed, dict(schema='native-control-governor/1', trials=trials,
+                    adjusted=proposed != original, physical_state_mutated=False, limits_changed=False,
+                    prediction_substeps=shadow_steps, prediction_candidates=len(trials),
+                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=24*len(candidates))
+        causes = sorted({c for t in trials for tick in [t, *t['stationary_command_horizon']] for c in tick['rejection_causes']})
+        self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
+            cause='controller_dynamic_response', rejection_causes=causes, search_exhausted=True,
+            global_infeasibility_proven=False, candidate_targets=original, trials=trials,
+            prediction_substeps=shadow_steps, prediction_elapsed_s=time.monotonic()-started,
+            linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
+        reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR' if any(c in causes for c in ('NONFINITE_STATE','SIMULATION_WARNING'))
+                  else 'CONTROL_POSITION_UNACHIEVABLE' if 'POSITION_UNSAFE' in causes
+                  else 'CONTROL_SPEED_UNACHIEVABLE')
+        raise ControlFault(reason)
 
     def _advance(self):
         import numpy as np
@@ -335,6 +509,8 @@ class NativeScene:
             self.healthy = False
             self.step_outcome_unknown = True
             raise ControlFault('SIMULATION_ERROR') from None
+        if self.on_state_call is not None:
+            self.on_state_call(self.snapshot(self.control_step, self.dt_s), deepcopy(event))
         return self.observe()
 
     def hold(self, names):

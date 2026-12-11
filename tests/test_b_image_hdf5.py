@@ -183,6 +183,26 @@ def test_image_export_rejects_mismatch_without_publishing(tmp_path, source, mism
     assert not list(tmp_path.glob("*.partial"))
 
 
+
+def _native_terminal(store, episode_ref, manifest):
+    """Explicit synthetic terminal pixels; does not qualify real renderer behavior."""
+    import numpy as np
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.render import terminal_capture as tc
+    payload = store.document(ArtifactRef.from_dict(episode_ref)).payload
+    event, origin = tc.source_event(payload)
+    rows = []
+    for stream in manifest["streams"]:
+        calibration = store.load(ArtifactRef.from_dict(stream["intrinsics"]))
+        row = tc.capture_view(event, stream["camera_id"], stream["variant_id"], stream["intrinsics"],
+                              calibration, ["rgb"], lambda: ({"rgb": np.zeros(
+                                  (calibration["height"], calibration["width"], 3), np.uint8)}, deepcopy(IDENTITY)), store)
+        rows.append(row)
+    manifest["terminal_capture"] = tc.receipt(event=event, origin=origin, episode_ref=episode_ref,
+        scene_ref=manifest["scene_graph"], spec_ref=manifest["render_spec"], views=rows,
+        encode_complete=True, write_complete=True)
+
+
 def test_native_export_supports_arbitrary_camera_and_single_stream(source, tmp_path):
     from datafarm.adapters.export.hdf5_frames import load_streams
     from datafarm.kernel.artifacts import ArtifactRef
@@ -199,6 +219,7 @@ def test_native_export_supports_arbitrary_camera_and_single_stream(source, tmp_p
     manifest['engine']={'name':'mujoco_native','mujoco':'3.12.0'}
     manifest['streams']=[s for s in manifest['streams'] if s['variant_id']==variant]
     manifest['frame_map']=[f for f in manifest['frame_map'] if f['variant_id']==variant]
+    _native_terminal(store, episode_ref, manifest)
     new_ref=store.put_json('ir.render-manifest',manifest).to_dict()
     episode=store.document(ArtifactRef.from_dict(episode_ref)).payload
     streams=load_streams(store,episode,episode_ref,new_ref)
@@ -240,6 +261,8 @@ def test_native_export_keeps_virtual_camera_and_each_sampling_clock(source, tmp_
         'camera_id': 'view.observer', 'frame_index': i, 'control_step': step, 'status': 'ok',
         'image': stream['video'], 'intrinsics': stream['intrinsics'],
         'extrinsics': stream['extrinsics']} for i, step in enumerate(steps))
+    render_ref = store.put_json('ir.render-manifest', manifest).to_dict()
+    _native_terminal(store, episode_ref, manifest)
     render_ref = store.put_json('ir.render-manifest', manifest).to_dict()
     output = tmp_path / 'native-distinct-clocks.h5'
     episode_export.export_episode(store, episode_ref, output, render_manifest_ref=render_ref)

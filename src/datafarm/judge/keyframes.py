@@ -56,7 +56,8 @@ def expand_case(text, template):
         check(isinstance(override, dict) and set(override) <= TERMINATION_KEYS, 'Invalid termination override')
         termination.update(deepcopy(override))
     episode = {k: deepcopy(v) for k, v in template.items()
-               if k not in ('state_trace', 'actions', 'contacts', 'events', 'termination')}
+               if k not in ('state_trace', 'actions', 'contacts', 'events', 'termination',
+                            'source_termination_event')}  # synthetic cases do not inherit a recorded seal
     episode.update(state_trace=states, actions=actions, contacts=[s['contacts'] for s in states],
                    events=[], termination=termination)
     return episode
