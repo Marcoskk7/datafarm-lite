@@ -382,3 +382,59 @@ Evidence: `R/resume-20261211-02/native-historical-review-04/`
 `readback-only-05/review-result.json`; current-head CI and smoke readback under
 `R/resume-20261211-02/current-head-validation-08.json` and raw logs.
 Overall I04 remains INCOMPLETE, no Phase3 freeze.
+
+## Source-bound online HDF5 software regression — 2026-12-11
+
+The user explicitly defers real Isaac Lab/GPU and server-dependent work. This
+addition is software-only: no server probe, simulator run, experimental data,
+training, final tag or Phase 4 launch after that scope change.
+
+A separate code reviewer confirmed the previous online readback gap, distinct
+from offline `episode-hdf5/2`: unverified camera extrinsics and incomplete source
+frame/action-tail coverage. The revised auditor requires explicit external refs,
+re-evaluates receipt sources, and checks all selected observations and intervals.
+It preserves admitted subsets, separate sampling clocks, explicit sync groups,
+contiguous segment context and state/action-only exports.
+
+Final actual two-file CPU regression: **175 passed /117.20s, exit0**, zero failures,
+errors or skips. Final execution UTC04:08:46.769086–04:10:45.144049; source hashes:
+
+- tools/isaac_lab_qualification.py:
+  `9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2`
+- tests/test_isaac_qualification_contract.py:
+  `0714d619144edec7a739a3680689a5a9001830f2800c1c1c16d0525c58512414`
+
+Tests use `write_training_sample()` to produce tiny actual CPU fixture HDF5;
+complete exports pass, missing first/middle/terminal frames, tail intervals,
+changed extrinsics/refs/pixels/schema, shape/dtype and action contents reject.
+A full software subprocess evaluator→export→readback is included. There is no
+simulation execution or VLA training in these fixtures.
+
+Independent review initially found two P2 issues and both were corrected:
+- capture→Episode timestamps now use the existing Quality Gate≤1e-9 tolerance;
+  HDF5→capture timestamps remain exact. +5e-10passes and+2e-9rejects.
+- link-level inspection rejects extra hardlink aliases/cycles, soft/external links
+  and undeclared groups/datasets rather than silently skipping them in visit().
+
+History is retained: first new fixture incorrectly requested a segment without
+independent admission (1failed/52passed,99deselected), then corrected without
+threshold changes. Original167passed is an earlier scoped result, not additional
+coverage. P2before:7failed/1passed; after:2failed/173passed due to old tests matching
+later dataset instead of earlier group-coverage errors; final175passed. These
+counts are not added. Before/after/final logs, JUnit and execution receipts reside
+in [software-only evidence](../../../evidence/phase3-iteration-04/software-only-20261211).
+
+AST parse and diff check passed. Standing rules:11rules/0violations; instruction
+audit909files/54prompts/8roles/errors[]. This is not an import-linter or complete
+GPU/runtime result. Full CI for the new committed source is **PENDING** at this
+record; existing ceefb73CI successes do not certify the new patch.
+
+All genuine Isaac/GPU C/Q matrix, server environment and research stages remain
+**NOT EXECUTED — user-deferred**. Phase3 remains incomplete, not frozen. No merge.
+
+Final independent code review: **ACCEPT**, both P2 findings closed. Separate
+reviewer reran only new8cases: **8passed/152deselected/2.92s,exit0**, confirmed
+final source hashes unchanged and12author evidence file hashes matched. The8tests
+are included in the author's175-case scope, not an additional denominator. Review
+01/02 reports retained in the small software evidence directory; review01 clearly
+states its earlier stdout was tool-only, not a contemporaneously saved raw log.

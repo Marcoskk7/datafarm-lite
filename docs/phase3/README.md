@@ -81,3 +81,17 @@ H3 layout and PI0.5 three-view/224 padding remain consumer-specific; no model tr
 Isaac full-task GPU → Episode → RGB/IDs → Quality Gate → HDF5 → readback, including
 C1/C2/C6, remains **NOT EXECUTED** until the required server environment passes readiness.
 Native smoke and CPU matrices cannot substitute for it. No Phase 3 freeze is authorized.
+
+## Current software-only scope
+
+The user has deferred Isaac Lab runtime/GPU and server-dependent tests while the
+server is unavailable. Continue software fixes and CPU/CI regression only; no
+SSH retries, simulator datasets or training during this pass. Deferred stages are
+**NOT EXECUTED**, not PASS. Phase 3 remains incomplete and untagged; conditional
+Phase 4 experiments have not begun. See [daily status](DAILY-STATUS.md).
+
+The online quality-sample readback is now separately source-bound to explicit
+Episode, capture and quality receipt refs, with complete frame/endpoints,
+extrinsics and last action-interval verification. This is not the offline `/2`
+terminal subgroup format. Valid software fixture results demonstrate the auditor
+and export contract, not actual Isaac capture or VLA training value.

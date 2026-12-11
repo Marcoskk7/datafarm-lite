@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="7" skipped="0" tests="8" time="4.084" timestamp="2026-12-11T12:06:07.764062+08:00" hostname="Zdragon"><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_capture_time_matches_quality_tolerance[5e-10]" time="0.784"><failure message="ValueError: HDF5 capture source clock/state mismatch">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_capture_0')
+delta = 5e-10
+
+    @pytest.mark.parametrize("delta", [5e-10, 2e-9])
+    def test_quality_readback_capture_time_matches_quality_tolerance(tmp_path, delta):
+        import h5py
+        from datafarm.adapters.export.quality_hdf5 import write_training_sample
+        from datafarm.task.observation_quality import evaluate_observation_quality
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        store = kwargs["store"]
+        receipt = store.load(ArtifactRef.from_dict(kwargs["receipt_ref"]))
+        source_capture = store.load(ArtifactRef.from_dict(kwargs["capture_ref"]))
+        for camera in source_capture["cameras"]:
+            ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))
+            for frame, pose in zip(camera["frames"], ext["frames"], strict=True):
+                frame["time_s"] += delta
+                pose["time_s"] = frame["time_s"]
+                mapping = store.load(ArtifactRef.from_dict(frame["segmentation"]["mapping_ref"]))
+                mapping["time_s"] = frame["time_s"]
+                frame["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
+            camera["extrinsics_ref"] = store.put_json("camera.extrinsics", ext).to_dict()
+        cr = store.put_json("observation-capture", source_capture).to_dict()
+        evaluated = evaluate_observation_quality(store, kwargs["episode_ref"], receipt["quality_spec_ref"], cr)
+        rr = store.put_json("observation-quality-receipt", evaluated).to_dict()
+        shifted = tmp_path / "shifted-time.h5"
+        bound = {**kwargs, "receipt_ref": rr, "capture_ref": cr}
+        if delta &gt; 1e-9:
+            assert evaluated["rgb_eligibility"]["status"] == "fail"
+            with pytest.raises(ValueError, match="RGB not admitted"):
+                write_training_sample(store, kwargs["episode_ref"], rr, shifted)
+            with pytest.raises(ValueError, match="RGB not admitted"):
+                runner.readback(path, episode, **bound)
+            return
+        assert evaluated["rgb_eligibility"]["status"] == "pass"
+        write_training_sample(store, kwargs["episode_ref"], rr, shifted)
+&gt;       assert runner.readback(shifted, episode, **bound)["status"] == "READ_BACK"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_isaac_qualification_contract.py:561: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_capture_0/shifted-time.h5')
+episode = {'actions': [{'application': 'actuator_readback', 'applied_joint_targets': {'joint': 0.1}, 'control_step': 0, 'request...ity': 'unavailable', 'control_step': 5, 'coverage': 'unknown', 'rows': None, ...}], 'events': [], 'frame_map': [], ...}
+store = &lt;datafarm.kernel.store.ArtifactStore object at 0x000001F5EF00D370&gt;
+episode_ref = {'kind': 'episode-ir', 'sha256': '9f3cf6d3f5b51c76f3a4b256d11d47afe099881faf7465e14ef6c8f9b32998e4', 'media_type': 'application/json'}
+receipt_ref = {'kind': 'observation-quality-receipt', 'sha256': 'e41a28c4814bf86582360b5bc9496fbe29a670f2d66e09d20951cf8ed24e2590', 'media_type': 'application/json'}
+capture_ref = {'kind': 'observation-capture', 'sha256': 'e51a3f3d3d5be121fbb7edc98ac900a2ac8f19631fdb358f41a143fbffa24aef', 'media_type': 'application/json'}
+camera_ids = (), segment = None, modalities = ('state_action', 'rgb')
+
+    def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
+                 camera_ids=(), segment=None, modalities=("state_action", "rgb")):
+        """Audit online training samples against sealed external sources, not HDF5 claims.
+    
+        Empty camera_ids means the exporter's automatic admitted selection. Segment is
+        the requested core interval; its context comes from the re-evaluated receipt.
+        This is NOT the offline episode-hdf5/2 periodic/terminal subgroup contract.
+        """
+        import h5py
+        import numpy as np
+        from datafarm.adapters.export.hdf5_episode import episode_arrays
+        from datafarm.adapters.export.hdf5_frames import decode_image
+        from datafarm.adapters.export.quality_hdf5 import SCHEMA as TRAINING_SCHEMA, verified_receipt
+        from datafarm.task.observation_quality import evaluate_camera_selection
+    
+        source = store.document(ArtifactRef.from_dict(episode_ref)).payload
+        if sha256_json(source) != sha256_json(episode):
+            raise ValueError("HDF5 external Episode source mismatch")
+        receipt = verified_receipt(store, receipt_ref, episode_ref)
+        if receipt["capture_ref"] != capture_ref:
+            raise ValueError("HDF5 external capture source mismatch")
+        capture = store.load(ArtifactRef.from_dict(capture_ref))
+        if (capture["episode_ref"] != episode_ref or capture["scene_ref"] != source["setup"]["scene_ref"]
+                or capture["task_id"] != source["setup"]["task_id"]):
+            raise ValueError("HDF5 capture Episode/task/scene mismatch")
+        if (not modalities or len(set(modalities)) != len(modalities)
+                or set(modalities) - {"state_action", "rgb"} or "state_action" not in modalities):
+            raise ValueError("HDF5 explicit State-Action export semantics required")
+        if (isinstance(camera_ids, (str, bytes)) or len(set(camera_ids)) != len(camera_ids)
+                or any(not isinstance(cid, str) or not cid for cid in camera_ids)
+                or camera_ids and "rgb" not in modalities):
+            raise ValueError("HDF5 invalid requested camera selection")
+    
+        start, end = 0, len(source["actions"])
+        decision = receipt
+        if segment is not None:
+            if (not isinstance(segment, (list, tuple)) or len(segment) != 2
+                    or any(type(v) is not int for v in segment) or not 0 &lt;= segment[0] &lt; segment[1] &lt;= end):
+                raise ValueError("HDF5 invalid requested segment")
+            start, end = segment
+            matches = [s for s in receipt["segment_eligibility"]
+                       if (s["start_step"], s["end_step"]) == (start, end)]
+            if len(matches) != 1:
+                raise ValueError("HDF5 segment must match independent receipt")
+            decision = matches[0]
+        context_start = decision.get("context_start_step", start)
+        context_end = decision.get("context_end_step", end)
+        if not 0 &lt;= context_start &lt;= start &lt; end &lt;= context_end &lt;= len(source["actions"]):
+            raise ValueError("HDF5 invalid source context")
+        if (decision["state_action_eligibility"].get("status") != "pass"
+                or decision["state_action_eligibility"].get("eligible") is not True):
+            raise ValueError("HDF5 State-Action not admitted")
+    
+        selected, selection_result = [], None
+        if "rgb" in modalities:
+            if decision["rgb_eligibility"].get("status") != "pass" or decision["rgb_eligibility"].get("eligible") is not True:
+                raise ValueError("HDF5 RGB not admitted")
+            reliable = {c["camera_id"] for c in receipt["camera_statistics"] if c["alignment"]["status"] == "pass"}
+            selection = list(camera_ids) if camera_ids else [c["camera_id"]
+                for c in decision["per_camera_eligibility"] if c["status"] == "pass" and c["eligible"] is True]
+            if set(selection) - reliable:
+                raise ValueError("HDF5 selected camera source alignment failed")
+            def select(ids):
+                return evaluate_camera_selection(receipt, source, ids, start_step=context_start,
+                    end_step=context_end, require_endpoints=True, segment=segment is not None)
+            selection_result = select(selection)
+            if not camera_ids and selection_result["rgb_eligibility"]["status"] != "pass":
+                selection = sorted(reliable)
+                selection_result = select(selection)
+            if (selection_result["rgb_eligibility"].get("status") != "pass"
+                    or selection_result["rgb_eligibility"].get("eligible") is not True):
+                raise ValueError("HDF5 selected-set RGB not admitted")
+            for c in decision["per_camera_eligibility"]:
+                if c["camera_id"] not in selection:
+                    continue
+                key = tuple(c[k] for k in ("camera_id", "view_id", "variant_id"))
+                matches = [v for v in capture["cameras"] if tuple(v[k] for k in
+                           ("camera_id", "view_id", "variant_id")) == key]
+                if len(matches) != 1:
+                    raise ValueError("HDF5 ambiguous source camera")
+                camera = matches[0]
+                frames = [f for f in camera["frames"] if context_start &lt;= f["control_step"] &lt;= context_end]
+                if len(frames) &lt; 2 or frames[0]["control_step"] != context_start or frames[-1]["control_step"] != context_end:
+                    raise ValueError("HDF5 source endpoint observations missing")
+                selected.append((camera, frames))
+    
+        arrays = episode_arrays(source)
+        frame_fields = {"frame_index", "control_step", "time_s", "state_sha256", "rgb_frame_refs",
+                        "T_world_camera", "rgb", "action_interval_steps"}
+        expected_paths = set(arrays["datasets"]) | {"action/training_mask"}
+        expected_paths.update(f"frames/{c['camera_id']}/{c['variant_id']}/{k}"
+                              for c, _ in selected for k in frame_fields)
+        count, checked, streams = 0, [], []
+        with h5py.File(path, "r") as handle:
+            names = []
+            handle.visit(names.append)
+            actual_paths = {n for n in names if isinstance(handle[n], h5py.Dataset)}
+            if actual_paths != expected_paths:
+                raise ValueError("HDF5 dataset coverage mismatch: missing=" + str(sorted(expected_paths - actual_paths))
+                                 + "; extra=" + str(sorted(actual_paths - expected_paths)))
+            if "rgb" not in modalities and "frames" in handle:
+                raise ValueError("HDF5 State-Action-only sample has unexpected frames")
+            meta = handle["meta"].attrs
+            def attr(key, expected, *, encoded=False):
+                if key not in meta:
+                    raise ValueError("HDF5 metadata missing: " + key)
+                actual = json.loads(meta[key]) if encoded else meta[key]
+                if actual != expected:
+                    raise ValueError("HDF5 source metadata mismatch: " + key)
+            attr("export_schema", TRAINING_SCHEMA)
+            for key, value in arrays["attrs"].items():
+                if key != "export_schema":
+                    attr(key, value)
+            attr("episode_ref", episode_ref, encoded=True)
+            attr("quality_receipt_ref", receipt_ref, encoded=True)
+            attr("source_action_interval", [start, end], encoded=True)
+            attr("source_context_interval", [context_start, context_end], encoded=True)
+            attr("modalities", list(modalities), encoded=True)
+            attr("data_origin", "simulation_synthetic_not_real_ready")
+            attr("segmentation_exported", False)
+            if selection_result is not None:
+                attr("selected_camera_quality", selection_result, encoded=True)
+            def compare(key, rows, dtype):
+                dataset = handle[key]
+                expected = np.asarray(rows, dtype=str if dtype == "utf8" else dtype)
+                if dataset.shape != expected.shape or (dtype != "utf8" and dataset.dtype != expected.dtype):
+                    raise ValueError("HDF5 source dataset shape/dtype mismatch: " + key)
+                actual = dataset.asstr()[:] if dtype == "utf8" else dataset[:]
+                equal = np.array_equal(actual, expected) if dtype == "utf8" else np.array_equal(actual, expected, equal_nan=True)
+                if not equal:
+                    raise ValueError("HDF5 source dataset mismatch: " + key)
+                checked.append(key)
+            for key, (rows, dtype) in arrays["datasets"].items():
+                if key.startswith(("state/", "contacts/")):
+                    rows = rows[context_start:context_end + 1]
+                elif key.startswith("action/"):
+                    rows = rows[context_start:context_end]
+                elif key == "events/records":
+                    rows = [r for r in rows if context_start &lt;= json.loads(r)["control_step"] &lt;= context_end]
+                compare(key, rows, dtype)
+            compare("action/training_mask", [start &lt;= i &lt; end for i in range(context_start, context_end)], "bool")
+            sync_steps = {}
+            declarations = {c["camera_id"]: c for c in receipt["thresholds"]["cameras"]}
+            for camera, frames in selected:
+                base = f"frames/{camera['camera_id']}/{camera['variant_id']}"
+                group = handle[base]
+                calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
+                for key, expected in {"view_id": camera["view_id"], "rgb_source": "raw_capture_pixels",
+                        "intrinsics_ref": json.dumps(camera["intrinsics_ref"]),
+                        "extrinsics_ref": json.dumps(camera["extrinsics_ref"]), "intrinsics": json.dumps(calibration)}.items():
+                    actual = group.attrs.get(key)
+                    if key in ("intrinsics_ref", "extrinsics_ref", "intrinsics") and actual is not None:
+                        actual, expected = json.loads(actual), json.loads(expected)
+                    if actual != expected:
+                        raise ValueError("HDF5 camera source metadata mismatch: " + base + "/" + key)
+                for key, dtype in (("frame_index", "int64"), ("control_step", "int64"),
+                                   ("time_s", "float64"), ("state_sha256", "utf8")):
+                    compare(base + "/" + key, [f[key] for f in frames], dtype)
+                for frame in frames:
+                    state = source["state_trace"][frame["control_step"]]
+                    if frame["time_s"] != state["time_s"] or frame["state_sha256"] != sha256_json(state):
+&gt;                       raise ValueError("HDF5 capture source clock/state mismatch")
+E                       ValueError: HDF5 capture source clock/state mismatch
+
+tools\isaac_lab_qualification.py:804: ValueError</failure></testcase><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_capture_time_matches_quality_tolerance[2e-09]" time="0.270" /><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_link_entries_cannot_hide_from_object_visit[rgb_alias]" time="0.267"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'HDF5.*(link|alias|group coverage)'&#10;  Actual message: &quot;HDF5 dataset coverage mismatch: missing=['frames/camera.0/raw/rgb']; extra=['extra_rgb']&quot;">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_link_ent0')
+entry = 'rgb_alias'
+
+    @pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+    def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+        import h5py
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        with h5py.File(path, "r+") as h:
+            group = h["frames/camera.0/raw"]
+            if entry == "rgb_alias":
+                h["extra_rgb"] = group["rgb"]
+            elif entry == "group_alias":
+                h["extra_camera"] = group
+            elif entry == "dangling_soft":
+                h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+            elif entry == "external":
+                h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+            elif entry == "cycle":
+                group["cycle"] = h["/"]
+            else:
+                h.create_group("extra_empty_group")
+&gt;       with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'HDF5.*(link|alias|group coverage)'
+E         Actual message: "HDF5 dataset coverage mismatch: missing=['frames/camera.0/raw/rgb']; extra=['extra_rgb']"
+
+tests\test_isaac_qualification_contract.py:587: AssertionError</failure></testcase><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_link_entries_cannot_hide_from_object_visit[group_alias]" time="0.286"><failure message="AssertionError: Regex pattern did not match.&#10;  Expected regex: 'HDF5.*(link|alias|group coverage)'&#10;[+1 more line; full report in element text]">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_link_ent1')
+entry = 'group_alias'
+
+    @pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+    def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+        import h5py
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        with h5py.File(path, "r+") as h:
+            group = h["frames/camera.0/raw"]
+            if entry == "rgb_alias":
+                h["extra_rgb"] = group["rgb"]
+            elif entry == "group_alias":
+                h["extra_camera"] = group
+            elif entry == "dangling_soft":
+                h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+            elif entry == "external":
+                h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+            elif entry == "cycle":
+                group["cycle"] = h["/"]
+            else:
+                h.create_group("extra_empty_group")
+&gt;       with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'HDF5.*(link|alias|group coverage)'
+E         Actual message: "HDF5 dataset coverage mismatch: missing=['frames/camera.0/raw/T_world_camera', 'frames/camera.0/raw/action_interval_steps', 'frames/camera.0/raw/control_step', 'frames/camera.0/raw/frame_index', 'frames/camera.0/raw/rgb', 'frames/camera.0/raw/rgb_frame_refs', 'frames/camera.0/raw/state_sha256', 'frames/camera.0/raw/time_s']; extra=['extra_camera/T_world_camera', 'extra_camera/action_interval_steps', 'extra_camera/control_step', 'extra_camera/frame_index', 'extra_camera/rgb', 'extra_camera/rgb_frame_refs', 'extra_camera/state_sha256', 'extra_camera/time_s']"
+
+tests\test_isaac_qualification_contract.py:587: AssertionError</failure></testcase><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_link_entries_cannot_hide_from_object_visit[dangling_soft]" time="0.296"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_link_ent2')
+entry = 'dangling_soft'
+
+    @pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+    def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+        import h5py
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        with h5py.File(path, "r+") as h:
+            group = h["frames/camera.0/raw"]
+            if entry == "rgb_alias":
+                h["extra_rgb"] = group["rgb"]
+            elif entry == "group_alias":
+                h["extra_camera"] = group
+            elif entry == "dangling_soft":
+                h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+            elif entry == "external":
+                h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+            elif entry == "cycle":
+                group["cycle"] = h["/"]
+            else:
+                h.create_group("extra_empty_group")
+&gt;       with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_isaac_qualification_contract.py:587: Failed</failure></testcase><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_link_entries_cannot_hide_from_object_visit[external]" time="0.282"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_link_ent3')
+entry = 'external'
+
+    @pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+    def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+        import h5py
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        with h5py.File(path, "r+") as h:
+            group = h["frames/camera.0/raw"]
+            if entry == "rgb_alias":
+                h["extra_rgb"] = group["rgb"]
+            elif entry == "group_alias":
+                h["extra_camera"] = group
+            elif entry == "dangling_soft":
+                h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+            elif entry == "external":
+                h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+            elif entry == "cycle":
+                group["cycle"] = h["/"]
+            else:
+                h.create_group("extra_empty_group")
+&gt;       with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_isaac_qualification_contract.py:587: Failed</failure></testcase><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_link_entries_cannot_hide_from_object_visit[cycle]" time="0.287"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_link_ent4')
+entry = 'cycle'
+
+    @pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+    def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+        import h5py
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        with h5py.File(path, "r+") as h:
+            group = h["frames/camera.0/raw"]
+            if entry == "rgb_alias":
+                h["extra_rgb"] = group["rgb"]
+            elif entry == "group_alias":
+                h["extra_camera"] = group
+            elif entry == "dangling_soft":
+                h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+            elif entry == "external":
+                h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+            elif entry == "cycle":
+                group["cycle"] = h["/"]
+            else:
+                h.create_group("extra_empty_group")
+&gt;       with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_isaac_qualification_contract.py:587: Failed</failure></testcase><testcase classname="tests.test_isaac_qualification_contract" name="test_quality_readback_link_entries_cannot_hide_from_object_visit[empty_group]" time="0.270"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d/test_quality_readback_link_ent5')
+entry = 'empty_group'
+
+    @pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+    def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+        import h5py
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+        with h5py.File(path, "r+") as h:
+            group = h["frames/camera.0/raw"]
+            if entry == "rgb_alias":
+                h["extra_rgb"] = group["rgb"]
+            elif entry == "group_alias":
+                h["extra_camera"] = group
+            elif entry == "dangling_soft":
+                h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+            elif entry == "external":
+                h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+            elif entry == "cycle":
+                group["cycle"] = h["/"]
+            else:
+                h.create_group("extra_empty_group")
+&gt;       with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_isaac_qualification_contract.py:587: Failed</failure></testcase></testsuite></testsuites>

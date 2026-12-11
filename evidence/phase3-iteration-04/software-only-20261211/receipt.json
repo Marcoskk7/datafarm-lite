@@ -1,0 +1,239 @@
+{
+  "schema": "datafarm.p2-software-repair/1",
+  "created_at_utc": "2026-12-11T04:11:24.020294+00:00",
+  "scope": "CPU software fixtures only; no server/Isaac/GPU/simulation/experiment/training",
+  "base_commit": "ceefb73fcbf83f7f9c8c7d5a4ac5f5fb5bd5d25b",
+  "source_sha256": {
+    "tools/isaac_lab_qualification.py": "9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2",
+    "tests/test_isaac_qualification_contract.py": "0714d619144edec7a739a3680689a5a9001830f2800c1c1c16d0525c58512414"
+  },
+  "rounds": [
+    {
+      "label": "before",
+      "tool_session_id": null,
+      "execution": {
+        "argv": [
+          "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--basetemp",
+          "C:\\Users\\31557\\AppData\\Local\\Temp\\datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d",
+          "--junitxml",
+          "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.junit.xml",
+          "tests/test_isaac_qualification_contract.py",
+          "-k",
+          "capture_time_matches_quality_tolerance or link_entries_cannot_hide"
+        ],
+        "cwd": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+        "environment": {
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONPATH": "src;tests"
+        },
+        "started_at_utc": "2026-12-11T04:06:06.738224+00:00",
+        "finished_at_utc": "2026-12-11T04:06:12.051322+00:00",
+        "exit_code": 1,
+        "pid": 95008,
+        "source_sha256": {
+          "tools/isaac_lab_qualification.py": "d9503a2b70d02b8c3a91d2f9aa1229cee747de56c608c1046b3bc0ea5d5375d7",
+          "tests/test_isaac_qualification_contract.py": "f8e37ed62082c7bf6fe187366f0f100ae75b04808bde49eaa055add02db86754"
+        }
+      },
+      "junit_summary": {
+        "tests": 8,
+        "failures": 7,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 1,
+        "junit_duration_s": 4.084
+      },
+      "failed_tests": [
+        "tests.test_isaac_qualification_contract::test_quality_readback_capture_time_matches_quality_tolerance[5e-10]",
+        "tests.test_isaac_qualification_contract::test_quality_readback_link_entries_cannot_hide_from_object_visit[rgb_alias]",
+        "tests.test_isaac_qualification_contract::test_quality_readback_link_entries_cannot_hide_from_object_visit[group_alias]",
+        "tests.test_isaac_qualification_contract::test_quality_readback_link_entries_cannot_hide_from_object_visit[dangling_soft]",
+        "tests.test_isaac_qualification_contract::test_quality_readback_link_entries_cannot_hide_from_object_visit[external]",
+        "tests.test_isaac_qualification_contract::test_quality_readback_link_entries_cannot_hide_from_object_visit[cycle]",
+        "tests.test_isaac_qualification_contract::test_quality_readback_link_entries_cannot_hide_from_object_visit[empty_group]"
+      ],
+      "files": [
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.stdout.log",
+          "sha256": "e408f95feed32f1702987fdf1bf394e54ccf8100ad5b9a7d70559c3a67dc03ac",
+          "bytes": 25682
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.junit.xml",
+          "sha256": "841918079ccb67eca46584be1b3001737dc2242216132c469870a18425826390",
+          "bytes": 26316
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.execution.json",
+          "sha256": "285831e27f39b8a544772ec3d3a68ec0cc27a090886b204c177a3185f6c137b2",
+          "bytes": 1313
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "tool_session_id": 72759,
+      "execution": {
+        "argv": [
+          "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--basetemp",
+          "C:\\Users\\31557\\AppData\\Local\\Temp\\datafarm-p2-after-1625a2ccdb6341469f3c076450931c96",
+          "--junitxml",
+          "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.junit.xml",
+          "tests/test_isaac_qualification_contract.py",
+          "tests/test_quality_hdf5.py"
+        ],
+        "cwd": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+        "environment": {
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONPATH": "src;tests"
+        },
+        "started_at_utc": "2026-12-11T04:06:38.382624+00:00",
+        "finished_at_utc": "2026-12-11T04:08:03.226047+00:00",
+        "exit_code": 1,
+        "pid": 94304,
+        "source_sha256": {
+          "tools/isaac_lab_qualification.py": "9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2",
+          "tests/test_isaac_qualification_contract.py": "f8e37ed62082c7bf6fe187366f0f100ae75b04808bde49eaa055add02db86754"
+        }
+      },
+      "junit_summary": {
+        "tests": 175,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 173,
+        "junit_duration_s": 83.497
+      },
+      "failed_tests": [
+        "tests.test_isaac_qualification_contract::test_quality_readback_explicit_subset_and_missing_camera",
+        "tests.test_isaac_qualification_contract::test_quality_readback_nonzero_segment_context_and_state_only"
+      ],
+      "files": [
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.stdout.log",
+          "sha256": "fed4f326e1acfe97eda4d51374d0c78f2b58ef999ff51552e3e1a5b70f72aab2",
+          "bytes": 3389
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.junit.xml",
+          "sha256": "f49adac92c99b677abe88dfe0f4b465d2f0dbb33222d6894c4e4005a0f965a23",
+          "bytes": 29797
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.execution.json",
+          "sha256": "4091644d3866ba42727e0fd3f701f2214bd456790fd0a86476c5938bd0c7413e",
+          "bytes": 1260
+        }
+      ]
+    },
+    {
+      "label": "final",
+      "tool_session_id": 5780,
+      "execution": {
+        "argv": [
+          "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--basetemp",
+          "C:\\Users\\31557\\AppData\\Local\\Temp\\datafarm-p2-final-c1e0a65490424814baff5ab91ea8ba27",
+          "--junitxml",
+          "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.junit.xml",
+          "tests/test_isaac_qualification_contract.py",
+          "tests/test_quality_hdf5.py"
+        ],
+        "cwd": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+        "environment": {
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONPATH": "src;tests"
+        },
+        "started_at_utc": "2026-12-11T04:08:46.769086+00:00",
+        "finished_at_utc": "2026-12-11T04:10:45.144049+00:00",
+        "exit_code": 0,
+        "pid": 72788,
+        "source_sha256": {
+          "tools/isaac_lab_qualification.py": "9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2",
+          "tests/test_isaac_qualification_contract.py": "0714d619144edec7a739a3680689a5a9001830f2800c1c1c16d0525c58512414"
+        }
+      },
+      "junit_summary": {
+        "tests": 175,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 175,
+        "junit_duration_s": 117.173
+      },
+      "failed_tests": [],
+      "files": [
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.stdout.log",
+          "sha256": "7908c0423faeeceff3ee27650928a19f46c2dd6d89be46f3ae921ddcfb5e9476",
+          "bytes": 276
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.junit.xml",
+          "sha256": "8e00c0f597ea462bc4bae0ff286197256656dc3dc116421474b174f0b30d3ce6",
+          "bytes": 26754
+        },
+        {
+          "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.execution.json",
+          "sha256": "278e806166170b4cdeae8883365dc6e243c67d8b2c839afd88ca2d25262792e2",
+          "bytes": 1260
+        }
+      ]
+    }
+  ],
+  "fixes": [
+    "capture -> Episode time uses quality <=1e-9 tolerance; HDF5 -> source capture time remains exact",
+    "link-level recursion rejects soft/external links before dereference, hardlink object aliases/cycles including root; checks exact declared dataset and group paths",
+    "preserved all existing positive independent stride/subset/segment/State-Action-only cases"
+  ],
+  "failures_preserved": [
+    "before: 7 failed/1 passed reproduces timing and link gaps",
+    "after: 2 failed/173 passed due only to old regex expecting dataset coverage instead of earlier group coverage",
+    "final: updated two assertion regexes to dataset|group coverage; no gate/exporter change"
+  ],
+  "final_pytest_summary": "175 passed in 117.20s (0:01:57)",
+  "final_exit": 0,
+  "final_tool_session_id": 5780,
+  "final_started_at_utc": "2026-12-11T04:08:46.769086+00:00",
+  "final_finished_at_utc": "2026-12-11T04:10:45.144049+00:00",
+  "diff_check_exit": 0,
+  "large_fixtures_copied": false,
+  "old_receipts_overwritten": false,
+  "commit_push": false,
+  "limitation": "Source-bound software readback is not genuine Isaac qualification. Main-agent docs remain untouched."
+}

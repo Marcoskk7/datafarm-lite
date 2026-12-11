@@ -449,3 +449,46 @@ Only these two files and this additive docs05 section changed for the production
 repair. online_capture, export/evaluator, Native paths and official/server files
 were not modified. Actual RTX Episode/Quality/HDF5 execution remains NOT EXECUTED;
 G1 FAIL is still a blocking readiness barrier. No commit/push/PR was performed.
+
+## Software-only continuation: source-bound online HDF5 audit
+
+Current user instruction defers actual Isaac Lab/GPU tests and every
+server-dependent stage. Software regression is not runtime qualification. Do not
+retry SSH, install remote environments or generate experiments during this pass.
+Full G1/G4 and the genuine C/Q capture matrix remain **NOT EXECUTED — user-deferred**;
+previous failed attempts are retained, not reclassified as PASS.
+
+The online quality-export auditor previously compared numeric State-Action data,
+RGB pixels, time and state hashes, but did not independently verify camera poses,
+complete selected-frame coverage or the final observation/action interval. This
+is separate from the offline `episode-hdf5/2` terminal-subgroup repair.
+
+The revised `readback()` requires caller-supplied sealed `episode_ref`,
+`receipt_ref` and `capture_ref`. The Episode argument must equal the sealed source;
+the receipt is authenticated and re-evaluated, and the capture must match the
+same Episode, task and scene. A sample's own HDF5 attributes are not an authority
+for selecting a different source, shorter interval or fewer cameras.
+
+It checks the exact quality training-sample schema, full dataset paths and
+source metadata, state/action/contact/event content and training action mask.
+Per selected stream it checks source identity, original intrinsics/extrinsics,
+frame indexes, control steps, timestamps, state hashes, raw PNG refs/pixels and
+all adjacent action intervals. The first and final context observations are
+required, including an off-stride terminal sample and the last action tail.
+Independent cameras retain their own sampling clocks; only an explicitly shared
+sync group requires matching clocks. Explicit subsets and contiguous admitted
+segments retain their source indexes/context. State-Action-only exports remain
+separate and do not acquire RGB admission by implication.
+
+`finish_pipeline()` passes the actual just-produced Episode/capture and separate
+quality receipt to the auditor. The reader's `READ_BACK` result means only
+source-bound training-sample integrity. It does not certify successful grasp,
+real Isaac startup/GPU, reviewer isolation or research utility. CPU tests use the
+real quality exporter and tiny deterministic HDF5/PNG fixtures, not simulator
+outputs. Exact collected test/CI results will be recorded in
+[the daily status](../DAILY-STATUS.md); old CI passes do not certify a newer patch.
+
+The online auditor follows the existing≤1e-9 Quality Gate tolerance only for
+capture-vs-Episode time; exported HDF5-vs-capture values remain exact. Link-level
+inspection rejects undeclared/aliased hardlinks and never follows soft/external
+links. Both are software contract fixes, not changes to physics or task criteria.

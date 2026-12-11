@@ -1,0 +1,135 @@
+# Phase 3 daily status — 2026-12-11 (Asia/Shanghai)
+
+## Current phase / workstream
+
+Phase 3 Iteration 04: close the source-bound Isaac online HDF5 readback gap and
+restore server qualification access. Phase 4 is conditional and **NOT EXECUTED**.
+All experiment/test datasets and training are to run on the specified server;
+local CPU fixtures and GitHub CI are software regression evidence only.
+
+## Accepted current-request boundary
+
+The user requests an automatic Phase 3 → Phase 4 handoff **only when Phase 3
+G1–G5 all PASS with real evidence**. Until then do not tag/freeze Phase 3, create
+Phase 4 baseline/datasets/training, or merge into main. No large data in Git.
+Original I04 request and historical failures are preserved; this is an append-only
+current-status document, not a replacement for earlier reports.
+
+## Completed during this precheck
+
+- Read AGENTS and current instruction/role/stage documents. Expanded current
+  orchestrator context using the existing WSL Python; receipt retained outside Git.
+- Checked local/remote I04 HEAD `ceefb73fcbf83f7f9c8c7d5a4ac5f5fb5bd5d25b` and clean
+  checkout before the new repair. Remote main is
+  `a2c7b1ccd9ca310315cdd077415a38c11e1b0853`; accepted Phase 3 base
+  `2408e609d743da3731986206266a1d1ca2d9b129` is I04's ancestor, main is not.
+  No merge/rebase/Phase 4 branch was performed.
+- Independently retrieved PR #60: OPEN, Draft, MERGEABLE; no merge.
+- Retrieved completed current-head push CI `48704277432` and PR merge-preview CI
+  `48704285480`: SUCCESS. Actual logs record 2797 passed /35 skipped and
+  2831 passed /36 skipped respectively, each with161 subtests. Different trees;
+  counts are not added. These results precede the new patch, not its verification.
+- Re-read all7 checkpoint-referenced log/receipt hashes: exact match, including
+  completed historical manual9406/9406 file recheck. No repeated dataset capture.
+- Windows and WSL SSH returned255/connection timed out. Final bounded Windows
+  retry03 has new raw stdout/stderr/actual UTC times. No remote command executed.
+- Windows route to10.1.3.0/24 selects VirtualNet via172.17.220.1; WSL selectseth3
+  via the same hop. Route configuration does not prove reachable endpoint/VPN.
+- Separate reviewer found an online training-sample `readback()` coverage gap:
+  camera extrinsics, full source selection/endpoints and last action interval
+  were not independently checked. Scoped repair/tests are in progress.
+
+## Commands actually executed
+
+```powershell
+git status --short --branch
+git rev-parse HEAD
+git ls-remote origin refs/heads/main refs/heads/feat/phase3-i04-camera-quality-gate refs/heads/feat/phase4-controlled-data-research
+git merge-base --is-ancestor 2408e609d743da3731986206266a1d1ca2d9b129 HEAD
+git merge-base --is-ancestor a2c7b1ccd9ca310315cdd077415a38c11e1b0853 HEAD
+ssh -p 25513 -o BatchMode=yes -o ConnectTimeout=12 -o ConnectionAttempts=1 root@10.1.3.100 'printf DATAFARM_SERVER_OK; uname -a; nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader'
+Find-NetRoute -RemoteIPAddress 10.1.3.100
+wsl -d Ubuntu-24.04 -- bash -lc 'ip route get 10.1.3.100'
+```
+
+WSL repeated the same readonly SSH probe; also ran current
+`python tools/pipeline_agent.py context --role orchestrator --output <fresh>/context-wsl`
+with the qualified existing Python. Native Windows context loading exited1
+(`fcntl` unavailable); WSL context loading exited0. This is a POSIX CLI/platform
+boundary, not a simulator error; no workaround was patched into source.
+
+## Gate status before the new repair
+
+| Gate | Status | Evidence boundary |
+|---|---|---|
+| G1 Environment Isolation | BLOCKED | Server access timeout; old pip/graphics/strong-isolation failures require fresh revalidation. |
+| G2 Camera Decoupling | NOT EXECUTED (complete acceptance) | Software/limited Native evidence exists; full Isaac C1/C2/C6 absent. |
+| G3 Observation Quality Gate | NOT EXECUTED (complete acceptance) | Software/limited Native IDs exist; full Isaac Q1–Q8 absent. |
+| G4 Isaac Lab E2E | NOT EXECUTED | No accepted complete server Episode/RGB/quality/HDF5/readback. |
+| G5 Regression & Documentation | PASS (previous-source software); final closure NOT EXECUTED | Historical Native and CI succeeded; final report still lacks Isaac results. |
+
+## Resources / blockers / next step
+
+No new simulation, training, API model calls, GPU allocation or paid resources.
+This precheck used bounded read-only shell/network probes and source review only;
+review-agent usage/cost is unknown, not assumed zero. New CPU regression fixtures
+must be separately reported when collected.
+
+Current long blockers: server access; earlier raw Sim6.2fsspec/urllib3 pins versus
+required floors; container graphics ICD; strong bwrap namespace/mount permission.
+The latter three are historical/current-publication evidence, **not freshly tested
+server state**. See the existing environment reports. Do not downgrade metadata,
+weaken gates or silently substitute Native/PRoot.
+
+Next: finish scoped online readback regression; independently review and run CI;
+restore server access and actual isolated readiness; then genuine full-task C/Q
+matrix and independent data verification. Only allPASS permits finaltag/freeze
+and automatic independent Phase4 branch/research. Test-data and training remain
+server-only; every delivered dataset is simulation-synthetic, never real-ready.
+
+## Evidence location
+
+Fresh precheck and raw commands:
+`E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/phase4-handoff-precheck-20261211-113935/`.
+See `precheck.json`, `prior-receipt-hash-check.json`, `server-retry-03.receipt.json`,
+`HANDOFF-STATUS.md`, `server-next-commands.md`, `context-wsl/receipt.json`.
+Historical checkpoint `resume-20261211-02/final-checkpoint-09.json` remains unchanged.
+
+## User scope update — server work deferred
+
+The user explicitly instructed: “服务器现在不可用，只做软件修改，关于issac lab的测试和需要服务器的部分先跳过”.
+
+This supersedes the earlier next-step instruction to retry server access during
+this software pass. **No more SSH, Isaac runtime/GPU tests, remote installation,
+simulator dataset generation, training or server-dependent experiments.**
+CPU contract/HDF5 fixtures and existing software CI remain software regression,
+not Isaac Lab runtime tests or scientific experiment datasets.
+
+- G1 server isolation and G4 genuine Isaac runtime: **NOT EXECUTED — user-deferred**.
+- G2/G3 runtime camera/quality matrix: **NOT EXECUTED — user-deferred**; software
+  regression can be validated without promoting runtime acceptance.
+- Historical failures stay recorded. Deferral does not change FAIL/BLOCKED to PASS.
+- Phase 3 is not fully accepted/frozen; no final tag or Phase 4 experiments.
+- Immediate plan: complete online HDF5 source-bound verification repair, regression,
+  independent review and documentation; push only the separate I04 branch and keep
+  PR #60 Draft with unexecuted runtime items explicitly stated. No merge into main.
+
+## Latest completed software result
+
+The final narrow regression is **175 passed /117.20s, exit0**, no skipped tests;
+source hashes, raw before/after/final logs and JUnit are retained in
+`evidence/phase3-iteration-04/software-only-20261211/`. An earlier167pass result is
+not added. Independent review discovered two P2 cases (timestamp tolerance and
+extra HDF5 links); both were repaired with explicit positive/negative regressions.
+Historical failures remain recorded. Source-bound HDF5 readback now rejects
+missing terminal/tail/extrinsics and source tampering while accepting complete
+real-exporter CPU fixtures. AST/diffcheck and standing/instruction audits pass.
+
+Full CI for the upcoming source commit is PENDING and will be reported separately
+in PR #60 and the external current checkpoint. No previous CI is attributed to
+this patch. Runtime/Isaac/server work remains NOT EXECUTED — user-deferred.
+
+Final separate review accepted the patch and verified the two P2 fixes:
+8passed/152deselected/2.92s,exit0. These8cases overlap the175-case author suite and
+are not added. Source hashes stayed unchanged; author evidence file hashes match.
+Review01/02 retained with their original output-retention limits.

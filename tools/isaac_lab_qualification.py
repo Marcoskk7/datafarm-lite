@@ -628,7 +628,9 @@ def finish_pipeline(report, config, store, output):
                                 "reason": "quality-gated export rejected; inspect preserved stderr"}
         else:
             report["export"] = {"status": "QUALITY_GATED_EXPORTED", "result": json.loads(result.stdout)}
-            report["hdf5_readback"] = readback(output / "episode.h5", episode, store=store)
+            report["hdf5_readback"] = readback(output / "episode.h5", episode, store=store,
+                episode_ref=capture["episode_ref"], receipt_ref=report["quality_receipt"]["quality_receipt_ref"],
+                capture_ref=quality_capture, segment=config.get("export_segment"))
 
 
 def _expert_runtime_record(config):
@@ -638,55 +640,238 @@ def _expert_runtime_record(config):
     return runtime_record(config["expert_runtime"])
 
 
-def readback(path, episode, *, store):
-    """Compare clocks, all numeric source arrays, and EVERY RGB pixel to raw PNG."""
+def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
+             camera_ids=(), segment=None, modalities=("state_action", "rgb")):
+    """Audit online training samples against sealed external sources, not HDF5 claims.
+
+    Empty camera_ids means the exporter's automatic admitted selection. Segment is
+    the requested core interval; its context comes from the re-evaluated receipt.
+    This is NOT the offline episode-hdf5/2 periodic/terminal subgroup contract.
+    """
     import h5py
     import numpy as np
     from datafarm.adapters.export.hdf5_episode import episode_arrays
     from datafarm.adapters.export.hdf5_frames import decode_image
-    arrays = episode_arrays(episode)
-    with h5py.File(path, "r") as handle:
-        context_start, context_end = json.loads(handle["meta"].attrs["source_context_interval"])
-        checked = []
-        for key, (rows, dtype) in arrays["datasets"].items():
-            if dtype == "utf8":
+    from datafarm.adapters.export.quality_hdf5 import SCHEMA as TRAINING_SCHEMA, verified_receipt
+    from datafarm.task.observation_quality import evaluate_camera_selection
+
+    source = store.document(ArtifactRef.from_dict(episode_ref)).payload
+    if sha256_json(source) != sha256_json(episode):
+        raise ValueError("HDF5 external Episode source mismatch")
+    receipt = verified_receipt(store, receipt_ref, episode_ref)
+    if receipt["capture_ref"] != capture_ref:
+        raise ValueError("HDF5 external capture source mismatch")
+    capture = store.load(ArtifactRef.from_dict(capture_ref))
+    if (capture["episode_ref"] != episode_ref or capture["scene_ref"] != source["setup"]["scene_ref"]
+            or capture["task_id"] != source["setup"]["task_id"]):
+        raise ValueError("HDF5 capture Episode/task/scene mismatch")
+    if (not modalities or len(set(modalities)) != len(modalities)
+            or set(modalities) - {"state_action", "rgb"} or "state_action" not in modalities):
+        raise ValueError("HDF5 explicit State-Action export semantics required")
+    if (isinstance(camera_ids, (str, bytes)) or len(set(camera_ids)) != len(camera_ids)
+            or any(not isinstance(cid, str) or not cid for cid in camera_ids)
+            or camera_ids and "rgb" not in modalities):
+        raise ValueError("HDF5 invalid requested camera selection")
+
+    start, end = 0, len(source["actions"])
+    decision = receipt
+    if segment is not None:
+        if (not isinstance(segment, (list, tuple)) or len(segment) != 2
+                or any(type(v) is not int for v in segment) or not 0 <= segment[0] < segment[1] <= end):
+            raise ValueError("HDF5 invalid requested segment")
+        start, end = segment
+        matches = [s for s in receipt["segment_eligibility"]
+                   if (s["start_step"], s["end_step"]) == (start, end)]
+        if len(matches) != 1:
+            raise ValueError("HDF5 segment must match independent receipt")
+        decision = matches[0]
+    context_start = decision.get("context_start_step", start)
+    context_end = decision.get("context_end_step", end)
+    if not 0 <= context_start <= start < end <= context_end <= len(source["actions"]):
+        raise ValueError("HDF5 invalid source context")
+    if (decision["state_action_eligibility"].get("status") != "pass"
+            or decision["state_action_eligibility"].get("eligible") is not True):
+        raise ValueError("HDF5 State-Action not admitted")
+
+    selected, selection_result = [], None
+    if "rgb" in modalities:
+        if decision["rgb_eligibility"].get("status") != "pass" or decision["rgb_eligibility"].get("eligible") is not True:
+            raise ValueError("HDF5 RGB not admitted")
+        reliable = {c["camera_id"] for c in receipt["camera_statistics"] if c["alignment"]["status"] == "pass"}
+        selection = list(camera_ids) if camera_ids else [c["camera_id"]
+            for c in decision["per_camera_eligibility"] if c["status"] == "pass" and c["eligible"] is True]
+        if set(selection) - reliable:
+            raise ValueError("HDF5 selected camera source alignment failed")
+        def select(ids):
+            return evaluate_camera_selection(receipt, source, ids, start_step=context_start,
+                end_step=context_end, require_endpoints=True, segment=segment is not None)
+        selection_result = select(selection)
+        if not camera_ids and selection_result["rgb_eligibility"]["status"] != "pass":
+            selection = sorted(reliable)
+            selection_result = select(selection)
+        if (selection_result["rgb_eligibility"].get("status") != "pass"
+                or selection_result["rgb_eligibility"].get("eligible") is not True):
+            raise ValueError("HDF5 selected-set RGB not admitted")
+        for c in decision["per_camera_eligibility"]:
+            if c["camera_id"] not in selection:
                 continue
+            key = tuple(c[k] for k in ("camera_id", "view_id", "variant_id"))
+            matches = [v for v in capture["cameras"] if tuple(v[k] for k in
+                       ("camera_id", "view_id", "variant_id")) == key]
+            if len(matches) != 1:
+                raise ValueError("HDF5 ambiguous source camera")
+            camera = matches[0]
+            frames = [f for f in camera["frames"] if context_start <= f["control_step"] <= context_end]
+            if len(frames) < 2 or frames[0]["control_step"] != context_start or frames[-1]["control_step"] != context_end:
+                raise ValueError("HDF5 source endpoint observations missing")
+            selected.append((camera, frames))
+
+    arrays = episode_arrays(source)
+    frame_fields = {"frame_index", "control_step", "time_s", "state_sha256", "rgb_frame_refs",
+                    "T_world_camera", "rgb", "action_interval_steps"}
+    expected_paths = set(arrays["datasets"]) | {"action/training_mask"}
+    expected_paths.update(f"frames/{c['camera_id']}/{c['variant_id']}/{k}"
+                          for c, _ in selected for k in frame_fields)
+    expected_groups = {"meta"} | {p.rsplit("/", 1)[0] for p in expected_paths}
+    expected_groups |= {p[:i] for p in expected_groups.copy()
+                        for i, char in enumerate(p) if char == "/"}
+    count, checked, streams = 0, [], []
+    with h5py.File(path, "r") as handle:
+        # Object-based visit skips hardlink aliases and dangling soft/external
+        # entries. Inspect every LINK before dereferencing, with bounded depth
+        # and one allowed hardlink entry per object (root included for cycles).
+        actual_paths, actual_groups = set(), set()
+        seen = {h5py.h5o.get_info(handle["/"].id).addr}
+        def walk(group, prefix=""):
+            for name in group:
+                entry = prefix + name
+                link = group.get(name, getlink=True)
+                if not isinstance(link, h5py.HardLink):
+                    raise ValueError("HDF5 non-hard link entry forbidden: " + entry)
+                obj = group[name]
+                identity = h5py.h5o.get_info(obj.id).addr
+                if identity in seen:
+                    raise ValueError("HDF5 hardlink alias/cycle forbidden: " + entry)
+                seen.add(identity)
+                if isinstance(obj, h5py.Group):
+                    if entry not in expected_groups:
+                        raise ValueError("HDF5 group coverage mismatch: unexpected " + entry)
+                    actual_groups.add(entry)
+                    walk(obj, entry + "/")
+                elif isinstance(obj, h5py.Dataset):
+                    actual_paths.add(entry)
+                else:
+                    raise ValueError("HDF5 unsupported linked object: " + entry)
+        walk(handle)
+        if actual_groups != expected_groups:
+            raise ValueError("HDF5 group coverage mismatch: missing=" + str(sorted(expected_groups - actual_groups)))
+        if actual_paths != expected_paths:
+            raise ValueError("HDF5 dataset coverage mismatch: missing=" + str(sorted(expected_paths - actual_paths))
+                             + "; extra=" + str(sorted(actual_paths - expected_paths)))
+        if "rgb" not in modalities and "frames" in handle:
+            raise ValueError("HDF5 State-Action-only sample has unexpected frames")
+        meta = handle["meta"].attrs
+        def attr(key, expected, *, encoded=False):
+            if key not in meta:
+                raise ValueError("HDF5 metadata missing: " + key)
+            actual = json.loads(meta[key]) if encoded else meta[key]
+            if actual != expected:
+                raise ValueError("HDF5 source metadata mismatch: " + key)
+        attr("export_schema", TRAINING_SCHEMA)
+        for key, value in arrays["attrs"].items():
+            if key != "export_schema":
+                attr(key, value)
+        attr("episode_ref", episode_ref, encoded=True)
+        attr("quality_receipt_ref", receipt_ref, encoded=True)
+        attr("source_action_interval", [start, end], encoded=True)
+        attr("source_context_interval", [context_start, context_end], encoded=True)
+        attr("modalities", list(modalities), encoded=True)
+        attr("data_origin", "simulation_synthetic_not_real_ready")
+        attr("segmentation_exported", False)
+        if selection_result is not None:
+            attr("selected_camera_quality", selection_result, encoded=True)
+        def compare(key, rows, dtype):
+            dataset = handle[key]
+            expected = np.asarray(rows, dtype=str if dtype == "utf8" else dtype)
+            if dataset.shape != expected.shape or (dtype != "utf8" and dataset.dtype != expected.dtype):
+                raise ValueError("HDF5 source dataset shape/dtype mismatch: " + key)
+            actual = dataset.asstr()[:] if dtype == "utf8" else dataset[:]
+            equal = np.array_equal(actual, expected) if dtype == "utf8" else np.array_equal(actual, expected, equal_nan=True)
+            if not equal:
+                raise ValueError("HDF5 source dataset mismatch: " + key)
+            checked.append(key)
+        for key, (rows, dtype) in arrays["datasets"].items():
             if key.startswith(("state/", "contacts/")):
                 rows = rows[context_start:context_end + 1]
             elif key.startswith("action/"):
                 rows = rows[context_start:context_end]
-            expected = np.asarray(rows, dtype=dtype)
-            if not np.array_equal(handle[key][:], expected, equal_nan=True):
-                raise ValueError("HDF5 numeric source mismatch: " + key)
-            checked.append(key)
-        names = []
-        handle.visit(names.append)
-        rgb_paths = [n for n in names if isinstance(handle[n], h5py.Dataset) and n.endswith("/rgb")]
-        if not rgb_paths:
-            raise ValueError("HDF5 has no raw RGB datasets")
-        count = 0
-        for name in rgb_paths:
-            group = handle[name.rsplit("/", 1)[0]]
-            calibration = json.loads(group.attrs["intrinsics"])
-            for i, raw_ref in enumerate(group["rgb_frame_refs"][:]):
-                reference = json.loads(raw_ref)
-                expected = decode_image(store, reference, "rgb", calibration)
-                if not np.array_equal(group["rgb"][i], expected):
-                    raise ValueError("HDF5 raw PNG pixel mismatch: " + name)
-                step = int(group["control_step"][i])
-                source = episode["state_trace"][step]
-                if float(group["time_s"][i]) != source["time_s"]:
-                    raise ValueError("HDF5 RGB source timestamp mismatch")
-                state_hash = group["state_sha256"][i]
-                state_hash = state_hash.decode() if isinstance(state_hash, bytes) else state_hash
-                if state_hash != sha256_json(source):
-                    raise ValueError("HDF5 RGB source state hash mismatch")
+            elif key == "events/records":
+                rows = [r for r in rows if context_start <= json.loads(r)["control_step"] <= context_end]
+            compare(key, rows, dtype)
+        compare("action/training_mask", [start <= i < end for i in range(context_start, context_end)], "bool")
+        sync_steps = {}
+        declarations = {c["camera_id"]: c for c in receipt["thresholds"]["cameras"]}
+        for camera, frames in selected:
+            base = f"frames/{camera['camera_id']}/{camera['variant_id']}"
+            group = handle[base]
+            calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
+            for key, expected in {"view_id": camera["view_id"], "rgb_source": "raw_capture_pixels",
+                    "intrinsics_ref": json.dumps(camera["intrinsics_ref"]),
+                    "extrinsics_ref": json.dumps(camera["extrinsics_ref"]), "intrinsics": json.dumps(calibration)}.items():
+                actual = group.attrs.get(key)
+                if key in ("intrinsics_ref", "extrinsics_ref", "intrinsics") and actual is not None:
+                    actual, expected = json.loads(actual), json.loads(expected)
+                if actual != expected:
+                    raise ValueError("HDF5 camera source metadata mismatch: " + base + "/" + key)
+            for key, dtype in (("frame_index", "int64"), ("control_step", "int64"),
+                               ("time_s", "float64"), ("state_sha256", "utf8")):
+                compare(base + "/" + key, [f[key] for f in frames], dtype)
+            for frame in frames:
+                state = source["state_trace"][frame["control_step"]]
+                if abs(frame["time_s"] - state["time_s"]) > 1e-9 or frame["state_sha256"] != sha256_json(state):
+                    raise ValueError("HDF5 capture source clock/state mismatch")
+            raw_refs = [json.loads(r) for r in group["rgb_frame_refs"].asstr()[:]]
+            if raw_refs != [f["rgb_ref"] for f in frames]:
+                raise ValueError("HDF5 raw frame source reference mismatch: " + base)
+            extrinsics = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))["frames"]
+            # Re-evaluated receipt checks these too; never silently collapse a
+            # duplicate source step into the last pose via a dict comprehension.
+            if (len(extrinsics) != len(camera["frames"])
+                    or len({e["control_step"] for e in extrinsics}) != len(extrinsics)
+                    or any(any(e.get(k) != f[k] for k in ("frame_index", "control_step", "time_s"))
+                           for e, f in zip(extrinsics, camera["frames"]))):
+                raise ValueError("HDF5 source extrinsics mapping mismatch")
+            poses = {e["control_step"]: e["T_world_camera"] for e in extrinsics}
+            compare(base + "/T_world_camera", [poses[f["control_step"]]["position_m"]
+                + poses[f["control_step"]]["quaternion_xyzw"] for f in frames], "float64")
+            intervals = [[a["control_step"], b["control_step"]] for a, b in zip(frames, frames[1:])]
+            compare(base + "/action_interval_steps", intervals, "int64")
+            rgb = group["rgb"]
+            if rgb.shape != (len(frames), calibration["height"], calibration["width"], 3) or rgb.dtype != np.uint8:
+                raise ValueError("HDF5 RGB shape/dtype coverage mismatch: " + base)
+            for i, frame in enumerate(frames):
+                if not np.array_equal(rgb[i], decode_image(store, frame["rgb_ref"], "rgb", calibration)):
+                    raise ValueError("HDF5 raw PNG pixel mismatch: " + base)
                 count += 1
-        if any("segmentation" in name or "instance-labels" in name for name in names):
-            raise ValueError("internal segmentation must not enter training modalities")
-        return {"status": "READ_BACK", "sha256": sha256_file(path), "numeric_datasets": checked,
-                "rgb_datasets": rgb_paths, "rgb_frames_compared_pixel_exact": count,
-                "scope": "actual source State-Action arrays/raw PNG pixels; task acceptance separate"}
+            declared_sync = declarations[camera["camera_id"]].get("sync_group")
+            sync = camera.get("sync_group", declared_sync)
+            if declared_sync is not None and sync != declared_sync:
+                raise ValueError("HDF5 capture/spec sync group mismatch")
+            steps = [f["control_step"] for f in frames]
+            if sync is not None:
+                if sync in sync_steps and sync_steps[sync] != steps:
+                    raise ValueError("HDF5 explicitly synchronized source clocks differ")
+                sync_steps[sync] = steps
+            streams.append({"camera_id": camera["camera_id"], "variant_id": camera["variant_id"],
+                "frames": len(frames), "first_step": steps[0], "last_step": steps[-1],
+                "last_action_interval": intervals[-1], "sync_group": sync})
+    return {"status": "READ_BACK", "sha256": sha256_file(path), "episode_ref": episode_ref,
+            "quality_receipt_ref": receipt_ref, "capture_ref": capture_ref,
+            "source_action_interval": [start, end], "source_context_interval": [context_start, context_end],
+            "modalities": list(modalities), "camera_ids": [c["camera_id"] for c, _ in selected],
+            "numeric_datasets": checked, "rgb_datasets": [f"frames/{c['camera_id']}/{c['variant_id']}/rgb" for c, _ in selected],
+            "rgb_frames_compared_pixel_exact": count, "streams": streams,
+            "scope": "source-bound online training-sample integrity only; independent task/GPU acceptance separate"}
 
 
 def main(argv=None):

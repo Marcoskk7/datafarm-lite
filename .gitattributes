@@ -11,3 +11,7 @@ evidence/phase3-iteration-04/** -text
 
 # Raw experiment payloads are byte evidence, not whitespace-normalized source diffs.
 evidence/phase3-iteration-04/logs/** -diff
+
+# Software-only regression receipts keep their original CRLF/LF bytes and hashes.
+# They are diagnostic evidence, not source text to whitespace-normalize.
+evidence/phase3-iteration-04/software-only-20261211/** -diff

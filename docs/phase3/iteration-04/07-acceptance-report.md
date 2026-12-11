@@ -502,3 +502,23 @@ retains its900scapgap; pure readback cannot upgrade it. Originalsourcepinsanddat
 Current55b3c79independentverifyofthe80e11b1fixedNativeSmoke is20/20PASS, notIsaac/online/fulltask.
 Later documentation-onlycommit needs separateCI. G1/G4 remainUNPASSED/NOTEXECUTED;
 PR60 Draft/no merge/no freeze. Full details/receipts in06 and external current-headvalidation08.
+
+## Software-only continuation — runtime stages deferred by user
+
+The current user explicitly asks for software modifications only while the
+server is unavailable, and defers Isaac Lab runtime and all server-dependent
+tests. No further SSH, GPU capture, experiments or training are performed in
+this pass. This is a deferral, **not a change of the required final gates**:
+G1/G4 and genuine C/Q capture remain NOT EXECUTED, Phase3 is INCOMPLETE and no
+finaltag/freeze or Phase4 experiments are authorized by software results alone.
+
+Online quality-sample readback is repaired and independently reviewed. The
+separate-source complete exporter CPU regression passed175cases/117.20s,exit0,
+0skips. Independent reviewer accepted finalsource and repeated8newcases, not a
+new fullsuite. Missing terminal/tail/extrinsics/source integrity and dtype/schema
+cases reject; legal subsets, segments, clocks and state/action-only exports pass.
+Two reviewer P2 findings (time tolerance, extra links) were fixed without changing
+quality/physics/task thresholds. Original before/after failures remain preserved.
+See [software regression](06-regression-results.md) and
+[daily status](../DAILY-STATUS.md). New fullCI is pending until actual completion;
+oldceefb73 results are not promoted onto the newpatch. No merge or fullIsaac pass.

@@ -1,0 +1,47 @@
+...........................FF........................................... [ 41%]
+........................................................................ [ 82%]
+...............................                                          [100%]
+================================== FAILURES ===================================
+__________ test_quality_readback_explicit_subset_and_missing_camera ___________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-after-1625a2ccdb6341469f3c076450931c96/test_quality_readback_explicit0')
+
+    def test_quality_readback_explicit_subset_and_missing_camera(tmp_path):
+        import h5py
+        from datafarm.adapters.export.quality_hdf5 import write_training_sample
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(2, 4))
+        subset = tmp_path / "subset.h5"
+        write_training_sample(kwargs["store"], kwargs["episode_ref"], kwargs["receipt_ref"], subset, camera_ids=["camera.1"])
+        result = runner.readback(subset, episode, **kwargs, camera_ids=["camera.1"])
+        assert result["camera_ids"] == ["camera.1"] and result["rgb_frames_compared_pixel_exact"] == 3
+>       with pytest.raises(ValueError, match="dataset coverage"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'dataset coverage'
+E         Actual message: "HDF5 group coverage mismatch: missing=['frames/camera.0', 'frames/camera.0/raw']"
+
+tests\test_isaac_qualification_contract.py:325: AssertionError
+________ test_quality_readback_nonzero_segment_context_and_state_only _________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/datafarm-p2-after-1625a2ccdb6341469f3c076450931c96/test_quality_readback_nonzero_0')
+
+    def test_quality_readback_nonzero_segment_context_and_state_only(tmp_path):
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(1,), segment=(5, 7))
+        result = runner.readback(path, episode, **kwargs)
+        assert result["source_action_interval"] == [5, 7] and result["source_context_interval"] == [4, 7]
+        assert result["streams"][0]["first_step"] == 4 and result["streams"][0]["last_action_interval"] == [6, 7]
+        with pytest.raises(ValueError, match="State-Action not admitted"):
+            runner.readback(path, episode, **{**kwargs, "segment": None})
+        path, episode, kwargs, _ = quality_readback_fixture(tmp_path / "states", state_only=True)
+        assert runner.readback(path, episode, **kwargs)["rgb_frames_compared_pixel_exact"] == 0
+>       with pytest.raises(ValueError, match="dataset coverage"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'dataset coverage'
+E         Actual message: "HDF5 group coverage mismatch: missing=['frames', 'frames/camera.0', 'frames/camera.0/raw']"
+
+tests\test_isaac_qualification_contract.py:342: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_isaac_qualification_contract.py::test_quality_readback_explicit_subset_and_missing_camera
+FAILED tests/test_isaac_qualification_contract.py::test_quality_readback_nonzero_segment_context_and_state_only
+2 failed, 173 passed in 83.52s (0:01:23)

@@ -228,44 +228,380 @@ def test_capture_callback_clock_gaps_fail_before_render(tmp_path):
     assert online.frames == {"top": []}
 
 
-def test_cpu_fixture_raw_png_readback_and_pixel_corruption(tmp_path):
-    # Self-contained readback fixture: no dynamic/gate/export certification.
+def quality_readback_fixture(tmp_path, *, strides=(4,), sync_group=None, segment=None, state_only=False):
+    """Real quality exporter over complete CPU sources; NOT simulator evidence."""
+    from PIL import Image
+    from test_quality_hdf5 import sources
+    from datafarm.adapters.export.quality_hdf5 import write_training_sample
+    from datafarm.task.observation_quality import evaluate_observation_quality
+    values = [0, .1, .2, .3, .4, .5] if segment is None else [0, .1, .2, .2, .2, .2, .3, .4]
+    def revise(spec):
+        if segment is not None:
+            spec["segment_policy"]["context_before_steps"]["value"] = 1
+    store, er, rr, receipt = sources(tmp_path, cameras=len(strides), values=values, revise_spec=revise)
+    original = store.load(ArtifactRef.from_dict(receipt["capture_ref"]))
+    spec = store.load(ArtifactRef.from_dict(receipt["quality_spec_ref"]))
+    for camera, declared, stride in zip(original["cameras"], spec["cameras"], strides, strict=True):
+        declared["sample_stride_steps"] = stride
+        if sync_group is not None:
+            declared["sync_group"] = camera["sync_group"] = sync_group
+        n = len(values) - 1
+        steps = list(range(0, n + 1, stride))
+        if steps[-1] != n:
+            steps.append(n)
+        ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))["frames"]
+        frames, poses = [], []
+        for index, step in enumerate(steps):
+            frame, pose = deepcopy(camera["frames"][step]), deepcopy(ext[step])
+            frame["frame_index"] = pose["frame_index"] = index
+            pose["T_world_camera"]["position_m"] = [step / 100, 0, 1]
+            # Distinct real PNG fixture bytes make source swaps meaningful.
+            buf = BytesIO(); Image.new("RGB", (4, 4), (100 + step, 60, 20)).save(buf, format="PNG")
+            frame["rgb_ref"] = store.put_bytes("capture.rgb", buf.getvalue(), media_type="image/png").to_dict()
+            mapping = store.load(ArtifactRef.from_dict(frame["segmentation"]["mapping_ref"]))
+            mapping["frame_index"] = index
+            frame["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
+            frames.append(frame); poses.append(pose)
+        camera["frames"] = frames
+        camera["extrinsics_ref"] = store.put_json("camera.extrinsics", {"frames": poses}).to_dict()
+    sr = store.put_json("task-quality-spec", spec).to_dict()
+    cr = store.put_json("observation-capture", original).to_dict()
+    receipt = evaluate_observation_quality(store, er, sr, cr)
+    rr = store.put_json("observation-quality-receipt", receipt).to_dict()
+    path = tmp_path / "quality-export.h5"
+    modalities = ("state_action",) if state_only else ("state_action", "rgb")
+    exported = write_training_sample(store, er, rr, path, segment=segment, modalities=modalities)
+    episode = store.document(ArtifactRef.from_dict(er)).payload
+    kwargs = dict(store=store, episode_ref=er, receipt_ref=rr, capture_ref=cr, segment=segment, modalities=modalities)
+    return path, episode, kwargs, exported
+
+
+def test_quality_readback_complete_export_terminal_offstride(tmp_path):
+    path, episode, kwargs, exported = quality_readback_fixture(tmp_path)
+    result = runner.readback(path, episode, **kwargs)
+    assert result["status"] == "READ_BACK" and result["rgb_frames_compared_pixel_exact"] == 3
+    assert result["streams"][0]["last_step"] == 5
+    assert result["streams"][0]["last_action_interval"] == [4, 5]
+    assert result["source_context_interval"] == exported["source_context_interval"] == [0, 5]
+
+
+@pytest.mark.parametrize("strides,sync", [((2, 4), None), ((4, 4), "paired")])
+def test_quality_readback_independent_clocks_and_explicit_sync(tmp_path, strides, sync):
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=strides, sync_group=sync)
+    result = runner.readback(path, episode, **kwargs)
+    assert [s["frames"] for s in result["streams"]] == ([4, 3] if strides == (2, 4) else [3, 3])
+    assert len(result["camera_ids"]) == 2
+
+
+def test_quality_readback_two_endpoint_frames_and_full_segment(tmp_path):
+    from datafarm.adapters.export.quality_hdf5 import write_training_sample
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(10,))
+    result = runner.readback(path, episode, **kwargs)
+    assert result["streams"][0]["frames"] == 2
+    assert result["streams"][0]["last_action_interval"] == [0, 5]
+    # Full-segment admission must actually exist in the independent receipt.
+    _, episode, kwargs, _ = quality_readback_fixture(tmp_path / "full", strides=(1,))
+    full = tmp_path / "full-segment.h5"
+    write_training_sample(kwargs["store"], kwargs["episode_ref"], kwargs["receipt_ref"], full, segment=(0, 5))
+    result = runner.readback(full, episode, **{**kwargs, "segment": (0, 5)})
+    assert result["source_action_interval"] == result["source_context_interval"] == [0, 5]
+    assert result["rgb_frames_compared_pixel_exact"] == 6
+
+
+def test_quality_readback_rejects_mismatched_explicit_sync_source(tmp_path):
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(2, 4), sync_group="paired")
+    with pytest.raises(ValueError, match="synchronized source clocks"):
+        runner.readback(path, episode, **kwargs)
+
+
+def test_quality_readback_explicit_subset_and_missing_camera(tmp_path):
+    import h5py
+    from datafarm.adapters.export.quality_hdf5 import write_training_sample
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(2, 4))
+    subset = tmp_path / "subset.h5"
+    write_training_sample(kwargs["store"], kwargs["episode_ref"], kwargs["receipt_ref"], subset, camera_ids=["camera.1"])
+    result = runner.readback(subset, episode, **kwargs, camera_ids=["camera.1"])
+    assert result["camera_ids"] == ["camera.1"] and result["rgb_frames_compared_pixel_exact"] == 3
+    with pytest.raises(ValueError, match="(?:dataset|group) coverage"):
+        runner.readback(subset, episode, **kwargs)
+    with h5py.File(path, "r+") as h:
+        del h["frames/camera.1"]
+    with pytest.raises(ValueError, match="(?:dataset|group) coverage"):
+        runner.readback(path, episode, **kwargs)
+
+
+def test_quality_readback_nonzero_segment_context_and_state_only(tmp_path):
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(1,), segment=(5, 7))
+    result = runner.readback(path, episode, **kwargs)
+    assert result["source_action_interval"] == [5, 7] and result["source_context_interval"] == [4, 7]
+    assert result["streams"][0]["first_step"] == 4 and result["streams"][0]["last_action_interval"] == [6, 7]
+    with pytest.raises(ValueError, match="State-Action not admitted"):
+        runner.readback(path, episode, **{**kwargs, "segment": None})
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path / "states", state_only=True)
+    assert runner.readback(path, episode, **kwargs)["rgb_frames_compared_pixel_exact"] == 0
+    with pytest.raises(ValueError, match="(?:dataset|group) coverage"):
+        runner.readback(path, episode, **{**kwargs, "modalities": ("state_action", "rgb")})
+
+
+@pytest.mark.parametrize("tamper", ["terminal", "tail_missing", "tail_deleted", "tail_changed", "extrinsics",
+    "frame_index", "control_step", "time_s", "state_sha256", "source_ref", "pixels", "context",
+    "episode_ref", "quality_ref", "intrinsics", "training_mask", "offline_schema",
+    "first_frame", "middle_frame", "selected_cameras", "extrinsics_ref", "action_tail", "action_command"])
+def test_quality_readback_rejects_actual_export_tampering(tmp_path, tamper):
     import h5py
     import json
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    with h5py.File(path, "r+") as h:
+        group = h["frames/camera.0/raw"]
+        if tamper in ("terminal", "first_frame", "middle_frame"):
+            index = {"terminal": -1, "first_frame": 0, "middle_frame": 1}[tamper]
+            for key in list(group):
+                rows = group[key][:]
+                del group[key]
+                # Remove observations and associated intervals; never alter sources.
+                group.create_dataset(key, data=np.delete(rows, index, axis=0))
+        elif tamper in ("tail_missing", "tail_deleted"):
+            rows = group["action_interval_steps"][:]
+            del group["action_interval_steps"]
+            if tamper == "tail_missing":
+                group.create_dataset("action_interval_steps", data=rows[:-1])
+        elif tamper == "tail_changed":
+            group["action_interval_steps"][-1] = [4, 4]
+        elif tamper == "extrinsics":
+            group["T_world_camera"][-1, 0] = 99
+        elif tamper in ("frame_index", "control_step", "time_s"):
+            group[tamper][-1] = 4
+        elif tamper == "state_sha256":
+            group[tamper][-1] = "0" * 64
+        elif tamper == "source_ref":
+            group["rgb_frame_refs"][-1] = group["rgb_frame_refs"][0]
+            group["rgb"][-1] = group["rgb"][0]  # internally consistent, wrong external source
+        elif tamper == "pixels":
+            group["rgb"][-1, 0, 0, 0] = 0
+        elif tamper == "context":
+            h["meta"].attrs["source_context_interval"] = "[0, 4]"
+        elif tamper in ("episode_ref", "quality_ref"):
+            key = "episode_ref" if tamper == "episode_ref" else "quality_receipt_ref"
+            h["meta"].attrs[key] = json.dumps({**kwargs["episode_ref"], "sha256": "0" * 64})
+        elif tamper == "intrinsics":
+            k = json.loads(group.attrs["intrinsics"]); k["fx"] = 100
+            group.attrs["intrinsics"] = json.dumps(k)
+        elif tamper == "training_mask":
+            h["action/training_mask"][-1] = False
+        elif tamper == "selected_cameras":
+            selection = json.loads(h["meta"].attrs["selected_camera_quality"])
+            selection["camera_ids"] = []
+            h["meta"].attrs["selected_camera_quality"] = json.dumps(selection)
+        elif tamper == "extrinsics_ref":
+            group.attrs["extrinsics_ref"] = json.dumps(kwargs["capture_ref"])
+        elif tamper == "action_tail":
+            h["action/interval_steps"][-1] = [4, 4]
+        elif tamper == "action_command":
+            h["action/command"][-1] = '{"forged":true}'
+        else:
+            h["meta"].attrs["export_schema"] = "datafarm.episode-hdf5/2"
+    with pytest.raises(ValueError, match="HDF5"):
+        runner.readback(path, episode, **kwargs)
+
+
+def test_quality_readback_external_sources_cannot_be_replaced_by_file_claims(tmp_path):
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    altered = deepcopy(episode); altered["state_trace"][-1]["robot"]["q"][0] += .01
+    with pytest.raises(ValueError, match="external Episode"):
+        runner.readback(path, altered, **kwargs)
+    with pytest.raises(ValueError, match="external capture"):
+        runner.readback(path, episode, **{**kwargs, "capture_ref": kwargs["episode_ref"]})
+
+
+def test_quality_readback_complementary_selection_matches_exporter(tmp_path):
     from test_quality_hdf5 import sources
-    from datafarm.adapters.export.hdf5_episode import episode_arrays
-    from datafarm.adapters.export.hdf5_frames import decode_image
-    store, er, rr, _ = sources(tmp_path)
+    from datafarm.adapters.export.quality_hdf5 import write_training_sample
+    store, er, rr, receipt = sources(tmp_path, cameras=2,
+        masks=[[True, False, True, False, True], [False, True, False, True, False]])
+    path = tmp_path / "complementary.h5"
+    write_training_sample(store, er, rr, path)
     episode = store.document(ArtifactRef.from_dict(er)).payload
-    quality = store.load(ArtifactRef.from_dict(rr))
-    sidecar = store.load(ArtifactRef.from_dict(quality["capture_ref"]))
-    camera = sidecar["cameras"][0]
-    calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
-    file = tmp_path / "cpu-fixture.h5"
-    with h5py.File(file, "w") as h:
-        h.create_group("meta").attrs["source_context_interval"] = json.dumps([0, 4])
-        h["meta"].attrs["qualification"] = "CPU_FIXTURE_NOT_EXPORTED_OR_GPU_QUALIFIED"
-        for key, (rows, dtype) in episode_arrays(episode)["datasets"].items():
-            if dtype != "utf8":
-                h.create_dataset(key, data=np.asarray(rows, dtype=dtype))
-        group = h.create_group("frames/camera.0/raw")
-        group.attrs["intrinsics"] = json.dumps(calibration)
-        frames = camera["frames"]
-        group.create_dataset("rgb_frame_refs", data=np.asarray([json.dumps(f["rgb_ref"]) for f in frames],
-                                                              dtype=h5py.string_dtype("utf-8")))
-        group.create_dataset("state_sha256", data=np.asarray([f["state_sha256"] for f in frames],
-                                                             dtype=h5py.string_dtype("utf-8")))
-        for key in ("time_s", "control_step"):
-            group.create_dataset(key, data=np.asarray([f[key] for f in frames]))
-        group.create_dataset("rgb", data=np.asarray([decode_image(store, f["rgb_ref"], "rgb", calibration)
-                                                     for f in frames]))
-    receipt = runner.readback(file, episode, store=store)
-    assert receipt["rgb_frames_compared_pixel_exact"] == 5
-    assert receipt["status"] == "READ_BACK"
-    with h5py.File(file, "r+") as h:
-        h["frames/camera.0/raw/rgb"][0, 0, 0, 0] = 0
-    with pytest.raises(ValueError, match="raw PNG pixel mismatch"):
-        runner.readback(file, episode, store=store)
+    kwargs = dict(store=store, episode_ref=er, receipt_ref=rr, capture_ref=receipt["capture_ref"])
+    assert set(runner.readback(path, episode, **kwargs)["camera_ids"]) == {"camera.0", "camera.1"}
+    with pytest.raises(ValueError, match="selected-set RGB"):
+        runner.readback(path, episode, **kwargs, camera_ids=["camera.0"])
+
+
+def test_quality_readback_state_only_does_not_require_rgb_admission(tmp_path):
+    from test_quality_hdf5 import sources
+    from datafarm.adapters.export.quality_hdf5 import write_training_sample
+    store, er, rr, receipt = sources(tmp_path, masks=[[False] * 5])
+    assert receipt["rgb_eligibility"]["status"] == "fail"
+    path = tmp_path / "states.h5"
+    write_training_sample(store, er, rr, path, modalities=("state_action",))
+    result = runner.readback(path, store.document(ArtifactRef.from_dict(er)).payload,
+        store=store, episode_ref=er, receipt_ref=rr, capture_ref=receipt["capture_ref"], modalities=("state_action",))
+    assert result["camera_ids"] == [] and result["rgb_frames_compared_pixel_exact"] == 0
+
+
+@pytest.mark.parametrize("dataset", ["state/control_step", "action/interval_steps", "action/training_mask",
+    "frames/camera.0/raw/frame_index", "frames/camera.0/raw/control_step",
+    "frames/camera.0/raw/action_interval_steps", "frames/camera.0/raw/T_world_camera"])
+@pytest.mark.parametrize("corruption", ["float_cast", "reshape"])
+def test_quality_readback_rejects_dataset_dtype_and_shape(tmp_path, dataset, corruption):
+    import h5py
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    with h5py.File(path, "r+") as h:
+        rows = h[dataset][:]
+        del h[dataset]
+        if corruption == "float_cast":
+            # Exact values do not license an integer/bool -> float conversion.
+            # Native float64 poses must not be silently downcast either.
+            dtype = np.float32 if dataset.endswith("T_world_camera") else np.float64
+            rows = rows.astype(dtype)
+        else:
+            rows = rows.reshape(rows.shape + (1,))
+        h.create_dataset(dataset, data=rows)
+    with pytest.raises(ValueError, match="shape/dtype mismatch"):
+        runner.readback(path, episode, **kwargs)
+
+
+@pytest.mark.parametrize("corruption", ["missing", "offline"])
+def test_quality_readback_schema_check_independent_of_episode_arrays_attrs(tmp_path, monkeypatch, corruption):
+    import h5py
+    from datafarm.adapters.export import hdf5_episode
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    original = hdf5_episode.episode_arrays
+    def no_schema(payload):
+        arrays = original(payload)
+        arrays["attrs"].pop("export_schema")
+        return arrays
+    monkeypatch.setattr(hdf5_episode, "episode_arrays", no_schema)
+    with h5py.File(path, "r+") as h:
+        if corruption == "missing":
+            del h["meta"].attrs["export_schema"]
+        else:
+            h["meta"].attrs["export_schema"] = "datafarm.episode-hdf5/2"
+    with pytest.raises(ValueError, match="export_schema"):
+        runner.readback(path, episode, **kwargs)
+
+
+def test_quality_readback_rejects_duplicate_source_extrinsic_before_pose_lookup(tmp_path):
+    from datafarm.adapters.export.quality_hdf5 import verified_receipt
+    from datafarm.task.observation_quality import evaluate_observation_quality
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    store = kwargs["store"]
+    receipt = store.load(ArtifactRef.from_dict(kwargs["receipt_ref"]))
+    source_capture = store.load(ArtifactRef.from_dict(kwargs["capture_ref"]))
+    camera = source_capture["cameras"][0]
+    ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))
+    ext["frames"][-1] = deepcopy(ext["frames"][-2])
+    camera["extrinsics_ref"] = store.put_json("camera.extrinsics", ext).to_dict()
+    changed_capture = store.put_json("observation-capture", source_capture).to_dict()
+    # A re-hashed old PASS receipt still fails deterministic re-evaluation.
+    forged = deepcopy(receipt)
+    forged["capture_ref"] = changed_capture
+    forged["capture_sha256"] = changed_capture["sha256"]
+    forged.pop("receipt_sha256")
+    forged["receipt_sha256"] = sha256_json(forged)
+    forged_ref = store.put_json("observation-quality-receipt", forged).to_dict()
+    with pytest.raises(ValueError, match="re-evaluation mismatch"):
+        verified_receipt(store, forged_ref, kwargs["episode_ref"])
+    # An honestly re-evaluated receipt is intact but alignment failed: no RGB pass.
+    rejected = evaluate_observation_quality(store, kwargs["episode_ref"], receipt["quality_spec_ref"], changed_capture)
+    assert rejected["camera_statistics"][0]["alignment"]["status"] == "fail"
+    rejected_ref = store.put_json("observation-quality-receipt", rejected).to_dict()
+    verified_receipt(store, rejected_ref, kwargs["episode_ref"])
+    with pytest.raises(ValueError, match="RGB not admitted"):
+        runner.readback(path, episode, **{**kwargs, "receipt_ref": rejected_ref, "capture_ref": changed_capture})
+
+
+def test_quality_readback_single_source_frame_rejected_before_interval_indexing(tmp_path):
+    from datafarm.task.observation_quality import evaluate_observation_quality
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    store = kwargs["store"]
+    receipt = store.load(ArtifactRef.from_dict(kwargs["receipt_ref"]))
+    source_capture = store.load(ArtifactRef.from_dict(kwargs["capture_ref"]))
+    source_capture["cameras"][0]["frames"] = source_capture["cameras"][0]["frames"][:1]
+    cr = store.put_json("observation-capture", source_capture).to_dict()
+    rejected = evaluate_observation_quality(store, kwargs["episode_ref"], receipt["quality_spec_ref"], cr)
+    assert rejected["camera_statistics"][0]["alignment"]["status"] == "fail"
+    rr = store.put_json("observation-quality-receipt", rejected).to_dict()
+    with pytest.raises(ValueError, match="RGB not admitted"):
+        runner.readback(path, episode, **{**kwargs, "receipt_ref": rr, "capture_ref": cr})
+
+
+@pytest.mark.parametrize("delta", [5e-10, 2e-9])
+def test_quality_readback_capture_time_matches_quality_tolerance(tmp_path, delta):
+    import h5py
+    from datafarm.adapters.export.quality_hdf5 import write_training_sample
+    from datafarm.task.observation_quality import evaluate_observation_quality
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    store = kwargs["store"]
+    receipt = store.load(ArtifactRef.from_dict(kwargs["receipt_ref"]))
+    source_capture = store.load(ArtifactRef.from_dict(kwargs["capture_ref"]))
+    for camera in source_capture["cameras"]:
+        ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))
+        for frame, pose in zip(camera["frames"], ext["frames"], strict=True):
+            frame["time_s"] += delta
+            pose["time_s"] = frame["time_s"]
+            mapping = store.load(ArtifactRef.from_dict(frame["segmentation"]["mapping_ref"]))
+            mapping["time_s"] = frame["time_s"]
+            frame["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
+        camera["extrinsics_ref"] = store.put_json("camera.extrinsics", ext).to_dict()
+    cr = store.put_json("observation-capture", source_capture).to_dict()
+    evaluated = evaluate_observation_quality(store, kwargs["episode_ref"], receipt["quality_spec_ref"], cr)
+    rr = store.put_json("observation-quality-receipt", evaluated).to_dict()
+    shifted = tmp_path / "shifted-time.h5"
+    bound = {**kwargs, "receipt_ref": rr, "capture_ref": cr}
+    if delta > 1e-9:
+        assert evaluated["rgb_eligibility"]["status"] == "fail"
+        with pytest.raises(ValueError, match="RGB not admitted"):
+            write_training_sample(store, kwargs["episode_ref"], rr, shifted)
+        with pytest.raises(ValueError, match="RGB not admitted"):
+            runner.readback(path, episode, **bound)
+        return
+    assert evaluated["rgb_eligibility"]["status"] == "pass"
+    write_training_sample(store, kwargs["episode_ref"], rr, shifted)
+    assert runner.readback(shifted, episode, **bound)["status"] == "READ_BACK"
+    # HDF5 -> capture stays EXACT: rounding accepted capture times to Episode is wrong.
+    with h5py.File(shifted, "r+") as h:
+        h["frames/camera.0/raw/time_s"][-1] = episode["state_trace"][-1]["time_s"]
+    with pytest.raises(ValueError, match="source dataset mismatch.*time_s"):
+        runner.readback(shifted, episode, **bound)
+
+
+@pytest.mark.parametrize("entry", ["rgb_alias", "group_alias", "dangling_soft", "external", "cycle", "empty_group"])
+def test_quality_readback_link_entries_cannot_hide_from_object_visit(tmp_path, entry):
+    import h5py
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    with h5py.File(path, "r+") as h:
+        group = h["frames/camera.0/raw"]
+        if entry == "rgb_alias":
+            h["extra_rgb"] = group["rgb"]
+        elif entry == "group_alias":
+            h["extra_camera"] = group
+        elif entry == "dangling_soft":
+            h["extra_rgb"] = h5py.SoftLink("/does-not-exist")
+        elif entry == "external":
+            h["extra_rgb"] = h5py.ExternalLink("must-not-open.h5", "/rgb")
+        elif entry == "cycle":
+            group["cycle"] = h["/"]
+        else:
+            h.create_group("extra_empty_group")
+    with pytest.raises(ValueError, match="HDF5.*(link|alias|group coverage)"):
+        runner.readback(path, episode, **kwargs)
+
+
+def test_quality_finish_pipeline_actual_review_export_and_bound_readback(tmp_path):
+    # Real software subprocesses, no simulator/encoder fixture posing as a GPU run.
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
+    store = kwargs["store"]
+    receipt = store.load(ArtifactRef.from_dict(kwargs["receipt_ref"]))
+    output = tmp_path / "pipeline"
+    output.mkdir()
+    report = {"capture": {"capture_ref": kwargs["capture_ref"], "episode_ref": kwargs["episode_ref"]}}
+    runner.finish_pipeline(report, {"quality_spec_ref": receipt["quality_spec_ref"], "export": True}, store, output)
+    assert report["export"]["status"] == "QUALITY_GATED_EXPORTED"
+    actual = report["hdf5_readback"]
+    assert actual["episode_ref"] == kwargs["episode_ref"] and actual["capture_ref"] == kwargs["capture_ref"]
+    assert actual["quality_receipt_ref"] == report["quality_receipt"]["quality_receipt_ref"]
+    assert actual["streams"][0]["last_action_interval"] == [4, 5]
 
 
 def test_quality_export_tool_called_without_archival_replay_bypass(tmp_path, monkeypatch):

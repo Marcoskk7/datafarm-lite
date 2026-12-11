@@ -1,0 +1,159 @@
+{
+  "schema": "datafarm.independent-software-review/1",
+  "review_id": "independent-review-02",
+  "scope": "independent CPU software code review only; online training-sample-hdf5/1, NOT offline episode-hdf5/2",
+  "gpu_qualification": false,
+  "ssh": false,
+  "simulation": false,
+  "training": false,
+  "full_ci": false,
+  "source_or_docs_edited": false,
+  "git_commit_or_push": false,
+  "decision": "ACCEPT",
+  "source_sha256": {
+    "tools/isaac_lab_qualification.py": "9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2",
+    "tests/test_isaac_qualification_contract.py": "0714d619144edec7a739a3680689a5a9001830f2800c1c1c16d0525c58512414"
+  },
+  "source_unchanged_during_test": true,
+  "new_blocking_findings": [],
+  "p2_closure": [
+    {
+      "id": "P2-time-tolerance",
+      "status": "FIXED",
+      "lines": "tools/isaac_lab_qualification.py:826-832; tests/test_isaac_qualification_contract.py:529-566",
+      "basis": "Capture->Episode uses <=1e-9 consistently; HDF5->capture exact compare retained. +5e-10 accepted, +2e-9 rejected, rounding exported terminal time rejected."
+    },
+    {
+      "id": "P2-link-inventory",
+      "status": "FIXED",
+      "lines": "tools/isaac_lab_qualification.py:735-770; tests/test_isaac_qualification_contract.py:569-588",
+      "basis": "Enumerates links before dereference; non-hard links rejected; object address uniqueness includes root; exact dataset/group coverage. RGB/group alias, dangling soft link, external link, root cycle, extra empty group rejected."
+    }
+  ],
+  "independent_new_tests": {
+    "tests": 8,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 8
+  },
+  "independent_execution": {
+    "argv": [
+      "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml",
+      "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\independent-review-02.junit.xml",
+      "tests/test_isaac_qualification_contract.py",
+      "-k",
+      "capture_time_matches_quality_tolerance or link_entries_cannot_hide"
+    ],
+    "cwd": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src;C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests"
+    },
+    "started_at_utc": "2026-12-11T04:13:42.449884+00:00",
+    "finished_at_utc": "2026-12-11T04:13:46.352318+00:00",
+    "elapsed_s": 3.8910000000032596,
+    "exit_code": 0,
+    "source_sha256_before": {
+      "tools/isaac_lab_qualification.py": "9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2",
+      "tests/test_isaac_qualification_contract.py": "0714d619144edec7a739a3680689a5a9001830f2800c1c1c16d0525c58512414"
+    },
+    "source_sha256_after": {
+      "tools/isaac_lab_qualification.py": "9249fb164b8b3e2114f40ae9fc45804d60e6a21d88e8ef3649a453153d5ebec2",
+      "tests/test_isaac_qualification_contract.py": "0714d619144edec7a739a3680689a5a9001830f2800c1c1c16d0525c58512414"
+    },
+    "unchanged": true
+  },
+  "author_final_evidence_verified": {
+    "source_matches": true,
+    "all_12_round_files_hashes_match": true,
+    "hash_checks": [
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.stdout.log",
+        "actual_sha256": "e408f95feed32f1702987fdf1bf394e54ccf8100ad5b9a7d70559c3a67dc03ac",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.stderr.log",
+        "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.junit.xml",
+        "actual_sha256": "841918079ccb67eca46584be1b3001737dc2242216132c469870a18425826390",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.execution.json",
+        "actual_sha256": "285831e27f39b8a544772ec3d3a68ec0cc27a090886b204c177a3185f6c137b2",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.stdout.log",
+        "actual_sha256": "fed4f326e1acfe97eda4d51374d0c78f2b58ef999ff51552e3e1a5b70f72aab2",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.stderr.log",
+        "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.junit.xml",
+        "actual_sha256": "f49adac92c99b677abe88dfe0f4b465d2f0dbb33222d6894c4e4005a0f965a23",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\after.execution.json",
+        "actual_sha256": "4091644d3866ba42727e0fd3f701f2214bd456790fd0a86476c5938bd0c7413e",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.stdout.log",
+        "actual_sha256": "7908c0423faeeceff3ee27650928a19f46c2dd6d89be46f3ae921ddcfb5e9476",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.stderr.log",
+        "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.junit.xml",
+        "actual_sha256": "8e00c0f597ea462bc4bae0ff286197256656dc3dc116421474b174f0b30d3ce6",
+        "matches": true
+      },
+      {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\final.execution.json",
+        "actual_sha256": "278e806166170b4cdeae8883365dc6e243c67d8b2c839afd88ca2d25262792e2",
+        "matches": true
+      }
+    ],
+    "final_summary": "175 passed in 117.20s (0:01:57)",
+    "final_exit": 0,
+    "scope": "175 tests in two scoped CPU fixture files, read logs/receipt/JUnit; NOT rerun by independent reviewer; NOT full CI/GPU",
+    "prior_failures_preserved": [
+      "before 7 failed/1 passed",
+      "after 2 failed/173 passed",
+      "final 175 passed"
+    ]
+  },
+  "old_51_plus_1_not_rerun": true,
+  "limitations": [
+    "No server or genuine Isaac/GPU acceptance",
+    "Review restricted to source-bound online training sample readback diff; no assertion every conceivable malformed HDF5 is covered"
+  ],
+  "evidence_files": [
+    "independent-review-02.stdout.log",
+    "independent-review-02.stderr.log",
+    "independent-review-02.junit.xml",
+    "independent-review-02.execution.json"
+  ]
+}

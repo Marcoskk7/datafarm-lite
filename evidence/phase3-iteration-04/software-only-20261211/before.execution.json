@@ -1,0 +1,31 @@
+{
+  "argv": [
+    "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "--basetemp",
+    "C:\\Users\\31557\\AppData\\Local\\Temp\\datafarm-p2-before-e2e132728915479bb4086f9909fa7c8d",
+    "--junitxml",
+    "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\before.junit.xml",
+    "tests/test_isaac_qualification_contract.py",
+    "-k",
+    "capture_time_matches_quality_tolerance or link_entries_cannot_hide"
+  ],
+  "cwd": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "src;tests"
+  },
+  "started_at_utc": "2026-12-11T04:06:06.738224+00:00",
+  "finished_at_utc": "2026-12-11T04:06:12.051322+00:00",
+  "exit_code": 1,
+  "pid": 95008,
+  "source_sha256": {
+    "tools/isaac_lab_qualification.py": "d9503a2b70d02b8c3a91d2f9aa1229cee747de56c608c1046b3bc0ea5d5375d7",
+    "tests/test_isaac_qualification_contract.py": "f8e37ed62082c7bf6fe187366f0f100ae75b04808bde49eaa055add02db86754"
+  }
+}
