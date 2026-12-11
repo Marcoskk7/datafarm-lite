@@ -1,0 +1,244 @@
+{
+  "schema": "phase3.native-historical-full-validator/1",
+  "status": "interrupted_notcompleted",
+  "started_at": "2026-12-11T01:17:59.609250+00:00",
+  "data_kind": "simulation_synthetic",
+  "read_only": true,
+  "scope": "full current native online capture validator and file recheck; supplements 02",
+  "script": {
+    "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/native-historical-full-validator-03.py",
+    "sha256": "1bb2ab6d04ad4502f6dc801be858263b5c0fd8eb9172769023969e0bed25e648"
+  },
+  "prior_readback": {
+    "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/native-historical-readback-02.json",
+    "sha256": "a786da3f74933a4a8d4ddb8d7d5922ed331962a17d9f22e4bf0b317dc6f73dbe"
+  },
+  "isolation_claim": "This sidecar actually executed current _validate in a separate read-only process with instrumentation; no runtime independent-review certificate is claimed. Main-agent written status is not isolation proof.",
+  "episodes": [
+    {
+      "label": "manual",
+      "receipt_name": "manual-online-hdf5-12.json",
+      "status": "interrupted_notcompleted",
+      "started_at": "2026-12-11T01:17:59.668401+00:00",
+      "cap_s": 600,
+      "log_path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/native-historical-full-validator-03-manual.log",
+      "result_path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/native-historical-full-validator-03-manual.result.json",
+      "progress_path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/native-historical-full-validator-03-manual.progress.json",
+      "pid": 1027,
+      "reason_code": "HOST_PROCESS_LOSS",
+      "reason": "Execution handle terminal; parent PID1022 and child PID1027 missing after WSL instance restart. No validator exception or final return was observed.",
+      "parent": {
+        "pid": 1022,
+        "status": "lost_terminal",
+        "unified_exec_session": 8509,
+        "observed_exec_exit_code": 1,
+        "validator_exit_code": null
+      },
+      "child": {
+        "pid": 1027,
+        "status": "missing",
+        "validator_exit_code": null
+      },
+      "full_validate": {
+        "status": "interrupted_notcompleted"
+      },
+      "files_recheck": {
+        "status": "not_executed"
+      },
+      "last_progress": {
+        "phase": "full_validate",
+        "read_attempts": 5219,
+        "read_completed": 5218,
+        "png_reads_completed": 1040,
+        "bytes_authenticated": 150850581,
+        "last_file": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/runs/manual-online-canary-12/capture/episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34/rgb-00001040.png",
+        "phase_counts": {
+          "full_validate": 5218
+        },
+        "pid": 1027,
+        "observed_at": "2026-12-11T01:24:53.443529+00:00",
+        "elapsed_s": 378.30177300500003
+      },
+      "elapsed_s_last_observed": 378.30177300500003,
+      "closed_at": "2026-12-11T01:27:45.113148+00:00",
+      "elapsed_s_total": null,
+      "raw_child_result": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03-manual.result.json",
+        "sha256": "ba4874a3542a87e170ee78abf4e740fe720467e0990ededca044fb0916e4d6d5",
+        "bytes": 6346
+      },
+      "raw_progress": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03-manual.progress.json",
+        "sha256": "b03a1902a30eb5c0021a3c8ab01d7173d2e5790409b28b1204b421f5136cf0a7",
+        "bytes": 565
+      },
+      "log": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03-manual.log",
+        "sha256": "fa03a602e537ec795be6461baab250f209e23ea077dbbff5fd4df2c08a6170af",
+        "bytes": 60
+      },
+      "clarification": "Raw child initial not_executed/running values are preserved. Actual validator started and read evidence, but did not complete. No PASS or validator FAIL inferred."
+    },
+    {
+      "label": "cap",
+      "receipt_name": "cap-online-hdf5-16.json",
+      "status": "not_executed",
+      "full_validate": {
+        "status": "not_executed"
+      },
+      "files_recheck": {
+        "status": "not_executed"
+      },
+      "reason_code": "PARENT_PROCESS_LOST_BEFORE_DISPATCH",
+      "pid": null,
+      "validator_exit_code": null,
+      "elapsed_s": null,
+      "cap_s": 600,
+      "result": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03-cap.result.json",
+        "sha256": "0ca0fd1ebd1c9783fd0748ad08332782b9384b7af3dd0b7c34db15f02278f3da",
+        "bytes": 359
+      }
+    }
+  ],
+  "not_executed": [
+    "simulation",
+    "GPU",
+    "export",
+    "tests",
+    "full HDF5 RGB pixel comparison or full HDF5 rehash",
+    "judgement/admission upgrade"
+  ],
+  "limits": [
+    "02 retains the HDF5 full hashes, metadata and 12 pixel spotchecks; this run does not repeat them.",
+    "File/stat consistency does not establish physical success, pixel calibration or training eligibility.",
+    "Host OOM evidence cannot uniquely identify why this sidecar process was lost.",
+    "No completed full validator, file recheck or final source audit; G5 gap remains.",
+    "All future attempts require new bounded run arrangement; none launched by closure."
+  ],
+  "source_before": {
+    "status": "pass",
+    "original_commit": "1e83fde575b6340b0ca60577dcf883ff12a4971d",
+    "linux_archive_commit": "08a3bc77081b04bb5e9338f907e9a5468bd4bf00",
+    "linux_archive_subject": "Byte-exact test archive of 1e83fde575b6340b0ca60577dcf883ff12a4971d",
+    "source_root": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact",
+    "inventory_reference": {
+      "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/fixed-source-and-evidence-integrity-01.json",
+      "sha256": "646fa1b61c1d8c192c2d93d6560758561249285295ffeb4038cf9589895ed3da"
+    },
+    "archive_sha256": "0ebef8714a26cc9b5bb95a182e87f228e70a2cdad632e2a1bc2c0ca6afc90eb4",
+    "checked_files": 988,
+    "errors": [],
+    "git_status": "",
+    "file_list_exact": true
+  },
+  "reason_code": "HOST_PROCESS_LOSS",
+  "closed_at": "2026-12-11T01:27:45.113148+00:00",
+  "process_loss": {
+    "raw_host_evidence": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\wsl-process-loss-revalidation-01.log",
+      "sha256": "5cd72626d37c95ea80dc3a1c940b99b81bd2b10af07acd99bcc945c7f6a26356",
+      "bytes": 765
+    },
+    "independent_observation": "Before close, session8509 returned terminal code1 and ps showed no matching sidecar parent/child. Subsequent wsl --list showed stopped and dmesg showed poweroff/remount and unclean journals. No process restarted.",
+    "oom": {
+      "observed": true,
+      "killed_pid": 4339,
+      "total_vm_kb": 13247788,
+      "anon_rss_kb": 7223052,
+      "matches_sidecar_pids": false,
+      "sidecar_cause": "not established",
+      "limitation": "Real WSL-wide OOM is confirmed, but killed PID4339 is not PID1027/1022/1106; cannot equate causes."
+    }
+  },
+  "source_after": {
+    "status": "not_executed",
+    "reason": "No new WSL execution after host process loss; pre-run 988-file exact check retained, no post-run integrity PASS claimed."
+  },
+  "source_mutations_by_sidecar": false,
+  "old_artifact_mutations_by_sidecar": false,
+  "input_size_mtime_close_check": {
+    "checked_files": 3,
+    "all_unchanged": true,
+    "files": {
+      "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/manifests/manual-online-hdf5-12.json": {
+        "before": {
+          "bytes": 1081,
+          "mtime_ns": 1796892999905002400
+        },
+        "after": {
+          "bytes": 1081,
+          "mtime_ns": 1796892999905002400
+        },
+        "unchanged": true
+      },
+      "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/runs/manual-online-canary-12/capture/episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34/manifest.json": {
+        "before": {
+          "bytes": 46432467,
+          "mtime_ns": 1796891924117101600
+        },
+        "after": {
+          "bytes": 46432467,
+          "mtime_ns": 1796891924117101600
+        },
+        "unchanged": true
+      },
+      "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/hdf5/manual-online-canary-12.h5": {
+        "before": {
+          "bytes": 2761122648,
+          "mtime_ns": 1796892677026727400
+        },
+        "after": {
+          "bytes": 2761122648,
+          "mtime_ns": 1796892677026727400
+        },
+        "unchanged": true
+      }
+    },
+    "limitation": "Only receipt/manifest/HDF5 size+mtime checked at close. Partial evidence files and full post-run inventory were not rechecked."
+  },
+  "raw_last_running_parent": {
+    "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03-parent-last-running-01.json",
+    "sha256": "393ef057a38f6ae8b2dbe3380aa3c51015a4a13c00e0d905fd60fb94fc35c0bf",
+    "bytes": 3120
+  },
+  "raw_parent_log": {
+    "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03.log",
+    "sha256": "9ebc643733f656484f467ce70b9f7200d0b1ee3fa2d91d7f2a324cb828a00a48",
+    "bytes": 60
+  },
+  "preflight": {
+    "report": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\native-historical-full-validator-03-preflight-01.json",
+      "sha256": "b8cdbb4ae6fe111b23240ed327434da9b9eb0746fd67198b99cbd888e4f01339",
+      "bytes": 2312
+    },
+    "log": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\native-historical-full-validator-03-preflight-01.log",
+      "sha256": "682e4787aed68ccf6d4fbf230a49069f3fd8675d386adcfac08e3650141690b1",
+      "bytes": 688
+    },
+    "script": {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\runtime\\native-historical-full-validator-03-preflight-01.py",
+      "sha256": "e7c52ae83dde7793cac5d3c741e65e5e2af564e892446cd6f95dad890de724b5",
+      "bytes": 17645
+    },
+    "reason": "Sidecar source file-set parser included terminal NUL empty string; all988 byte/mode checks had no mismatch. Parser corrected before any Episode subprocess launch; initial preflight preserved."
+  },
+  "prior_report_unchanged": true,
+  "automatic_repeat": false,
+  "new_attempt_launched": false,
+  "judge_admission_upgraded": false,
+  "summary": {
+    "completed_full_validators": 0,
+    "completed_inventory_rechecks": 0,
+    "requested_episodes": 2,
+    "interrupted_episodes": 1,
+    "not_executed_episodes": 1,
+    "manual_authenticated_reads_last_observed": 5218,
+    "manual_png_reads_last_observed": 1040,
+    "manual_elapsed_s_last_observed": 378.30177300500003,
+    "G5_native_full_validator_gap": "not closed",
+    "judgement_admission_upgraded": false
+  }
+}

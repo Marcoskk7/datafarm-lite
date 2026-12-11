@@ -372,3 +372,77 @@ Isaac matrix remains NOT EXECUTED; simulation-synthetic, not real-ready.
 ### Full-suite result collected (supersedes running status only)
 
 `i04-byte-exact-full-regression-02`: **17 failed,2714 passed,8 skipped,161 subtests passed /541.86s**, exit1. All17 failures are in RTX contract tests: earlier real USD tests load an external `pxr` into the shared pytest process; the production read-only foreign-USD guard then rejects the filesystem-spy RTX cases before their intended branch. This is a newly discovered test-execution-isolation defect, not an authorized reason to weaken the guard. A bounded worker is repairing test isolation only. The8skips include root-required sandbox tests, Windows-only junction checks and PI0.5 checkpoint-restore collection; skipped is not PASS. No full-suite PASS or Isaac E2E is claimed.
+
+### RTX test process-isolation repair — committed source b4bc462
+
+The full-suite17 failures exposed a real **test execution isolation defect**: real
+USD tests legitimately load a foreign `pxr` in the shared pytest interpreter,
+whereas the RTX filesystem-spy tests model a fresh worker. The production guard
+correctly rejects that environment. Removing modules/reloading native libraries,
+changing the guard or skipping17 cases would be an invalid repair.
+
+Commit **b4bc4627e04a6ce8aa36f97040af51d074a0a949** changes only
+`tests/test_isaac_qualification_contract.py`:10 functions/28 parameterized cases
+execute their original bodies in fresh Python `-I -B` children. A PID/node-bound
+pytest Config marker prevents recursion. A successful exit must include exactly
+one matching JUnit case, zero failures/errors/skips. Parent USD module identities
+and actual library mappings remain unchanged. Existing foreign-pxr/library/source/
+timeout/no-retry negatives still exercise the unmodified production functions.
+Only the copied child environment drops inherited pytest options and third-party
+autoload; stdout/stderr use UTF-8. This is CPU test isolation, not simulation or
+host expert isolation certification.
+
+Actual independent worker results (no additive totals):
+- Before repair, specified collision-mass→RTX sequence:17failed/88passed in9.75s.
+- Final repaired same sequence: **105 passed in57.79s**, zero skips.
+- Final repaired RTX file: **101 passed in54.72s**, zero skips.
+
+TestSHA256 `f6807c2a15e29331daa3579136e24ace1b2b0223311be67baeaaaf5cd5657a9c`;
+production runnerSHA256 unchanged
+`2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265`.
+Original fullsuite17failure evidence remains. A **new complete unfiltered run**
+uses immutable archive b4bc462, SHA256
+`54d812853ef8c50d2f74cbd4551685f1814eb703c8496f6760cb393c952635ab`;
+all **1011 files** match Gitblob/executable modes and Linux extracted-source
+readback. `R/logs/i04-byte-exact-full-regression-03.{log,xml}` is NOT COMPLETED
+until its final result is collected; no current full-suite PASS is claimed.
+Direct recipes on this source:11rules0violations,7importcontracts0broken,
+895instructionfiles54prompts8roleserrors[]. Source and tests pin are separate from
+historical run pins. Independent source review and Native full-validator readback
+are separate executions in progress; no Episode/judge/admission is upgraded.
+### Independent test review and interrupted full checks — no completion claim
+
+Independent review `R/reports/rtx-test-isolation-independent-review-04.{md,json}`
+accepts b4bc462 with nonblocking notes, **no P1/P2**. Actual parent→child and negative
+mutation probes verified one original test-body execution, no recursion, correct
+JUnit rejection and unchanged parent USD state. The wrapper covers **10functions/
+27parameterizedcases**; the earlier worker narrative28 is inaccurate and retained
+as historical, while101/105 actual test totals remain correct. Production guard
+was not edited. Optional classname/XML and timeout-output hardening is nonblocking.
+
+Fullsuite03 at b4bc462 ended via WSL exit15 with no pytest summary or JUnit. Its
+original PID1106 and Native validator PIDs1022/1027 were independently absent.
+Fresh status/liveness checks, not a timeout alone, establish those attempts ended.
+The subsequent sequential foreground fullsuite04 also ended via WSL exit1 before
+a final summary/JUnit; it remains **interrupted_notcompleted**, not test PASS.
+The WSL kernel records a Python OOM victimPID4339, anonymousRSS7223052KiB; that PID
+is different from the recorded original workers. OOM is observed, but the exact
+victim job and sole cause of both process losses are not established. No `FULL_SUITE_EXIT`
+record exists for these interrupted attempts. All their partial logs are kept.
+
+The independent read-only historical Native full-validator03 is now closed as
+**HOST_PROCESS_LOSS / interrupted_notcompleted**. Manual completed5218 authenticated
+reads, including1040PNG reads; last observed378.30s. `_validate` did not return;
+`files.recheck` and CAP were NOT EXECUTED. The original02 limited-readback hash
+remains unchanged; no old Episode/HDF5/judgement/admission was changed or upgraded.
+This does **not** close G5's complete historical-validator gap.
+
+After confirming previous handles were actually missing, one detached sequential
+fullsuite05 was started against the exact same b4bc462 archive, with900s wall cap,
+no heavy Native validator in parallel and an explicit terminal exit file. This is
+a new bounded recovery attempt, not a replay of a live job. It remains **NOT COMPLETED**
+until final exit+JUnit. No test scope was narrowed, no failures/skips hidden and no
+Isaac/GPU test substituted. See `R/runtime/byte-exact-full-regression-05.sh`.
+
+Formal status stays **INCOMPLETE**, strictG1/graphics/strong-isolation blockers plus
+SSH access unresolved; full Isaac C/Q and admitted HDF5 are NOT EXECUTED. No freeze.

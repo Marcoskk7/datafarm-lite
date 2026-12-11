@@ -1,0 +1,26 @@
+{
+  "schema": "phase3.i04.linux-source-readback/1",
+  "observed_at_utc": "2026-12-11T01:22:25.777077+00:00",
+  "original_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+  "source_root": "/home/ubuntu/datafarm-i04-regression-b4bc462-exact",
+  "archive_sha256": "54d812853ef8c50d2f74cbd4551685f1814eb703c8496f6760cb393c952635ab",
+  "checked_files": 1011,
+  "exact_sha256_and_executable_errors": [],
+  "tracked_diff": "",
+  "live_test_processes": [
+    {
+      "pid": 1106,
+      "command": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/bin/python -m pytest -q tests --tb=short -p no:cacheprovider --junitxml=/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/i04-byte-exact-full-regression-03.xml ",
+      "status": [
+        "Name:\tpython",
+        "Umask:\t0022",
+        "State:\tR (running)",
+        "Tgid:\t1106",
+        "Ngid:\t0",
+        "Pid:\t1106",
+        "PPid:\t1072"
+      ]
+    }
+  ],
+  "status": "pass"
+}

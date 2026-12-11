@@ -1,0 +1,89 @@
+{
+  "schema": "datafarm.bounded-test-repair/1",
+  "recorded_at": "2026-12-11T09:19:06.6317920+08:00",
+  "status": "CPU_CONTRACT_REPAIR_PASS",
+  "scope": {
+    "write_file": "tests/test_isaac_qualification_contract.py",
+    "no_commit": true,
+    "production_changed": false,
+    "other_tests_changed": false,
+    "gpu_started": false,
+    "packages_installed": false,
+    "full_suite_executed": false
+  },
+  "source": {
+    "checkout": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+    "observed_head": "9665d68d9c339641ec188d1dafaa4bb904ee7384",
+    "test_sha256": "f6807c2a15e29331daa3579136e24ace1b2b0223311be67baeaaaf5cd5657a9c",
+    "baseline_test_sha256": "4a71be0a5a0d8af7ca97c0c0e7341db0263fbb5901ca82b97f3fb193096edab8",
+    "production_runner_sha256": "2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265",
+    "linux_copy": "/home/ubuntu/datafarm-i04-rtx-contract-worker-01",
+    "immutable_base": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact",
+    "base_git_head_observed": "08a3bc77081b04bb5e9338f907e9a5468bd4bf00",
+    "base_label_note": "Directory name references 1e83fde; its actual Git HEAD was separately observed and not relabelled.",
+    "filesystem": "ext4"
+  },
+  "design": [
+    "10 decorated functions / 28 parametrized cases execute original assertions in fresh Python -I -B subprocesses; 120s per case, no retry.",
+    "PID/node-bound pytest Config plugin prevents recursion; successful child must have exactly one JUnit case, zero failures/errors/skips, exact requested case name.",
+    "No sys.modules deletion/reload, no production guard replacement, no fabricated clean ELF map; fresh child verifies absent pxr modules and libusd mappings before original body.",
+    "Parent pxr module identities and libusd mappings verified unchanged. Existing foreign_pxr and loaded-library injections execute in child and still exercise production read-only guard.",
+    "Child-only environment drops inherited PYTEST_ADDOPTS and disables third-party pytest autoload; stdout/stderr decode and persist UTF-8."
+  ],
+  "results": [
+    {
+      "run": "before",
+      "tests": 105,
+      "failures": 17,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 9.745,
+      "xml": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-before.xml",
+      "xml_sha256": "5cd76d2da1cbc7e7babf9fee7f92c068b7e8e9419c19f202229bbbb1501fee24",
+      "log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-before.log",
+      "log_sha256": "035e82b1b6b4352c3051b1fe6834f622100046fa9b08341ae12cd0e919140ccb"
+    },
+    {
+      "run": "after-order",
+      "tests": 105,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 57.842,
+      "xml": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-after-order.xml",
+      "xml_sha256": "46fa5426669bf99f37bb158d23ba7a364c1f6a965f78aaf812838bd1f00358fa",
+      "log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-after-order.log",
+      "log_sha256": "cc89f14f52afaa9e48adef4f4a006fa426577a3dbe33fba6fbff1ce9214df2f2"
+    },
+    {
+      "run": "final-order",
+      "tests": 105,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 57.791,
+      "xml": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-final-order.xml",
+      "xml_sha256": "b9afe1d7990e375e51522b027090d11a7f353da1b4120279b114b74d9bea2a21",
+      "log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-final-order.log",
+      "log_sha256": "841717108f91c356141ca7c75b505d0f202ce0dc4fa2267ab7a09785781dd454"
+    },
+    {
+      "run": "final-contract",
+      "tests": 101,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 54.723,
+      "xml": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-final-contract.xml",
+      "xml_sha256": "9a6ea2d43b57345995637e8dd5545ccf25598339a2773063e6fb8b3bc50a072e",
+      "log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-final-contract.log",
+      "log_sha256": "89c45a63adfa82d6ad587f5a64baef7f4f0bef1a100ca73f7ce18afa8843a7e0"
+    }
+  ],
+  "integrity_log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\rtx-contract-worker-01-integrity.log",
+  "next_action": "Main agent reviews and commits single test patch, then runs complete suite on a fresh byte-exact committed ext4 snapshot. Preserve original 17-failure evidence; do not sum overlapping runs.",
+  "limitations": [
+    "CPU isolated fixtures only, not Isaac/GPU/physical qualification.",
+    "Full-suite order regression beyond the specified two-file sequence remains unverified by this worker."
+  ]
+}

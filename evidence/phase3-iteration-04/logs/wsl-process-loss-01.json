@@ -1,0 +1,49 @@
+{
+  "schema": "phase3.i04.host-process-loss/1",
+  "recorded_at_utc": "2026-12-11T01:28:07.998353+00:00",
+  "source_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+  "full_suite03": {
+    "session_id": 20348,
+    "wsl_exit": 15,
+    "pytest_summary": "missing",
+    "junit": "missing",
+    "original_pid": 1106,
+    "original_pid_present": false,
+    "status": "interrupted_notcompleted"
+  },
+  "native_full_validator03": {
+    "original_pids": [
+      1022,
+      1027
+    ],
+    "original_pids_present": false,
+    "status": "interrupted_notcompleted",
+    "last_progress": {
+      "phase": "full_validate",
+      "read_attempts": 5219,
+      "read_completed": 5218,
+      "png_reads_completed": 1040,
+      "bytes_authenticated": 150850581,
+      "last_file": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/runs/manual-online-canary-12/capture/episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34/rgb-00001040.png",
+      "phase_counts": {
+        "full_validate": 5218
+      },
+      "pid": 1027,
+      "observed_at": "2026-12-11T01:24:53.443529+00:00",
+      "elapsed_s": 378.30177300500003
+    }
+  },
+  "kernel_oom": {
+    "killed_pid": 4339,
+    "anonymous_rss_kib": 7223052,
+    "total_vm_kib": 13247788,
+    "victim_original_identity": "notestablishedPIDdiffers",
+    "is_sole_cause_of_all_process_loss": "notestablished"
+  },
+  "evidence": {
+    "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\wsl-process-loss-revalidation-01.log",
+    "sha256": "5cd72626d37c95ea80dc3a1c940b99b81bd2b10af07acd99bcc945c7f6a26356"
+  },
+  "recovery": "New sequential fullsuite04 after originalhandlesmissing,no parallel heavy validator,no skip/sourcechange;pending",
+  "Isaac_E2E": "NOT EXECUTED"
+}

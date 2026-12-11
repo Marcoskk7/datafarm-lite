@@ -1,0 +1,9 @@
+b92573b0-3ffa-4f59-a031-ab0ac86786d5
+908.17 6809.77
+drwxr-xr-x 20 ubuntu ubuntu 4096 Dec 11 09:20 /home/ubuntu/datafarm-i04-regression-b4bc462-exact
+-- No entries --
+[  882.444572] python invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0
+[  882.444598]  oom_kill_process+0x100/0x1a0
+[  882.444725] [  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj name
+[  882.444808] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/init.scope,task=python,pid=4339,uid=1000
+[  882.444905] Out of memory: Killed process 4339 (python) total-vm:13247788kB, anon-rss:7223052kB, file-rss:128kB, shmem-rss:0kB, UID:1000 pgtables:15828kB oom_score_adj:0

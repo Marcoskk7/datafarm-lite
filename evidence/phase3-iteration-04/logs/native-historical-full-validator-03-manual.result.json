@@ -1,0 +1,100 @@
+{
+  "receipt_name": "manual-online-hdf5-12.json",
+  "status": "running",
+  "started_at": "2026-12-11T01:17:59.964841+00:00",
+  "pid": 1027,
+  "python": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/bin/python",
+  "python_version": "3.12.3 (main, Jul 15 2026, 23:46:41) [GCC 13.3.0]",
+  "cap_s": 600,
+  "full_validate": {
+    "status": "not_executed"
+  },
+  "files_recheck": {
+    "status": "not_executed"
+  },
+  "errors": [],
+  "prohibited_write_attempts": [],
+  "source_sha256": {
+    "datafarm.adapters.export.hdf5_native_online": "663c229197b505bc7047903092ddd37cc9bafc9477182471cc88ba95216c4f51",
+    "datafarm.adapters.export.hdf5_episode": "d72279752f3a219627c912c42529980f73af7aed76a4f6ee58efef60e32db17e",
+    "datafarm.expert.episode": "adb4f5f43fd3ccd5627d037370a89bf807c5ee214ca7a12fe58bb6ccabb3d787",
+    "datafarm.render.native_online_capture": "b9c742e3988120fa91cfead64d91887e50c70d2377b795402c161cf0cffbce32",
+    "datafarm.render.terminal_capture": "4d74100861a4365571afb1a51299c6e3be96d7930ca9ab8c530b1f69006917de",
+    "datafarm.kernel.store": "a786bf5994bffb1ddaf1a51f3953f869796c1fbd9f476a7fb942d06d5cbf8e72",
+    "datafarm.kernel.io": "ec4352a36588be8d68191a4b2bc5d92e068807ddc45264cba9789d2db2ddc7e1"
+  },
+  "module_origins": {
+    "datafarm.adapters.export.hdf5_native_online": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/adapters/export/hdf5_native_online.py",
+    "datafarm.adapters.export.hdf5_episode": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/adapters/export/hdf5_episode.py",
+    "datafarm.expert.episode": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/expert/episode.py",
+    "datafarm.render.native_online_capture": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/render/native_online_capture.py",
+    "datafarm.render.terminal_capture": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/render/terminal_capture.py",
+    "datafarm.kernel.store": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/kernel/store.py",
+    "datafarm.kernel.io": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact/src/datafarm/kernel/io.py"
+  },
+  "input_receipt": {
+    "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/manifests/manual-online-hdf5-12.json",
+    "sha256": "1ea4b79de1beda9d7068c6051443ffe55c5919ab2cd81a49bcc099bd3d9d53a8",
+    "payload": {
+      "data_kind": "simulation_synthetic",
+      "dataset_admission": "unverified",
+      "episode_id": "episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34",
+      "episode_ref": {
+        "kind": "episode-ir",
+        "media_type": "application/json",
+        "sha256": "4b1b17585e26ac02f8047f025340cccee159d629c9a5c7a8be7375f5b8ee2f73"
+      },
+      "frames": 3134,
+      "image_completeness": "complete",
+      "online_manifest_path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/runs/manual-online-canary-12/capture/episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34/manifest.json",
+      "online_manifest_sha256": "e9be9f9bed2babee44f27794465883bee746140d4457f104ff1549747713a2bc",
+      "path": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/hdf5/manual-online-canary-12.h5",
+      "schema": "datafarm.native-online-hdf5/1",
+      "sha256": "a76940ebf1102573089b088b87b3c509b4928afb9cd335cb261fa3380f58fc39",
+      "source_alignment": "verified"
+    }
+  },
+  "inputs_before": {
+    "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/manifests/manual-online-hdf5-12.json": {
+      "bytes": 1081,
+      "mtime_ns": 1796892999905002400
+    },
+    "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/runs/manual-online-canary-12/capture/episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34/manifest.json": {
+      "bytes": 46432467,
+      "mtime_ns": 1796891924117101600
+    },
+    "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/hdf5/manual-online-canary-12.h5": {
+      "bytes": 2761122648,
+      "mtime_ns": 1796892677026727400
+    }
+  },
+  "episode": {
+    "id": "episode-5c7e777dc09603e0737e8e34aa2914e0f340edf5fd0b583622726fb378259f34",
+    "ref": {
+      "kind": "episode-ir",
+      "media_type": "application/json",
+      "sha256": "4b1b17585e26ac02f8047f025340cccee159d629c9a5c7a8be7375f5b8ee2f73"
+    },
+    "store": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-03-grasp-physical/runs/integration-scene-10/store",
+    "states": 6263,
+    "actions": 6262,
+    "replay": {
+      "action_replay": "unverified",
+      "state_playback": "unverified"
+    },
+    "judgement": "unverified",
+    "source_sha256": {
+      "datafarm.adapters.agent_harness.scene_execution": "6a3bec111a2609900ce43d01881437c0cf91c5296a7f99e167ddcb0bea2df4ba",
+      "datafarm.adapters.agent_harness.scene_worker": "fa03c454d016d87286a7544caf563c302e52e6ce72019fb8893b4a8f54b00b53",
+      "datafarm.adapters.sim.mujoco_assets": "c645527b77125a6dfc441fbb1313115e0442b14a4c0edff9995397cf14821151",
+      "datafarm.adapters.sim.mujoco_runtime": "068f501f29ebbffc421ad6d5a1ad37a1b75149710718d7c7f7992ce7a686d51c",
+      "datafarm.entry.mujoco_migration": "be7a9d09baeeabaa022a6b2dacd3987c696f6c503985da3c548f8d303f3e4f62",
+      "datafarm.entry.mujoco_scene_check": "86e6939f7fe1db9b01f252e93675649149a5b1f4dbd1f0aeec139028eabd6277",
+      "datafarm.entry.native_scene_rollout": "47c0e33cb2c3b828905277dabcd0770dce32e8e7cada436014b8af8dcfa341a4",
+      "datafarm.entry.scene_job": "cfb2b767ed84158a9b28535bd2245be771ccc5acbbe65b7611ebd82ed8218969",
+      "datafarm.expert.episode": "adb4f5f43fd3ccd5627d037370a89bf807c5ee214ca7a12fe58bb6ccabb3d787",
+      "datafarm.simulation.robot_binding": "aef6d42ea07920c2b5a842bd6c92863b7122f7c0d7eb8a9b4fdf14921fcdb716",
+      "datafarm.simulation.tcp_control": "ec175f1702a0c449034fe8abfa02851c7e9987290778f80f8db2713556ff7347"
+    }
+  }
+}

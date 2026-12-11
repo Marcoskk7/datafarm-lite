@@ -2696,8 +2696,8 @@
     "G4": "NOT EXECUTED",
     "Phase3": "INCOMPLETE_NOT_FROZEN",
     "detail_report": {
-      "relative_path": "logs/resume-regression-and-blockers-02.md",
-      "sha256": "12ce28b92a3a8e36dc4e7e39d2a210c272ef17308448d1b5d9601bfacb3533d5"
+      "sha256": "f57744b47cfcc4bd1dcaabeabbaccacfb783fb9223edfd6a915671a0adf77687",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\resume-regression-and-blockers-02.md"
     },
     "review": {
       "relative_path": "logs/independent-regression-review-03.json",
@@ -2709,5 +2709,95 @@
       "Counts are independent invocations; never add99+428.",
       "Raw logs -diff only affects display; -text preserves bytes. Previous whitespace warnings retained."
     ]
+  },
+  "rtx_test_isolation_repair": {
+    "snapshot_id": "rtx-cpu-test-isolation-01",
+    "observed_at_utc": "2026-12-11T01:24:31.722168+00:00",
+    "commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+    "scope": "tests/test_isaac_qualification_contract.py only;no productionguardchanges",
+    "test_sha256": "f6807c2a15e29331daa3579136e24ace1b2b0223311be67baeaaaf5cd5657a9c",
+    "runner_sha256": "2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265",
+    "before_order": {
+      "failed": 17,
+      "passed": 88,
+      "duration_s": 9.75
+    },
+    "after_order": {
+      "passed": 105,
+      "duration_s": 57.79,
+      "skipped": 0
+    },
+    "after_contract": {
+      "passed": 101,
+      "duration_s": 54.72,
+      "skipped": 0
+    },
+    "full_regression03": {
+      "status": "interrupted_notcompleted",
+      "wsl_exit": 15,
+      "junit": false,
+      "pytest_pid_missing": 1106
+    },
+    "formal_Isaac_E2E": "NOT EXECUTED",
+    "fullsuite02failures_retained": true,
+    "expanded_case_correction": {
+      "actual": 27,
+      "worker_original_claim": 28,
+      "independent_review": "logs/rtx-test-isolation-independent-review-04.json"
+    }
+  },
+  "interruption_and_review": {
+    "snapshot_id": "i04-interruption-and-review-01",
+    "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+    "source_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+    "independent_review": "accept_with_nonblocking_notes_noP1P2",
+    "decorated_functions": 10,
+    "parametrized_cases": 27,
+    "old_worker_claim28": "narrative_error_not_testcount",
+    "fullsuite03": {
+      "status": "interrupted_notcompleted",
+      "wsl_exit": 15,
+      "junit": false,
+      "pytest_pid_missing": 1106
+    },
+    "fullsuite04": {
+      "status": "interrupted_notcompleted",
+      "wsl_exit": 1,
+      "junit": false,
+      "pytest_pid_missing": 395
+    },
+    "kernel_oom": {
+      "observed": true,
+      "victim_pid": 4339,
+      "anon_rss_kib": 7223052,
+      "same_as_original_job": "notestablished"
+    },
+    "native_full_validator03": {
+      "status": "interrupted_notcompleted",
+      "completed_validators": 0,
+      "completed_rechecks": 0,
+      "manual_authenticated_reads": 5218,
+      "manual_png_reads": 1040,
+      "last_elapsed_s": 378.3,
+      "cap": "NOT EXECUTED",
+      "oldreadback02unchanged": true,
+      "judgementadmissionupgraded": false
+    },
+    "fullsuite05": {
+      "status": "running_not_completed",
+      "supervisor_pid": 401,
+      "pytest_pid": 409,
+      "source_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+      "cap_s": 900,
+      "method": "one_detachedsequentialrecoveryafterverifiedprevioushandlesmissing",
+      "log": "R/logs/i04-byte-exact-full-regression-05.log",
+      "xml": "R/logs/i04-byte-exact-full-regression-05.xml",
+      "exit": "R/logs/full-regression05.exit"
+    },
+    "G1": "FAIL",
+    "G4": "NOT EXECUTED",
+    "Phase3": "INCOMPLETE_NOT_FROZEN",
+    "guard": "unchanged",
+    "formalIsaacGPUcalls": 0
   }
 }

@@ -1,0 +1,209 @@
+{
+  "schema": "phase3.i04.rtx-test-isolation-independent-review/1",
+  "observed_at_utc": "2026-12-11T01:28:57.070Z",
+  "status": "ACCEPT_WITH_NONBLOCKING_NOTES",
+  "source_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+  "test_sha256": "f6807c2a15e29331daa3579136e24ace1b2b0223311be67baeaaaf5cd5657a9c",
+  "production_sha256": "2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265",
+  "findings_p1_p2": [],
+  "scope": {
+    "only_written_files": [
+      "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/rtx-test-isolation-independent-review-04.md",
+      "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/rtx-test-isolation-independent-review-04.json"
+    ],
+    "production_tests_docs_evidence_changed": false,
+    "full_suite_run": false,
+    "gpu_started": false,
+    "packages_installed": false,
+    "independence": "Separate reviewer execution on the same host; NOT separate-machine/OS sandbox certification."
+  },
+  "counts": {
+    "decorated_functions": 10,
+    "expanded_cases": 27,
+    "worker_narrative_claim": 28
+  },
+  "checks": [
+    {
+      "id": "no_recursion",
+      "status": "PASS",
+      "location": "test:613-617,657-661",
+      "evidence": "Config-local PID/exact-node token; original closed-over test call. Wrong PID/node rejected in CPU probes."
+    },
+    {
+      "id": "body_executed",
+      "status": "PASS",
+      "evidence": "Six traced CPU calls observed exactly one original __wrapped__.__code__ call each; no-spawn sentinel never fired in child mode."
+    },
+    {
+      "id": "actual_parent_child",
+      "status": "PASS",
+      "evidence": "One actual positive contract run through parent wrapper; fresh child JUnit1/0fail/0error/0skip time0.633s, stdout1passed0.63s."
+    },
+    {
+      "id": "parent_unchanged",
+      "status": "PASS",
+      "location": "test:662-667",
+      "evidence": "Deliberately present parent pxr sentinel retained object identity; USD state, os.environ and sys.path unchanged in actual parent-child probe. Ordered-pair XML four real-pxr collision cases precede RTX tests, none skipped."
+    },
+    {
+      "id": "negative_effectiveness",
+      "status": "PASS",
+      "evidence": "Foreign pxr/library originals pass; reviewer-only in-memory no-op reject_foreign_usd makes each fail DID NOT RAISE RuntimeError. No disk/production changes."
+    },
+    {
+      "id": "fail_closed_receipts",
+      "status": "PASS",
+      "location": "test:641-645",
+      "evidence": "Synthetic skipped/zero-test/wrong-case/failure XML rejected; these are in-memory acceptance probes, not real run evidence."
+    },
+    {
+      "id": "clean_child",
+      "status": "PASS",
+      "evidence": "Foreign child module rejected before body; -I/-B plus child pytest autoload disabling; no module deletion/reload or replacement of production guard."
+    },
+    {
+      "id": "source_unchanged",
+      "status": "PASS",
+      "evidence": "Commit diff one test file only; production hashes agree Windows and worker mirror."
+    }
+  ],
+  "cpu_probes": {
+    "body_calls": 6,
+    "original_calls_each": 1,
+    "positive_and_original_negative_passes": 4,
+    "expected_noop_guard_mutation_failures": 2,
+    "actual_parent_child_cases": 1,
+    "token_or_pollution_rejections": 3,
+    "synthetic_receipt_rejections": 4,
+    "tool_elapsed_s": [
+      9.1433,
+      6.3924
+    ],
+    "temp_dirs": "Disposable Linux tempfile directories; cleaned normally, no persisted probe artifacts."
+  },
+  "worker_results": [
+    {
+      "run": "before_order",
+      "tests": 105,
+      "failures": 17,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 9.745
+    },
+    {
+      "run": "final_order",
+      "tests": 105,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 57.791
+    },
+    {
+      "run": "final_contract",
+      "tests": 101,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 54.723
+    }
+  ],
+  "retained_children": {
+    "initial_read_path": "/tmp/pytest-of-ubuntu/pytest-28",
+    "initial_observation": "37 glob entries including current symlinks;27 unique non-symlink underlying receipts by exact case identities; all suites1/0/0/0, timestamps09:16:54–09:17:51+08",
+    "final_read": "0 retained receipts by later read; ephemeral pytest cleanup occurred during review, so report relies on earlier actual tool read and durable outer XML, not claimed current availability."
+  },
+  "nonblocking_notes": [
+    {
+      "id": "N1",
+      "severity": "P3",
+      "location": "worker final report count",
+      "detail": "10 functions expand27, not28. Final JUnit matches27 decorated cases; total101/105 remains correct."
+    },
+    {
+      "id": "N2",
+      "severity": "P3",
+      "location": "test:641-645",
+      "detail": "Optional receipt hardening: assert classname and absence of testcase skipped/failure/error tags in addition to real-pytest aggregate counts/name. No current bypass reproduced."
+    },
+    {
+      "id": "N3",
+      "severity": "P3",
+      "location": "test:630-634",
+      "detail": "Wrapper120s timeout fails closed without retry but partial stdout/stderr not durably written. Diagnostics-only gap, separate from unchanged production600s timeout."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "C:/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/tests/test_isaac_qualification_contract.py",
+      "sha256": "f6807c2a15e29331daa3579136e24ace1b2b0223311be67baeaaaf5cd5657a9c",
+      "bytes": 52858
+    },
+    {
+      "path": "C:/Users/31557/.codex/worktrees/phase3-grasp-physical-reliability/datafarm-reproduction-infrastructure/tools/isaac_lab_qualification.py",
+      "sha256": "2fb5beea61f5c3ecfb5c9697b08f15caa7a534a707fe1f5b7315c2961c44c265",
+      "bytes": 43560
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/rtx-contract-worker-01-final-report.md",
+      "sha256": "bbaf4a414ff48e9eb98c5dc8966f16c7fc35b402e616780bd520f0532a9ec079",
+      "bytes": 2826
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/rtx-contract-worker-01-final-report.json",
+      "sha256": "07abe7e4fef7fc1d1dba0d1df39f358b9083ff96a988efd24f4974c1ccc3152a",
+      "bytes": 5538
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/reports/full-regression-result-02.json",
+      "sha256": "e10e02032ac9160facd97a096394ac34625c4b3a6927561e42404cbc46c1e963",
+      "bytes": 7351
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-before.log",
+      "sha256": "035e82b1b6b4352c3051b1fe6834f622100046fa9b08341ae12cd0e919140ccb",
+      "bytes": 36545
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-before.xml",
+      "sha256": "5cd76d2da1cbc7e7babf9fee7f92c068b7e8e9419c19f202229bbbb1501fee24",
+      "bytes": 50588
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-final-order.log",
+      "sha256": "841717108f91c356141ca7c75b505d0f202ce0dc4fa2267ab7a09785781dd454",
+      "bytes": 181
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-final-order.xml",
+      "sha256": "b9afe1d7990e375e51522b027090d11a7f353da1b4120279b114b74d9bea2a21",
+      "bytes": 16003
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-final-contract.log",
+      "sha256": "89c45a63adfa82d6ad587f5a64baef7f4f0bef1a100ca73f7ce18afa8843a7e0",
+      "bytes": 181
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-final-contract.xml",
+      "sha256": "9a6ea2d43b57345995637e8dd5545ccf25598339a2773063e6fb8b3bc50a072e",
+      "bytes": 15456
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/logs/rtx-contract-worker-01-integrity.log",
+      "sha256": "49af1061decbf98977a34cdd068cc02272c7092a00901e04613cfd49d97e50e3",
+      "bytes": 226
+    },
+    {
+      "path": "E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/rtx-contract-worker-01-final.sh",
+      "sha256": "e6b08372c13a8fdac24f9bb798102c94d29e44178492f33bc1534a87a8c75d72",
+      "bytes": 1417
+    }
+  ],
+  "limitations": [
+    "No P1/P2 finding in requested scope, not overall production acceptance.",
+    "Process freshness is not host/credential/security isolation. Inherited LD_LIBRARY_PATH/LD_PRELOAD or explicit PYTEST_PLUGINS are not completely scrubbed; USD contamination fails child precheck.",
+    "Parent module-identity checks do not certify in-place attribute immutability; reviewed wrapper does not mutate them.",
+    "Current full-suite03 session20348 is user-reported live; not polled or claimed passed. Do not sum101/105/99/428.",
+    "Historical17 failures preserved; no Isaac/GPU/physics/camera/Episode/HDF5 claim."
+  ]
+}
