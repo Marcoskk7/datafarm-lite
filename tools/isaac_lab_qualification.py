@@ -675,9 +675,6 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
     if receipt["capture_ref"] != capture_ref:
         raise ValueError("HDF5 external capture source mismatch")
     capture = store.load(ArtifactRef.from_dict(capture_ref))
-    if (capture["episode_ref"] != episode_ref or capture["scene_ref"] != source["setup"]["scene_ref"]
-            or capture["task_id"] != source["setup"]["task_id"]):
-        raise ValueError("HDF5 capture Episode/task/scene mismatch")
     if (not modalities or len(set(modalities)) != len(modalities)
             or set(modalities) - {"state_action", "rgb"} or "state_action" not in modalities):
         raise ValueError("HDF5 explicit State-Action export semantics required")
@@ -708,6 +705,12 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
 
     selected, selection_result = [], None
     if "rgb" in modalities:
+        # The receipt and its sealed capture are re-evaluated for every modality.
+        # Capture identity gates RGB only; unrelated RGB failures cannot invalidate
+        # an independently admitted State-Action-only sample.
+        if (capture["episode_ref"] != episode_ref or capture["scene_ref"] != source["setup"]["scene_ref"]
+                or capture["task_id"] != source["setup"]["task_id"]):
+            raise ValueError("HDF5 capture Episode/task/scene mismatch")
         if decision["rgb_eligibility"].get("status") != "pass" or decision["rgb_eligibility"].get("eligible") is not True:
             raise ValueError("HDF5 RGB not admitted")
         reliable = {c["camera_id"] for c in receipt["camera_statistics"] if c["alignment"]["status"] == "pass"}
@@ -772,6 +775,14 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
                     actual_groups.add(entry)
                     walk(obj, entry + "/")
                 elif isinstance(obj, h5py.Dataset):
+                    # Hard links do not imply self-contained dataset storage.
+                    # Reject external dependencies before reading any values:
+                    # VDS fill values can conceal missing donors, and the HDF5
+                    # digest does not seal either donor files or external raw data.
+                    if obj.is_virtual:
+                        raise ValueError("HDF5 virtual dataset storage forbidden: " + entry)
+                    if obj.external:
+                        raise ValueError("HDF5 external dataset storage forbidden: " + entry)
                     actual_paths.add(entry)
                 else:
                     raise ValueError("HDF5 unsupported linked object: " + entry)

@@ -152,8 +152,16 @@ def validate_capture_spec(spec, graph):
     variants = spec["variants"]
     if len(variants) != len(spec["views"]) or {v["view"] for v in variants} != {v["view_id"] for v in spec["views"]}:
         raise ValueError("one baseline variant per view required for single live episode")
-    if any(v["material_set"] or v["light_set"] for v in variants):
-        raise ValueError("online capture retains source appearance; recapture appearance variants separately")
+    if any(v["material_set"] for v in variants):
+        raise ValueError("online capture retains source materials; recapture material variants separately")
+    # All cameras observe ONE advancing world. RTX requires explicit lighting;
+    # permit that shared baseline, never per-view lighting mutations.
+    if spec["engine"] == render_spec.ENGINE:
+        baseline = set(variants[0]["light_set"])
+        if len({prim_name(light_id) for light_id in baseline}) != len(baseline):
+            raise ValueError("baseline light IDs collide in native prim paths")
+        if any(set(v["light_set"]) != baseline for v in variants):
+            raise ValueError("online RTX cameras require one shared baseline light set; recapture separately")
     for view in spec["views"]:
         k = plan.view_intrinsics(spec, graph, view["view_id"])
         if any(type(k[x]) is not int or not 1 <= k[x] <= 4096 for x in ("width", "height")):
@@ -170,6 +178,10 @@ def create_cameras(sim, spec, graph):
         from isaaclab_newton.renderers import NewtonWarpRendererCfg as RendererCfg
     else:
         from isaaclab_physx.renderers import IsaacRtxRendererCfg as RendererCfg
+        from datafarm.adapters.render.isaac.playback import spawn_lights
+        # Once before reset/capture, not once per view or measured control step.
+        # This changes only explicit RenderSpec lighting, never physics or motion.
+        spawn_lights(spec, spec["variants"][0]["light_set"])
     cameras = {}
     for view in spec["views"]:
         k = plan.view_intrinsics(spec, graph, view["view_id"])

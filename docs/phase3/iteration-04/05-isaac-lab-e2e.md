@@ -55,8 +55,12 @@ reuse another task's IDs, permission, scene or old evidence as authorization.
 RenderSpec is a template before the Episode is sealed: its Episode reference is
 rebound only to the actual newly recorded Episode after capture. Physical cameras
 use their declared camera IDs; virtual cameras use existing `view.<view_id>` identity.
-One baseline variant per view is required. Appearance variants require matched
-recapture, not rendering altered pixels or replaying states under an online claim.
+One baseline variant per view is required. Online RTX views must declare the
+same nonempty baseline light set: it is spawned once before reset/capture and
+retained in the sealed RenderSpec. Per-view light changes and material overrides
+require separate matched recapture, not rendering altered pixels or replaying
+states under an online claim. Newton Warp retains its existing empty light-set
+and asset-appearance contract. CPU contract tests do not qualify RTX pixels.
 The offline `capture`/terminal replay policy is rejected, not silently re-labelled.
 
 A scenario request must provide a genuinely source-bound dynamic 47 mm block and
@@ -200,8 +204,13 @@ Newton Warp uses its separate runtime path; Native MuJoCo evidence cannot qualif
 Online `readback()` requires sealed external Episode, receipt and capture refs.
 It checks exact numeric data, selected raw PNG pixels, complete frame clocks,
 intrinsics/extrinsics, both endpoints and the final action interval. Sample attributes
-cannot select their own shortened or different source. HDF5 readback is integrity
-verification, not task success or proof of independent review isolation.
+cannot select their own shortened or different source. Readback rejects virtual
+datasets and external raw storage before value reads: the HDF5 digest must cover
+the sample's own bytes, not a mutable/missing donor or its fill values. Explicit
+State-Action-only readback retains source-receipt verification but does not require
+RGB capture identity/eligibility; RGB readback keeps those checks mandatory.
+HDF5 readback is integrity verification, not task success or proof of independent
+review isolation.
 
 See [environment readiness](01-environment-isolation.md),
 [quality contract](04-observation-quality-gate.md), and the [stage summary](../README.md).
