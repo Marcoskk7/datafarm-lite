@@ -676,3 +676,49 @@ fullG1/G4stillBLOCKED by unwaivedstrictRawDependencyConflict and unqualifiedcurr
 Isaacruntime. C1–C6/Q1–Q8/Episode/RGB/IDs/quality/HDF5NOTEXECUTED. No globalpackages,
 newGPUallocation/physicalcapture/API/training. No liveownedcanary, SSHclosed.
 No merge/tag/freeze/Phase4. [New raw evidence/review/rerun](../../../evidence/phase3-iteration-04/graphics-egl-recovery-20261211/README.md).
+
+
+## Explicit PRoot Native CLI repair — 2026-12-11
+
+The current user-selected runtime is PRoot, not bwrap. Previously
+`reproduction.py native` still hard-coded bwrap in L2/L3 preflight, deployment and
+independent readback, despite the scene expert already supporting explicit PRoot.
+This software repair adds `--expert-runtime <JSON>` to preflight/native. No flag
+retains the historical bwrap path. Invalid or unavailable selection never falls
+back. New runs pin runtime config, executable/Python/source hashes and a scoped
+stdlib/libpython manifest; mismatched resume rejects before L3 execution. The
+independent audit checks exact command/interpreter, weak Broker metadata, Episode
+runtime, dependency manifest and the execution Git source. L4 additionally checks
+that its proof belongs to the same runtime/resource closure.
+
+Directory symlinks and special runtime files are rejected; file symlink aliases
+and targets are recorded. **All executable bytecode is hashed**, including caches:
+`-B` prevents writing but does not prevent loading existing `.pyc`. An external
+cache change invalidates identity; provision a dedicated immutable guest stdlib.
+This scoped manifest is not an immutable transitive OS-library closure or strong
+isolation. Dependency hashes are checked at L3 and recording boundaries, not every
+physics/control step; transient restored mutations are not universally detected.
+
+Robot/Task/Scene/controller/limits/frozen Judge/asset data remain unchanged. PRoot
+is explicitly weak (`security_boundary=false`), not hidden-Judge secrecy. This
+repair does not waive strict Isaac dependencies or substitute Native smoke for
+Isaac C/Q/full Episode/RGB/quality/HDF5 qualification. Old failed attempts remain
+unchanged. The [portable Native commands](../README.md#explicit-proot-selection)
+show the explicit selection for both preflight and native. Runtime test results,
+server reproduction and final CI are reported separately once executed; earlier
+CI is not evidence for this new source.
+
+
+### PRoot CLI software regression completed
+
+Local WSL targeted regression (reproduction runner/environment/backend contract,
+scene execution and PRoot): **359 passed / 3 skipped / 111.63s / exit0**. The skips
+remain unexecuted host-specific tests; this is not359physical Episodes. Earlier
+failed assertions/setup and incremental test attempts are retained externally.
+Standing rules11/0, instruction auditerrors[], import contracts7kept/0broken and
+diff checkPASS. No Robot limits/task/controller/assets were modified.
+Evidence: `E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/native-proot-cli-software-20261211/`.
+Server resource closure recheck:340files/73090835bytesPASS at existing manifest
+bb10870458c382cc23c71b87dc9aa1144af9b9feca7c3b39ef86af130c7be64b (ssh115).
+Server source still47c0843; actual new Native run and new-source CI pending.
+Isaac strict dependency conflicts remain unwaived; Phase3G1/G4 notPASS.

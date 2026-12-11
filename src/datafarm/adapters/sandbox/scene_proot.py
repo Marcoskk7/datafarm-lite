@@ -58,7 +58,42 @@ def runtime_record(value):
             "executable_sha256": hashlib.sha256(Path(value["executable"]).read_bytes()).hexdigest(),
             "python_sha256": hashlib.sha256(Path(value["python"]).read_bytes()).hexdigest(),
             "launcher_source_sha256": {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-                for name in ("proot_exec.py", "proot.py", "model.py", "registry.py", "bwrap.py", "unshare.py", "jobwrapper.py", "__init__.py")}}
+                for name in ("scene_proot.py", "proot_exec.py", "proot.py", "model.py", "registry.py", "bwrap.py", "unshare.py", "jobwrapper.py", "__init__.py")}}
+
+
+def runtime_dependencies(value):
+    """Scoped runtime input manifest; reject directory links/special files, include all executable bytecode."""
+    import stat
+    value=validate_runtime(value);stdlib=Path(value['stdlib']).resolve(strict=True)
+    def digest(path):
+        flags=os.O_RDONLY | getattr(os,'O_NONBLOCK',0) | getattr(os,'O_NOFOLLOW',0)
+        fd=os.open(path,flags)
+        with os.fdopen(fd,'rb') as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise ValueError('runtime dependency must be a regular file: '+str(path))
+            h=hashlib.sha256()
+            for block in iter(lambda:handle.read(1<<20),b''):h.update(block)
+        return h.hexdigest()
+    def record(path):
+        st=path.lstat();target=path.resolve(strict=True)
+        if not target.is_file():raise ValueError('runtime dependency must be a regular file: '+str(path))
+        return {'type':'symlink' if stat.S_ISLNK(st.st_mode) else 'file',
+                'link_target':os.readlink(path) if stat.S_ISLNK(st.st_mode) else None,
+                'resolved_target':str(target),'sha256':digest(target)}
+    files={}
+    for directory,dirs,names in os.walk(stdlib,followlinks=False):
+        base=Path(directory)
+        for name in dirs:
+            if (base/name).is_symlink():raise ValueError('runtime stdlib directory symlinks unsupported: '+str(base/name))
+        for name in names:
+            path=base/name
+            files[str(path.relative_to(stdlib))]=record(path)
+    libraries={}
+    for directory in {stdlib.parent,Path(value['python']).parent.parent/'lib'}:
+        if directory.is_dir():
+            for path in sorted(directory.glob('libpython*.so*')):libraries[str(path)]=record(path)
+    return {'schema':'datafarm.reproduction-runtime-dependencies/1','stdlib':str(stdlib),
+            'stdlib_files':files,'libpython':libraries,'sha256':sha256_json({'stdlib_files':files,'libpython':libraries})}
 
 
 @contextmanager

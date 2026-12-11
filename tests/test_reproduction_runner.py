@@ -815,3 +815,316 @@ def test_i04_source_audit_invalid_explicit_selection_rejected(i04_raw_source, se
     with pytest.raises(ValueError):
         audit_source_images(case.store, case.episode, case.episode_ref,
                             case.manifest_ref, case.output, **selectors)
+
+
+@pytest.fixture
+def proot_selection(monkeypatch):
+    """Explicit test double, not installed runtime or physics evidence."""
+    from datafarm.adapters.sandbox import scene_proot
+    config={'mode':'proot','acknowledge_weak_isolation':True,'executable':'/private/proot',
+            'python':'/private/python','stdlib':'/private/stdlib','run_as':{'uid':65534,'gid':65534}}
+    metadata={'mode':'proot','acknowledge_weak_isolation':True,'security_boundary':False,
+              'readonly_enforced':False,'network_isolated':False,'pid_isolated':False,
+              'configuration_sha256':'1'*64,'executable_sha256':'2'*64,'python_sha256':'3'*64}
+    monkeypatch.setattr(scene_proot,'validate_runtime',lambda v: dict(v))
+    monkeypatch.setattr(scene_proot,'runtime_record',lambda v: dict(metadata))
+    from datafarm.entry import reproduction as r
+    monkeypatch.setattr(r,'runtime_dependency_record',lambda v: {'sha256':'6'*64})
+    return config, metadata
+
+
+def test_native_cli_forwards_explicit_runtime(tmp_path,monkeypatch,proot_selection):
+    import json
+    from datafarm.entry import reproduction as r
+    config,_=proot_selection; path=tmp_path/'runtime.json';path.write_text(json.dumps(config));calls=[]
+    monkeypatch.setattr(r,'native',lambda *a,**kw: calls.append(kw) or {'status':'PASS'})
+    assert r.main(['native','--restored',str(tmp_path/'restore'),'--output',str(tmp_path/'run'),
+                   '--expert-runtime',str(path)])==0
+    assert calls==[{'resume':False,'expert_runtime':config}]
+
+
+def test_native_cli_missing_runtime_never_launches(tmp_path,monkeypatch):
+    from datafarm.entry import reproduction as r
+    monkeypatch.setattr(r,'native',lambda *a,**kw: pytest.fail('must not launch'))
+    assert r.main(['native','--restored',str(tmp_path),'--output',str(tmp_path/'run'),
+                   '--expert-runtime',str(tmp_path/'absent')])==2
+    assert not (tmp_path/'run').exists()
+
+
+@pytest.mark.parametrize('selected',[False,True])
+@pytest.mark.parametrize('worker_fails',[False,True])
+def test_preflight_selects_one_runtime_without_fallback(tmp_path,monkeypatch,proot_selection,selected,worker_fails):
+    from datafarm.entry import reproduction as r
+    from datafarm.adapters.agent_harness import scene_execution
+    config,metadata=proot_selection;calls=[]
+    monkeypatch.setattr(r,'probe_environment',lambda *a,**kw: calls.append(('environment',kw)) or {'checks':[]})
+    monkeypatch.setattr(r,'inventory',lambda: {})
+    def worker(*a,**kw):
+        calls.append(('worker',kw))
+        if worker_fails: raise RuntimeError('selected runtime unavailable')
+    monkeypatch.setattr(scene_execution,'run_expert',worker)
+    report=r.preflight(r.ROOT,'native-mujoco',3,expert_runtime=config if selected else None)
+    assert calls[0][1]==({'expert_runtime':config} if selected else {})
+    assert len([c for c in calls if c[0]=='worker'])==1
+    options=calls[1][1]
+    assert options.get('runtime')==(config if selected else None)
+    check=next(c for c in report['checks'] if c['check_id']=='worker.ipc')
+    assert check['status']==('FAIL' if worker_fails else 'PASS')
+    if selected and not worker_fails: assert check['actual']['runtime']==metadata and check['actual']['security_boundary'] is False
+
+
+def test_preflight_rejects_proot_for_other_profiles(proot_selection):
+    from datafarm.entry import reproduction as r
+    with pytest.raises(ValueError,match='native-mujoco'):
+        r.preflight(r.ROOT,'isaac-lab',0,expert_runtime=proot_selection[0])
+
+
+def test_runtime_is_part_of_resume_identity(tmp_path,proot_selection):
+    config,metadata=proot_selection
+    inputs={'expert_runtime':config,'expert_runtime_record':metadata}
+    Stages(tmp_path/'run',inputs)
+    other={**inputs,'expert_runtime_record':{**metadata,'python_sha256':'4'*64}}
+    with pytest.raises(ValueError,match='identity'):Stages(tmp_path/'run',other,True)
+    with pytest.raises(ValueError,match='identity'):Stages(tmp_path/'run',{},True)
+
+
+def prepare_proot_deployment(case,selection):
+    import copy
+    from datafarm.entry import reproduction as r
+    from datafarm.kernel.io import sha256_file
+    run,store,setup,roots,inputs,bundle,anchor,graph,runtime,write=case
+    config,metadata=selection;inputs.update(expert_runtime=copy.deepcopy(config),expert_runtime_record=copy.deepcopy(metadata),
+        expert_runtime_dependencies=r.runtime_dependency_record(config),root=str(r.ROOT),python=sys.executable)
+    setup['execution_runtime']={**copy.deepcopy(metadata),'dependencies':r.runtime_dependency_record(config)}
+    write(run/'deployment-config.json',r.native_deployment_config(run/'scene',setup['task_ref'],setup['task_contract_ref'],bundle,anchor,expert_runtime=config,runtime_dependencies=r.runtime_dependency_record(config)))
+    digest=sha256_file(run/'deployment-config.json')
+    trusted={'entry':'datafarm.entry.scene_job','configuration_sha256':digest,'factory_sha256':inputs['factory_sha256']}
+    argv=[sys.executable,'-m','datafarm.entry.scene_job','--factory',str(r.ROOT/'src/datafarm/entry/native_scene_rollout.py'),'--factory-sha256',inputs['factory_sha256'],
+          '--config',str(run/'deployment-config.json'),'--expert','{run_dir}/expert_snapshot.py:{expert_class}',
+          '--seed','{seed}','--attempt-id','{attempt_id}','--output','{run_dir}/native-parent/native','--config-sha256',digest]
+    write(run/'adapter.json',{'rollout':{'trusted_scene':trusted,'sim':{'argv':argv},'verdict':{'schema':'judge-result/1'}},
+                             'verifier':{'judge_bundle':{}},'isolation':{'rollout':{'mode':'proot','acknowledge_weak_isolation':True}}})
+    write(run/'broker/harness-job.json',{'seed':101,'purpose':'dev','attempt_id':setup['attempt_id'],
+                                        'isolation_backend':'proot','isolation':'weak','security_boundary':False})
+    return case
+
+
+def test_complete_proot_deployment_binding(deployment_source,proot_selection):
+    from datafarm.entry import reproduction as r
+    case=prepare_proot_deployment(deployment_source,proot_selection)
+    assert r.audit_deployment_inputs(*case[:7])['runtime_binding']=='PASS'
+
+
+@pytest.mark.parametrize('change',['runtime','runtime-hash','dependencies','episode','backend','security','isolation','fallback','argv','judge','interpreter','factory','seed','attempt','output'])
+def test_proot_deployment_single_variable_tamper_rejected(deployment_source,proot_selection,change):
+    import json
+    from datafarm.entry import reproduction as r
+    case=prepare_proot_deployment(deployment_source,proot_selection)
+    run,_,setup,_,inputs,_,_,_,_,write=case
+    r.audit_deployment_inputs(*case[:7])
+    if change=='runtime': inputs['expert_runtime']['python']='/different'
+    elif change=='runtime-hash': inputs['expert_runtime_record']['python_sha256']='4'*64
+    elif change=='dependencies': inputs['expert_runtime_dependencies']['sha256']='7'*64
+    elif change=='episode': setup['execution_runtime']['security_boundary']=True
+    else:
+        path=run/('broker/harness-job.json' if change in ('backend','security','isolation') else 'adapter.json')
+        value=json.loads(path.read_text())
+        if change=='backend': value['isolation_backend']='bwrap'
+        elif change=='security': value['security_boundary']=True
+        elif change=='isolation': value['isolation']='ok'
+        elif change=='fallback': value['isolation']['rollout']['fallback']=['bwrap']
+        elif change=='argv': value['rollout']['sim']['argv']+=['--expert-isolation','bwrap']
+        elif change=='judge': value['verifier']={}
+        elif change=='interpreter': value['rollout']['sim']['argv'][0]='/different/python'
+        elif change in ('factory','seed','attempt','output'):
+            flag={'factory':'--factory','seed':'--seed','attempt':'--attempt-id','output':'--output'}[change]
+            argv=value['rollout']['sim']['argv'];argv[argv.index(flag)+1]='different'
+        write(path,value)
+    with pytest.raises((ValueError,RuntimeError)):r.audit_deployment_inputs(*case[:7])
+
+
+@pytest.mark.parametrize('value',['null','[]','"proot"'])
+def test_native_cli_nonobject_runtime_never_defaults_to_bwrap(tmp_path,monkeypatch,value):
+    from datafarm.entry import reproduction as r
+    path=tmp_path/'runtime.json';path.write_text(value)
+    monkeypatch.setattr(r,'native',lambda *a,**kw: pytest.fail('must not fallback'))
+    assert r.main(['native','--restored',str(tmp_path),'--output',str(tmp_path/'run'),
+                   '--expert-runtime',str(path)])==2
+    assert not (tmp_path/'run').exists()
+
+
+def test_preflight_cli_forwards_runtime(tmp_path,monkeypatch,proot_selection):
+    import json
+    from datafarm.entry import reproduction as r
+    path=tmp_path/'runtime.json';path.write_text(json.dumps(proot_selection[0]));calls=[]
+    monkeypatch.setattr(r,'preflight',lambda *a,**kw: calls.append(kw) or {'status':'PASS'})
+    assert r.main(['preflight','--profile','native-mujoco','--level','3','--expert-runtime',str(path),
+                   '--output',str(tmp_path/'preflight.json')])==0
+    assert calls[0]['expert_runtime']==proot_selection[0]
+
+
+def test_preflight_runtime_drift_not_accepted(tmp_path,monkeypatch,proot_selection):
+    from datafarm.entry import reproduction as r
+    from datafarm.adapters.sandbox import scene_proot
+    from datafarm.adapters.agent_harness import scene_execution
+    config,metadata=proot_selection
+    monkeypatch.setattr(r,'probe_environment',lambda *a,**kw: {'checks':[]})
+    monkeypatch.setattr(r,'inventory',lambda: {})
+    def worker(*a,**kw):
+        monkeypatch.setattr(scene_proot,'runtime_record',lambda v: {**metadata,'python_sha256':'5'*64})
+    monkeypatch.setattr(scene_execution,'run_expert',worker)
+    report=r.preflight(r.ROOT,'native-mujoco',3,expert_runtime=config)
+    row=next(c for c in report['checks'] if c['check_id']=='worker.ipc')
+    assert row['status']=='FAIL' and 'changed' in row['actual']
+
+
+@pytest.mark.parametrize('selection',['bwrap','other-proot','other-resource'])
+def test_l4_rejects_mismatched_proof(tmp_path,monkeypatch,proot_selection,selection):
+    import json
+    from datafarm.entry import reproduction as r
+    from datafarm.adapters.agent_harness import scene_execution
+    config,metadata=proot_selection
+    monkeypatch.setattr(r,'probe_environment',lambda *a,**kw:{'checks':[]})
+    monkeypatch.setattr(r,'inventory',lambda:{})
+    monkeypatch.setattr(r,'restored_roots',lambda p:({'manifest_sha256':'a'*64},{}))
+    monkeypatch.setattr(r,'verify_manifest',lambda *a:{'status':'PASS','files':0,'total_bytes':0})
+    monkeypatch.setattr(scene_execution,'run_expert',lambda *a,**kw:None)
+    monkeypatch.setattr(r,'verify_native',lambda p:{'status':'PASS'})
+    inputs={'expert_runtime':config,'expert_runtime_record':metadata,'expert_runtime_dependencies':{'sha256':'6'*64},'resource_manifest':'a'*64}
+    if selection=='bwrap':inputs={}
+    elif selection=='other-proot':inputs['expert_runtime']={**config,'python':'other'}
+    else:inputs['resource_manifest']='b'*64
+    proof=tmp_path/'proof';proof.mkdir();(proof/'run.json').write_text(json.dumps({'inputs':inputs}))
+    report=r.preflight(r.ROOT,'native-mujoco',4,expert_runtime=config,restored=tmp_path/'restored',run_proof=proof)
+    assert report['status']=='FAIL'
+    assert next(c for c in report['checks'] if c['check_id']=='production.selection')['status']=='FAIL'
+
+
+def test_rejected_resume_does_not_execute_preflight(tmp_path,monkeypatch,proot_selection):
+    from datafarm.entry import reproduction as r
+    config,_=proot_selection;out=tmp_path/'run';Stages(out,{'different':'identity'})
+    monkeypatch.setattr(r,'restored_roots',lambda p:({'manifest_sha256':'a'*64},{'run':tmp_path/'assets'}))
+    monkeypatch.setattr(r,'verify_manifest',lambda *a:{'status':'PASS'})
+    monkeypatch.setattr(r,'inventory',lambda:{'packages':{}})
+    monkeypatch.setattr(r.subprocess,'check_output',lambda *a,**kw:'a'*40)
+    monkeypatch.setattr(r,'preflight',lambda *a,**kw:pytest.fail('must reject before execution'))
+    with pytest.raises(ValueError,match='identity'):r.native(tmp_path/'restore',out,resume=True,expert_runtime=config)
+
+
+def test_dependency_manifest_detects_stdlib_and_libpython_drift(tmp_path,monkeypatch):
+    from datafarm.entry import reproduction as r
+    from datafarm.adapters.sandbox import scene_proot
+    root=tmp_path/'python';stdlib=root/'lib/python3.12';stdlib.mkdir(parents=True);(root/'bin').mkdir()
+    module=stdlib/'module.py';module.write_text('original');library=root/'lib/libpython3.12.so';library.write_bytes(b'original')
+    value={'stdlib':str(stdlib),'python':str(root/'bin/python')}
+    monkeypatch.setattr(scene_proot,'validate_runtime',lambda v:v)
+    before=r.runtime_dependency_record(value)
+    module.write_text('different');after=r.runtime_dependency_record(value);assert before!=after
+    library.write_bytes(b'different');assert after!=r.runtime_dependency_record(value)
+
+
+@pytest.mark.parametrize('kind',['directory-link','fifo','alias','cache'])
+def test_runtime_manifest_edge_cases(tmp_path,monkeypatch,kind):
+    import os
+    from datafarm.adapters.sandbox import scene_proot
+    root=tmp_path/'runtime';stdlib=root/'lib/python3.12';stdlib.mkdir(parents=True);(root/'bin').mkdir()
+    monkeypatch.setattr(scene_proot,'validate_runtime',lambda v:v)
+    config={'stdlib':str(stdlib),'python':str(root/'bin/python')}
+    if kind=='directory-link':
+        target=tmp_path/'extensions';target.mkdir();
+        try:(stdlib/'lib-dynload').symlink_to(target,target_is_directory=True)
+        except OSError:pytest.skip('host disallows symlinks; POSIX regression covers')
+        with pytest.raises(ValueError,match='directory symlinks'):scene_proot.runtime_dependencies(config)
+    elif kind=='fifo':
+        if not hasattr(os,'mkfifo'):pytest.skip('POSIX FIFO test')
+        os.mkfifo(root/'lib/libpython-test.so')
+        with pytest.raises(ValueError,match='regular file'):scene_proot.runtime_dependencies(config)
+    elif kind=='alias':
+        a=root/'lib/libpython-a.so';b=root/'lib/libpython-b.so';a.write_bytes(b'a');b.write_bytes(b'b')
+        link=root/'lib/libpython.so'
+        try:link.symlink_to(a)
+        except OSError:pytest.skip('host disallows symlinks; POSIX regression covers')
+        before=scene_proot.runtime_dependencies(config)
+        link.unlink();link.symlink_to(b);assert before!=scene_proot.runtime_dependencies(config)
+    else:
+        (stdlib/'sample.py').write_text('pass');before=scene_proot.runtime_dependencies(config)
+        cache=stdlib/'__pycache__';cache.mkdir();(cache/'sample.cpython-312.pyc').write_bytes(b'cache')
+        after=scene_proot.runtime_dependencies(config);assert after!=before
+        (cache/'sourceless.cpython-312.pyc').write_bytes(b'code');assert scene_proot.runtime_dependencies(config)!=after
+
+
+def test_preflight_dependency_drift_rejected(monkeypatch,proot_selection):
+    from datafarm.entry import reproduction as r
+    from datafarm.adapters.agent_harness import scene_execution
+    monkeypatch.setattr(r,'probe_environment',lambda *a,**kw:{'checks':[]})
+    monkeypatch.setattr(r,'inventory',lambda:{})
+    def worker(*a,**kw):monkeypatch.setattr(r,'runtime_dependency_record',lambda v:{'sha256':'7'*64})
+    monkeypatch.setattr(scene_execution,'run_expert',worker)
+    report=r.preflight(r.ROOT,'native-mujoco',3,expert_runtime=proot_selection[0])
+    assert next(c for c in report['checks'] if c['check_id']=='worker.ipc')['status']=='FAIL'
+
+
+@pytest.mark.parametrize('metadata',[['scene_proot.py'],{'scene_proot.py':[]},None])
+def test_malformed_proot_source_metadata_rejected(tmp_path,monkeypatch,metadata):
+    import json
+    from datafarm.entry import reproduction as r
+    from datafarm.kernel.io import sha256_json
+    run=tmp_path/'run';run.mkdir()
+    inputs={'backend':'mujoco_native','source_sha':'a'*40,'runner_sha256':'b'*64,'factory_sha256':'c'*64,
+            'expert_runtime':{'mode':'proot'},'expert_runtime_record':{'launcher_source_sha256':metadata}}
+    names={'scene-plan','scene-check','judge-evaluate','render-spec','state-playback','hdf5-export'}
+    output=run/'output';output.write_bytes(b'output')
+    from datafarm.kernel.io import sha256_file
+    stage={'status':'PASS','returncode':0,'outputs':{str(output):sha256_file(output)}}
+    (run/'run.json').write_text(json.dumps({'inputs':inputs,'input_sha256':sha256_json(inputs),
+        'status':'awaiting_independent_verify','stages':{name:stage for name in names}}))
+    with pytest.raises(ValueError,match='source pin missing'):
+        r.audit_run_integrity(run,None,{'setup':{'source_sha256':{}}},{})
+
+
+@pytest.mark.parametrize('drift',['none','before','during'])
+def test_scene_job_dependency_boundary(tmp_path,monkeypatch,proot_selection,drift):
+    from types import SimpleNamespace
+    from datafarm.entry import scene_job
+    from datafarm.adapters.sandbox import scene_proot
+    config,metadata=proot_selection;expected={'sha256':'6'*64};current=dict(expected)
+    monkeypatch.setattr(scene_proot,'runtime_dependencies',lambda v:dict(current))
+    monkeypatch.setattr('datafarm.judge.contract_binding.verify_contract',lambda *a,**kw:None)
+    expert=tmp_path/'expert.py';expert.write_bytes(b'def run(actions): pass')
+    def factory(config,seed):
+        if drift=='before':current['sha256']='7'*64
+        return {'store':SimpleNamespace(load_bytes=lambda ref:expert.read_bytes()),'expert_ref':{'kind':'expert','sha256':'a'*64,'media_type':'text/x-python'},
+                'task_ref':{},'scene_ref':{},'task_contract_ref':{},'expert_budget':{'timeout_s':1,'max_calls':1}}
+    calls=[]
+    def recorder(**kw):
+        calls.append(kw);assert kw['execution_runtime']=={**metadata,'dependencies':expected}
+        if drift=='during':current['sha256']='8'*64
+        return {'episode_ref':{'sha256':'9'*64}}
+    monkeypatch.setattr(scene_job,'record_scene_episode',recorder)
+    cfg={'family':'family.a','expert_runtime':config,'expert_runtime_dependencies':expected,
+         'judge_freeze':{'directory':'/trusted/freeze','sha256':'f'*64}}
+    output=tmp_path/'out'
+    if drift=='none':
+        scene_job.execute_job(cfg,factory,expert,1,'attempt.a',output);assert output.exists()
+    else:
+        with pytest.raises(ValueError,match='dependency manifest changed'):
+            scene_job.execute_job(cfg,factory,expert,1,'attempt.a',output)
+        assert not output.exists()
+        assert len(calls)==(1 if drift=='during' else 0)
+
+
+
+def test_divergent_executable_bytecode_changes_runtime_identity(tmp_path,monkeypatch):
+    import importlib.util, marshal, struct, subprocess
+    from datafarm.adapters.sandbox import scene_proot
+    stdlib=tmp_path/'stdlib';stdlib.mkdir();module=stdlib/'sample.py';module.write_text('VALUE=1\n')
+    config={'stdlib':str(stdlib),'python':str(tmp_path/'bin/python')}
+    monkeypatch.setattr(scene_proot,'validate_runtime',lambda v:v)
+    before=scene_proot.runtime_dependencies(config)
+    cache=Path(importlib.util.cache_from_source(str(module)));cache.parent.mkdir()
+    stamp=int(module.stat().st_mtime);size=module.stat().st_size
+    cache.write_bytes(importlib.util.MAGIC_NUMBER+struct.pack('<III',0,stamp,size)+marshal.dumps(compile('VALUE=999\n',str(module),'exec')))
+    after=scene_proot.runtime_dependencies(config);assert after!=before
+    result=subprocess.check_output([sys.executable,'-I','-S','-B','-c',
+        'import sys;sys.path.insert(0,sys.argv[1]);import sample;print(sample.VALUE)',str(stdlib)],text=True)
+    assert result.strip()=='999'  # why executable caches must be included, not ignored

@@ -454,3 +454,34 @@ fullG1/G4stillBLOCKED by unwaivedstrictRawDependencyConflict and unqualifiedcurr
 Isaacruntime. C1–C6/Q1–Q8/Episode/RGB/IDs/quality/HDF5NOTEXECUTED. No globalpackages,
 newGPUallocation/physicalcapture/API/training. No liveownedcanary, SSHclosed.
 No merge/tag/freeze/Phase4. [New raw evidence/review/rerun](../../../evidence/phase3-iteration-04/graphics-egl-recovery-20261211/README.md).
+
+
+## Explicit PRoot Native CLI repair — 2026-12-11
+
+The current user-selected runtime is PRoot, not bwrap. Previously
+`reproduction.py native` still hard-coded bwrap in L2/L3 preflight, deployment and
+independent readback, despite the scene expert already supporting explicit PRoot.
+This software repair adds `--expert-runtime <JSON>` to preflight/native. No flag
+retains the historical bwrap path. Invalid or unavailable selection never falls
+back. New runs pin runtime config, executable/Python/source hashes and a scoped
+stdlib/libpython manifest; mismatched resume rejects before L3 execution. The
+independent audit checks exact command/interpreter, weak Broker metadata, Episode
+runtime, dependency manifest and the execution Git source. L4 additionally checks
+that its proof belongs to the same runtime/resource closure.
+
+Directory symlinks and special runtime files are rejected; file symlink aliases
+and targets are recorded. **All executable bytecode is hashed**, including caches:
+`-B` prevents writing but does not prevent loading existing `.pyc`. An external
+cache change invalidates identity; provision a dedicated immutable guest stdlib.
+This scoped manifest is not an immutable transitive OS-library closure or strong
+isolation. Dependency hashes are checked at L3 and recording boundaries, not every
+physics/control step; transient restored mutations are not universally detected.
+
+Robot/Task/Scene/controller/limits/frozen Judge/asset data remain unchanged. PRoot
+is explicitly weak (`security_boundary=false`), not hidden-Judge secrecy. This
+repair does not waive strict Isaac dependencies or substitute Native smoke for
+Isaac C/Q/full Episode/RGB/quality/HDF5 qualification. Old failed attempts remain
+unchanged. The [portable Native commands](../README.md#explicit-proot-selection)
+show the explicit selection for both preflight and native. Runtime test results,
+server reproduction and final CI are reported separately once executed; earlier
+CI is not evidence for this new source.

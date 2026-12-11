@@ -26,10 +26,40 @@ export OUT=/absolute/path/to/new-run-directory
 ```
 
 The `native` smoke includes fresh scene check, retained independent Judge build/freeze,
-trusted bwrap execution, recorded Episode, offline state playback and HDF5. It does not
+explicitly selected expert execution (bwrap by default), recorded Episode, offline state playback and HDF5. It does not
 capture online RGB, perform action-driven replay, or certify a task/visibility benchmark.
 Preserve Robot limits, original source pins and all failures. For full pipeline runs,
 register and launch with [the run ledger](../reference/run-ledger.md).
+
+### Explicit PRoot selection
+
+For a deployment that selects PRoot, pass its runtime JSON to **both** preflight and
+native. Do not substitute a mode after a failed run, or resume a bwrap run as PRoot.
+The existing runtime schema requires `mode: "proot"`,
+`acknowledge_weak_isolation: true`, absolute `executable`, `python`, `stdlib` paths,
+and a real non-root `run_as` uid/gid when the trusted host is root. Provision these
+on the target host; this CLI does not install them. See
+[the actual server IPC evidence](../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md).
+
+```bash
+export EXPERT_RUNTIME=/absolute/path/to/proot-runtime.json
+"${PYTHON:?}" tools/reproduction.py preflight --profile native-mujoco --level 3 \
+  --restored "${RESTORED:?}" --expert-runtime "${EXPERT_RUNTIME:?}" \
+  --output "${OUT:?}.preflight.json"
+# Only continue after inspecting a PASS. Choose a fresh output for every failed attempt.
+"$PYTHON" tools/reproduction.py native --restored "$RESTORED" \
+  --expert-runtime "$EXPERT_RUNTIME" --output "$OUT"
+"$PYTHON" tools/reproduction.py verify --run "$OUT" --output "$OUT.verify.json"
+```
+
+The selected runtime configuration and component hashes are part of run/resume
+identity and are checked against Episode and Broker metadata at independent readback.
+PRoot reports `isolation=weak`, `security_boundary=false`: no readonly/network/PID
+isolation or hidden-Judge secrecy is certified. Default bwrap remains unchanged for
+legacy runs. Task, robot limits, scene, controller, frozen Judge and restored assets
+are not changed by this selection. This remains the short historical Native smoke,
+**not Isaac Lab, online RGB, complete grasp acceptance or Holdout**. New CLI software
+coverage does not upgrade the previous failed server smoke.
 
 ## Three different replay/capture modes
 
