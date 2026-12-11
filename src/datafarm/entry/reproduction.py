@@ -288,31 +288,49 @@ def native(restored,output,*,resume=False):
     return {'status':'PASS','run':str(out),'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
 
 
-def audit_source_images(store, payload, episode_ref, manifest_ref, path):
-    """Read-only complete source/video comparison, not visibility or task acceptance."""
+def audit_source_images(store, payload, episode_ref, manifest_ref, path, *, variants=(), camera_ids=()):
+    """Audit explicit selected streams against raw PNGs or legacy decoded video.
+
+    Default selection still requires all unambiguous source streams. Subsets must
+    be explicitly requested, never inferred from possibly incomplete HDF5 bytes.
+    No visibility, physics or task acceptance is asserted.
+    """
     import h5py
     import numpy as np
-    from datafarm.adapters.export.hdf5_frames import load_streams, _decode_video
+    from datafarm.adapters.export.hdf5_frames import load_streams, _decode_video, decode_image
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.render.plan import pose_matrix, static_camera_world, optical_offset
-    from datafarm.entry.reproduction_backend_contract import _audit_self_contained_hdf5
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5, _audit_self_contained_hdf5
 
-    streams = load_streams(store, payload, episode_ref, manifest_ref)
+    streams = load_streams(store, payload, episode_ref, manifest_ref, variants, camera_ids=camera_ids)
     manifest = store.load(ArtifactRef.from_dict(manifest_ref))
     spec = store.load(ArtifactRef.from_dict(manifest['render_spec']))
     graph = store.load(ArtifactRef.from_dict(payload['setup']['scene_ref']))
+    # Includes scalar terminal metadata and exact complete action-tail mapping.
+    # Keep this audit independently callable, not dependent on its caller.
+    audit_hdf5(payload, path, episode_ref)
     checked = []
     with h5py.File(path, 'r') as handle:
         _audit_self_contained_hdf5(handle)
         meta = handle['meta'].attrs
         if json.loads(meta['render_manifest_ref']) != manifest_ref:
             raise ValueError('HDF5 RenderManifest reference differs')
-        variants = {stream['camera_id']: stream['variant_id'] for stream, *_ in streams}
-        if json.loads(meta['render_variants']) != variants:
+        capture = manifest.get('terminal_capture')
+        if json.loads(meta.get('terminal_capture') or 'null') != capture:
+            raise ValueError('HDF5 terminal capture differs from source RenderManifest')
+        expected_completeness = 'complete' if capture is not None else 'unknown_legacy'
+        if meta.get('image_completeness', 'unknown_legacy') != expected_completeness:
+            raise ValueError('HDF5 terminal image completeness differs from source RenderManifest')
+        selected_variants = {stream['camera_id']: stream['variant_id'] for stream, *_ in streams}
+        if json.loads(meta['render_variants']) != selected_variants:
             raise ValueError('HDF5 selected camera variants differ')
         actual = {(c, v) for c in handle['frames'] for v in handle['frames'][c]}
-        if actual != set(variants.items()):
+        if actual != set(selected_variants.items()):
             raise ValueError('HDF5 camera/variant coverage differs')
+        for key, values in (('camera_sync_groups', {s['camera_id']: s.get('sync_group') for s, *_ in streams}),
+                            ('camera_rgb_sources', {s['camera_id']: 'raw_png' if 'rgb_frames' in s else 'legacy_decoded_mp4' for s, *_ in streams})):
+            if key in meta and json.loads(meta[key]) != values:
+                raise ValueError('HDF5 '+key+' differs from source RenderSpec/Manifest')
         for stream, steps, fps, intrinsics, poses in streams:
             camera, variant = stream['camera_id'], stream['variant_id']
             group = handle['frames'][camera][variant]
@@ -327,13 +345,19 @@ def audit_source_images(store, payload, episode_ref, manifest_ref, path):
                 raise ValueError(camera+': extrinsics differ from manifest')
             if not np.array_equal(group['control_step'][:], steps):
                 raise ValueError(camera+': source sampling grid differs')
-            # Independently derive world-camera transforms from the recorded link state.
-            if camera.startswith('camera.'):
+            view = next(v for v in spec['views'] if v['view_id'] == stream['view_id'])
+            for key, value in (('view_id', stream['view_id']), ('camera_kind', view['kind']),
+                               ('sync_group', stream.get('sync_group', '')), ('time_source', 'episode.state_trace')):
+                if key in group.attrs and group.attrs[key] != value:
+                    raise ValueError(camera+': '+key+' differs from source view')
+            if 'sync_group' in stream and group.attrs.get('sync_group') != stream['sync_group']:
+                raise ValueError(camera+': explicit sync group missing')
+            # Independently derive world-camera transforms from the declared view kind.
+            if view['kind'] == 'physical':
                 cam = next(c for c in graph['cameras'] if c['camera_id'] == camera)
                 expected = [pose_matrix(payload['state_trace'][step]['entities'][cam['mount']]['links'][cam['link']]) @ optical_offset(cam)
                             if cam.get('link') else static_camera_world(graph, cam) for step in steps]
             else:
-                view = next(v for v in spec['views'] if v['view_id'] == stream['view_id'])
                 expected = [pose_matrix(view['pose']) for _ in steps]
             observed = [pose_matrix({'position_m': p[:3], 'quaternion_xyzw': p[3:]}) for p in poses]
             if not np.allclose(observed, expected, rtol=0, atol=3e-6):
@@ -347,8 +371,50 @@ def audit_source_images(store, payload, episode_ref, manifest_ref, path):
                 def __setitem__(self, index, image):
                     if not np.array_equal(rgb[index], image):
                         raise ValueError(camera+': decoded RGB differs at frame '+str(index))
-            _decode_video(store, stream['video'], CompareFrames(), fps)
-            checked.append({'camera': camera, 'variant': variant, 'frames': len(steps), 'all_decoded_pixels': 'PASS'})
+            raw = 'rgb_frames' in stream
+            if raw and any(key not in group.attrs for key in
+                           ('view_id', 'camera_kind', 'sync_group', 'time_source')):
+                raise ValueError(camera+': raw RGB view/sync/time provenance missing')
+            rgb_source = 'raw_png' if raw else 'legacy_decoded_mp4'
+            fidelity = 'exact_source_pixels' if raw else 'lossy_video_decode'
+            for key, value in (('rgb_source', rgb_source), ('rgb_fidelity', fidelity)):
+                if (raw or key in group.attrs) and group.attrs.get(key) != value:
+                    raise ValueError(camera+': '+key+' differs from source images')
+            if raw:
+                refs = group.get('rgb_frame_refs')
+                if (not isinstance(refs, h5py.Dataset) or refs.shape != (len(steps),) or
+                        h5py.check_string_dtype(refs.dtype) is None or
+                        [json.loads(r) for r in refs.asstr()[()]] != stream['rgb_frames']):
+                    raise ValueError(camera+': raw RGB frame references differ')
+                for index, reference in enumerate(stream['rgb_frames']):
+                    if not np.array_equal(rgb[index], decode_image(store, reference, 'rgb', intrinsics)):
+                        raise ValueError(camera+': raw RGB pixels differ from source artifact at frame '+str(index))
+            elif 'rgb_frame_refs' in group:
+                raise ValueError(camera+': legacy video has unexpected raw RGB references')
+            # Authenticate/count/decode video even when PNGs are authoritative;
+            # lossy video pixels must not replace or be compared to raw RGB.
+            _decode_video(store, stream['video'], CompareFrames(), fps, write_rgb=not raw)
+            terminal_status = 'UNKNOWN LEGACY'
+            if 'terminal_capture' in stream:
+                row = stream['terminal_capture']
+                terminal = group['terminal']
+                for modality, reference in row['images'].items():
+                    image = decode_image(store, reference, modality, intrinsics)
+                    if not np.array_equal(terminal[modality][()], image):
+                        raise ValueError(camera+': terminal '+modality+' pixels differ from source artifact')
+                transform = row['T_world_camera']
+                observed_terminal = pose_matrix(transform)
+                if view['kind'] == 'physical':
+                    expected_terminal = (pose_matrix(payload['state_trace'][row['control_step']]['entities'][cam['mount']]['links'][cam['link']]) @ optical_offset(cam)
+                                         if cam.get('link') else static_camera_world(graph, cam))
+                else:
+                    expected_terminal = pose_matrix(view['pose'])
+                if not np.allclose(observed_terminal, expected_terminal, rtol=0, atol=3e-6):
+                    raise ValueError(camera+': terminal camera transform differs from source state')
+                terminal_status = 'PASS'
+            checked.append({'camera': camera, 'variant': variant, 'frames': len(steps),
+                            'all_decoded_pixels': 'PASS', 'rgb_source': rgb_source,
+                            'video_integrity': 'PASS', 'terminal_pixels_time_pose_and_action_tail': terminal_status})
     return checked
 
 
