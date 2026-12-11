@@ -467,10 +467,13 @@ def test_archive_report_emits_single_runner_compatible_pin(tmp_path, monkeypatch
         assert label not in ("lab-commit", "lab-status")  # no fake git init or runner change
         p = self.output / (label + ".txt")
         p.write_text("0, Fixture GPU, 580.95.05, 32000, 30000, 12.0\n" if label == "nvidia-query" else "")
-        c = {"label": label, "status": "OK", "returncode": 0, "stdout": {"path": str(p), "truncated": False}}
+        c = {"label": label, "status": "OK", "returncode": 0, "argv": argv,
+             "stdout": {"path": str(p), "truncated": False, "sha256": audit.digest(p.read_bytes()),
+                        "captured_bytes": p.stat().st_size}}
         self.commands.append(c); return c
     monkeypatch.setattr(audit.Recorder, "run", fake_run)
-    monkeypatch.setattr(audit.Recorder, "python", lambda *a, **kw: {"status": "OK", "data": data})
+    monkeypatch.setattr(audit.Recorder, "python", lambda self, label, *a, **kw:
+                        {"command_label": label, "status": "OK", "data": data})
     for k in ("PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE", "VIRTUAL_ENV", "CONDA_PREFIX", "PIP_USER", "PIP_TARGET", "PIP_PREFIX"):
         monkeypatch.delenv(k, raising=False)
     out = tmp_path / "archive-verify"

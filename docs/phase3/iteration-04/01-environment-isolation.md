@@ -70,7 +70,19 @@ Only observed generated directories can be explicitly listed with repeated
 ## Readiness and current status
 
 The qualification runner requires `verify`, PASS, the exact release/commit pin and
-all required checks PASS. A source allowance never waives torch origin or pip conflicts.
+all required checks PASS, with unique check names and the audit's schema. The
+handoff must retain the raw `pip-check-00` and `pip-freeze-00` outputs and their
+hashes, sizes, zero exit codes and exact audited interpreter argv;
+`environment-lock.txt` must match the raw freeze output. A pin-only PASS JSON is
+rejected. Retain the complete raw evidence on the audited execution host: the live
+runner checks that host, lexical interpreter path and venv prefix before importing
+Torch (RTX Kit USD preload is separately checked earlier). Changing host or
+environment, or losing original evidence, requires a new audit, not edited
+identity fields. Moving the report within the same host is allowed only while
+its raw output paths and matching adjacent lock remain available. This is integrity checking, **not authentication** of a same-UID
+report author or a fresh revalidation of packages after the audit. Independent
+host execution/review remains mandatory. A source allowance never waives torch
+origin or pip conflicts.
 Current-source Native05/PRoot production and separate verify06 pass on `d100b239`;
 verify05's media-loader failure remains preserved (see the stage summary). Fresh
 server inventory distinguishes the actual environments:

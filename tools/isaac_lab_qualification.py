@@ -186,17 +186,76 @@ def resolve_inputs(config):
 
 
 def readiness(path):
-    """Independent audit + exact source pin required; never a user-invented ready bool."""
+    """Require the complete audit and retained raw dependency evidence.
+
+    JSON integrity is not an independent execution attestation. The authorized
+    host must still produce/review the audit; this rejects incomplete handoffs.
+    """
     report = read_json(path)
-    if report.get("status") != "PASS" or report.get("mode") != "verify":
+    if not isinstance(report, dict) or report.get("status") != "PASS" or report.get("mode") != "verify":
         raise ValueError("server-ready file must be the passing environment verification report")
     checks = report.get("checks", [])
+    if not isinstance(checks, list) or not checks or any(not isinstance(c, dict) for c in checks):
+        raise ValueError("server environment checks incomplete")
     pins = [c for c in checks if c.get("check") == "lab_source_pin"]
     if len(pins) != 1 or pins[0].get("actual_commit") != OFFICIAL_COMMIT or pins[0].get("actual_release") != "3.0.0":
         raise ValueError("server readiness must bind official v3.0.0 source commit")
-    if not checks or any(c.get("status") != "PASS" for c in checks):
-        raise ValueError("server environment checks incomplete")
-    return {"path": str(Path(path).resolve()), "sha256": sha256_file(path)}
+    required = {
+        "no_system_site_packages", "venv_prefix", "venv_executable", "isolated_child_startup",
+        "user_site_disabled", "ambient_python_paths_clear", "ambient_active_prefix", "effective_sys_path",
+        "distribution_locations", "customization_origins", "torch_runtime_version", "torch_origin",
+        "actual_cuda_kernel", "python_3_12", "version_torch", "version_torchvision", "version_newton",
+        "version_warp-lang", "version_isaacsim", "version_isaacsim-app", "pip_check", "lock_capture",
+        "lab_cuda13_driver_floor", "lab_source_pin",
+    }
+    if pins[0].get("method") != "official-codeload-full-tree/1":
+        required.add("lab_source_clean")
+    names = [c.get("check") for c in checks]
+    if (report.get("schema") != "datafarm.isaac-environment-audit/1"
+            or any(not isinstance(n, str) or not n for n in names)
+            or len(set(names)) != len(names) or required - set(names)
+            or any(c.get("status") != "PASS" for c in checks)):
+        raise ValueError("server environment checks incomplete or invalid")
+    interpreters = report.get("interpreters")
+    if (not isinstance(interpreters, list) or not interpreters or not isinstance(interpreters[0], dict)
+            or interpreters[0].get("command_label") != "python-00" or interpreters[0].get("status") != "OK"):
+        raise ValueError("audited execution interpreter missing")
+    data = interpreters[0].get("data")
+    if (not isinstance(data, dict) or not all(isinstance(data.get(k), str) and data[k]
+            for k in ("executable", "prefix"))
+            or not isinstance(report.get("execution_host"), str) or not report["execution_host"]):
+        raise ValueError("audited execution identity missing")
+    commands = report.get("commands")
+    if not isinstance(commands, list) or any(not isinstance(c, dict) for c in commands):
+        raise ValueError("raw dependency commands missing")
+    for check, label, arguments in (("pip_check", "pip-check-00", ["check"]),
+                                    ("lock_capture", "pip-freeze-00", ["freeze", "--all"])):
+        matches = [c for c in commands if c.get("label") == label]
+        declaration = next(c for c in checks if c["check"] == check)
+        if len(matches) != 1 or declaration.get("command_label") != label:
+            raise ValueError("raw dependency command binding missing or ambiguous")
+        command = matches[0]
+        if (command.get("status") != "OK" or type(command.get("returncode")) is not int
+                or command["returncode"] != 0
+                or command.get("argv") != [data["executable"], "-I", "-B", "-m", "pip", *arguments]):
+            raise ValueError("raw dependency command did not pass in audited interpreter")
+        stdout = command.get("stdout")
+        if (not isinstance(stdout, dict) or stdout.get("truncated") is not False
+                or not isinstance(stdout.get("path"), str) or not isinstance(stdout.get("sha256"), str)):
+            raise ValueError("raw dependency output incomplete")
+        raw = Path(stdout["path"])
+        try:
+            if (not raw.is_file() or sha256_file(raw) != stdout["sha256"]
+                    or raw.stat().st_size != stdout.get("captured_bytes")):
+                raise ValueError("raw dependency output changed or missing")
+            if check == "lock_capture":
+                lock = Path(path).resolve().parent / "environment-lock.txt"
+                if not lock.is_file() or sha256_file(lock) != stdout["sha256"]:
+                    raise ValueError("environment lock differs from raw pip freeze")
+        except OSError as exc:
+            raise ValueError("raw dependency output unavailable") from exc
+    return {"path": str(Path(path).resolve()), "sha256": sha256_file(path),
+            "python": data["executable"], "prefix": data["prefix"], "execution_host": report["execution_host"]}
 
 
 def derive_negative(store, capture_ref, mode):
@@ -218,6 +277,13 @@ def derive_negative(store, capture_ref, mode):
 
 
 def runtime_provenance(config, ready):
+    import platform
+    # Reject a transferred report or a different venv before importing Torch/Isaac.
+    # Keep the lexical executable: resolving its symlink would collapse two venvs.
+    if (os.path.abspath(ready.get("python", "")) != os.path.abspath(sys.executable)
+            or Path(ready.get("prefix", "")).resolve() != Path(sys.prefix).resolve()
+            or ready.get("execution_host") != platform.node()):
+        raise ValueError("runtime differs from audited execution identity")
     import torch
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA_REQUIRED_NO_CPU_FALLBACK")
