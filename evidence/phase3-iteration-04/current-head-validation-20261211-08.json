@@ -1,0 +1,98 @@
+{
+  "schema": "datafarm.i04-final-head-software-validation/1",
+  "head": "55b3c799afe8d4f826b8da9ebff356b76aa61a22",
+  "G4": "NOT EXECUTED",
+  "observed_at": "2026-12-11T02:55:46.3174346Z",
+  "data_kind": "simulation_synthetic",
+  "docs_links": {
+    "scope": "local targets existence only",
+    "count": 79,
+    "missing": 0
+  },
+  "ci": [
+    {
+      "status": "SUCCESS",
+      "event": "push",
+      "skipped": 35,
+      "source_commit": "55b3c799afe8d4f826b8da9ebff356b76aa61a22",
+      "passed": 2797,
+      "duration_s": 461.86,
+      "subtests": 161,
+      "id": 48700247230
+    },
+    {
+      "status": "SUCCESS",
+      "event": "pull_request",
+      "actual_checkout": "6f574208d75bd71f7fd82345f7a27d17902d9e63",
+      "passed": 2831,
+      "duration_s": 450.14,
+      "subtests": 161,
+      "skipped": 36,
+      "id": 48700421694
+    }
+  ],
+  "overall": "INCOMPLETE",
+  "native_capture_source": "80e11b1868647d84bc555c659f523b0156b714ef",
+  "pr": {
+    "draft": true,
+    "target": "main",
+    "number": 60,
+    "merged": false
+  },
+  "native_current_head_readback": {
+    "path": "native-smoke-07-current-head-verify.json",
+    "status": "PASS",
+    "source": "55b3c799afe8d4f826b8da9ebff356b76aa61a22",
+    "checks": 20,
+    "scope": "unchanged fixedPhase2NativeofflineSmoke; no recapture/onlineRGB/fulltask/Isaac",
+    "sha256": "b8f37d4732e6b016ac996bc5aa2abcece4df28211555ed0fc7be77eab4f958b7"
+  },
+  "G1": "UNPASSED",
+  "evidence_files": [
+    {
+      "sha256": "e9ffc8db7ea73e91ace54b165a05258654c0f47a308b45948cec822d091eba26",
+      "bytes": 186830,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\ci-55b3c79-push-success.log"
+    },
+    {
+      "sha256": "73b2909336dac05e4c99f7456d4374748e0b7b0faff900b9f6175e18996d753a",
+      "bytes": 188349,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\ci-55b3c79-pr-success.log"
+    },
+    {
+      "sha256": "b8f37d4732e6b016ac996bc5aa2abcece4df28211555ed0fc7be77eab4f958b7",
+      "bytes": 9776,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-smoke-07-current-head-verify.json"
+    },
+    {
+      "sha256": "3ab820e6d18e80f4c9f4b546ba6e87ac0625ce383250831a26ddf85c4b2670ab",
+      "bytes": 9563,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\docs-link-check-08.json"
+    },
+    {
+      "sha256": "f55798fe258a1d59614990f44566fdb5f47554e4991cecd555f112f585129881",
+      "bytes": 27802,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-historical-review-04\\final-g5-native-gap-receipt.json"
+    },
+    {
+      "sha256": "c724efd131625e63454aa6c526f0c2e4bdbfeebc4881df87c6b7e9b45f87629c",
+      "bytes": 1647,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-historical-review-04\\final-g5-native-gap-report.md"
+    },
+    {
+      "sha256": "5385288d7e328a345a7d9e03201b63d4c6a5af529ceb22efa151cc25f39d1d93",
+      "bytes": 34363,
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-historical-review-04\\readback-only-05\\review-result.json"
+    }
+  ],
+  "historical_native": {
+    "full_validators": "PASS both",
+    "originals_unchanged": true,
+    "manual_hdf5": "PASS6263states6262actions3134frames",
+    "no_holdout": true,
+    "cap_files_recheck": "PASS7396files",
+    "source": "cef3325da78d42593c3194cb45bbedf86073801c",
+    "manual_files_recheck": "original900scapINCOMPLETE",
+    "cap_fixed_dev_hdf5": "PASS4924states4923actions2464frames"
+  }
+}

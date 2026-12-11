@@ -492,3 +492,13 @@ terminal/tail, but remains Phase2 infrastructure-only offline playback evidence.
 Independent review found no new blocking RGB/terminal issue; existing optional-depth
 integrity gaps are explicitly retained and not certified. G1/G4 remain unpassed.
 No fullPhase3 success/freeze/merge is declared; later commits need their own CI.
+
+Final55b3c79pushCI2797passed/35skipped/161subtests and PRmerge-previewCI2831passed/
+36skipped/161subtests both SUCCESS; exact trees differ, no combined denominator.
+Historical full HDF5 readback is now independently PASS for manual6263states/6262actions/
+3134frames and CaPfixedDev4924states/4923actions/2464frames (notHoldout). Both source
+validators passed; Devfullfilesrecheck passed7396files. Originalmanualfullfilesrecheck
+retains its900scapgap; pure readback cannot upgrade it. Originalsourcepinsanddataunchanged.
+Current55b3c79independentverifyofthe80e11b1fixedNativeSmoke is20/20PASS, notIsaac/online/fulltask.
+Later documentation-onlycommit needs separateCI. G1/G4 remainUNPASSED/NOTEXECUTED;
+PR60 Draft/no merge/no freeze. Full details/receipts in06 and external current-headvalidation08.

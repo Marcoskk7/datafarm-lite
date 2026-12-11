@@ -346,3 +346,39 @@ review diagnostics confirmed the gaps, not five passed integrity gates. No depth
 training modality is added. Report and original failed/timed-out reviewer test attempts
 are retained in `R/resume-20261211-02/hdf5-independent-review-05.{md,json}`.
 Optional-depth source integrity is not certified by this RGB/terminal change.
+
+### Final-head and historical readback receipts (2026-12-11)
+
+Published55b3c79 pushCI48700247230: **2797passed/35skipped/161subtests/461.86s**.
+PR60 merge-previewCI48700421694: **2831passed/36skipped/161subtests/450.14s**;
+checkout6f574208d75bd71f7fd82345f7a27d17902d9e63 merges55b3c79into maina2c7b1c.
+Different trees and denominators; do not add results. Both lint/audit steps passed.
+Clean55b3c79 independently verified the unchanged80e11b1Native smoke again:
+20/20PASS. Original capture source pin/HDF5 SHA unchanged; no recapture/old-result upgrade.
+Local README/docsindex link-target check79references0missing, not fullanchor or semantic QA.
+PR60 remains Draft: G1/G4 unresolved; green software CI does not authorize freeze/merge.
+This append-only documentation snapshot is a later commit and needs its own CI receipt.
+
+Separate historical Native validation atcef3325 made actual progress (not borrowed from
+software fixtures or new smoke):
+
+| Original | Full source validator | Full validator files.recheck | Separate full HDF5 readback |
+|---|---|---|---|
+| manual | PASS624.35s | original900scap,INCOMPLETE | PASS6263states/6262actions/3134frames |
+| CaP fixed publicDev | PASS468.49s | PASS7396files/366.08s | PASS4924states/4923actions/2464frames |
+
+Both original combined attempts ended at their unchanged900s caps. Pure readback did not
+repeat `_validate`:68numeric/textdatasetsperfile plus every originalPNGpixel,time,
+extrinsics,terminal and interval mapping; original HDF5/PNG/sourcepin hashes preserved.
+Manual terminalstep6262,lastobservationinterval[6260,6262); Dev terminalstep4923,
+last[4920,4923). Pure manual375.06s/1.27GiBRSS; Dev300.05s/1.02GiBRSS; each exit0.
+No simulation rerun, new export, RTX, Quality Gate, Judge/admission upgrade or Holdout.
+The full historical HDF5 readback gap is closed. The original manual validator's
+complete file-recheck timeout remains INCOMPLETE, not upgraded by pure readback.
+Any separate full inventory recovery is a NEW explicitly scoped receipt, not a rewrite.
+
+Evidence: `R/resume-20261211-02/native-historical-review-04/`
+`final-g5-native-gap-receipt.json`, `final-g5-native-gap-report.md`,
+`readback-only-05/review-result.json`; current-head CI and smoke readback under
+`R/resume-20261211-02/current-head-validation-08.json` and raw logs.
+Overall I04 remains INCOMPLETE, no Phase3 freeze.
