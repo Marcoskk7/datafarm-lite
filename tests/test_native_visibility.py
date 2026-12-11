@@ -1,10 +1,23 @@
 """True native segmentation geometry readback; not Isaac qualification."""
+import os
 from types import SimpleNamespace
 from copy import deepcopy
 import numpy as np
 import pytest
 
 from datafarm.adapters.render.native_visibility import segmentation
+
+@pytest.fixture(scope="module", autouse=True)
+def explicit_native_render_backend():
+    """Fail before native GL startup rather than abort the whole test process.
+
+    CI uses OSMesa software pixels; qualified local runs may select EGL. Neither
+    is evidence of Isaac GPU readiness. No renderer/assertion is mocked or skipped.
+    """
+    if os.environ.get("MUJOCO_GL") not in ("egl", "osmesa"):
+        pytest.fail("Native visibility integration requires explicit MUJOCO_GL=egl "
+                    "or MUJOCO_GL=osmesa with the corresponding GL runtime installed",
+                    pytrace=False)
 
 
 def test_actual_native_occlusion_does_not_use_projection_or_mutate_state():
