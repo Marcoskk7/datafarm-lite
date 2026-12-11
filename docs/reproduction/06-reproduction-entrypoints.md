@@ -132,6 +132,9 @@ and UNKNOWN asset licenses remain outside public distribution.
 
 ## Current-source Phase 3 Native readback
 
+Historical Native05 evidence (the original heading/anchor is retained for links):
+Historical Native05 evidence (the original heading/anchor is retained for links):
+Historical Native05 evidence (the original heading/anchor is retained for links):
 On source `d100b2393889a6f4ce91bcf736f2d9ad4f06cceb` (including main `b1be2eb`),
 server Native05 production returned exit0. Independent verify05 returned **exit2**:
 `production.integrity` failed because `ffprobe` could not load `libavdevice.so.58`.
@@ -190,6 +193,27 @@ identity changes, this environment-only recovery is not applicable: follow the
 [recovery contract](09-recovery-and-idempotency.md) and create a matched new batch.
 Every sequence uses `set -e`; examine each failed command/receipt, not just the final
 shell exit. Fresh output parent directories must already exist.
+
+## Later current-source Native13 readback
+
+A new clean server checkout at `77d5f607c2475e6ea8ac8ea27d800d7550cc5fdb`
+completed Native13 production (six stages, exit0), separate-process verify
+(20/20 PASS, exit0), and L4 (25 PASS / 4 optional SKIP, exit0). No successful
+production was repeated. Current-source CI runs `48878547245` and `48878557907`
+both succeeded: each 3059 passed / 36 skipped / 161 subtests passed.
+
+This remains the same **short fixed two-block TCP diagnostic** scope:
+26 states/25 actions, offline state playback, three `legacy_decoded_mp4` streams
+with seven periodic frames and a distinct step25 terminal. It is not complete
+grasp, new CaP, action replay, online RGB, Isaac, visibility admission or Holdout.
+The final ledger is `complete_with_gaps` because dataset admission was skipped.
+The earlier Native05 failed verify remains preserved, not replaced.
+
+Exact source/data/archive hashes and authorized private recovery paths are in
+[the maintained Phase 3 evidence section](../phase3/README.md#native13-current-source-evidence-locations).
+Use the verifier-only recovery above against the existing Native13 output and
+its recorded loader environment. Final G1/G4 are still BLOCKED and real Isaac
+G2/G3 are NOT EXECUTED; no Phase 3 freeze or Phase 4 start is authorized yet.
 
 ## Scope and records
 
