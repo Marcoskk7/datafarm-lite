@@ -1,9 +1,0 @@
-{
-  "op": "get",
-  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-02.log",
-  "remote": "/opt/data/private/datafarm-i04-resume-20261211/evidence/proot-regression-02.log",
-  "bytes": 14474,
-  "sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595",
-  "started_at": "2026-12-11T12:07:15.407104+00:00",
-  "duration_s": 0.157
-}

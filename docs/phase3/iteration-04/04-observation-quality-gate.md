@@ -1,6 +1,7 @@
-# Observation Quality Gate — Workstream B contract
+# Observation Quality Gate
 
-Status: evaluator and CLI implemented; 40 CPU synthetic tests passed. No GPU/API/server run by this workstream.
+An opt-in, source-bound evaluator and export path; not an implicit filter on all
+archival exports. CPU fixture coverage does not establish actual Isaac capture.
 
 ## Simulator integration contract (v1, additive sidecars)
 
@@ -169,43 +170,6 @@ receipt hash. An evaluator receipt is a deterministic review result, NOT an asse
 its producer was isolated. The host must run/attest a separate review execution. The CLI
 subprocess test proves separate software execution only, not hostile-process isolation.
 
-## Executed CPU tests and limits
-
-Executed with WSL native Python:
-`/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/bin/python`,
-`PYTHONPATH=src:tests`, `-m pytest -q tests/test_observation_quality.py`.
-
-| Case | Fixture result |
-|---|---|
-| Q1 visible positive, failed terminal | state/action and RGB pass; source unchanged |
-| Q2 all views occluded | state/action pass; RGB fail with pixel evidence |
-| Q3 only one view visible | pooled RGB pass; each camera judged separately |
-| Q4 short grasp occlusion | pass with sufficient pre/post context |
-| Q5 empty or static | state/action and RGB fail |
-| Q6 partial useful spans | rejected middle preserved; separate contiguous eligible spans |
-| Q7 missing segmentation | RGB abstain, no projective pass |
-| Q8 time mismatch | RGB fail; useful state/action preserved |
-
-Additional controls: mapping/state/hash tamper, unknown/background IDs, absent cameras, duplicate
-streams, task scope/source errors, event-specific view restrictions, optional reliable ratio
-area, mixed rad/m range-normalized joints, requested-but-static motion, sparse endpoints,
-state-only RGB not_applicable, gripper actual readback, integer JSON/PNG/NPY label decoding,
-RGB missing, noncontiguous stitching refusal, fresh subprocess receipt and immutable store.
-
-40 tests passed before final documentation/receipt reason-code tightening. Final rerun log
-and JUnit are in E runtime `iteration-04-camera-quality/logs/observation-quality-final.*`.
-Earlier exact test executions preserved in `observation-quality-q1-q8-01.log` through `-04.log`
-(9, 24, 31 and 40 tests respectively).
-
-**NOT EXECUTED here:** Isaac Lab full-cycle GPU Q1–Q8, server qualification, real physics
-quality acceptance, VLA training, hardware calibration or Sim2Real experiments. Integration
-and backend capture evidence remain the main workstream's responsibility. CPU fixture pass
-never claims dynamic GPU success or real-ready data. No existing IR/export/render/config
-files were edited by this workstream; the deliverable is the five requested source files.
-
-Final post-review rerun: **41 passed in 6.44s**, including missing capture artifact preserving
-measured state/action eligibility. Exact final evidence: `observation-quality-final-02.log`
-and `observation-quality-final-02.xml`. Earlier logs remain unchanged.
 
 ## Exact exported-camera selection (P1/P2 repair API)
 
@@ -249,32 +213,13 @@ and their original frames together; do not drop the view that supplied evidence.
 Conversely, the pooled receipt for all cameras cannot authorize an arbitrary
 smaller exported subset. Segmentation absent/unreliable remains abstain; source
 clock mismatch remains failure. State/action quality is still independently
-checked by the caller and is not inferred from RGB combination quality.
+checked by the caller, not inferred from RGB combination quality.
 
-The main export bridge chooses individual-pass cameras first, reevaluates that
-EXACT set, and if it does not pass may try all reliable cameras together. Explicit
-user subsets are strictly reevaluated. That bridge is owned by the main agent;
-this workstream only adds the helper, its tests and this contract.
+The quality export bridge reevaluates the exact selected camera set; an all-camera
+receipt does not authorize an arbitrary smaller exported subset. Keep state/action
+eligibility separate from RGB admission.
 
-Selection regression cases include full+segment complementary views, omitted
-required event view, omitted unique role, absent segmentation, bad alignment,
-only touching segment event windows, absent later events, strict endpoints,
-wrong source state, empty/unknown/duplicate selections, short grasp occlusion,
-ambiguous stream identity and invalid control-step bounds. Earlier review report
-`reports/quality-export-independent-review-01.md` remains a source-pinned record
-of pre-repair P1/P2 defects; do not rewrite it as acceptance of this revision.
-
-Executed repair verification: **72 passed in 10.64s** across
-`tests/test_observation_quality.py` and the main agent's current `tests/test_quality_hdf5.py`,
-using the authorized WSL native Python with `PYTHONPATH=src:tests` and
-`-p no:cacheprovider`. Exact log/JUnit:
-`iteration-04-camera-quality/logs/observation-camera-selection-02.log` and
-`observation-camera-selection-02.xml`. This is CPU synthetic integration evidence,
-NOT Isaac Lab GPU qualification. Only evaluator, its tests and this document
-were modified for the selected-set repair; no exporter file was edited here.
-
-
-## Software-only sync contract repair (2026-12-11)
+## Online synchronization
 
 The online quality capture contract shares the existing RenderSpec synchronization
 policy; no parallel Camera IR is introduced. `cameras[].sync_group` in the sealed
@@ -299,9 +244,6 @@ source group (empty string for independent). The independent qualification readb
 checks both against sealed external sources and original clocks. Missing or changed
 metadata on grouped sources is rejected. Legacy ungrouped files may omit these
 attributes, but if present they must still match; no invented sync claim is accepted.
-No raw pixels, state/action indices, thresholds or historical receipts are rewritten.
-Re-evaluate source-bound receipts after evaluator changes as already required.
 
-Regression evidence is recorded separately in the daily status and regression
-report. These are CPU software fixtures only. Isaac/GPU and server-dependent
-qualification remain NOT EXECUTED — user-deferred.
+See the [stage summary](../README.md) for executed scope, archives and outstanding
+Isaac C/Q qualification. No historical receipts or raw data are rewritten.

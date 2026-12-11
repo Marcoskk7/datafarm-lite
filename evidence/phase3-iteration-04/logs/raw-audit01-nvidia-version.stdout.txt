@@ -1,4 +1,0 @@
-NVIDIA-SMI version  : 580.95.05
-NVML version        : 580.95
-DRIVER version      : 580.95.05
-CUDA Version        : 13.0

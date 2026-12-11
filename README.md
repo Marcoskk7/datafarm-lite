@@ -109,7 +109,7 @@ GPU, a model request or a real rollout.
 ## Phase 3 validation
 
 Start at the [Phase 3 index](docs/phase3/README.md) for portable reproduction commands,
-backend-specific evidence and export/camera entry points. [Iteration 04](docs/phase3/iteration-04/07-acceptance-report.md)
+backend-specific evidence and export/camera entry points. [Iteration 04 contracts](docs/phase3/iteration-04/02-camera-contract.md)
 adds configurable camera selection, original RGB provenance and a separate Observation
 Quality Gate. **Iteration 04 is incomplete; it is not an Isaac GPU qualification or a
 Phase 3 freeze.** Native smoke/CPU passes cannot fill the missing Isaac full-task evidence.

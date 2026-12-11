@@ -1,4 +1,0 @@
-Finalize builder took: Last: 1.916681 s, Mean: 1.916681 s, Std: 0.000000 s, N: 1
-[INFO]: Time taken for NewtonSegmentationMapper.build_mapping (instance_segmentation, colorize=False) Last: 0.000634 s, Mean: 0.000634 s, Std: 0.000000 s, N: 1
-Initialize solver took: Last: 26.545175 s, Mean: 26.545175 s, Std: 0.000000 s, N: 1
-CUDA graph took: Last: 0.395284 s, Mean: 0.395284 s, Std: 0.000000 s, N: 1

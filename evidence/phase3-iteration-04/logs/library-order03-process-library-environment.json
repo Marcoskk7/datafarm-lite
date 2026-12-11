@@ -1,8 +1,0 @@
-{
-  "scope": "process only no package/system changes",
-  "paths": [
-    "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/extscache/omni.usd.libs-1.0.3+187cf21b.lx64.r.cp312/bin",
-    "/root/datafarm-i04/venv/lib/python3.12/site-packages/isaacsim/kit/kernel/plugins"
-  ],
-  "usd_tf_sha256": "6b308a19aa9b0d159e7ca7bf6bea2ef4a801b8e8b7ee759a8615d6079e4e9d57"
-}

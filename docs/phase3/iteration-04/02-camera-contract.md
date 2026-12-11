@@ -1,18 +1,8 @@
-# Iteration 04 — Camera and HDF5 contract
+# Camera and HDF5 contract
 
-## Scope and authority
-
-This is bounded Workstream A: `hdf5_frames.py`, `hdf5_episode.py`, the existing
-`ir/render_spec.py`, and focused camera tests. It adds no parallel Camera IR.
-SceneGraph, RenderSpec, RenderManifest and the sealed Episode remain the source
-of camera identity, calibration, frames and control time. The checkout baseline
-is `2408e609d743da3731986206266a1d1ca2d9b129`, branch
-`feat/phase3-i04-camera-quality-gate`. No commit, push, PR, server, API or GPU run
-is part of this workstream.
-
-These are **synthetic simulation data**. CPU export fixtures do not establish
-physical correctness, simulator capture fidelity, photographic realism,
-Observation Quality Gate acceptance or real-ready data.
+SceneGraph, RenderSpec, RenderManifest and sealed Episode references are the sources
+of identity, calibration, frames and control time. This document describes the
+maintained export contract, not simulator qualification. All data is simulation-synthetic.
 
 ## Identity and selection
 
@@ -39,9 +29,9 @@ Observation Quality Gate acceptance or real-ready data.
 - Manifest streams must still cover exactly the RenderSpec variants. Selecting
   fewer exports does not make a structurally incomplete manifest valid.
 - The existing identical material/light-set requirement for chosen streams is
-  retained; this work does not change appearance consistency policy.
+  retained; the exporter does not change appearance consistency policy.
 - The trusted CLI's existing repeated `--variant` path is unchanged. The new
-  camera-ID selector is a Python export API, not a new CLI flag in this write set.
+  camera-ID selector is a Python export API, not a new CLI flag in the current CLI.
 
 ```python
 write_episode_hdf5(
@@ -53,7 +43,7 @@ write_episode_hdf5(
 )
 ```
 
-## Explicit synchronization schema (integration handoff)
+## Explicit synchronization schema
 
 Add **optional `sync_group` to the existing RenderSpec view**, not a new IR:
 
@@ -162,13 +152,13 @@ independent), `time_source: episode.state_trace`, `rgb_source` and `rgb_fidelity
 intrinsics and extrinsics refs, and the sealed Episode/manifest refs, remain.
 Selected native streams still require complete terminal capture; legacy Isaac
 streams without terminal receipts remain `unknown_legacy`, never full-tail pass.
-Per-camera terminal RGB/depth and source event checks are unchanged. This work
+Per-camera terminal RGB/depth and source event checks are unchanged. This contract
 adds no depth collection or training modality.
 
 Simulator capture stores original RGB. HDF5 export performs **no default crop,
 resize, padding, model-specific scaling or intrinsic modification**. H3 layout
 presets and PI0.5 three-view/224-pixel preprocessing remain model/renderer adapter
-concerns, outside the core camera contract and this write set. Any future derived
+concerns, outside the core camera contract. Any future derived
 transform must preserve originals and record input hash, camera/view, original
 size, crop, resize/padding/interpolation, output size, transform version and
 state/action/frame indices; geometric transforms must update derived intrinsics.
@@ -178,64 +168,17 @@ state/action/frame indices; geometric transforms must update derived intrinsics.
 Source Episode, SceneGraph and RenderSpec references must match. Export checks
 that its supplied payload equals the authenticated source Episode. Verified
 state playback, complete recorded state trace, original calibration equality,
-per-frame OpenCV pose/index/step checks, frame statuses, immutable artifacts,
-terminal event/source/flush checks and fresh atomic publication are retained.
-A failure publishes neither an HDF5 success nor a repaired frame sequence.
+per-frame OpenCV pose/index/step checks, immutable artifacts, terminal source/flush
+checks and fresh atomic publication are required. Failures do not publish a
+repaired frame sequence or HDF5 success.
 
-The focused test suite uses real local PNG/H.264/ArtifactStore/HDF5 artifacts
-without GPU or a mocked-success renderer. It covers arbitrary physical/virtual
-identities, one/multiple cameras, heterogeneous sizes/FPS, selection ambiguity,
-explicit group synchronization, exact RGB readback and negative tamper/coverage
-controls. Existing image-HDF5, terminal, planning, scene/readback and tamper tests
-must remain unchanged. Actual Isaac Lab capture and GPU E2E are **NOT EXECUTED**
-by this workstream. Observation Quality Gate implementation and acceptance,
-server isolation, H3, per-camera simulator FOV and other workers' files are not
-claimed as completed here.
+## Online quality-sample synchronization
 
-## CPU execution evidence
+The same explicit synchronization policy applies to online capture and
+`datafarm.training-sample-hdf5/1`; see the [quality contract](04-observation-quality-gate.md#online-synchronization).
+The quality spec binds source RenderSpec membership and stride; readback checks
+complete selected frames, both endpoint observations, poses and the final action
+interval. This is separate from the archival `/2` terminal subgroup. Legacy
+ungrouped files remain supported; missing new-format terminal/tail evidence fails.
 
-Test commands, exit status and counts are recorded in the external runtime logs:
-`E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/iteration-04-camera-quality/logs`.
-See the Workstream A focused/regression logs and JUnit XML. They are software
-contract evidence only; this document does not self-certify pipeline acceptance.
-
-### Actual completed checks (2026-12-10)
-
-- `workstream-a-final-tests.sh`: WSL existing Native environment,
-  `PYTHONPATH=src:tests`, `CUDA_VISIBLE_DEVICES=''`, no `GIT_DIR`/`GIT_WORK_TREE`.
-  `pytest -p no:cacheprovider -q` on `test_camera_decoupling.py`,
-  `test_b_image_hdf5.py`, `test_terminal_capture.py`, `test_render_isaac_plan.py`,
-  `test_isaac_qualification_contract.py` and `test_quality_hdf5.py`:
-  **172 passed, 16 subtests passed, 104.69 s; PYTEST_EXIT=0**.
-  This includes software integration with the other workers' current Isaac
-  capture-contract and quality-HDF5 tests, not Isaac GPU execution.
-- Expanded Native/scene/readback regression (`workstream-a-regression-02.xml`):
-  **431 passed, 7 skipped, 16 subtests passed, 317.57 s**. JUnit has zero errors
-  and failures. The seven skips require explicitly configured EGL pixel
-  qualification, which was not executed. The outer piped WSL script returned 1
-  only after pytest finished, due to a CRLF-corrupted `exit 0` line; the final
-  saved LF-only script above confirms a clean command exit for the focused suite.
-- Standing rules: 11 rules, zero violations/stale entries. Import layers:
-  **7 contracts kept, 0 broken** (`workstream-a-lint-audit.log`).
-- WSL instruction inventory initially failed on the Windows worktree `.git`
-  absolute path; no global Git wrapper was installed. Native Windows
-  `python -X utf8 tools/audit_instruction_layers.py` succeeded: **861 files,
-  54 embedded prompts, 8 roles, errors=[]**, exit 0
-  (`workstream-a-audit-windows.log`).
-- Scoped `git diff --check` and Python AST parsing passed.
-
-**NOT EXECUTED**: Isaac/RTX GPU capture, EGL pixel qualification, server
-installation/isolation and physical end-to-end acceptance. No fixture results
-substitute for those gates. This workstream is archival export infrastructure;
-training admission remains the separate independently evaluated quality flow.
-
-
-### Online quality-sample synchronization closure
-
-The software-only follow-up applies the same explicit grouping rule to online
-Observation Quality Gate and `training-sample-hdf5/1`, not just archival `/2`.
-See [quality contract](04-observation-quality-gate.md#software-only-sync-contract-repair-2026-12-11).
-The quality spec is source-bound to RenderSpec membership/stride; grouped source
-clocks and exported group attributes are verified. Independent ungrouped legacy
-files remain supported. This closes a demonstrated software admission omission;
-it does not establish actual Isaac capture, physical success or Phase3 completion.
+For current execution scope and original evidence, see the [stage summary](../README.md).

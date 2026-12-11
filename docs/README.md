@@ -5,13 +5,14 @@ Start with [quickstart](quickstart.md), [deployment](deployment.md) and [archite
 
 ## Phase 3
 
-- [Phase 3 index and portable minimal reproduction](phase3/README.md).
-- [I04 goal and scope](phase3/iteration-04/00-goal-and-scope.md), [environment](phase3/iteration-04/01-environment-isolation.md),
-  [camera contract](phase3/iteration-04/02-camera-contract.md), [image preprocessing](phase3/iteration-04/03-image-preprocessing.md).
-- [Observation Quality Gate](phase3/iteration-04/04-observation-quality-gate.md), [Isaac E2E](phase3/iteration-04/05-isaac-lab-e2e.md),
-  [regression results](phase3/iteration-04/06-regression-results.md), [acceptance report](phase3/iteration-04/07-acceptance-report.md).
+- [One-page stage summary, portable reproduction and historical archives](phase3/README.md).
+- [Environment readiness](phase3/iteration-04/01-environment-isolation.md),
+  [camera/HDF5 contract](phase3/iteration-04/02-camera-contract.md),
+  [image preprocessing](phase3/iteration-04/03-image-preprocessing.md).
+- [Observation Quality Gate](phase3/iteration-04/04-observation-quality-gate.md),
+  [Isaac qualification entrypoint](phase3/iteration-04/05-isaac-lab-e2e.md).
 
-I04 remains incomplete. Historical fixed-scene records and CPU/Native checks do not imply
+I04 remains incomplete. Fixed-scene results and CPU/Native checks do not imply
 Isaac GPU acceptance, Holdout/generalization or real-world readiness.
 
 ## Reference

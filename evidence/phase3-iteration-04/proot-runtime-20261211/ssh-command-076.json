@@ -1,9 +1,0 @@
-{
-  "op": "get",
-  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03-result.json",
-  "remote": "/opt/data/private/datafarm-i04-resume-20261211/evidence/proot-ipc-03/result.json",
-  "bytes": 4878,
-  "sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb",
-  "started_at": "2026-12-11T12:00:14.256062+00:00",
-  "duration_s": 0.141
-}

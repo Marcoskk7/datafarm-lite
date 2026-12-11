@@ -1,9 +1,0 @@
-{
-  "op": "put",
-  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01.py",
-  "remote": "/opt/data/private/datafarm-i04-resume-20261211/evidence/proot-ipc-01.py",
-  "bytes": 3284,
-  "local_sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e",
-  "started_at": "2026-12-11T11:49:42.380904+00:00",
-  "duration_s": 0.125
-}
