@@ -133,8 +133,6 @@ and UNKNOWN asset licenses remain outside public distribution.
 ## Current-source Phase 3 Native readback
 
 Historical Native05 evidence (the original heading/anchor is retained for links):
-Historical Native05 evidence (the original heading/anchor is retained for links):
-Historical Native05 evidence (the original heading/anchor is retained for links):
 On source `d100b2393889a6f4ce91bcf736f2d9ad4f06cceb` (including main `b1be2eb`),
 server Native05 production returned exit0. Independent verify05 returned **exit2**:
 `production.integrity` failed because `ffprobe` could not load `libavdevice.so.58`.
