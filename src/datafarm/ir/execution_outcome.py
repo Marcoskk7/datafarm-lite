@@ -66,3 +66,57 @@ def classify_execution(summary):
     if reason in EXPERT_EXECUTION_REASONS:
         return 'expert_error', False, code
     return 'sim_failure', None, code + ' (host-side; not counted)'
+
+
+def classify_bound_classification(value, *, expected_sha256, expected_binding):
+    """Explicit sidecar consumer; trust anchors come from the independent receipt.
+
+    Never pass sidecar-provided hashes/bindings as the expected values. This path
+    does not run the legacy reason whitelist or coerce raw success=null. It is
+    intentionally not selected by classify_result or development self-checks.
+    """
+    from datafarm.kernel.io import is_sha256, sha256_json
+    from datafarm.kernel.schema import validate_ref
+    invalid = ('INVALID', None, 'invalid or unbound classification sidecar')
+    try:
+        if (not is_sha256(expected_sha256) or sha256_json(value) != expected_sha256
+                or value.get('schema') != 'datafarm.judge-execution-classification/1'
+                or value.get('source_binding') != expected_binding):
+            return invalid
+        refs = {'episode_ref':'episode-ir', 'contract_ref':'judge-episode-contract',
+                'raw_result_ref':'judge-raw-result', 'runtime_ref':'sim.runtime-profile',
+                'scene_ref':'ir.scene-graph', 'task_ref':'task-ir', 'expert_ref':'expert'}
+        if set(expected_binding) != set(refs) | {'freeze_sha256','classifier_sha256','control_profile_sha256'}:
+            return invalid
+        for key, kind in refs.items():
+            validate_ref(expected_binding[key], key)
+            if expected_binding[key]['kind'] != kind:
+                return invalid
+        if any(not is_sha256(expected_binding[k]) for k in
+               ('freeze_sha256','classifier_sha256','control_profile_sha256')):
+            return invalid
+        label = value.get('classification')
+        task, capture = value.get('task_classification'), value.get('capture_classification')
+        if (task not in ('PASS','FAIL','ERROR','INVALID')
+                or capture not in ('PASS','FAIL','ERROR','INVALID','NOT_EVALUATED')
+                or value.get('scope') not in ('state_action','image_state_action')
+                or type(value.get('capture_verified')) is not bool):
+            return invalid
+        expected_label = capture if task == 'PASS' and capture != 'NOT_EVALUATED' else task
+        if (label != expected_label or (value['scope'] == 'state_action') != (capture == 'NOT_EVALUATED')):
+            return invalid
+        witnesses = value.get('evidence')
+        if not isinstance(witnesses, list) or not witnesses:
+            return invalid
+        for row in witnesses:
+            validate_ref(row['reference'], 'evidence reference')
+            if (not isinstance(row.get('location'), list)
+                    or row['reference'] not in list(expected_binding.values()) + [value.get('image_review_ref')]):
+                return invalid
+        if (label not in ('PASS','FAIL','ERROR','INVALID') or not value.get('evidence')
+                or not isinstance(value.get('reason_code'), str)
+                or value.get('raw_result_sha256') != expected_binding['raw_result_ref']['sha256']):
+            return invalid
+        return label, (label == 'PASS' if label in ('PASS','FAIL') else None), value['reason_code']
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return invalid

@@ -521,21 +521,30 @@ def audit_source_images(store, payload, episode_ref, manifest_ref, path):
     """Read-only complete source/video comparison, not visibility or task acceptance."""
     import h5py
     import numpy as np
-    from datafarm.adapters.export.hdf5_frames import load_streams, _decode_video
+    from datafarm.adapters.export.hdf5_frames import load_streams, _decode_video, decode_image
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.render.plan import pose_matrix, static_camera_world, optical_offset
-    from datafarm.entry.reproduction_backend_contract import _audit_self_contained_hdf5
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5, _audit_self_contained_hdf5
 
     streams = load_streams(store, payload, episode_ref, manifest_ref)
     manifest = store.load(ArtifactRef.from_dict(manifest_ref))
     spec = store.load(ArtifactRef.from_dict(manifest['render_spec']))
     graph = store.load(ArtifactRef.from_dict(payload['setup']['scene_ref']))
+    # Includes scalar terminal metadata and exact complete action-tail mapping.
+    # Keep this audit independently callable, not dependent on its caller.
+    audit_hdf5(payload, path, episode_ref)
     checked = []
     with h5py.File(path, 'r') as handle:
         _audit_self_contained_hdf5(handle)
         meta = handle['meta'].attrs
         if json.loads(meta['render_manifest_ref']) != manifest_ref:
             raise ValueError('HDF5 RenderManifest reference differs')
+        capture = manifest.get('terminal_capture')
+        if json.loads(meta.get('terminal_capture') or 'null') != capture:
+            raise ValueError('HDF5 terminal capture differs from source RenderManifest')
+        expected_completeness = 'complete' if capture is not None else 'unknown_legacy'
+        if meta.get('image_completeness', 'unknown_legacy') != expected_completeness:
+            raise ValueError('HDF5 terminal image completeness differs from source RenderManifest')
         variants = {stream['camera_id']: stream['variant_id'] for stream, *_ in streams}
         if json.loads(meta['render_variants']) != variants:
             raise ValueError('HDF5 selected camera variants differ')
@@ -577,7 +586,26 @@ def audit_source_images(store, payload, episode_ref, manifest_ref, path):
                     if not np.array_equal(rgb[index], image):
                         raise ValueError(camera+': decoded RGB differs at frame '+str(index))
             _decode_video(store, stream['video'], CompareFrames(), fps)
-            checked.append({'camera': camera, 'variant': variant, 'frames': len(steps), 'all_decoded_pixels': 'PASS'})
+            terminal_status = 'UNKNOWN LEGACY'
+            if 'terminal_capture' in stream:
+                row = stream['terminal_capture']
+                terminal = group['terminal']
+                for modality, reference in row['images'].items():
+                    image = decode_image(store, reference, modality, intrinsics)
+                    if not np.array_equal(terminal[modality][()], image):
+                        raise ValueError(camera+': terminal '+modality+' pixels differ from source artifact')
+                transform = row['T_world_camera']
+                observed_terminal = pose_matrix(transform)
+                if camera.startswith('camera.'):
+                    expected_terminal = (pose_matrix(payload['state_trace'][row['control_step']]['entities'][cam['mount']]['links'][cam['link']]) @ optical_offset(cam)
+                                         if cam.get('link') else static_camera_world(graph, cam))
+                else:
+                    expected_terminal = pose_matrix(view['pose'])
+                if not np.allclose(observed_terminal, expected_terminal, rtol=0, atol=3e-6):
+                    raise ValueError(camera+': terminal camera transform differs from source state')
+                terminal_status = 'PASS'
+            checked.append({'camera': camera, 'variant': variant, 'frames': len(steps),
+                            'all_decoded_pixels': 'PASS', 'terminal_pixels_time_pose_and_action_tail': terminal_status})
     return checked
 
 

@@ -15,6 +15,7 @@ not provide a pi0.5 training quickstart, and does not produce real-ready data.
 
 - [Installation](#installation)
 - [Quickstart](#quickstart)
+- [Phase 3: grasp, replay and capture](#phase-3-grasp-replay-and-capture)
 - [Quick Check](#quick-check)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
@@ -59,6 +60,62 @@ GPU, a model request or a real rollout.
    task acceptance. For visual data, follow [the render and replay contract](docs/ir/render-spec.md)
    and [the image/action HDF5 export conventions](docs/reference/b-control-interfaces.md#8-hdf5-export-conventions).
    Verify that the intended consumer can read one complete episode before scaling up.
+
+## Phase 3: grasp, replay and capture
+
+Start with the [Phase 3 entry guide](docs/research/iteration-03/README.md) for the
+AIRBOT G2 47 mm block grasping work, replay/export entry points and camera boundaries.
+The [original fixed-scene report](docs/research/iteration-03/iteration-03-final-delivery.md)
+records one repository CaP generation, one candidate and **3/3 public Dev attempts**
+with identical fixed-scene state traces. This is not Holdout, a generalization success
+rate, speed compliance or dataset admission. Outputs are **simulation-synthetic,
+not real-ready data**; later software fixes do not rebind those historical episodes.
+
+For a minimal current-checkout infrastructure reproduction, run the following in
+Linux/WSL with an already qualified native Python environment and the verified
+**Phase 2 native-smoke resource closure**. Set the four absolute paths yourself;
+`RUN` must be new and outside the checkout. Source alone does not contain the private
+assets, selected Expert or frozen Judge. See the [full deployment/restore sequence](docs/reproduction/06-reproduction-entrypoints.md)
+if these prerequisites are not available.
+
+```bash
+set -euo pipefail
+: "${REPO:?set absolute checkout path}"
+: "${NATIVE_PYTHON:?set absolute native venv Python path}"
+: "${RESTORED:?set verified restored native-smoke directory}"
+: "${RUN:?set new absolute run directory outside Git}"
+cd "$REPO"
+export PYTHONPATH="$REPO/src${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONDONTWRITEBYTECODE=1
+git rev-parse HEAD
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_PYTHON" -B tools/reproduction.py \
+  native --restored "$RESTORED" --output "$RUN"
+# Separate readback invocation; do not treat the producer result as acceptance.
+"$NATIVE_PYTHON" -B tools/reproduction.py verify --run "$RUN" \
+  --output "$RUN/independent-verification.json"
+```
+
+This command chain exercises the retained smoke's Scene Check, Broker/Expert,
+Frozen Judge, **offline state playback** and HDF5/readback. It is not the Phase 3
+block-grasp experiment, action-driven dynamics replay, or online RGB capture.
+Only the actual run's receipts establish a pass. Strong bwrap remains the default;
+PRoot requires separate explicit authorization, never automatic fallback.
+
+- **Action replay:** a fresh physics host reapplies recorded applied controls;
+  [native action replay](docs/reference/native-action-replay.md) is a Python API,
+  not a `reproduction.py` subcommand.
+- **Offline state playback:** the renderer writes recorded states without physics
+  steps. Native terminal capture preserves a separate final PNG and tail-action
+  mapping; it does not prove dynamics equivalence.
+- **Online RGB:** an opt-in native `online_capture` configuration captures from
+  the advancing host's state callback; it has a separate exporter and schema.
+  The reproduction smoke above does not enable it.
+
+The current integration's projection check only checks whether geometry is out of
+frame. **VLA cropping and automatic occlusion filtering are not implemented.**
+Camera/image alignment does not certify task visibility, pixel calibration, Isaac
+RTX readiness or real-world usefulness. See the [entry guide](docs/research/iteration-03/README.md)
+for export commands, effective camera configuration and pending verification scope.
 
 ## Quick Check
 
@@ -144,6 +201,8 @@ tests/                 CPU test suite
 | Read this | For |
 |---|---|
 | [docs/README.md](docs/README.md) | Index of all documentation |
+| [Phase 3 entry guide](docs/research/iteration-03/README.md) | Grasp reliability, replay/capture/export boundaries and portable smoke reproduction |
+| [Reproduction infrastructure](docs/reproduction/00-summary.md) | Runtime/resource prerequisites, restore, native smoke and independent verification |
 | [Fork quickstart](#quickstart), [docs/troubleshooting.md](docs/troubleshooting.md) | Current task entry points and runtime troubleshooting |
 | [docs/quickstart.md](docs/quickstart.md) | Legacy calibration-episode orchestration reference; not the fork quickstart |
 | [docs/deployment.md](docs/deployment.md) | Runtime bindings and the external components the code expects |
@@ -160,7 +219,8 @@ note lists what its component does not guarantee, for example:
 
 - processes running as the same user are not a security boundary;
 - the shipped simulator-qualification evaluators cover cloth only, and a task's probe runner is task code;
-- the native MuJoCo path does not validate native camera replay;
+- native state playback, online RGB capture and action replay are separate paths; alignment is not visibility or dynamics acceptance;
+- projection checks only out-of-frame geometry; VLA cropping and automatic occlusion filtering are not implemented;
 - PRoot compatibility does not establish agent isolation or Judge secrecy.
 
 ## Citation

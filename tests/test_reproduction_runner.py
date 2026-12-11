@@ -68,11 +68,77 @@ def image_source(tmp_path):
                 row['camera_id'] = stream['camera_id']; row['extrinsics'] = stream['extrinsics']
     manifest['render_spec'] = store.put_json('ir.render-spec',spec).to_dict()
     manifest['engine'] = {'name':'mujoco_native','mujoco':'3.12.0'}
-    mref = store.put_json('ir.render-manifest',manifest).to_dict()
     payload = store.document(ArtifactRef.from_dict(reference)).payload
+    # Author new synthetic terminal images through the real capture API. This
+    # exercises serialization and binding, not a live renderer or physical run.
+    import numpy as np
+    from datafarm.render import terminal_capture as tc
+    event, origin = tc.source_event(payload)
+    terminal_views = []
+    for index, stream in enumerate(manifest['streams']):
+        calibration = store.load(ArtifactRef.from_dict(stream['intrinsics']))
+        pixels = np.full((calibration['height'], calibration['width'], 3),
+                         event['control_step'] + 20 * index, dtype=np.uint8)
+        row = tc.capture_view(event, stream['camera_id'], stream['variant_id'],
+                              stream['intrinsics'], calibration, ['rgb'],
+                              lambda: ({'rgb': pixels.copy()}, deepcopy(IDENTITY)), store)
+        assert row['status'] == 'ok', row['reason']
+        terminal_views.append(row)
+    manifest['terminal_capture'] = tc.receipt(
+        event=event, origin=origin, episode_ref=reference,
+        scene_ref=manifest['scene_graph'], spec_ref=manifest['render_spec'],
+        views=terminal_views, encode_complete=True, write_complete=True)
+    mref = store.put_json('ir.render-manifest',manifest).to_dict()
     path = tmp_path/'images.h5'
     write_episode_hdf5(payload,path,episode_ref=reference,store=store,render_manifest_ref=mref)
     return store,payload,reference,mref,path
+
+
+def test_synthetic_terminal_fixture_closes_actual_episode_tail(image_source):
+    import h5py
+    import numpy as np
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.render import terminal_capture as tc
+    store,payload,reference,mref,path=image_source
+    manifest=store.load(ArtifactRef.from_dict(mref))
+    capture=manifest['terminal_capture']
+    event,origin=tc.source_event(payload)
+    assert capture['event']==event and capture['event_origin']==origin=='recorded'
+    assert capture['episode']==reference and capture['status']=='complete'
+    assert capture['flush']=={'encode':'complete','write':'complete','pending':0}
+    with h5py.File(path,'r') as h:
+        for index,stream in enumerate(manifest['streams']):
+            group=h[f"frames/{stream['camera_id']}/{stream['variant_id']}"]
+            assert group['control_step'][:].tolist()==[0,4,8]
+            terminal=group['terminal']
+            assert terminal['control_step'][()]==len(payload['actions'])==9
+            assert terminal['time_s'][()]==payload['state_trace'][-1]['time_s']
+            assert terminal.attrs['state_sha256']==event['state_sha256']
+            np.testing.assert_array_equal(terminal['rgb'][:],np.full(
+                (16,16,3),9+20*index,dtype=np.uint8))
+            assert group['observation_intervals/end_step'][-1]==9
+            assert group['observation_intervals/end_kind'].asstr()[-1]=='terminal'
+
+
+@pytest.mark.parametrize('change',['missing','incomplete','state','time'])
+def test_synthetic_terminal_fixture_still_rejects_invalid_capture(image_source,tmp_path,change):
+    from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
+    from datafarm.kernel.artifacts import ArtifactRef
+    store,payload,reference,mref,path=image_source
+    manifest=store.load(ArtifactRef.from_dict(mref))
+    capture=manifest['terminal_capture']
+    if change=='missing':del manifest['terminal_capture']
+    elif change=='incomplete':
+        capture.update(status='failed',reason='SYNTHETIC_CAPTURE_FAILURE')
+        capture['flush']['write']='failed'
+    elif change=='state':capture['event']['state_sha256']='0'*64
+    else:capture['views'][0]['time_s']+=1
+    broken_ref=store.put_json('ir.render-manifest',manifest).to_dict()
+    output=tmp_path/'rejected-terminal.h5'
+    with pytest.raises(ValueError,match='terminal|capture'):
+        write_episode_hdf5(payload,output,episode_ref=reference,store=store,render_manifest_ref=broken_ref)
+    assert not output.exists()
+    assert not list(tmp_path.glob('*.partial'))
 
 
 def test_source_video_all_pixels_and_calibration_match(image_source):
@@ -111,6 +177,288 @@ def test_complete_hdf5_state_action_tamper_is_rejected(image_source,change):
         elif change in ('q','dq'):h['state/robots/robot/'+change][0,0]=9876
         else:h['action/robots/robot/'+change][0,0]=1234
     with pytest.raises(ValueError):audit_hdf5(payload,path,reference)
+
+
+
+def test_complete_terminal_export_passes_both_reproduction_audits(image_source):
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    store, payload, reference, manifest_ref, path = image_source
+    report = audit_hdf5(payload, path, reference)
+    assert report['status'] == 'PASS'
+    assert len(report['streams']) == 2  # terminal RGB is NOT another periodic stream
+    assert all(s['terminal_timing_and_action_tail'] == 'PASS' for s in report['streams'])
+    rows = audit_source_images(store, payload, reference, manifest_ref, path)
+    assert all(r['terminal_pixels_time_pose_and_action_tail'] == 'PASS' for r in rows)
+
+
+@pytest.mark.parametrize('selected_index', [0, 1])
+def test_terminal_export_selected_variant_subset_passes_readback(image_source, tmp_path, selected_index):
+    from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.kernel.artifacts import ArtifactRef
+    store, payload, reference, mref, _ = image_source
+    manifest = store.load(ArtifactRef.from_dict(mref))
+    stream = manifest['streams'][selected_index]
+    path = tmp_path / 'selected-variant.h5'
+    write_episode_hdf5(payload, path, episode_ref=reference, store=store,
+                       render_manifest_ref=mref, variants=[stream['variant_id']])
+    report = audit_hdf5(payload, path, reference)
+    assert report['status'] == 'PASS'
+    assert len(report['streams']) == 1
+    assert report['streams'][0]['path'] == stream['camera_id'] + '/' + stream['variant_id']
+    assert report['streams'][0]['terminal_timing_and_action_tail'] == 'PASS'
+
+
+@pytest.mark.parametrize('fault', [
+    'terminal', 'terminal-rgb', 'terminal-step', 'terminal-time', 'terminal-pose',
+    'terminal-status', 'terminal-state-hash', 'terminal-mode', 'terminal-rgb-ref',
+    'terminal-step-shape', 'terminal-time-dtype', 'terminal-pose-shape',
+    'mapping', 'mapping-end_step', 'mapping-end_kind', 'mapping-end_index',
+    'mapping-start_time_s', 'mapping-start_index', 'mapping-start_kind',
+    'mapping-end-time', 'mapping-final-step', 'mapping-final-kind', 'mapping-final-index',
+    'mapping-truncated', 'metadata-missing', 'metadata-incomplete',
+    'metadata-event', 'terminal-coverage', 'metadata-and-terminal-downgraded',
+])
+def test_new_terminal_and_tail_corruption_rejected_by_both_audits(image_source, fault):
+    import h5py
+    import numpy as np
+    import json
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    store, payload, reference, manifest_ref, path = image_source
+    with h5py.File(path, 'r+') as h:
+        camera = next(iter(h['frames'])); variant = next(iter(h['frames'][camera]))
+        group = h['frames'][camera][variant]; terminal = group['terminal']
+        mapping = group['observation_intervals']
+        if fault == 'terminal': del group['terminal']
+        elif fault == 'terminal-rgb': del terminal['rgb']
+        elif fault == 'terminal-step': terminal['control_step'][()] = 8
+        elif fault == 'terminal-time': terminal['time_s'][()] += .01
+        elif fault == 'terminal-pose': terminal['T_world_camera'][0] = 99
+        elif fault.startswith('terminal-') and fault in ('terminal-status', 'terminal-state-hash', 'terminal-mode', 'terminal-rgb-ref'):
+            key = {'terminal-status':'capture_status', 'terminal-state-hash':'state_sha256',
+                   'terminal-mode':'mode', 'terminal-rgb-ref':'rgb_ref'}[fault]
+            terminal.attrs[key] = '{}' if key == 'rgb_ref' else 'corrupted'
+        elif fault == 'terminal-step-shape':
+            value = terminal['control_step'][()]; del terminal['control_step']
+            terminal['control_step'] = np.array([value], dtype=np.int64)
+        elif fault == 'terminal-time-dtype':
+            value = terminal['time_s'][()]; del terminal['time_s']
+            terminal['time_s'] = np.array(value, dtype=np.float32)
+        elif fault == 'terminal-pose-shape':
+            value = terminal['T_world_camera'][()]; del terminal['T_world_camera']
+            terminal['T_world_camera'] = value.reshape(1, 7)
+        elif fault == 'mapping': del group['observation_intervals']
+        elif fault.startswith('mapping-') and fault.split('-', 1)[1] in mapping:
+            del mapping[fault.split('-', 1)[1]]
+        elif fault == 'mapping-end-time': mapping['end_time_s'][-1] -= .001
+        elif fault == 'mapping-final-step': mapping['end_step'][-1] = 8
+        elif fault == 'mapping-final-kind': mapping['end_kind'][-1] = 'periodic'
+        elif fault == 'mapping-final-index': mapping['end_index'][-1] = 2
+        elif fault == 'mapping-truncated':
+            # Every retained row is valid, but action [8,9] is no longer covered.
+            for key in list(mapping):
+                values = mapping[key][()]; dtype = mapping[key].dtype
+                del mapping[key]; mapping.create_dataset(key, data=values[:-1], dtype=dtype)
+        elif fault == 'metadata-missing': del h['meta'].attrs['terminal_capture']
+        elif fault in ('metadata-incomplete', 'metadata-event'):
+            capture = json.loads(h['meta'].attrs['terminal_capture'])
+            if fault == 'metadata-incomplete': capture['status'] = 'failed'
+            else: capture['event']['time_s'] += .001
+            h['meta'].attrs['terminal_capture'] = json.dumps(capture)
+        elif fault == 'terminal-coverage': group.attrs['terminal_coverage'] = 'unknown_legacy'
+        elif fault == 'metadata-and-terminal-downgraded':
+            # Source manifest still declares a complete capture: no legacy bypass.
+            h['meta'].attrs['terminal_capture'] = ''
+            h['meta'].attrs['image_completeness'] = 'unknown_legacy'
+            for cid in h['frames']:
+                for vid in h['frames'][cid]:
+                    g = h['frames'][cid][vid]
+                    del g['terminal']; del g['observation_intervals']
+                    g.attrs['terminal_coverage'] = 'unknown_legacy'
+        else: raise AssertionError(fault)
+    if fault == 'metadata-and-terminal-downgraded':
+        # No-store audit cannot distinguish a completely stripped legacy file.
+        # The independently authenticated RenderManifest makes the source audit
+        # fail closed, even if every in-file new-format marker was removed.
+        assert audit_hdf5(payload, path, reference)['status'] == 'PASS'
+    else:
+        with pytest.raises(ValueError, match='terminal|capture|mapping'):
+            audit_hdf5(payload, path, reference)
+    with pytest.raises(ValueError, match='terminal|capture|mapping'):
+        audit_source_images(store, payload, reference, manifest_ref, path)
+
+
+def test_terminal_pixel_tamper_requires_source_artifact_comparison(image_source):
+    import h5py
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    store, payload, reference, manifest_ref, path = image_source
+    with h5py.File(path, 'r+') as h:
+        camera = next(iter(h['frames'])); variant = next(iter(h['frames'][camera]))
+        rgb = h['frames'][camera][variant]['terminal/rgb']
+        rgb[0, 0, 0] = (int(rgb[0, 0, 0]) + 1) % 256
+    # A file hash/shape alone cannot authenticate source pixel content.
+    assert audit_hdf5(payload, path, reference)['status'] == 'PASS'
+    with pytest.raises(ValueError, match='terminal rgb pixels differ'):
+        audit_source_images(store, payload, reference, manifest_ref, path)
+
+
+def resized_image_source(image_source, tmp_path, n, *, depth=False, bad_terminal_pose=False, legacy=False, physical=False):
+    """Real exporter/PNG/MP4 path, synthetic recorded state and rendered pixels."""
+    import numpy as np
+    from copy import deepcopy
+    from b_contract_fixtures import state
+    from datafarm.adapters.render.isaac.video import Encoder
+    from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
+    from datafarm.expert.episode import EpisodeRecorder
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.render import plan, terminal_capture as tc
+    from test_render_isaac_plan import IDENTITY
+    store, original, _, mref, _ = image_source
+    original = deepcopy(original)
+    manifest = store.load(ArtifactRef.from_dict(mref))
+    spec = store.load(ArtifactRef.from_dict(manifest['render_spec']))
+    if legacy or physical:
+        graph = store.load(ArtifactRef.from_dict(original['setup']['scene_ref']))
+        # Physical camera fixture includes a link-mounted wrist camera. Legacy
+        # uses static mounts because it tests the format, not wrist motion.
+        for camera in graph['cameras']:
+            camera.update(mount='world', offset=deepcopy(IDENTITY))
+            camera.pop('link', None)
+        if physical:
+            wrist = graph['cameras'][1]
+            wrist.update(mount='robot', link='base_link', offset={**deepcopy(IDENTITY), 'frame_id':'base_link'})
+        scene_ref = store.put_json('ir.scene-graph', graph).to_dict()
+        original['setup']['scene_ref'] = scene_ref
+        spec['scene_graph'] = scene_ref
+        for view, stream, camera in zip(spec['views'], manifest['streams'], graph['cameras'], strict=True):
+            view.pop('pose'); view.pop('intrinsics')
+            view.update(kind='physical', camera_id=camera['camera_id'])
+            stream['camera_id'] = camera['camera_id']
+        if legacy:
+            spec['engine'] = 'isaac_rtx'
+            spec['lights'] = [{'light_id': 'legacy.fixture.light', 'type': 'dome',
+                               'color_temperature': 6500., 'intensity': 1000.}]
+            for variant in spec['variants']:
+                variant['light_set'] = ['legacy.fixture.light']
+    r = EpisodeRecorder(deepcopy(original['setup']), max_steps=20, max_bytes=1000000)
+    def measured(k):
+        result = {**state(k), 'time_s': k/120}
+        if physical:
+            result['entities']['robot']['links']['base_link'] = {k: deepcopy(IDENTITY[k]) for k in ('position_m', 'quaternion_xyzw')}
+        return result
+    r.initial(measured(0))
+    for k in range(n):
+        r.input({}, {}, {'call_id':'fixture'})
+        r.measured(measured(k+1))
+    payload = r.finish('completed', 'SOFTWARE_FIXTURE')
+    ref = store.put_document(r.document(payload, created_at='2026-12-11T00:00:00Z')).to_dict()
+    spec['episode'] = ref
+    if depth:
+        for view in spec['views']: view['modalities'] = ['rgb', 'depth']
+    spec_ref = store.put_json('ir.render-spec', spec).to_dict()
+    streams, frames = [], {}
+    steps = list(range(0, n+1, 4))
+    for i, stream in enumerate(manifest['streams']):
+        stream = deepcopy(stream)
+        encoder = Encoder(tmp_path / (stream['variant_id'] + '-resized.mp4'), width=16, height=16, fps=30, crf=18)
+        for k in steps: encoder.write(np.full((16,16,3), k+20*i, dtype=np.uint8))
+        stream['video'] = store.put_bytes('render.video', encoder.close(), media_type='video/mp4').to_dict()
+        stream['frame_count'] = len(steps)
+        stream['extrinsics'] = store.put_json('camera.extrinsics', {'convention':'opencv', 'frames':[
+            {'frame_index':j, 'control_step':k, 'T_world_camera':deepcopy(IDENTITY)} for j,k in enumerate(steps)]}).to_dict()
+        streams.append(stream)
+        frames[stream['variant_id']] = [{'frame_index':j,'control_step':k,'status':'ok'} for j,k in enumerate(steps)]
+    manifest = plan.manifest(spec_ref=spec_ref, spec=spec, streams=streams, frames=frames,
+                             engine=({'name':'isaac_rtx','isaac_sim':'software-double','isaac_lab':'software-double'} if legacy else
+                                     {'name':spec['engine'],'mujoco':'software-double'}), playback={
+                                 'status':'verified','max_position_error_m':0,'max_joint_error':0,
+                                 'tolerance_m':.001,'notes':'software fixture'})
+    event, origin = tc.source_event(payload)
+    rows = []
+    for i, stream in enumerate(streams):
+        calibration = store.load(ArtifactRef.from_dict(stream['intrinsics']))
+        transform = deepcopy(IDENTITY)
+        if bad_terminal_pose: transform['position_m'][0] = 123.
+        pixels = {'rgb':np.full((16,16,3), n+20*i, dtype=np.uint8)}
+        if depth: pixels['depth'] = np.full((16,16), .4+i, dtype=np.float32)
+        row = tc.capture_view(event, stream['camera_id'], stream['variant_id'], stream['intrinsics'],
+                              calibration, ['rgb','depth'] if depth else ['rgb'],
+                              lambda: (pixels, transform), store)
+        assert row['status'] == 'ok'
+        rows.append(row)
+        if depth: manifest['streams'][i]['depth_frames'] = [row['images']['depth']] * len(steps)
+    if not legacy:
+        manifest['terminal_capture'] = tc.receipt(event=event, origin=origin, episode_ref=ref,
+            scene_ref=spec['scene_graph'], spec_ref=spec_ref, views=rows, encode_complete=True, write_complete=True)
+    mref = store.put_json('ir.render-manifest', manifest).to_dict()
+    path = tmp_path / 'resized.h5'
+    write_episode_hdf5(payload, path, episode_ref=ref, store=store, render_manifest_ref=mref)
+    return store, payload, ref, mref, path
+
+
+@pytest.mark.parametrize('n', [0, 1, 4, 8, 9, 10])
+def test_zero_actions_grid_hit_and_off_grid_terminal_exports_pass(image_source, tmp_path, n):
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    store, payload, reference, mref, path = resized_image_source(image_source, tmp_path, n)
+    assert audit_hdf5(payload, path, reference)['status'] == 'PASS'
+    rows = audit_source_images(store, payload, reference, mref, path)
+    assert all(row['terminal_pixels_time_pose_and_action_tail'] == 'PASS' for row in rows)
+
+
+@pytest.mark.parametrize('fault', [None, 'missing', 'pixel', 'nan', 'negative'])
+def test_complete_rgb_depth_export_and_terminal_depth_corruption(image_source, tmp_path, fault):
+    import h5py
+    import numpy as np
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    store, payload, reference, mref, path = resized_image_source(image_source, tmp_path, 9, depth=True)
+    if fault is None:
+        assert audit_hdf5(payload, path, reference)['status'] == 'PASS'
+        assert all(row['terminal_pixels_time_pose_and_action_tail'] == 'PASS'
+                   for row in audit_source_images(store, payload, reference, mref, path))
+        return
+    with h5py.File(path, 'r+') as h:
+        camera = next(iter(h['frames'])); variant = next(iter(h['frames'][camera]))
+        terminal = h['frames'][camera][variant]['terminal']
+        if fault == 'missing': del terminal['depth']
+        else: terminal['depth'][0, 0] = {'pixel': .5, 'nan': np.nan, 'negative': -1.}[fault]
+    with pytest.raises(ValueError, match='terminal.*depth'):
+        audit_source_images(store, payload, reference, mref, path)
+
+
+def test_terminal_pose_must_match_recorded_state_not_only_manifest(image_source, tmp_path):
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    case = resized_image_source(image_source, tmp_path, 9, bad_terminal_pose=True)
+    assert audit_hdf5(case[1], case[-1], case[2])['status'] == 'PASS'
+    with pytest.raises(ValueError, match='terminal camera transform differs from source state'):
+        audit_source_images(*case)
+
+
+def test_legacy_image_export_without_terminal_remains_readable(image_source, tmp_path):
+    from datafarm.entry.reproduction_backend_contract import audit_hdf5
+    from datafarm.entry.reproduction import audit_source_images
+    case = resized_image_source(image_source, tmp_path, 9, legacy=True)
+    report = audit_hdf5(case[1], case[-1], case[2])
+    assert report['status'] == 'PASS'
+    assert all(s['terminal_timing_and_action_tail'] == 'UNKNOWN LEGACY' for s in report['streams'])
+    rows = audit_source_images(*case)
+    assert all(row['terminal_pixels_time_pose_and_action_tail'] == 'UNKNOWN LEGACY' for row in rows)
+
+
+@pytest.mark.parametrize('bad_terminal_pose', [False, True])
+def test_physical_terminal_camera_is_derived_from_recorded_link_state(image_source, tmp_path, bad_terminal_pose):
+    from datafarm.entry.reproduction import audit_source_images
+    case = resized_image_source(image_source, tmp_path, 9, physical=True, bad_terminal_pose=bad_terminal_pose)
+    if bad_terminal_pose:
+        with pytest.raises(ValueError, match='terminal camera transform differs from source state'):
+            audit_source_images(*case)
+    else:
+        assert all(row['terminal_pixels_time_pose_and_action_tail'] == 'PASS' for row in audit_source_images(*case))
 
 
 def test_thin_production_run_cannot_self_certify(tmp_path):

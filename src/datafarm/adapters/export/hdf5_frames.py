@@ -1,6 +1,7 @@
 """Validate and decode the RenderManifest inputs for image-aligned HDF5."""
 from __future__ import annotations
 
+from io import BytesIO
 from fractions import Fraction
 import json
 import math
@@ -39,6 +40,8 @@ def load_streams(store, episode, episode_ref, manifest_ref, variants=()):
     render_spec.validate_manifest(manifest, spec)
 
     native = spec["engine"] == render_spec.MUJOCO_ENGINE
+    if native:
+        check("terminal_capture" in manifest, "native image export requires terminal capture; no full tail export")
     available = {stream["variant_id"]: stream for stream in manifest["streams"]}
     if variants:
         check(len(variants) == len(set(variants)) and set(variants) <= available.keys(),
@@ -58,6 +61,15 @@ def load_streams(store, episode, episode_ref, manifest_ref, variants=()):
                    for variant in spec["variants"]}
     check(all(appearances[s["variant_id"]] == appearances[selected[0]["variant_id"]] for s in selected),
           "Render variants must use the same material and light sets")
+    capture = manifest.get("terminal_capture")
+    if "capture" in spec or capture is not None:
+        from datafarm.render.terminal_capture import source_event
+        check(capture is not None and capture["status"] == "complete", "terminal capture incomplete; no full tail export")
+        event, origin = source_event(episode, allow_legacy=capture["event_origin"] == "legacy_derived")
+        check(capture["event"] == event and capture["event_origin"] == origin, "capture event differs from source Episode")
+        terminal_rows = {row["variant_id"]: row for row in capture["views"]}
+    else:
+        terminal_rows = {}
     state_steps = [state["control_step"] for state in episode["state_trace"]]
     result = []
     for stream in selected:
@@ -89,7 +101,21 @@ def load_streams(store, episode, episode_ref, manifest_ref, variants=()):
             pose(transform, f"{variant}.T_world_camera[{index}]")
             check(transform["frame_id"] == "world", f"{variant}: camera pose must use the world frame")
             poses.append(transform["position_m"] + transform["quaternion_xyzw"])
-        result.append((stream, steps, view["fps"], calibration, poses))
+        if "depth" in view.get("modalities", ["rgb"]):
+            check(isinstance(stream.get("depth_frames"), list) and len(stream["depth_frames"]) == len(steps),
+                  "periodic depth coverage missing")
+            for image in stream["depth_frames"]:
+                ref(image, "periodic.depth")
+                check(image["media_type"] == "application/x-npy", "periodic depth media type differs")
+                decode_image(store, image, "depth", calibration)
+        bound_stream = dict(stream)
+        if variant in terminal_rows:
+            terminal = terminal_rows[variant]
+            check(terminal["control_step"] == len(episode["actions"]), "terminal does not close all action intervals")
+            for modality, image in terminal["images"].items():
+                decode_image(store, image, modality, calibration)
+            bound_stream["terminal_capture"] = terminal
+        result.append((bound_stream, steps, view["fps"], calibration, poses))
     if not native:
         check(result[0][1:3] == result[1][1:3], "Selected camera streams are not synchronized")
     return result
@@ -102,6 +128,7 @@ def write_frames(handle, store, streams, states):
         group = handle.require_group(f"frames/{stream['camera_id']}/{stream['variant_id']}")
         for key in ("video", "intrinsics", "extrinsics"):
             group.attrs[f"{key}_ref"] = json.dumps(stream[key])
+        group.attrs["terminal_coverage"] = "complete" if "terminal_capture" in stream else "unknown_legacy"
         group.attrs["fps"] = fps
         group.attrs["camera_convention"] = "opencv"
         calibration = group.create_group("intrinsics")
@@ -117,6 +144,38 @@ def write_frames(handle, store, streams, states):
         rgb = group.create_dataset("rgb", shape=(len(steps), height, width, 3), dtype=np.uint8,
                                    chunks=(1, height, width, 3), compression="lzf")
         _decode_video(store, stream["video"], rgb, fps)
+        if "terminal_capture" in stream:
+            from datafarm.render.terminal_capture import observation_intervals
+            row = stream["terminal_capture"]
+            terminal = group.create_group("terminal")
+            for key in ("control_step", "time_s"):
+                terminal.create_dataset(key, data=row[key])
+            terminal.attrs["capture_status"] = row["status"]
+            terminal.attrs["state_sha256"] = row["state_sha256"]
+            terminal.attrs["mode"] = "offline_terminal_event_recorded_state_replay"
+            terminal.create_dataset("T_world_camera", data=np.asarray(
+                row["T_world_camera"]["position_m"] + row["T_world_camera"]["quaternion_xyzw"], dtype=np.float64))
+            for modality, image in row["images"].items():
+                terminal.attrs[f"{modality}_ref"] = json.dumps(image)
+                terminal.create_dataset(modality, data=decode_image(store, image, modality, intrinsics), compression="lzf")
+            if "depth" in row["images"]:
+                terminal.attrs["depth_units"] = "m"
+                terminal.attrs["depth_convention"] = "optical_axis_distance"
+                periodic_depth = group.create_dataset("depth", shape=(len(steps), height, width),
+                                                      dtype=np.float32, compression="lzf")
+                check(len(stream.get("depth_frames", [])) == len(steps), "periodic depth coverage missing")
+                for i, image in enumerate(stream["depth_frames"]):
+                    periodic_depth[i] = decode_image(store, image, "depth", intrinsics)
+                group.attrs["depth_units"] = "m"
+            intervals = observation_intervals(steps, row["control_step"])
+            mapping = group.create_group("observation_intervals")
+            for key in ("start_step", "end_step", "start_index", "end_index"):
+                mapping.create_dataset(key, data=np.asarray([i[key] for i in intervals], dtype=np.int64))
+            for key in ("start_kind", "end_kind"):
+                import h5py
+                mapping.create_dataset(key, data=np.asarray([i[key] for i in intervals], dtype=h5py.string_dtype("utf-8")))
+            for key, step_key in (("start_time_s", "start_step"), ("end_time_s", "end_step")):
+                mapping.create_dataset(key, data=np.asarray([states[i[step_key]]["time_s"] for i in intervals], dtype=np.float64))
 
 
 def _decode_video(store, video_ref, rgb, fps):
@@ -141,6 +200,19 @@ def _decode_video(store, video_ref, rgb, fps):
         check((info["height"], info["width"]) == (height, width), f"{rgb.name}: video resolution differs from calibration")
         check(info["avg_frame_rate"] != "0/0" and Fraction(info["avg_frame_rate"]) == fps,
               f"{rgb.name}: video frame rate differs from RenderSpec")
+        timestamps = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_frames", "-show_entries",
+             "frame=best_effort_timestamp_time", "-of", "json", str(source)],
+            check=False, capture_output=True,
+        )
+        check(timestamps.returncode == 0, "video timestamp probe failed")
+        presentation = json.loads(timestamps.stdout).get("frames", [])
+        # Check actual CFR timestamps, not just avg_frame_rate. Missing/count decode
+        # errors retain their existing diagnostic path below.
+        for i, frame in enumerate(presentation):
+            t = frame.get("best_effort_timestamp_time")
+            check(t is not None and math.isclose(float(t), i/fps, rel_tol=0, abs_tol=1e-5),
+                  "video presentation timestamp differs from periodic source clock")
         ffmpeg_options = subprocess.check_output(["ffmpeg", "-hide_banner", "-h", "full"])
         frame_sync = ["-fps_mode", "passthrough"] if b"-fps_mode" in ffmpeg_options else ["-vsync", "0"]
         with subprocess.Popen(
@@ -158,3 +230,21 @@ def _decode_video(store, video_ref, rgb, fps):
             finally:
                 if process.poll() is None:
                     process.kill()
+
+
+def decode_image(store, reference, modality, intrinsics):
+    """Decode digest-verified single-frame bytes, never video padding/copying."""
+    import numpy as np
+    data = store.load_bytes(ArtifactRef.from_dict(reference))
+    if modality == "rgb":
+        from PIL import Image
+        with Image.open(BytesIO(data)) as image:
+            check(image.format == "PNG" and image.mode == "RGB", "terminal artifact must be RGB PNG")
+            array = np.asarray(image).copy()
+    else:
+        array = np.load(BytesIO(data), allow_pickle=False)
+        check(array.ndim == 2 and array.dtype.kind == "f" and np.isfinite(array).all()
+              and (array >= 0).all(), "invalid metric depth artifact")
+    check(array.shape == ((intrinsics["height"], intrinsics["width"], 3) if modality == "rgb" else
+                          (intrinsics["height"], intrinsics["width"])), "terminal artifact resolution differs")
+    return array

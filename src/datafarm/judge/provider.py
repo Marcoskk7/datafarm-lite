@@ -108,7 +108,17 @@ optional "entities": {node_id: {entity fields to set}}, "robot": {robot fields t
 set}, "contacts": {availability, coverage, rows}}, with k increasing from 0. The
 host starts from development_case_summary[0].layout.state_trace.first, applies each
 keyframe at its step and holds values until the next keyframe changes them; a moved
-entity's links move rigidly with it. It fills control_step, time_s, the actions
+entity's links move rigidly with it. Keyframes are SHALLOW field replacements,
+NOT recursive/deep merges. If you set robot.tcp, copy the COMPLETE template tcp
+object (frame_id, position_m, quaternion_xyzw) and change only desired values.
+If you set robot.gripper, copy the COMPLETE template gripper object
+(width_m, width_range_m, state_source, verification, within_defined_range), then
+change width_m; a partial {width_m: value} is INVALID. Omit a nested object to
+retain it unchanged. Every replaced entity.joints entry and robot q/dq must
+remain mutually consistent, with all template joint names and source units.
+Use the supplied template objects, not invented source/verification values.
+The host validates these fields strictly and NEVER repairs malformed cases.
+It fills control_step, time_s, the actions
 (the template's first action repeated) and empty events. Set every value the case
 is about, including velocities and contact rows; never include hidden seeds,
 expert programs or success labels.
@@ -161,8 +171,24 @@ def response_schema(role):
                               independent_cases={'type':'array', 'items':case}, issues=strings))
 
 
+def role_system(role, schema):
+    """Exact role instruction shared with offline provenance revalidation."""
+    check(role in ('judge_author', 'judge_reviewer'), 'Unknown judge role')
+    system = AUTHOR if role == 'judge_author' else REVIEWER
+    return system + (
+        '\n--- REQUIRED RESPONSE JSON SCHEMA ---\n'
+        + json.dumps(schema, ensure_ascii=False, sort_keys=True)
+        + '\n--- END REQUIRED RESPONSE JSON SCHEMA ---\n'
+        'Return exactly one JSON object conforming to this schema. '
+        'Use only its listed top-level fields; do not wrap it in schema_version, '
+        'candidate_version, task_contract or python_code. If evidence is missing, '
+        'report it in the schema-defined missing_inputs (author) or issues '
+        '(reviewer); missing evidence does not change the response schema.\n'
+    )
+
+
 class JudgeCodexProvider:
-    """两种 Judge 角色均使用全新 CLI 会话，实际运行回执随候选保存。
+    """Independent Judge roles; CLI or explicitly injected Responses provenance.
 
     ``call`` 须与 structured_call 同签名并支持 ``with_folder=True``；``transport_fingerprint``
     是注入传输源码的摘要，参与构建身份，使传输实现变化时不复用旧构建。
@@ -176,27 +202,15 @@ class JudgeCodexProvider:
         self.config = deepcopy(config)
         self.call = call
         self.gateway = gateway
+        self.transport_fingerprint = transport_fingerprint
         self.fingerprint = digest({'config': config, 'provider': file_sha(Path(__file__)),
                                    'transport': transport_fingerprint})
 
     def complete(self, role, payload):
         check(role in ('judge_author', 'judge_reviewer'), 'Unknown judge role')
         request = {'role': role, 'payload': deepcopy(payload)}
-        system = AUTHOR if role == 'judge_author' else REVIEWER
         schema = response_schema(role)
-        # Transport schema flags alone are not enforced by every CLI/provider.
-        # Repeat the same schema in the role instruction, never repair a malformed
-        # response or promote it to a completed receipt after the fact.
-        system += (
-            '\n--- REQUIRED RESPONSE JSON SCHEMA ---\n'
-            + json.dumps(schema, ensure_ascii=False, sort_keys=True)
-            + '\n--- END REQUIRED RESPONSE JSON SCHEMA ---\n'
-            'Return exactly one JSON object conforming to this schema. '
-            'Use only its listed top-level fields; do not wrap it in schema_version, '
-            'candidate_version, task_contract or python_code. If evidence is missing, '
-            'report it in the schema-defined missing_inputs (author) or issues '
-            '(reviewer); missing evidence does not change the response schema.\n'
-        )
+        system = role_system(role, schema)
         def validate(value, _):
             check(isinstance(value, dict) and set(value) == set(schema['properties']), 'Invalid model response fields')
             finite_tree(value)
@@ -211,5 +225,16 @@ class JudgeCodexProvider:
         receipt = read_json(folder / 'receipt.json')
         check(receipt.get('status') == 'complete' and receipt.get('role') == role
               and receipt.get('decision_sha256') == sha256_json(value), 'Model receipt mismatch')
-        return value, dict(kind=self.kind, role=role, receipt=receipt,
-                           events_sha256=file_sha(folder / 'events.jsonl'), response_sha256=sha256_json(value))
+        execution = dict(kind=self.kind, role=role, receipt=receipt,
+                         events_sha256=file_sha(folder / 'events.jsonl'), response_sha256=sha256_json(value))
+        from .manifest import RESPONSES_KIND, evidence_record, validate_responses_execution
+        if self.kind == RESPONSES_KIND:
+            import inspect
+            execution.update(implementation_identities={
+                'transport': self.call.__module__ + ':' + self.call.__qualname__,
+                'composition': type(self).__module__ + ':' + type(self).__qualname__},
+                fixture=getattr(self, 'fixture', False), transport_fingerprint=self.transport_fingerprint, config=deepcopy(self.config),
+                provenance=evidence_record(folder, {'transport': inspect.getsourcefile(self.call),
+                                                   'composition': inspect.getsourcefile(type(self))}))
+            validate_responses_execution(value, execution, expected_request=request, expected_config=self.config)
+        return value, execution
