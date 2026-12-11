@@ -1,0 +1,16 @@
+
+==================================== ERRORS ====================================
+_________________ ERROR collecting tests/test_b_scene_proot.py _________________
+ImportError while importing test module '/opt/data/private/datafarm-i04-resume-20261211/checkout/tests/test_b_scene_proot.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../datafarm-hostb-recovery-20261209-2109/environments/python312/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_b_scene_proot.py:14: in <module>
+    from datafarm.adapters.agent_harness.scene_execution import run_expert
+E   ModuleNotFoundError: No module named 'datafarm'
+=========================== short test summary info ============================
+ERROR tests/test_b_scene_proot.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.35s

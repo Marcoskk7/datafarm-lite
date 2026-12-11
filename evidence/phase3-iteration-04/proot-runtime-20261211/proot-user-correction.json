@@ -1,0 +1,14 @@
+{
+  "recorded_at": "2026-12-11T11:41:46.735953+00:00",
+  "kind": "correction",
+  "source": "Direct latest human message in this chat",
+  "user_text": "我记得不是说了用proot替代swrap吗？",
+  "scope": "Current DataFarm scene-expert execution recovery",
+  "interpretation": "User reasserts PRoot selection replacing bwrap for this framework run; use repository explicit expert_runtime path and truthfully record weak isolation. Historical NOT SELECTED was an old checkpoint, not present authorization.",
+  "limits": [
+    "PRoot does not establish readonly/network/PID secrecy/security boundary",
+    "No implicit fallback or global Codex sandbox change",
+    "Does not solve NVIDIAgraphics or rawdependency conflicts",
+    "Old bwrap-only reproduction receipt remains FAIL; create matched new PRoot config/run, never relabel old receipt"
+  ]
+}

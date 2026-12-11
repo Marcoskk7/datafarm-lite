@@ -22,3 +22,6 @@ evidence/phase3-iteration-04/sync-software-20261211/** -diff
 # New-server raw receipts are exact copies (including CRLF and original whitespace).
 # Do not normalize them merely to pass source whitespace checks.
 evidence/phase3-iteration-04/server-resume-25262-20261211/** -diff
+
+# Exact PRoot runtime/CI receipts retain original bytes and whitespace.
+evidence/phase3-iteration-04/proot-runtime-20261211/** -diff

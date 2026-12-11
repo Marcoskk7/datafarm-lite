@@ -1,0 +1,9 @@
+{
+  "op": "get",
+  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-manifest.json",
+  "remote": "/opt/data/private/datafarm-i04-resume-20261211/environment/proot-python312-01/manifest.json",
+  "bytes": 159768,
+  "sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+  "started_at": "2026-12-11T12:00:14.680369+00:00",
+  "duration_s": 0.188
+}

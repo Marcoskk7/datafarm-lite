@@ -1,0 +1,1586 @@
+{
+  "schema": "datafarm.independent-closeout-review/1",
+  "review_id": "independent-closeout-review-01",
+  "created_at": "2026-12-11T12:35:49.995Z",
+  "decision": "ACCEPT",
+  "acceptance_scope": "Finite static NEW PRoot documentation closeout only",
+  "blocking_findings": [],
+  "nonblocking_findings": [
+    {
+      "id": "CLOSEOUT-01",
+      "severity": "LOW",
+      "blocking": false,
+      "path": "evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+      "line": 58,
+      "title": "Guard mktemp allocation failure before operational reuse",
+      "detail": "Without errexit, failed mktemp can leave OUT empty; subsequent redirections target /stdout.log and /results.xml. This is failure-path hardening, not failure of the recorded successful regression.",
+      "action": "Add || exit 1 to the OUT assignment; keep final (exit \"$CODE\").",
+      "impact": "Nonblocking for finite static closeout on the explicitly pre-existing server setup."
+    }
+  ],
+  "repo": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+  "observed_head": "b6924905fa29050ddf9b41548f9d04b15f5f9807",
+  "independence": {
+    "separate_reasoning_execution": true,
+    "parent_work_disjoint": true,
+    "runtime_replay": false
+  },
+  "scope": {
+    "git_diff": [
+      "docs/",
+      ".gitattributes"
+    ],
+    "staged_scoped_diff_empty": true,
+    "semantic_evidence": [
+      "README.md",
+      "index.json",
+      "proot-ipc-04-result.json",
+      "proot-python312-runtime.json",
+      "proot-regression-03.xml",
+      "ssh-command-064.json",
+      "ssh-command-074.json",
+      "ssh-command-082.json",
+      "ssh-command-087.json",
+      "b692490-ci-final.json",
+      "independent-proot-ipc-review-01/report.md"
+    ],
+    "hash_only_files": [
+      "ssh-command-061.json",
+      "ssh-command-062.json",
+      "ssh-command-063.json",
+      "ssh-command-065.json",
+      "ssh-command-066.json",
+      "ssh-command-067.json",
+      "ssh-command-068.json",
+      "ssh-command-069.json",
+      "ssh-command-070.json",
+      "ssh-command-071.json",
+      "ssh-command-072.json",
+      "ssh-command-073.json",
+      "ssh-command-075.json",
+      "ssh-command-076.json",
+      "ssh-command-077.json",
+      "ssh-command-078.json",
+      "ssh-command-079.json",
+      "ssh-command-080.json",
+      "ssh-command-081.json",
+      "ssh-command-083.json",
+      "ssh-command-084.json",
+      "ssh-command-085.json",
+      "ssh-command-086.json",
+      "ssh-command-088.json",
+      "ssh-command-089.json",
+      "ssh-command-090.json",
+      "proot-ipc-01.py",
+      "proot-ipc-02.py",
+      "proot-ipc-03.py",
+      "proot-ipc-04.py",
+      "proot-ipc-01-result.json",
+      "proot-ipc-02-result.json",
+      "proot-ipc-03-result.json",
+      "proot-ipc-04.log",
+      "proot-python312-manifest.json",
+      "proot-user-correction.json",
+      "proot-regression-01.log",
+      "proot-regression-02.log",
+      "proot-regression-03.log",
+      "independent-proot-ipc-review-01/review.json",
+      "ci-48774050021-original.log",
+      "ci-48774058667-original.log"
+    ]
+  },
+  "snapshot": {
+    "diff_sha256": "aba82ccff0dfbf1f4c3c76e3eff838695374119ddac228e89bafe6208f000fe8",
+    "index": {
+      "bytes": 21458,
+      "sha256": "bd3efe27cf03e3cc4711b87ede029512acb77fd32e291fb3a88159b45252bdae"
+    },
+    "documents": [
+      {
+        "path": "docs/phase3/DAILY-STATUS.md",
+        "bytes": 16088,
+        "sha256": "8420fa479b20706137fe9be80eade448874f7d03cf3c066b189d4373a8b79905"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "bytes": 7720,
+        "sha256": "87c317b80cc8a4165ad649095125fcf81d0ba66dab6b49efcb6c7c85427c4ac6"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "bytes": 29818,
+        "sha256": "fba3b47b3aac6749a8a1d8312de876228f4d0a0d26adef0aa5f4b206391b6ce0"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "bytes": 35728,
+        "sha256": "78b348205875f56431a1256d54d2f65a43f7f024e621afadb4072c9e89df0b82"
+      },
+      {
+        "path": "docs/phase3/iteration-04/06-regression-results.md",
+        "bytes": 37462,
+        "sha256": "ff94e15ee59fc833bd17cf2e6d21bbfc39d332aab1fc73ea0c7f30aed67d92dd"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "bytes": 62838,
+        "sha256": "0a8a1f7e65a94f83033f5a209061e12cfe18b9c1e93378fc167e043ad6a8bac5"
+      },
+      {
+        "path": "evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "bytes": 6202,
+        "sha256": "a8e683d217275a89b50ce82450b0c37230558144e6e248149cc821c137008699"
+      }
+    ],
+    "gitattributes": {
+      "bytes": 1185,
+      "sha256": "593ad2d097176003419d003fa53381b80165e79a30ea7c289d06481acb7843a9"
+    },
+    "code_tree_diff_empty": true,
+    "subtree_object_ids": {
+      "src": "1ee058334a33d3b88a2618eeb91f7ed8da316535",
+      "tools": "4e89644815f7343e0f45777a71fd73641b6034e6",
+      "tests": "8c00057a806ec0ad2a4f89a3468b395ebb33f94e"
+    }
+  },
+  "exact_copy_checks": {
+    "count": 51,
+    "passed": 51,
+    "failed": 0,
+    "total_bytes": 711942,
+    "records": [
+      {
+        "path": "ssh-command-061.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-061.json",
+        "expected_bytes": 2231,
+        "expected_sha256": "b1fe66184d70d2f540cc914ca7b5ab411e0ceafd7e9d833d216cdf183cf8837b",
+        "copy": {
+          "bytes": 2231,
+          "sha256": "b1fe66184d70d2f540cc914ca7b5ab411e0ceafd7e9d833d216cdf183cf8837b",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2231,
+          "sha256": "b1fe66184d70d2f540cc914ca7b5ab411e0ceafd7e9d833d216cdf183cf8837b",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-062.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-062.json",
+        "expected_bytes": 3134,
+        "expected_sha256": "fa983b0b20ef3d8cb0dc64f11ada1442f9ee1aea750f9baf748663f5ed8d867b",
+        "copy": {
+          "bytes": 3134,
+          "sha256": "fa983b0b20ef3d8cb0dc64f11ada1442f9ee1aea750f9baf748663f5ed8d867b",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 3134,
+          "sha256": "fa983b0b20ef3d8cb0dc64f11ada1442f9ee1aea750f9baf748663f5ed8d867b",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-063.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-063.json",
+        "expected_bytes": 2271,
+        "expected_sha256": "6bb7969633bc1b43f2d77998a1bb79c24ebbd690f6173127777e57bc55f5dcd2",
+        "copy": {
+          "bytes": 2271,
+          "sha256": "6bb7969633bc1b43f2d77998a1bb79c24ebbd690f6173127777e57bc55f5dcd2",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2271,
+          "sha256": "6bb7969633bc1b43f2d77998a1bb79c24ebbd690f6173127777e57bc55f5dcd2",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-064.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-064.json",
+        "expected_bytes": 2494,
+        "expected_sha256": "58bbf2d4f3b30335012535e8a09710d8a91dab44f699ad857a3d48cdc86dbdc2",
+        "copy": {
+          "bytes": 2494,
+          "sha256": "58bbf2d4f3b30335012535e8a09710d8a91dab44f699ad857a3d48cdc86dbdc2",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2494,
+          "sha256": "58bbf2d4f3b30335012535e8a09710d8a91dab44f699ad857a3d48cdc86dbdc2",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-065.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-065.json",
+        "expected_bytes": 469,
+        "expected_sha256": "c6efb58835e53f7f4d6b93ddddb97b188ad6eeaaa5667dd0de12e450e21d400e",
+        "copy": {
+          "bytes": 469,
+          "sha256": "c6efb58835e53f7f4d6b93ddddb97b188ad6eeaaa5667dd0de12e450e21d400e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 469,
+          "sha256": "c6efb58835e53f7f4d6b93ddddb97b188ad6eeaaa5667dd0de12e450e21d400e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-066.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-066.json",
+        "expected_bytes": 515,
+        "expected_sha256": "54426e72812c9496f3ff014e377ab15a8a4d2fa51277bd441b247f0fa3a020f0",
+        "copy": {
+          "bytes": 515,
+          "sha256": "54426e72812c9496f3ff014e377ab15a8a4d2fa51277bd441b247f0fa3a020f0",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 515,
+          "sha256": "54426e72812c9496f3ff014e377ab15a8a4d2fa51277bd441b247f0fa3a020f0",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-067.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-067.json",
+        "expected_bytes": 11574,
+        "expected_sha256": "48c4f9965a84f9f5a736afc3a189ee1448182f1c8fe59b4bf89db67a15da21f4",
+        "copy": {
+          "bytes": 11574,
+          "sha256": "48c4f9965a84f9f5a736afc3a189ee1448182f1c8fe59b4bf89db67a15da21f4",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 11574,
+          "sha256": "48c4f9965a84f9f5a736afc3a189ee1448182f1c8fe59b4bf89db67a15da21f4",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-068.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-068.json",
+        "expected_bytes": 469,
+        "expected_sha256": "e12a3e5af696e68ada9389dcf58fad4e467993b7726019ba20fd5d43632f3d26",
+        "copy": {
+          "bytes": 469,
+          "sha256": "e12a3e5af696e68ada9389dcf58fad4e467993b7726019ba20fd5d43632f3d26",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 469,
+          "sha256": "e12a3e5af696e68ada9389dcf58fad4e467993b7726019ba20fd5d43632f3d26",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-069.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-069.json",
+        "expected_bytes": 2604,
+        "expected_sha256": "06d5d9744dcb6154046fb3158a08d613733ac70a71df5a307631859e192268b4",
+        "copy": {
+          "bytes": 2604,
+          "sha256": "06d5d9744dcb6154046fb3158a08d613733ac70a71df5a307631859e192268b4",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2604,
+          "sha256": "06d5d9744dcb6154046fb3158a08d613733ac70a71df5a307631859e192268b4",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-070.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-070.json",
+        "expected_bytes": 469,
+        "expected_sha256": "0d3d24e728dbb540e53bb72a6ebb0c790aa8c01c23c1ead3a285061953607f75",
+        "copy": {
+          "bytes": 469,
+          "sha256": "0d3d24e728dbb540e53bb72a6ebb0c790aa8c01c23c1ead3a285061953607f75",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 469,
+          "sha256": "0d3d24e728dbb540e53bb72a6ebb0c790aa8c01c23c1ead3a285061953607f75",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-071.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-071.json",
+        "expected_bytes": 2603,
+        "expected_sha256": "20ed73e1f7afcce83129ba58975ff39b1c02d7c4f0b2cf2d12660c0dd673dc7f",
+        "copy": {
+          "bytes": 2603,
+          "sha256": "20ed73e1f7afcce83129ba58975ff39b1c02d7c4f0b2cf2d12660c0dd673dc7f",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2603,
+          "sha256": "20ed73e1f7afcce83129ba58975ff39b1c02d7c4f0b2cf2d12660c0dd673dc7f",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-072.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-072.json",
+        "expected_bytes": 2088,
+        "expected_sha256": "fd389bf8d03a0ac9f60b1aea43781bd7c3b422cffc103bf4c1fcd962fd6cc5f7",
+        "copy": {
+          "bytes": 2088,
+          "sha256": "fd389bf8d03a0ac9f60b1aea43781bd7c3b422cffc103bf4c1fcd962fd6cc5f7",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2088,
+          "sha256": "fd389bf8d03a0ac9f60b1aea43781bd7c3b422cffc103bf4c1fcd962fd6cc5f7",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-073.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-073.json",
+        "expected_bytes": 469,
+        "expected_sha256": "9a7623134b554b960b29214d627e1e920d4ac4ad8052c07f427a370254086546",
+        "copy": {
+          "bytes": 469,
+          "sha256": "9a7623134b554b960b29214d627e1e920d4ac4ad8052c07f427a370254086546",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 469,
+          "sha256": "9a7623134b554b960b29214d627e1e920d4ac4ad8052c07f427a370254086546",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-074.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-074.json",
+        "expected_bytes": 2601,
+        "expected_sha256": "9b0eb9b51cc2acb8085dc563168bc104b3627422ce76113075628efa9c6e7110",
+        "copy": {
+          "bytes": 2601,
+          "sha256": "9b0eb9b51cc2acb8085dc563168bc104b3627422ce76113075628efa9c6e7110",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2601,
+          "sha256": "9b0eb9b51cc2acb8085dc563168bc104b3627422ce76113075628efa9c6e7110",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-075.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-075.json",
+        "expected_bytes": 480,
+        "expected_sha256": "fa52783f434513d71359b199abc287577e138391411faa4c9d3b46d6ed781dc4",
+        "copy": {
+          "bytes": 480,
+          "sha256": "fa52783f434513d71359b199abc287577e138391411faa4c9d3b46d6ed781dc4",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 480,
+          "sha256": "fa52783f434513d71359b199abc287577e138391411faa4c9d3b46d6ed781dc4",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-076.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-076.json",
+        "expected_bytes": 481,
+        "expected_sha256": "cc16c9b1aef4613f1a6d6d8a5e17a62b8d9211ca28c79338120d5f8a4faef6b9",
+        "copy": {
+          "bytes": 481,
+          "sha256": "cc16c9b1aef4613f1a6d6d8a5e17a62b8d9211ca28c79338120d5f8a4faef6b9",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 481,
+          "sha256": "cc16c9b1aef4613f1a6d6d8a5e17a62b8d9211ca28c79338120d5f8a4faef6b9",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-077.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-077.json",
+        "expected_bytes": 481,
+        "expected_sha256": "c6ffc3280abf330066bf6973297326d0671a77f7b6d07438f5aa0849dca9c6c1",
+        "copy": {
+          "bytes": 481,
+          "sha256": "c6ffc3280abf330066bf6973297326d0671a77f7b6d07438f5aa0849dca9c6c1",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 481,
+          "sha256": "c6ffc3280abf330066bf6973297326d0671a77f7b6d07438f5aa0849dca9c6c1",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-078.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-078.json",
+        "expected_bytes": 492,
+        "expected_sha256": "3199983b9b414cbabd631a1731ea3a5417d07f9066af36f7276c9f5a23c97808",
+        "copy": {
+          "bytes": 492,
+          "sha256": "3199983b9b414cbabd631a1731ea3a5417d07f9066af36f7276c9f5a23c97808",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 492,
+          "sha256": "3199983b9b414cbabd631a1731ea3a5417d07f9066af36f7276c9f5a23c97808",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-079.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-079.json",
+        "expected_bytes": 499,
+        "expected_sha256": "42921881ad3747e6b1abe5bedf2588e4ee160d27eae3e61c395972d38ab89005",
+        "copy": {
+          "bytes": 499,
+          "sha256": "42921881ad3747e6b1abe5bedf2588e4ee160d27eae3e61c395972d38ab89005",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 499,
+          "sha256": "42921881ad3747e6b1abe5bedf2588e4ee160d27eae3e61c395972d38ab89005",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-080.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-080.json",
+        "expected_bytes": 1846,
+        "expected_sha256": "f7f866571826ef0a8cd6e6afbb4d9ba4f9522c5b90a6b0cb39055022ba8f8a77",
+        "copy": {
+          "bytes": 1846,
+          "sha256": "f7f866571826ef0a8cd6e6afbb4d9ba4f9522c5b90a6b0cb39055022ba8f8a77",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 1846,
+          "sha256": "f7f866571826ef0a8cd6e6afbb4d9ba4f9522c5b90a6b0cb39055022ba8f8a77",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-081.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-081.json",
+        "expected_bytes": 2608,
+        "expected_sha256": "f9d93147e198e05ce4ac260322aa288d6e718519a543efc169242cc87872613e",
+        "copy": {
+          "bytes": 2608,
+          "sha256": "f9d93147e198e05ce4ac260322aa288d6e718519a543efc169242cc87872613e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2608,
+          "sha256": "f9d93147e198e05ce4ac260322aa288d6e718519a543efc169242cc87872613e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-082.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-082.json",
+        "expected_bytes": 1378,
+        "expected_sha256": "0e2177423f8ad9026dd3bd4ead10ef6953fff2991b6c122e68b738e7f91f2080",
+        "copy": {
+          "bytes": 1378,
+          "sha256": "0e2177423f8ad9026dd3bd4ead10ef6953fff2991b6c122e68b738e7f91f2080",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 1378,
+          "sha256": "0e2177423f8ad9026dd3bd4ead10ef6953fff2991b6c122e68b738e7f91f2080",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-083.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-083.json",
+        "expected_bytes": 478,
+        "expected_sha256": "3adeb9cbcbddef53791a50bb58688e88d3c0adb46902f7504cbd56a4704c91f1",
+        "copy": {
+          "bytes": 478,
+          "sha256": "3adeb9cbcbddef53791a50bb58688e88d3c0adb46902f7504cbd56a4704c91f1",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 478,
+          "sha256": "3adeb9cbcbddef53791a50bb58688e88d3c0adb46902f7504cbd56a4704c91f1",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-084.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-084.json",
+        "expected_bytes": 476,
+        "expected_sha256": "337836d852016a562905becbc20a808ad4f2e31bfdff6c983bbed329b9b312e6",
+        "copy": {
+          "bytes": 476,
+          "sha256": "337836d852016a562905becbc20a808ad4f2e31bfdff6c983bbed329b9b312e6",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 476,
+          "sha256": "337836d852016a562905becbc20a808ad4f2e31bfdff6c983bbed329b9b312e6",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-085.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-085.json",
+        "expected_bytes": 480,
+        "expected_sha256": "257802758a0ef2ae99a4ed489f0afce84dc3a2297e68ac1502783fb3dc9c1a3e",
+        "copy": {
+          "bytes": 480,
+          "sha256": "257802758a0ef2ae99a4ed489f0afce84dc3a2297e68ac1502783fb3dc9c1a3e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 480,
+          "sha256": "257802758a0ef2ae99a4ed489f0afce84dc3a2297e68ac1502783fb3dc9c1a3e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-086.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-086.json",
+        "expected_bytes": 465,
+        "expected_sha256": "9e3c7088cf6f8496fe2fca7b43571ec61b5329208e16f5378c0d5d0535594dbd",
+        "copy": {
+          "bytes": 465,
+          "sha256": "9e3c7088cf6f8496fe2fca7b43571ec61b5329208e16f5378c0d5d0535594dbd",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 465,
+          "sha256": "9e3c7088cf6f8496fe2fca7b43571ec61b5329208e16f5378c0d5d0535594dbd",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-087.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-087.json",
+        "expected_bytes": 1411,
+        "expected_sha256": "cd83df58317b03e6fadfb31d7f522f63a4e77d3094bfd12b38ab48a178a11ba3",
+        "copy": {
+          "bytes": 1411,
+          "sha256": "cd83df58317b03e6fadfb31d7f522f63a4e77d3094bfd12b38ab48a178a11ba3",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 1411,
+          "sha256": "cd83df58317b03e6fadfb31d7f522f63a4e77d3094bfd12b38ab48a178a11ba3",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-088.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-088.json",
+        "expected_bytes": 2924,
+        "expected_sha256": "cb85e1f9c90cebfeaf60ad5c6e93976b1197c8a457f13eb2ba0499c99c9fc8fa",
+        "copy": {
+          "bytes": 2924,
+          "sha256": "cb85e1f9c90cebfeaf60ad5c6e93976b1197c8a457f13eb2ba0499c99c9fc8fa",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 2924,
+          "sha256": "cb85e1f9c90cebfeaf60ad5c6e93976b1197c8a457f13eb2ba0499c99c9fc8fa",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-089.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-089.json",
+        "expected_bytes": 481,
+        "expected_sha256": "95f0976d8e37562436a68bb466f1a387f812b8af17f5f39e533f03eb6215643a",
+        "copy": {
+          "bytes": 481,
+          "sha256": "95f0976d8e37562436a68bb466f1a387f812b8af17f5f39e533f03eb6215643a",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 481,
+          "sha256": "95f0976d8e37562436a68bb466f1a387f812b8af17f5f39e533f03eb6215643a",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ssh-command-090.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-090.json",
+        "expected_bytes": 479,
+        "expected_sha256": "c65b1e13c6cf4135db031c78d0216b3ac6c66938bed733bd2b394abb8c4b291f",
+        "copy": {
+          "bytes": 479,
+          "sha256": "c65b1e13c6cf4135db031c78d0216b3ac6c66938bed733bd2b394abb8c4b291f",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 479,
+          "sha256": "c65b1e13c6cf4135db031c78d0216b3ac6c66938bed733bd2b394abb8c4b291f",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-01.py",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01.py",
+        "expected_bytes": 3284,
+        "expected_sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e",
+        "copy": {
+          "bytes": 3284,
+          "sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 3284,
+          "sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-02.py",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-02.py",
+        "expected_bytes": 3627,
+        "expected_sha256": "00aa04a3eaf5a38797190e87b9c6d81bd089ea04909ab2e34497f92831237f5d",
+        "copy": {
+          "bytes": 3627,
+          "sha256": "00aa04a3eaf5a38797190e87b9c6d81bd089ea04909ab2e34497f92831237f5d",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 3627,
+          "sha256": "00aa04a3eaf5a38797190e87b9c6d81bd089ea04909ab2e34497f92831237f5d",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-03.py",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03.py",
+        "expected_bytes": 3647,
+        "expected_sha256": "75769b1919ab1c45d960c02bee041dbd6a0f3e5d940d5ad9980a72beae38f191",
+        "copy": {
+          "bytes": 3647,
+          "sha256": "75769b1919ab1c45d960c02bee041dbd6a0f3e5d940d5ad9980a72beae38f191",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 3647,
+          "sha256": "75769b1919ab1c45d960c02bee041dbd6a0f3e5d940d5ad9980a72beae38f191",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-04.py",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04.py",
+        "expected_bytes": 4690,
+        "expected_sha256": "fb948dd21c1cd3c2a839882d1e10c522b8eedc31eb66dfcc0003d3c980ef5374",
+        "copy": {
+          "bytes": 4690,
+          "sha256": "fb948dd21c1cd3c2a839882d1e10c522b8eedc31eb66dfcc0003d3c980ef5374",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 4690,
+          "sha256": "fb948dd21c1cd3c2a839882d1e10c522b8eedc31eb66dfcc0003d3c980ef5374",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-01-result.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01-result.json",
+        "expected_bytes": 4250,
+        "expected_sha256": "c831e79d04bf627867ea1e8e45e1c4b89a25d6215f2d20ff891a170ae29ffc5c",
+        "copy": {
+          "bytes": 4250,
+          "sha256": "c831e79d04bf627867ea1e8e45e1c4b89a25d6215f2d20ff891a170ae29ffc5c",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 4250,
+          "sha256": "c831e79d04bf627867ea1e8e45e1c4b89a25d6215f2d20ff891a170ae29ffc5c",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-02-result.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-02-result.json",
+        "expected_bytes": 4879,
+        "expected_sha256": "09fb976bee428c4b095282e933706b54d329ea1874002a8d91633fd50506f078",
+        "copy": {
+          "bytes": 4879,
+          "sha256": "09fb976bee428c4b095282e933706b54d329ea1874002a8d91633fd50506f078",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 4879,
+          "sha256": "09fb976bee428c4b095282e933706b54d329ea1874002a8d91633fd50506f078",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-03-result.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03-result.json",
+        "expected_bytes": 4878,
+        "expected_sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb",
+        "copy": {
+          "bytes": 4878,
+          "sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 4878,
+          "sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-04-result.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04-result.json",
+        "expected_bytes": 5507,
+        "expected_sha256": "b4669bc1c16bf902dc88214af62462e51fce855c31a9e9523846b22b0d533658",
+        "copy": {
+          "bytes": 5507,
+          "sha256": "b4669bc1c16bf902dc88214af62462e51fce855c31a9e9523846b22b0d533658",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 5507,
+          "sha256": "b4669bc1c16bf902dc88214af62462e51fce855c31a9e9523846b22b0d533658",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-ipc-04.log",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04.log",
+        "expected_bytes": 7380,
+        "expected_sha256": "08c09ea60517e97c4a95b35b2fcbc719823c6c09e65a668328e2bce6d4583178",
+        "copy": {
+          "bytes": 7380,
+          "sha256": "08c09ea60517e97c4a95b35b2fcbc719823c6c09e65a668328e2bce6d4583178",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 7380,
+          "sha256": "08c09ea60517e97c4a95b35b2fcbc719823c6c09e65a668328e2bce6d4583178",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-python312-runtime.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-runtime.json",
+        "expected_bytes": 431,
+        "expected_sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6",
+        "copy": {
+          "bytes": 431,
+          "sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 431,
+          "sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-python312-manifest.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-manifest.json",
+        "expected_bytes": 159768,
+        "expected_sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+        "copy": {
+          "bytes": 159768,
+          "sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 159768,
+          "sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-user-correction.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-user-correction.json",
+        "expected_bytes": 868,
+        "expected_sha256": "ef5390cd1d61f046438da1e3d05d86d0f0c0d53f786af80023869958e14d20ba",
+        "copy": {
+          "bytes": 868,
+          "sha256": "ef5390cd1d61f046438da1e3d05d86d0f0c0d53f786af80023869958e14d20ba",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 868,
+          "sha256": "ef5390cd1d61f046438da1e3d05d86d0f0c0d53f786af80023869958e14d20ba",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-regression-01.log",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-01.log",
+        "expected_bytes": 1006,
+        "expected_sha256": "e9a0866ec7189934782ed6a5de20318fd19e90aaa079fa838b49e913772c309e",
+        "copy": {
+          "bytes": 1006,
+          "sha256": "e9a0866ec7189934782ed6a5de20318fd19e90aaa079fa838b49e913772c309e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 1006,
+          "sha256": "e9a0866ec7189934782ed6a5de20318fd19e90aaa079fa838b49e913772c309e",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-regression-02.log",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-02.log",
+        "expected_bytes": 14474,
+        "expected_sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595",
+        "copy": {
+          "bytes": 14474,
+          "sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 14474,
+          "sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-regression-03.log",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-03.log",
+        "expected_bytes": 99,
+        "expected_sha256": "28a1049f722ff01575390c0cad58cc46fc074e1a525cb2e0ea9213c1e3bc5327",
+        "copy": {
+          "bytes": 99,
+          "sha256": "28a1049f722ff01575390c0cad58cc46fc074e1a525cb2e0ea9213c1e3bc5327",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 99,
+          "sha256": "28a1049f722ff01575390c0cad58cc46fc074e1a525cb2e0ea9213c1e3bc5327",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "proot-regression-03.xml",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-03.xml",
+        "expected_bytes": 3655,
+        "expected_sha256": "eef607b499340d0284df13d941b91703fdc14b087188e71e93a74b8fe1b3bb31",
+        "copy": {
+          "bytes": 3655,
+          "sha256": "eef607b499340d0284df13d941b91703fdc14b087188e71e93a74b8fe1b3bb31",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 3655,
+          "sha256": "eef607b499340d0284df13d941b91703fdc14b087188e71e93a74b8fe1b3bb31",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "independent-proot-ipc-review-01/report.md",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-proot-ipc-review-01\\report.md",
+        "expected_bytes": 16074,
+        "expected_sha256": "e9ad2d479f7dcda9287eecb47cee45b41afe8f0dcfeea23dab1fddc7ce9717b6",
+        "copy": {
+          "bytes": 16074,
+          "sha256": "e9ad2d479f7dcda9287eecb47cee45b41afe8f0dcfeea23dab1fddc7ce9717b6",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 16074,
+          "sha256": "e9ad2d479f7dcda9287eecb47cee45b41afe8f0dcfeea23dab1fddc7ce9717b6",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "independent-proot-ipc-review-01/review.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-proot-ipc-review-01\\review.json",
+        "expected_bytes": 48744,
+        "expected_sha256": "ffe634a73bf7991ca52346a9c4062459b1079e0df77ac680cfd9777974ce8390",
+        "copy": {
+          "bytes": 48744,
+          "sha256": "ffe634a73bf7991ca52346a9c4062459b1079e0df77ac680cfd9777974ce8390",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 48744,
+          "sha256": "ffe634a73bf7991ca52346a9c4062459b1079e0df77ac680cfd9777974ce8390",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "b692490-ci-final.json",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\b692490-ci-final.json",
+        "expected_bytes": 1589,
+        "expected_sha256": "eadae94cdb41a7f9025fb598367fa577b7d7c7a708f8458fac77c8c8a4580371",
+        "copy": {
+          "bytes": 1589,
+          "sha256": "eadae94cdb41a7f9025fb598367fa577b7d7c7a708f8458fac77c8c8a4580371",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 1589,
+          "sha256": "eadae94cdb41a7f9025fb598367fa577b7d7c7a708f8458fac77c8c8a4580371",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ci-48774050021-original.log",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48774050021-original.log",
+        "expected_bytes": 186008,
+        "expected_sha256": "2af553da865e2434fd08c0a5f30d1369b1a557ff7c38a5bbdc50c6b4c71182ce",
+        "copy": {
+          "bytes": 186008,
+          "sha256": "2af553da865e2434fd08c0a5f30d1369b1a557ff7c38a5bbdc50c6b4c71182ce",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 186008,
+          "sha256": "2af553da865e2434fd08c0a5f30d1369b1a557ff7c38a5bbdc50c6b4c71182ce",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      },
+      {
+        "path": "ci-48774058667-original.log",
+        "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48774058667-original.log",
+        "expected_bytes": 187634,
+        "expected_sha256": "156c59718ee3bf7c480644ef62c6e54b06d2fc6a8b0dc8d2384018c03137e7bd",
+        "copy": {
+          "bytes": 187634,
+          "sha256": "156c59718ee3bf7c480644ef62c6e54b06d2fc6a8b0dc8d2384018c03137e7bd",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "original": {
+          "bytes": 187634,
+          "sha256": "156c59718ee3bf7c480644ef62c6e54b06d2fc6a8b0dc8d2384018c03137e7bd",
+          "bytes_match": true,
+          "sha256_match": true
+        },
+        "exact_copy": true
+      }
+    ]
+  },
+  "checks": {
+    "ipc_all_pass": true,
+    "ipc_first_six_stdout_match": true,
+    "runtime_equal": true,
+    "configuration_digest_match": true,
+    "junit_testcase_count": 31,
+    "junit_suite_attributes": "<testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"31\" time=\"9.095\" timestamp=\"2026-12-11T12:05:49.907274+00:00\" hostname=\"mvp\">",
+    "ipc_exit": 0,
+    "regression_exit": 0,
+    "regression_summary": "...............................                                          [100%]\n31 passed in 9.25s\nPROOT_REGRESSION_EXIT=0",
+    "ci_summary_log_hashes_match": true,
+    "code_tree_diff_empty": true,
+    "final_staged_empty": true
+  },
+  "links": {
+    "count": 49,
+    "local_exists": 32,
+    "remote_unchecked": 17,
+    "missing": 0,
+    "records": [
+      {
+        "path": "docs/phase3/DAILY-STATUS.md",
+        "line": 199,
+        "target": "../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/DAILY-STATUS.md",
+        "line": 216,
+        "target": "iteration-04/07-acceptance-report.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\07-acceptance-report.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/DAILY-STATUS.md",
+        "line": 244,
+        "target": "../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\proot-runtime-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 5,
+        "target": "iteration-04/07-acceptance-report.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\07-acceptance-report.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 32,
+        "target": "../reference/run-ledger.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\reference\\run-ledger.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 38,
+        "target": "../reference/action-replay.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\reference\\action-replay.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 53,
+        "target": "iteration-04/02-camera-contract.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\02-camera-contract.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 91,
+        "target": "DAILY-STATUS.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\DAILY-STATUS.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 103,
+        "target": "iteration-04/01-environment-isolation.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\01-environment-isolation.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 104,
+        "target": "iteration-04/07-acceptance-report.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\07-acceptance-report.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 105,
+        "target": "../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/README.md",
+        "line": 116,
+        "target": "../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\proot-runtime-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 25,
+        "target": "https://raw.githubusercontent.com/isaac-sim/IsaacLab/v3.0.0/VERSION",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 26,
+        "target": "https://api.github.com/repos/isaac-sim/IsaacLab/git/ref/tags/v3.0.0",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 27,
+        "target": "https://raw.githubusercontent.com/isaac-sim/IsaacLab/v3.0.0/pyproject.toml",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 32,
+        "target": "https://raw.githubusercontent.com/isaac-sim/IsaacLab/v3.0.0/source/isaaclab/pyproject.toml",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 33,
+        "target": "https://raw.githubusercontent.com/isaac-sim/IsaacLab/v3.0.0/source/isaaclab_newton/pyproject.toml",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 34,
+        "target": "https://raw.githubusercontent.com/isaac-sim/IsaacLab/v3.0.0/uv.lock",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 35,
+        "target": "https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_python.html",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 36,
+        "target": "https://pypi.nvidia.com/isaacsim/",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 38,
+        "target": "https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/installation.html",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 39,
+        "target": "https://docs.nvidia.com/cuda/archive/13.0.0/cuda-toolkit-release-notes/index.html",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 40,
+        "target": "https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 398,
+        "target": "../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 399,
+        "target": "../../../evidence/phase3-iteration-04/server-resume-25262-20261211/official-metadata-recheck/report.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\official-metadata-recheck\\report.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/01-environment-isolation.md",
+        "line": 430,
+        "target": "../../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\proot-runtime-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 77,
+        "target": "https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab/isaaclab/sensors/camera/camera.py",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 78,
+        "target": "https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab_newton/isaaclab_newton/renderers/newton_warp_renderer_cfg.py",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 79,
+        "target": "https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab_newton/isaaclab_newton/renderers/segmentation.py",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 80,
+        "target": "https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab_physx/isaaclab_physx/renderers/isaac_rtx_renderer.py",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 112,
+        "target": "04-observation-quality-gate.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\04-observation-quality-gate.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 489,
+        "target": "../DAILY-STATUS.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\DAILY-STATUS.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md",
+        "line": 532,
+        "target": "../../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\proot-runtime-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/06-regression-results.md",
+        "line": 425,
+        "target": "../../../evidence/phase3-iteration-04/software-only-20261211",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\software-only-20261211",
+        "fragment": null,
+        "status": "LOCAL_DIRECTORY_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/06-regression-results.md",
+        "line": 522,
+        "target": "../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/06-regression-results.md",
+        "line": 560,
+        "target": "../../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\proot-runtime-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 71,
+        "target": "02-camera-contract.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\02-camera-contract.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 71,
+        "target": "03-image-preprocessing.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\03-image-preprocessing.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 71,
+        "target": "04-observation-quality-gate.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\04-observation-quality-gate.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 71,
+        "target": "05-isaac-lab-e2e.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\05-isaac-lab-e2e.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 486,
+        "target": "../README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 522,
+        "target": "06-regression-results.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\06-regression-results.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 523,
+        "target": "../DAILY-STATUS.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\DAILY-STATUS.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 596,
+        "target": "01-environment-isolation.md#new-instance25262--actual-recovery-audit-2026-12-11",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\01-environment-isolation.md",
+        "fragment": "new-instance25262--actual-recovery-audit-2026-12-11",
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 597,
+        "target": "06-regression-results.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\06-regression-results.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 598,
+        "target": "../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "docs/phase3/iteration-04/07-acceptance-report.md",
+        "line": 642,
+        "target": "../../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "resolved": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\proot-runtime-20261211\\README.md",
+        "fragment": null,
+        "status": "LOCAL_FILE_EXISTS"
+      },
+      {
+        "path": "evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "line": 79,
+        "target": "https://github.com/Marcoskk7/datafarm-lite/actions/runs/48774050021",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      },
+      {
+        "path": "evidence/phase3-iteration-04/proot-runtime-20261211/README.md",
+        "line": 80,
+        "target": "https://github.com/Marcoskk7/datafarm-lite/actions/runs/48774058667",
+        "status": "REMOTE_NOT_CHECKED_NO_NETWORK"
+      }
+    ]
+  },
+  "accepted_claims": [
+    {
+      "claim": "Explicit selected PRoot is current; bwrap-only prerequisite historical.",
+      "basis": "Current human instruction, final README/new docs, prior review.",
+      "limit": "Earlier correction artifact hash-only; no Codex sandbox change or implicit fallback."
+    },
+    {
+      "claim": "Recorded PRoot5.1.0 nonroot ptrace canary PASS.",
+      "basis": "ssh064: setpriv65534, version, PTRACE_CANARY_EXIT=0,exit0; wrapper/binary/libtalloc hashes.",
+      "limit": "rootfs=/ diagnostic only, not production guest/security/physics."
+    },
+    {
+      "claim": "IPC04 eight qualified PASS results,exit0.",
+      "basis": "8PASS entries; first6 exactly match ssh074 stdout; runtime object/config digest match independently.",
+      "limit": "Host Actions stubs; import host precheck; two host-integrity outcomes not additional guest launches. Final2 supported by aggregate, not individual ssh074 stdout."
+    },
+    {
+      "claim": "Regression03 records31passed/0skipped/exit0.",
+      "basis": "31JUnit testcase elements,0errors/failures/skipped; ssh082 summary/exit0.",
+      "limit": "JUnit9.095s, pytest9.25s,receipt12.563s distinct; real launches and fixtures mixed,not physical episodes."
+    },
+    {
+      "claim": "51 indexed copies exact,711942bytes,0mismatches.",
+      "basis": "Independent SHA256/length checks against recorded index and external originals.",
+      "limit": "Content identity only, not semantic truth or remote runtime attestation."
+    },
+    {
+      "claim": "Server47c0843 not documentationb692490; src/tools/tests identical.",
+      "basis": "IPC/index/README pins, local Git HEAD and empty scoped comparison; equal subtree object IDs.",
+      "limit": "No broader tree or next-commit execution equivalence."
+    },
+    {
+      "claim": "b692490 CI results separate; next docs commit requires own CI.",
+      "basis": "Summary push48774050021 completed/success2900/35/161/668.58s; PR48774058667 completed/success2934/36/161/665.91s; raw hashes match.",
+      "limit": "No sums/skips-as-PASS or actual merge-preview tree attestation."
+    },
+    {
+      "claim": "Weak isolation and retained failures/no G1/G4/Phase4 acceptance truthful.",
+      "basis": "Final scoped additions, README, prior finite review and exact-copy catalog.",
+      "limit": "Failure classifications attributed to prior review; graphics/rawmetadata not re-probed."
+    }
+  ],
+  "limits": [
+    "Independent reasoning execution, not runtime replay; no SSH/network/install/test/probe/GPU or hidden judge/secrets access.",
+    "All51 indexed copies and external originals were hash/length checked. Only the explicitly named review subjects were read semantically; other42 files were hash-only.",
+    "Correction JSON and Python closure manifest were hash-only. Current human instruction explicitly requires selected PRoot; no authentication of an unavailable earlier chat or independent stdlib inspection is claimed.",
+    "Earlier independent IPC review is finite evidence; its implementation/script analysis is attributed to that reviewer. This review did not reopen source/test implementations.",
+    "CI original logs were hash-only; summary records support completed status/counts. Actual PR merge-preview commit/tree, full lint/instruction log details and live GitHub state remain independently unattested.",
+    "Local links checked for existence only; remote links not accessed. Existing linked history was not used to broaden semantic evidence.",
+    "Graphics/raw-dependency blockers, old native failures and no full qualification are carried-forward limits, not newly probed. ssh087 is one recorded process/package snapshot, not a comprehensive no-change audit.",
+    "Human-reported importlinter7/0, standing11/0, instructionerrors[], diffcheckPASS and externally retained WSL failures were not independently rerun/read.",
+    "Review binds observed HEADb692490 and final docs/.gitattributes diff/README/index hashes; parent must reconcile subsequent edits and obtain own CI.",
+    "No G1/G4/Phase4, physics, RTX, dataset/readback, security equivalence, merge/tag/freeze/holdout/training or real-ready acceptance."
+  ],
+  "rerun": {
+    "decision": "ACCEPT_STATIC_WITH_PREREQUISITES",
+    "executed": false,
+    "cd_guard": true,
+    "printf_literal_backslash_n": true,
+    "saved_exit_preserved": true,
+    "mktemp_failure_guard": "OPTIONAL_HARDENING"
+  },
+  "gates": {
+    "documentation": "ACCEPT",
+    "security_equivalence": "REJECT",
+    "physics_rtx": "REJECT",
+    "G1": "BLOCKED_NOT_ACCEPTED",
+    "G4": "BLOCKED_NOT_ACCEPTED",
+    "Phase4": "NOT_ACCEPTED",
+    "next_commit_ci": "REQUIRES_OWN_CI"
+  },
+  "human_reported_not_rerun": {
+    "importlinter": "7kept/0broken",
+    "standing": "11/0",
+    "instruction_errors": [],
+    "diffcheck": "PASS",
+    "wsl_failures": "Retained externally per human;not reopened",
+    "planned_pr_body": "Parent-owned selectedPRoot/RTX/rawmetadata correction;not reviewed"
+  },
+  "prohibited_actions_performed": [],
+  "review_write_recovery": "One JavaScript parse error before execution;no write occurred",
+  "report_sha256": "5490ab3b97989af73c3b7018cd66635540837d4861b569e8dc0ac492f3142f74",
+  "output_dir": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-closeout-review-01"
+}

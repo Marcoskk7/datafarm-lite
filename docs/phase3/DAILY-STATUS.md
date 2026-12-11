@@ -223,3 +223,41 @@ payloads. Original test03 process exit was not captured and remains UNKNOWN;
 WSL context and detailed old CI counts were outside its final verified scope;
 parent-owned original context receipt and CI-log summaries are separately attached.
 See the new evidence index; no old review/report was overwritten.
+
+
+## PRoot correction and runtime closeout — 2026-12-11
+
+Current Phase3 I04; workstream environment/runtime and evidence. Latest user selects
+PRoot replacing bwrap. This corrects the old checkpoint interpretation, not the raw
+bwrap failure. bwrap is no longer the only execution prerequisite for this run.
+
+Completed on server47c0843: private libtalloc/PRoot5.1.0, copied Python3.12.3 and
+actual nonroot65534 ptrace/IPC. IPC04 8/8PASS,exit0; existing PRoot regression
+31passed,0skipped,9.25s,exit0. Independent review ACCEPT finite claims, not physics
+or security. Original probe01/02 assertion falseFAILs, missing-source-path collection
+error and root-only Python preflight failures are preserved. No production source
+change required; existing explicit expert_runtime is used. Private Python copy
+917files/128663481bytes; stdlib manifest retained as producer evidence. No global
+Python/torch/CUDA/driver modifications, GPU capture or API call in this recovery.
+
+Raw exact commands: ssh074 (90s outer IPC cap), ssh082 (150s regression cap), ssh087
+(no owned live workers; global package remeasurement). [Evidence/index/rerun](../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md).
+Current publication parentb692490, tested server47c0843; src/tools/tests identical.
+Push48774050021 and PR48774058667 SUCCESS onb692490 (2900/35/161/668.58s and
+2934/36/161/665.91s respectively). Different trees, skips notPASS, no added totals.
+This follow-up documentation commit requires its own CI; no prior green reassignment.
+
+Remaining: NVIDIA graphics/ICD and strict official raw-dependency conflicts. PRoot
+is weak/security_boundary=false, not bwrap-equivalent secrecy or containment. Full
+G1/G4 BLOCKED; genuine Isaac C/Q and complete Episode/RGB/IDs/quality/HDF5 readback
+NOT EXECUTED. Next: independently qualify corrected graphics/dependencies, then
+new matched task config with explicit tested expert_runtime. Do not forge readiness.
+Old bwrap-only Native smoke still failed; no verify or physical dataset promoted.
+PR60 remainsDraft; no merge/tag/freeze/Phase4/holdout/training. All artifacts synthetic.
+
+
+Separate documentation closeout reviewer ACCEPT:51exactcopies/6links, no blocking
+findings; mktemp error guard added. Correct Makefile static checks PASS (standing11/0,
+import7/0,instructionerrors[],diff). Wrong WSL path/command and inline-quoting errors
+retained externally; no source fix or dependency install required. Neither reviewer
+nor this documentation pass repeated remote tests or claimed runtime qualification.

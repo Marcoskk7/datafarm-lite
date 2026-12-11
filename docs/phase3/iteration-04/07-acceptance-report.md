@@ -611,3 +611,43 @@ payloads. Original test03 process exit was not captured and remains UNKNOWN;
 WSL context and detailed old CI counts were outside its final verified scope;
 parent-owned original context receipt and CI-log summaries are separately attached.
 See the new evidence index; no old review/report was overwritten.
+
+
+## Current PRoot selection and verified runtime — 2026-12-11
+
+The latest direct human correction selects **PRoot instead of bwrap for the current
+scene-expert execution**. Earlier NOT SELECTED/bwrap-only blockers are historical;
+no longer require bwrap repair as the only route. No implicit fallback or Codex
+sandbox change. Existing explicit `expert_runtime` routing is used; no Harness rewrite.
+
+Server47c0843: private PRoot5.1.0/Python3.12.3/nonroot65534 runtime;
+actual IPC04 **8/8 PASS,exit0** (module/class host-stub IPC plus qualified negative
+and host-integrity checks); existing PRoot regression **31passed,0skipped,9.25s,exit0**.
+Independent review01 ACCEPTS those finite claims, without independent runtime replay.
+Original false-FAIL probes and actual early setup failures remain retained.
+
+Runtime is **weak isolation**: security_boundary/readonly_enforced/network_isolated/
+pid_isolated=false. Host retains simulator/Judge/store; no secret containment or
+bwrap-equivalence claim. Snapshot mutation is detected, not prevented. Private
+libtalloc and copied Python resolve loading/nonroot access, without modifying old
+0700 directories or global Python/torch/CUDA/driver. Tests are not physical episodes.
+
+Current remaining blockers: NVIDIA graphics/ICD/Vulkan failure and unwaived raw
+Isaac Lab/Sim dependency conflicts. Full G1/G4 remain BLOCKED, real Isaac C/Q,
+Episode/RGB/IDs/quality/HDF5/readback NOT EXECUTED. The existing qualification runner
+already forwards explicit `expert_runtime`; independent readiness is still required.
+Old `reproduction.py native` bwrap-only L3 failure is separate and remains FAIL;
+verify NOT EXECUTED. No merge/tag/freeze/Phase4/training.
+
+[Raw runtime evidence, hashes, independent review and minimal rerun](../../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md).
+Tested server HEAD47c0843, not documentation HEADb692490; src/tools/tests are identical.
+
+
+### b692490 full CI now completed
+
+Push48774050021 SUCCESS:2900passed/35skipped/161subtests/668.58s;
+PR48774058667 SUCCESS:2934passed/36skipped/161subtests/665.91s.
+Test/lint/instruction checks succeeded; different trees, no summed denominator,
+skips not PASS. This supersedes pending statements for **b692490 only**; the new
+documentation commit needs its own CI. Original full logs are in the runtime evidence
+folder above. Node action deprecation is nonblocking; no unrelated workflow upgrade.

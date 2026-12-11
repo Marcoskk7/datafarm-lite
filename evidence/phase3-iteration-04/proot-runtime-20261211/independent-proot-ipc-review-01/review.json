@@ -1,0 +1,1078 @@
+{
+  "schema": "datafarm.independent-proot-ipc-review/1",
+  "review_id": "independent-proot-ipc-review-01",
+  "created_at": "2026-12-11T12:12:05.4043331+00:00",
+  "verdict": "ACCEPT",
+  "verdict_scope": "Finite recorded PRoot IPC and scoped regression evidence only, subject to enumerated limits; stronger claims explicitly rejected",
+  "independent_execution": {
+    "mode": "separate read-only reviewer execution",
+    "producer_runs_reexecuted": false,
+    "ssh_or_network_used": false,
+    "install_or_runtime_or_tests_executed": false,
+    "original_goal_started": false,
+    "production_source_edits": false,
+    "hidden_judge_or_secret_access": false,
+    "only_write_destinations": [
+      "independent-proot-ipc-review-01/report.md",
+      "independent-proot-ipc-review-01/review.json"
+    ],
+    "review_shell_parsing_errors": 2,
+    "parsing_error_note": "Two local PowerShell read/hash command constructions failed parsing; no source/probe/test execution or writes occurred; corrected with array collection."
+  },
+  "human_scope": {
+    "initial": "Read only specified IPC scripts/results/runtime, ssh061..079, three repository implementation files; write only two new review files",
+    "addition": "Latest user authorizes ssh080..085 and bounded original regression outputs/transfer hashes; existing test source read to qualify realPRoot versus fixtures",
+    "runtime_selection": "Explicit PRoot, weak isolation acknowledged",
+    "security_boundary": false
+  },
+  "recorded_source_head": "47c0843ed8f4a5893e6cb5de70f5a4404d364d78",
+  "runtime": {
+    "mode": "proot",
+    "acknowledge_weak_isolation": true,
+    "executable": "/opt/data/private/datafarm-i04-resume-20261211/environment/proot-runtime-01/proot",
+    "python": "/opt/data/private/datafarm-i04-resume-20261211/environment/proot-python312-01/bin/python3.12",
+    "stdlib": "/opt/data/private/datafarm-i04-resume-20261211/environment/proot-python312-01/lib/python3.12",
+    "run_as": {
+      "uid": 65534,
+      "gid": 65534
+    }
+  },
+  "recorded_runtime_record": {
+    "mode": "proot",
+    "security_boundary": false,
+    "readonly_enforced": false,
+    "network_isolated": false,
+    "pid_isolated": false,
+    "acknowledge_weak_isolation": true,
+    "guest_user": "nonroot",
+    "configuration_sha256": "6044dbaeceff4d813a646a815cf7dba36b4294175de482fa14454cde03ed0bb3",
+    "executable_sha256": "236106c4dc9f166613602f93a6487207de1f471ad3e72357b572964da3fde193",
+    "python_sha256": "376bb831ef75a7ce16c24a989f7466ede1a7dc03d36217bbf2794b525c4ba728",
+    "launcher_source_sha256": {
+      "proot_exec.py": "5c4090c8a8916e7a15f96747286bfb00e56d15ea6be0d8062f5c566b7ebaa5cd",
+      "proot.py": "7a37d72449c5f8cf8dee19ed5b9e2c77737d2f410f759bce74f01d19f7fee6c8",
+      "model.py": "fba08b9ad7bfaedcdc762494781ffc236442be61357f5470337f0c086b9ecfc6",
+      "registry.py": "75486c3bf48cc731c287b76b07df9265ae67d169310df271f13407dd01fedf74",
+      "bwrap.py": "119c72c9cec05e62b6da98db9250fbdfa5a66d18ce13cda880aa09b4b625fc9e",
+      "unshare.py": "d0d46f858229a07494a2d3876eb58d0e78e115d624488fb987b22421a8f04663",
+      "jobwrapper.py": "e1c65985b5378b46bd720b4e8cd254235d8466604e63b5510c0a54f05543855f",
+      "__init__.py": "20dcc1c8d27bad73c90ba92fffc165a8615ae3c8ab5656af42ac44fafe44dd46"
+    }
+  },
+  "reviewed_hashes": [
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-01.py",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01.py",
+      "bytes": 3284,
+      "sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-02.py",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-02.py",
+      "bytes": 3627,
+      "sha256": "00aa04a3eaf5a38797190e87b9c6d81bd089ea04909ab2e34497f92831237f5d"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-03.py",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03.py",
+      "bytes": 3647,
+      "sha256": "75769b1919ab1c45d960c02bee041dbd6a0f3e5d940d5ad9980a72beae38f191"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-04.py",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04.py",
+      "bytes": 4690,
+      "sha256": "fb948dd21c1cd3c2a839882d1e10c522b8eedc31eb66dfcc0003d3c980ef5374"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-01-result.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01-result.json",
+      "bytes": 4250,
+      "sha256": "c831e79d04bf627867ea1e8e45e1c4b89a25d6215f2d20ff891a170ae29ffc5c"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-03-result.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03-result.json",
+      "bytes": 4878,
+      "sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-ipc-04-result.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04-result.json",
+      "bytes": 5507,
+      "sha256": "b4669bc1c16bf902dc88214af62462e51fce855c31a9e9523846b22b0d533658"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-python312-runtime.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-runtime.json",
+      "bytes": 431,
+      "sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-regression-03.xml",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-03.xml",
+      "bytes": 3655,
+      "sha256": "eef607b499340d0284df13d941b91703fdc14b087188e71e93a74b8fe1b3bb31"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-regression-03.log",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-03.log",
+      "bytes": 99,
+      "sha256": "28a1049f722ff01575390c0cad58cc46fc074e1a525cb2e0ea9213c1e3bc5327"
+    },
+    {
+      "origin": "evidence",
+      "file": "proot-regression-02.log",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-02.log",
+      "bytes": 14474,
+      "sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-061.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-061.json",
+      "bytes": 2231,
+      "sha256": "b1fe66184d70d2f540cc914ca7b5ab411e0ceafd7e9d833d216cdf183cf8837b"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-062.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-062.json",
+      "bytes": 3134,
+      "sha256": "fa983b0b20ef3d8cb0dc64f11ada1442f9ee1aea750f9baf748663f5ed8d867b"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-063.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-063.json",
+      "bytes": 2271,
+      "sha256": "6bb7969633bc1b43f2d77998a1bb79c24ebbd690f6173127777e57bc55f5dcd2"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-064.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-064.json",
+      "bytes": 2494,
+      "sha256": "58bbf2d4f3b30335012535e8a09710d8a91dab44f699ad857a3d48cdc86dbdc2"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-065.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-065.json",
+      "bytes": 469,
+      "sha256": "c6efb58835e53f7f4d6b93ddddb97b188ad6eeaaa5667dd0de12e450e21d400e"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-066.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-066.json",
+      "bytes": 515,
+      "sha256": "54426e72812c9496f3ff014e377ab15a8a4d2fa51277bd441b247f0fa3a020f0"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-067.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-067.json",
+      "bytes": 11574,
+      "sha256": "48c4f9965a84f9f5a736afc3a189ee1448182f1c8fe59b4bf89db67a15da21f4"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-068.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-068.json",
+      "bytes": 469,
+      "sha256": "e12a3e5af696e68ada9389dcf58fad4e467993b7726019ba20fd5d43632f3d26"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-069.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-069.json",
+      "bytes": 2604,
+      "sha256": "06d5d9744dcb6154046fb3158a08d613733ac70a71df5a307631859e192268b4"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-070.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-070.json",
+      "bytes": 469,
+      "sha256": "0d3d24e728dbb540e53bb72a6ebb0c790aa8c01c23c1ead3a285061953607f75"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-071.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-071.json",
+      "bytes": 2603,
+      "sha256": "20ed73e1f7afcce83129ba58975ff39b1c02d7c4f0b2cf2d12660c0dd673dc7f"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-072.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-072.json",
+      "bytes": 2088,
+      "sha256": "fd389bf8d03a0ac9f60b1aea43781bd7c3b422cffc103bf4c1fcd962fd6cc5f7"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-073.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-073.json",
+      "bytes": 469,
+      "sha256": "9a7623134b554b960b29214d627e1e920d4ac4ad8052c07f427a370254086546"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-074.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-074.json",
+      "bytes": 2601,
+      "sha256": "9b0eb9b51cc2acb8085dc563168bc104b3627422ce76113075628efa9c6e7110"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-075.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-075.json",
+      "bytes": 480,
+      "sha256": "fa52783f434513d71359b199abc287577e138391411faa4c9d3b46d6ed781dc4"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-076.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-076.json",
+      "bytes": 481,
+      "sha256": "cc16c9b1aef4613f1a6d6d8a5e17a62b8d9211ca28c79338120d5f8a4faef6b9"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-077.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-077.json",
+      "bytes": 481,
+      "sha256": "c6ffc3280abf330066bf6973297326d0671a77f7b6d07438f5aa0849dca9c6c1"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-078.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-078.json",
+      "bytes": 492,
+      "sha256": "3199983b9b414cbabd631a1731ea3a5417d07f9066af36f7276c9f5a23c97808"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-079.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-079.json",
+      "bytes": 499,
+      "sha256": "42921881ad3747e6b1abe5bedf2588e4ee160d27eae3e61c395972d38ab89005"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-080.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-080.json",
+      "bytes": 1846,
+      "sha256": "f7f866571826ef0a8cd6e6afbb4d9ba4f9522c5b90a6b0cb39055022ba8f8a77"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-081.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-081.json",
+      "bytes": 2608,
+      "sha256": "f9d93147e198e05ce4ac260322aa288d6e718519a543efc169242cc87872613e"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-082.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-082.json",
+      "bytes": 1378,
+      "sha256": "0e2177423f8ad9026dd3bd4ead10ef6953fff2991b6c122e68b738e7f91f2080"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-083.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-083.json",
+      "bytes": 478,
+      "sha256": "3adeb9cbcbddef53791a50bb58688e88d3c0adb46902f7504cbd56a4704c91f1"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-084.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-084.json",
+      "bytes": 476,
+      "sha256": "337836d852016a562905becbc20a808ad4f2e31bfdff6c983bbed329b9b312e6"
+    },
+    {
+      "origin": "evidence",
+      "file": "ssh-command-085.json",
+      "absolute_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-085.json",
+      "bytes": 480,
+      "sha256": "257802758a0ef2ae99a4ed489f0afce84dc3a2297e68ac1502783fb3dc9c1a3e"
+    },
+    {
+      "origin": "repository",
+      "file": "src/datafarm/adapters/agent_harness/scene_execution.py",
+      "absolute_path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\agent_harness\\scene_execution.py",
+      "bytes": 8965,
+      "sha256": "6a3bec111a2609900ce43d01881437c0cf91c5296a7f99e167ddcb0bea2df4ba"
+    },
+    {
+      "origin": "repository",
+      "file": "src/datafarm/adapters/sandbox/scene_proot.py",
+      "absolute_path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\sandbox\\scene_proot.py",
+      "bytes": 7852,
+      "sha256": "efb1f7c7643ee7359d60de6c8212a0bb0ea49e8f7015fb6edfea82f8bf3c9e12"
+    },
+    {
+      "origin": "repository",
+      "file": "src/datafarm/adapters/sandbox/proot_exec.py",
+      "absolute_path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src\\datafarm\\adapters\\sandbox\\proot_exec.py",
+      "bytes": 2604,
+      "sha256": "5c4090c8a8916e7a15f96747286bfb00e56d15ea6be0d8062f5c566b7ebaa5cd"
+    },
+    {
+      "origin": "repository",
+      "file": "tests/test_b_scene_proot.py",
+      "absolute_path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests\\test_b_scene_proot.py",
+      "bytes": 14266,
+      "sha256": "22aca13872e2537ecef033d4d01739db0d35fd0885507aa7eea2fd0ac593d3d1"
+    }
+  ],
+  "receipts": [
+    {
+      "file": "ssh-command-061.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:44:35.54722+08:00",
+      "duration_s": 37.469,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-062.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:46:06.780813+08:00",
+      "duration_s": 0.171,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-063.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:46:52.965734+08:00",
+      "duration_s": 3.047,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-064.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:48:34.195444+08:00",
+      "duration_s": 0.187,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-065.json",
+      "operation": "put",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T19:49:42.380904+08:00",
+      "duration_s": 0.125,
+      "recorded_bytes": 3284,
+      "recorded_transfer_sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e",
+      "local_artifact": "proot-ipc-01.py"
+    },
+    {
+      "file": "ssh-command-066.json",
+      "operation": "exec",
+      "exit_code": 1,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:49:42.501+08:00",
+      "duration_s": 4.016,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-067.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:50:38.686221+08:00",
+      "duration_s": 0.172,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-068.json",
+      "operation": "put",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T19:52:14.038599+08:00",
+      "duration_s": 0.125,
+      "recorded_bytes": 3627,
+      "recorded_transfer_sha256": "00aa04a3eaf5a38797190e87b9c6d81bd089ea04909ab2e34497f92831237f5d",
+      "local_artifact": "proot-ipc-02.py"
+    },
+    {
+      "file": "ssh-command-069.json",
+      "operation": "exec",
+      "exit_code": 1,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:52:14.162775+08:00",
+      "duration_s": 4.468,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-070.json",
+      "operation": "put",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T19:53:58.342225+08:00",
+      "duration_s": 0.125,
+      "recorded_bytes": 3647,
+      "recorded_transfer_sha256": "75769b1919ab1c45d960c02bee041dbd6a0f3e5d940d5ad9980a72beae38f191",
+      "local_artifact": "proot-ipc-03.py"
+    },
+    {
+      "file": "ssh-command-071.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:53:58.47097+08:00",
+      "duration_s": 4.313,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-072.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:55:39.242176+08:00",
+      "duration_s": 14.125,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-073.json",
+      "operation": "put",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T19:58:37.395635+08:00",
+      "duration_s": 0.125,
+      "recorded_bytes": 4690,
+      "recorded_transfer_sha256": "fb948dd21c1cd3c2a839882d1e10c522b8eedc31eb66dfcc0003d3c980ef5374",
+      "local_artifact": "proot-ipc-04.py"
+    },
+    {
+      "file": "ssh-command-074.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T19:58:37.519856+08:00",
+      "duration_s": 9.453,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-075.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:00:14.119413+08:00",
+      "duration_s": 0.14,
+      "recorded_bytes": 4250,
+      "recorded_transfer_sha256": "c831e79d04bf627867ea1e8e45e1c4b89a25d6215f2d20ff891a170ae29ffc5c",
+      "local_artifact": "proot-ipc-01-result.json"
+    },
+    {
+      "file": "ssh-command-076.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:00:14.256062+08:00",
+      "duration_s": 0.141,
+      "recorded_bytes": 4878,
+      "recorded_transfer_sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb",
+      "local_artifact": "proot-ipc-03-result.json"
+    },
+    {
+      "file": "ssh-command-077.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:00:14.398846+08:00",
+      "duration_s": 0.141,
+      "recorded_bytes": 5507,
+      "recorded_transfer_sha256": "b4669bc1c16bf902dc88214af62462e51fce855c31a9e9523846b22b0d533658",
+      "local_artifact": "proot-ipc-04-result.json"
+    },
+    {
+      "file": "ssh-command-078.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:00:14.542064+08:00",
+      "duration_s": 0.125,
+      "recorded_bytes": 431,
+      "recorded_transfer_sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6",
+      "local_artifact": "proot-python312-runtime.json"
+    },
+    {
+      "file": "ssh-command-079.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:00:14.680369+08:00",
+      "duration_s": 0.188,
+      "recorded_bytes": 159768,
+      "recorded_transfer_sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+      "local_artifact": "proot-python312-manifest.json"
+    },
+    {
+      "file": "ssh-command-080.json",
+      "operation": "exec",
+      "exit_code": 2,
+      "timed_out": false,
+      "started_at": "2026-12-11T20:01:20.047006+08:00",
+      "duration_s": 2.766,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-081.json",
+      "operation": "exec",
+      "exit_code": 1,
+      "timed_out": false,
+      "started_at": "2026-12-11T20:03:50.694676+08:00",
+      "duration_s": 4.765,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-082.json",
+      "operation": "exec",
+      "exit_code": 0,
+      "timed_out": false,
+      "started_at": "2026-12-11T20:05:46.830714+08:00",
+      "duration_s": 12.563,
+      "recorded_bytes": null,
+      "recorded_transfer_sha256": null,
+      "local_artifact": null
+    },
+    {
+      "file": "ssh-command-083.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:07:14.659855+08:00",
+      "duration_s": 0.61,
+      "recorded_bytes": 3655,
+      "recorded_transfer_sha256": "eef607b499340d0284df13d941b91703fdc14b087188e71e93a74b8fe1b3bb31",
+      "local_artifact": "proot-regression-03.xml"
+    },
+    {
+      "file": "ssh-command-084.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:07:15.268674+08:00",
+      "duration_s": 0.14,
+      "recorded_bytes": 99,
+      "recorded_transfer_sha256": "28a1049f722ff01575390c0cad58cc46fc074e1a525cb2e0ea9213c1e3bc5327",
+      "local_artifact": "proot-regression-03.log"
+    },
+    {
+      "file": "ssh-command-085.json",
+      "operation": "get",
+      "exit_code": null,
+      "timed_out": null,
+      "started_at": "2026-12-11T20:07:15.407104+08:00",
+      "duration_s": 0.157,
+      "recorded_bytes": 14474,
+      "recorded_transfer_sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595",
+      "local_artifact": "proot-regression-02.log"
+    }
+  ],
+  "transfer_checks": [
+    {
+      "receipt": "ssh-command-065.json",
+      "file": "proot-ipc-01.py",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-068.json",
+      "file": "proot-ipc-02.py",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-070.json",
+      "file": "proot-ipc-03.py",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-073.json",
+      "file": "proot-ipc-04.py",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-075.json",
+      "file": "proot-ipc-01-result.json",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-076.json",
+      "file": "proot-ipc-03-result.json",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-077.json",
+      "file": "proot-ipc-04-result.json",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-078.json",
+      "file": "proot-python312-runtime.json",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-083.json",
+      "file": "proot-regression-03.xml",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-084.json",
+      "file": "proot-regression-03.log",
+      "bytes_match": true,
+      "sha256_match": true
+    },
+    {
+      "receipt": "ssh-command-085.json",
+      "file": "proot-regression-02.log",
+      "bytes_match": true,
+      "sha256_match": true
+    }
+  ],
+  "excluded_manifest_transfer": {
+    "receipt": "ssh-command-079.json",
+    "reported_bytes": 159768,
+    "reported_sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+    "artifact_opened": false,
+    "artifact_hash_independently_verified": false
+  },
+  "payload_sha256_checks": [
+    {
+      "case": "module-IPC",
+      "sha256": "38dcd5edd27b0bee65ff996c7dc79f3c87625e26bb79512a0b3b64786da31e4e",
+      "recomputed_sha256": "38dcd5edd27b0bee65ff996c7dc79f3c87625e26bb79512a0b3b64786da31e4e",
+      "match": true,
+      "method": "Independent UTF8 SHA256 of exact source literal from reviewed probe04, no execution"
+    },
+    {
+      "case": "class-IPC",
+      "sha256": "c25dfc9941d89ff6daeaa55f25b677ed0ba8d59c0ac214910dd7c883007828ea",
+      "recomputed_sha256": "c25dfc9941d89ff6daeaa55f25b677ed0ba8d59c0ac214910dd7c883007828ea",
+      "match": true,
+      "method": "Independent UTF8 SHA256 of exact source literal from reviewed probe04, no execution"
+    },
+    {
+      "case": "import-rejected",
+      "sha256": "3a1b9b245a2c070a6ceaf1c95f98dd5b534591e151c1e2496dfb439d12f3725f",
+      "recomputed_sha256": "3a1b9b245a2c070a6ceaf1c95f98dd5b534591e151c1e2496dfb439d12f3725f",
+      "match": true,
+      "method": "Independent UTF8 SHA256 of exact source literal from reviewed probe04, no execution"
+    },
+    {
+      "case": "call-budget",
+      "sha256": "c9bbe02e3ed2886ba5115ff441875294f807d35ea1d95e5993b2f13f62fa6099",
+      "recomputed_sha256": "c9bbe02e3ed2886ba5115ff441875294f807d35ea1d95e5993b2f13f62fa6099",
+      "match": true,
+      "method": "Independent UTF8 SHA256 of exact source literal from reviewed probe04, no execution"
+    },
+    {
+      "case": "timeout",
+      "sha256": "2c3991bfeffa554e86834548d96a7175466d7d95d9a30b429486b39da565b01a",
+      "recomputed_sha256": "2c3991bfeffa554e86834548d96a7175466d7d95d9a30b429486b39da565b01a",
+      "match": true,
+      "method": "Independent UTF8 SHA256 of exact source literal from reviewed probe04, no execution"
+    },
+    {
+      "case": "worker-exception",
+      "sha256": "e5da1a9dd22427b2c92953a299dcf9973c42685690048a03010678fd62b5f334",
+      "recomputed_sha256": "e5da1a9dd22427b2c92953a299dcf9973c42685690048a03010678fd62b5f334",
+      "match": true,
+      "method": "Independent UTF8 SHA256 of exact source literal from reviewed probe04, no execution"
+    }
+  ],
+  "host_integrity_literal_hashes": {
+    "snapshot_source": "fb32b2e9f90ae17a5a2aa13752a79f9304764520ce5fc9d504c27cdd26a514b6",
+    "replacement_changed": "d67e2e944994496c8d8ec76eed0cf9f09679448d584b532bebf941852a37f5ed",
+    "expected_different": "9d6f965ac832e40a5df6c06afe983e3b449c07b843ff51ce76204de05c690d11",
+    "method": "UTF8 exact literal no trailing newline; derived not producer recorded"
+  },
+  "runtime_configuration_sha256_checks": [
+    {
+      "probes": [
+        "01",
+        "03"
+      ],
+      "recomputed": "2ac2c6a67477327105bdf3100e106436dace9b7827ad8bfa5d436621b88ae9a3",
+      "match": true
+    },
+    {
+      "probes": [
+        "04"
+      ],
+      "recomputed": "6044dbaeceff4d813a646a815cf7dba36b4294175de482fa14454cde03ed0bb3",
+      "match": true,
+      "runtime_file_equals_result": true
+    }
+  ],
+  "cases": [
+    {
+      "name": "module-IPC",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Real subprocess/PRoot IPC into trusted host Actions stub; exact ordered observe, move_tcp x=0.25, move_gripper width_m=0.1. No physical movement.",
+      "recorded_elapsed_s": 1.7982466220855713,
+      "recorded_calls": [
+        "observe",
+        [
+          "move_tcp",
+          {
+            "x": 0.25
+          }
+        ],
+        [
+          "move_gripper",
+          {
+            "width_m": 0.1
+          }
+        ]
+      ],
+      "recorded_error": null,
+      "recorded_source_sha256": "38dcd5edd27b0bee65ff996c7dc79f3c87625e26bb79512a0b3b64786da31e4e",
+      "payload_hash_verification": "Recomputed from exact literal in reviewed probe04; MATCH",
+      "raw_stdout_corroboration": "ssh074 row equals saved result row, including elapsed/error/hash."
+    },
+    {
+      "name": "class-IPC",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Same real IPC with class_name=Expert. No physical movement.",
+      "recorded_elapsed_s": 1.5878992630168796,
+      "recorded_calls": [
+        "observe",
+        [
+          "move_tcp",
+          {
+            "x": 0.25
+          }
+        ],
+        [
+          "move_gripper",
+          {
+            "width_m": 0.1
+          }
+        ]
+      ],
+      "recorded_error": null,
+      "recorded_source_sha256": "c25dfc9941d89ff6daeaa55f25b677ed0ba8d59c0ac214910dd7c883007828ea",
+      "payload_hash_verification": "Recomputed from exact literal in reviewed probe04; MATCH",
+      "raw_stdout_corroboration": "ssh074 row equals saved result row, including elapsed/error/hash."
+    },
+    {
+      "name": "import-rejected",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Host precheck rejects import os before worker launch; ExpertAuditRejected and zero calls, not a runtime security escape test.",
+      "recorded_elapsed_s": 0.002213176339864731,
+      "recorded_calls": [],
+      "recorded_error": {
+        "type": "ExpertAuditRejected",
+        "message": "expert source audit rejected: line 2: import: module 'os' is not on the allowlist"
+      },
+      "recorded_source_sha256": "3a1b9b245a2c070a6ceaf1c95f98dd5b534591e151c1e2496dfb439d12f3725f",
+      "payload_hash_verification": "Recomputed from exact literal in reviewed probe04; MATCH",
+      "raw_stdout_corroboration": "ssh074 row equals saved result row, including elapsed/error/hash."
+    },
+    {
+      "name": "call-budget",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "max_calls=1 admits exactly one observe, rejects second request with RuntimeError SCENE_EXPERT_REQUEST_REJECTED.",
+      "recorded_elapsed_s": 1.3131455825641751,
+      "recorded_calls": [
+        "observe"
+      ],
+      "recorded_error": {
+        "type": "RuntimeError",
+        "message": "SCENE_EXPERT_REQUEST_REJECTED"
+      },
+      "recorded_source_sha256": "c9bbe02e3ed2886ba5115ff441875294f807d35ea1d95e5993b2f13f62fa6099",
+      "payload_hash_verification": "Recomputed from exact literal in reviewed probe04; MATCH",
+      "raw_stdout_corroboration": "ssh074 row equals saved result row, including elapsed/error/hash."
+    },
+    {
+      "name": "timeout",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Infinite-loop worker with timeout_s=2 yields TimeoutError SCENE_EXPERT_TIMEOUT at 2.08710896037519 seconds; zero actions; elapsed includes setup/cleanup.",
+      "recorded_elapsed_s": 2.08710896037519,
+      "recorded_calls": [],
+      "recorded_error": {
+        "type": "TimeoutError",
+        "message": "SCENE_EXPERT_TIMEOUT"
+      },
+      "recorded_source_sha256": "2c3991bfeffa554e86834548d96a7175466d7d95d9a30b429486b39da565b01a",
+      "payload_hash_verification": "Recomputed from exact literal in reviewed probe04; MATCH",
+      "raw_stdout_corroboration": "ssh074 row equals saved result row, including elapsed/error/hash."
+    },
+    {
+      "name": "worker-exception",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Worker ValueError is returned over protocol as ExpertRaised: exception: ValueError; zero actions.",
+      "recorded_elapsed_s": 1.3350241286680102,
+      "recorded_calls": [],
+      "recorded_error": {
+        "type": "ExpertRaised",
+        "message": "exception: ValueError"
+      },
+      "recorded_source_sha256": "e5da1a9dd22427b2c92953a299dcf9973c42685690048a03010678fd62b5f334",
+      "payload_hash_verification": "Recomputed from exact literal in reviewed probe04; MATCH",
+      "raw_stdout_corroboration": "ssh074 row equals saved result row, including elapsed/error/hash."
+    },
+    {
+      "name": "snapshot-tamper",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Host directly modifies yielded temporary expert snapshot; context exit reports SCENE_PROOT_SNAPSHOT_CHANGED. Does not run the yielded expert argv or prove guest write prevention.",
+      "recorded_elapsed_s": 0.7050962131470442,
+      "recorded_calls": null,
+      "recorded_error": {
+        "type": "RuntimeError",
+        "message": "SCENE_PROOT_SNAPSHOT_CHANGED"
+      },
+      "recorded_source_sha256": null,
+      "payload_hash_verification": "No per-case source hash in producer row; literal hashes separately derived below",
+      "raw_stdout_corroboration": "Saved result transferred with matching bytes/hash; ssh074 only head -6. No individual stdout row retained in allowed receipts."
+    },
+    {
+      "name": "expected-source-mismatch",
+      "producer_status": "PASS",
+      "review_verdict": "ACCEPT",
+      "finite_claim": "Host compares file bytes against b different and raises ValueError before audit/launch; no PRoot execution for this case.",
+      "recorded_elapsed_s": null,
+      "recorded_calls": null,
+      "recorded_error": {
+        "type": "ValueError",
+        "message": "expert source differs from host snapshot"
+      },
+      "recorded_source_sha256": null,
+      "payload_hash_verification": "No per-case source hash in producer row; literal hashes separately derived below",
+      "raw_stdout_corroboration": "Saved result transferred with matching bytes/hash; ssh074 only head -6. No individual stdout row retained in allowed receipts."
+    }
+  ],
+  "diagnostic_correction": {
+    "probe01": {
+      "recorded_status": "FAIL",
+      "exit_code": 1,
+      "false_fail_cases": [
+        "import-rejected",
+        "worker-exception"
+      ],
+      "cause": "Wrong labels EXPERT_AUDIT_REJECTED/EXPERT_EXCEPTION tested only against exception message"
+    },
+    "probe02": {
+      "recorded_status": "FAIL",
+      "exit_code": 1,
+      "false_fail_cases": [
+        "import-rejected",
+        "worker-exception"
+      ],
+      "cause": "Correct exception type names still tested only against message; six raw rows retained in ssh069; no02-result opened"
+    },
+    "probe03": {
+      "recorded_status": "PASS",
+      "exit_code": 0,
+      "case_count": 6,
+      "only_script_changes_from02": [
+        "new output ID03",
+        "negative expected substring checked against type+colon+message"
+      ]
+    },
+    "probe04": {
+      "recorded_status": "PASS",
+      "exit_code": 0,
+      "case_count": 8,
+      "additional_changes": [
+        "standalone copied Python3.12runtime",
+        "host snapshot-tamper and expected-source-mismatch cases"
+      ]
+    },
+    "production_change_required_for_diagnostic_fix": false,
+    "original_results_rewritten": false
+  },
+  "regression": {
+    "attempt01": {
+      "receipt": "ssh-command-080.json",
+      "exit_code": 2,
+      "collection_error": "ModuleNotFoundError: datafarm",
+      "reported_duration_s": 0.35
+    },
+    "attempt02": {
+      "receipt": "ssh-command-081.json",
+      "exit_code": 1,
+      "passed": 27,
+      "failed": 4,
+      "reported_duration_s": 2.4,
+      "failures": "SCENE_PROOT_PREFLIGHT_UNAVAILABLE using root-only interpreter",
+      "retained_log": "proot-regression-02.log"
+    },
+    "attempt03": {
+      "receipt": "ssh-command-082.json",
+      "exit_code": 0,
+      "passed": 31,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "pytest_reported_duration_s": 9.25,
+      "junit_suite_time_s": 9.095,
+      "receipt_duration_s": 12.563,
+      "junit_case_count": 31,
+      "junit_file": "proot-regression-03.xml",
+      "log_file": "proot-regression-03.log",
+      "host_test_private_packages_explicit": true,
+      "guest_site_packages_injected": false,
+      "tests_mixed_real_proot_and_fixtures": true,
+      "local_test_source_sha256": "22aca13872e2537ecef033d4d01739db0d35fd0885507aa7eea2fd0ac593d3d1",
+      "remote_test_source_hash_missing": true
+    }
+  },
+  "finite_claims": [
+    {
+      "id": "C1",
+      "verdict": "ACCEPT",
+      "claim": "Recorded real PRoot IPC works for module/class experts with exact observe/move_tcp/move_gripper host-stub calls under explicitly configured nonroot worker runtime.",
+      "evidence": [
+        "proot-ipc-04.py:7-27",
+        "proot-ipc-04-result.json",
+        "ssh-command-064.json",
+        "ssh-command-073.json",
+        "ssh-command-074.json",
+        "scene_proot.py:96-139",
+        "proot_exec.py:14-46"
+      ]
+    },
+    {
+      "id": "C2",
+      "verdict": "ACCEPT",
+      "claim": "All eight probe04 finite outcomes are consistent with reviewed source and saved results; six are individually stdout-corroborated, final two are host-side checks supported by transferred aggregate result.",
+      "evidence": [
+        "proot-ipc-04.py:15-46",
+        "proot-ipc-04-result.json",
+        "ssh-command-074.json",
+        "ssh-command-077.json"
+      ]
+    },
+    {
+      "id": "C3",
+      "verdict": "ACCEPT",
+      "claim": "Probe01/02 false FAILs are diagnostic expectation defects, not evidence of absent rejection. Probe03 fixes type+message matching only (plus new output ID); raw failures remain retained.",
+      "evidence": [
+        "proot-ipc-01.py",
+        "proot-ipc-01-result.json",
+        "proot-ipc-02.py:20",
+        "proot-ipc-03.py:20",
+        "ssh-command-066.json",
+        "ssh-command-067.json",
+        "ssh-command-069.json",
+        "ssh-command-071.json"
+      ]
+    },
+    {
+      "id": "C4",
+      "verdict": "ACCEPT",
+      "claim": "Eleven authorized transferred files match receipt bytes and SHA256; six case payload hashes and all three recorded runtime configuration hashes recompute correctly.",
+      "evidence": [
+        "transfer_checks",
+        "payload_sha256_checks",
+        "runtime_configuration_sha256_checks"
+      ]
+    },
+    {
+      "id": "C5",
+      "verdict": "ACCEPT",
+      "claim": "Existing test_b_scene_proot.py server run with explicit copied private Python3.12 recorded31passed,0failures,0errors,0skips; stdout9.25s and exit0. JUnit time9.095s retained separately; suite mixes realPRoot and fixtures.",
+      "evidence": [
+        "ssh-command-082.json",
+        "ssh-command-083.json",
+        "ssh-command-084.json",
+        "proot-regression-03.xml",
+        "proot-regression-03.log",
+        "tests/test_b_scene_proot.py"
+      ]
+    },
+    {
+      "id": "C6",
+      "verdict": "REJECT",
+      "claim": "These results establish bwrap-equivalent security, hidden-judge secrecy, physics/Isaac/RTX success, real-ready data, complete source/dependency pinning or the original goal.",
+      "reason": "Outside executed scope or explicitly false/unsupported."
+    },
+    {
+      "id": "C7",
+      "verdict": "REJECT",
+      "claim": "All eight probe04 cases launch guest experts; snapshot tamper proves guest write prevention; original root-only Python was repaired globally.",
+      "reason": "Final two cases are host-side; tamper is detected after direct host mutation; runtime recovery uses a separate private copy."
+    }
+  ],
+  "limits": [
+    "PRoot was explicitly selected by the latest human. security_boundary=false, readonly_enforced=false, network_isolated=false, pid_isolated=false. No bwrap equivalence, secrecy or kernel isolation claim.",
+    "Actions objects in probes and real PRoot unit cases are trusted host stubs, not physics/Isaac adapters. No physics, RTX, visual quality, real-ready dataset or original-goal completion was executed or established.",
+    "Reviewer did not replay any probe or test. Independent means this separate read-only reasoning execution; server executions and receipts are producer evidence, not reviewer-generated runs or cryptographically signed attestations.",
+    "Per-worker UID/GID, capability state and actual argv are not saved in probe rows. Nonroot execution is supported by runtime uid/gid 65534, source launcher refusal of uid0, source setpriv routing, ssh064 explicit nonroot canary and successful IPC; not a hostile-runtime identity attestation.",
+    "Only proot_exec.py is directly hash-bound between runtime_record and reviewed local source. Remote source_head=47c0843ed8f4a5893e6cb5de70f5a4404d364d78 and ssh067 clean status are recorded, not an independently reconstructed remote tree. scene_execution.py, scene_proot.py and test file hashes are not recorded in runtime_record. Dependency launcher hashes are retained as reported, not reread or verified.",
+    "Runtime executable_sha256 covers a shell wrapper, not transitive proot.bin/libtalloc. ssh064 separately records those hashes. Python binary hash is reported but remote binary not read. Copied stdlib and sibling shared libraries are not transitively pinned by runtime_record.",
+    "Snapshot checks detect persistent changes at context exit, not prevent writes or transient mutate-and-restore races. snapshot-tamper is host-induced. No actual hidden judge, credentials or secret files were accessed.",
+    "Negative assertions in probe04 use substring checks, not exact structured codes; independently reviewed recorded errors/calls are specific and consistent. Test suite expert-rejection cases accept broad ValueError/RuntimeError and do not individually prove exact error attribution.",
+    "IPC max_bytes is a per-line/per-response bound, not aggregate output volume; bounded queue has two entries. Source limits max_calls=1..100000, max_bytes=1..1048576, run_expert timeout up to3600 but PRoot helper rejects above1800, source snapshot<=64000. No memory/CPU/fork/network resource limit is established by these three files.",
+    "Wall deadline is created before launch context; preflight separately caps communicate at min(10,timeout_s). Cleanup waits can add time, and synchronous host action callbacks cannot be preempted by this broker. Preparation communicate buffers output before checking 65536 bytes. Do not call these a universal strict end-to-end hard resource budget.",
+    "Probe03/04 saved UTC created_at is about17.7/17.5 seconds later than client receipt started_at+duration. Treat host/client clocks as unsynchronized or otherwise unreconciled; no exact cross-clock chronology/latency claim.",
+    "Existing root-only interpreter remains unsuitable for actual nonroot preflight. Successful copied private Python setup does not fix it globally. Private pytest site-packages were explicitly inserted only in host test bootstrap; source guest command uses -I -S -B and scoped interpreter/stdlib/shared-library binds.",
+    "ssh079 manifest transfer receipt was read and hashed, but proot-python312-manifest.json itself was excluded/not opened. Earlier full regression01/02 JUnit and regression01 log were not read; failures preserved via ssh080/081 and transferred regression02 log."
+  ]
+}

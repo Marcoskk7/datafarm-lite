@@ -1,0 +1,30 @@
+[
+  {
+    "run_id": 48774050021,
+    "conclusion": "success",
+    "event": "push",
+    "headSha": "b6924905fa29050ddf9b41548f9d04b15f5f9807",
+    "status": "completed",
+    "url": "https://github.com/Marcoskk7/datafarm-lite/actions/runs/48774050021",
+    "raw_log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48774050021-original.log",
+    "raw_sha256": "2af553da865e2434fd08c0a5f30d1369b1a557ff7c38a5bbdc50c6b4c71182ce",
+    "log_fetch_exit": 0,
+    "summary_lines": [
+      "test\tRun CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests\t2026-12-11T11:44:36.1460083Z 2900 passed, 35 skipped, 161 subtests passed in 668.58s (0:11:08)"
+    ]
+  },
+  {
+    "run_id": 48774058667,
+    "conclusion": "success",
+    "event": "pull_request",
+    "headSha": "b6924905fa29050ddf9b41548f9d04b15f5f9807",
+    "status": "completed",
+    "url": "https://github.com/Marcoskk7/datafarm-lite/actions/runs/48774058667",
+    "raw_log": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48774058667-original.log",
+    "raw_sha256": "156c59718ee3bf7c480644ef62c6e54b06d2fc6a8b0dc8d2384018c03137e7bd",
+    "log_fetch_exit": 0,
+    "summary_lines": [
+      "test\tRun CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests\t2026-12-11T11:46:54.8892233Z 2934 passed, 36 skipped, 161 subtests passed in 665.91s (0:11:05)"
+    ]
+  }
+]

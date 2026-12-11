@@ -106,3 +106,12 @@ production remains BLOCKED. See [environment](iteration-04/01-environment-isolat
 Do not reuse the old25513 endpoint or assume `/root/datafarm-i04` exists. Use the
 portable production commands only after required preflight PASS. No Phase3 freeze,
 Phase4 launch or merge.
+
+
+## Latest execution choice — explicit PRoot
+
+Current user selection is PRoot for scene-expert execution, not a bwrap-only repair
+requirement. Actual server IPC and scoped regression passed with weak isolation;
+full Isaac readiness remains blocked by graphics/ICD and raw dependencies.
+[Runtime evidence and exact rerun](../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md).
+Earlier failures remain historical; no security equivalence, full acceptance or freeze.

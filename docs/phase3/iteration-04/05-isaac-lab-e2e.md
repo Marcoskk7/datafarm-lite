@@ -501,3 +501,33 @@ The full Isaac runner, C1–C6/Q1–Q8, sealed Episode, online RGB and admitted 
 readback remain NOT EXECUTED. Do not retry production until independent readiness
 PASS. Separate CPU-suite283/341 passes are reported in06. See01 for sandbox,
 NVIDIA graphics and raw-metadata blockers, and07 for the current gate matrix.
+
+
+## Current PRoot selection and verified runtime — 2026-12-11
+
+The latest direct human correction selects **PRoot instead of bwrap for the current
+scene-expert execution**. Earlier NOT SELECTED/bwrap-only blockers are historical;
+no longer require bwrap repair as the only route. No implicit fallback or Codex
+sandbox change. Existing explicit `expert_runtime` routing is used; no Harness rewrite.
+
+Server47c0843: private PRoot5.1.0/Python3.12.3/nonroot65534 runtime;
+actual IPC04 **8/8 PASS,exit0** (module/class host-stub IPC plus qualified negative
+and host-integrity checks); existing PRoot regression **31passed,0skipped,9.25s,exit0**.
+Independent review01 ACCEPTS those finite claims, without independent runtime replay.
+Original false-FAIL probes and actual early setup failures remain retained.
+
+Runtime is **weak isolation**: security_boundary/readonly_enforced/network_isolated/
+pid_isolated=false. Host retains simulator/Judge/store; no secret containment or
+bwrap-equivalence claim. Snapshot mutation is detected, not prevented. Private
+libtalloc and copied Python resolve loading/nonroot access, without modifying old
+0700 directories or global Python/torch/CUDA/driver. Tests are not physical episodes.
+
+Current remaining blockers: NVIDIA graphics/ICD/Vulkan failure and unwaived raw
+Isaac Lab/Sim dependency conflicts. Full G1/G4 remain BLOCKED, real Isaac C/Q,
+Episode/RGB/IDs/quality/HDF5/readback NOT EXECUTED. The existing qualification runner
+already forwards explicit `expert_runtime`; independent readiness is still required.
+Old `reproduction.py native` bwrap-only L3 failure is separate and remains FAIL;
+verify NOT EXECUTED. No merge/tag/freeze/Phase4/training.
+
+[Raw runtime evidence, hashes, independent review and minimal rerun](../../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md).
+Tested server HEAD47c0843, not documentation HEADb692490; src/tools/tests are identical.

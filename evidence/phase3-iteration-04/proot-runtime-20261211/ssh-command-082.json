@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "R=/opt/data/private/datafarm-i04-resume-20261211; export PATH=\"$R/environment/proot-runtime-01:$R/environment/proot-python312-01/bin:$R/environment/sysroot/usr/bin:$PATH\"; export LD_LIBRARY_PATH=\"$R/environment/sysroot/usr/lib/x86_64-linux-gnu\" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1; cd \"$R/checkout\"; timeout 150 \"$R/environment/proot-python312-01/bin/python3.12\" -I -B -c 'import sys,runpy; sys.path[:0]=[\"/opt/data/private/datafarm-i04-resume-20261211/checkout/src\",\"/opt/data/private/datafarm-i04-resume-20261211/checkout/tests\",\"/opt/data/private/datafarm-i04-resume-20261211/environment/cpu-venv/lib/python3.12/site-packages\"]; sys.argv=[\"pytest\",\"-q\",\"-p\",\"no:cacheprovider\",\"tests/test_b_scene_proot.py\",\"--junitxml=/opt/data/private/datafarm-i04-resume-20261211/evidence/proot-regression-03.xml\"];runpy.run_module(\"pytest\",run_name=\"__main__\")' > \"$R/evidence/proot-regression-03.log\" 2>&1; CODE=$?; tail -30 \"$R/evidence/proot-regression-03.log\"; printf 'PROOT_REGRESSION_EXIT=%s\\n' \"$CODE\"; exit \"$CODE\"",
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "...............................                                          [100%]\n31 passed in 9.25s\nPROOT_REGRESSION_EXIT=0\n",
+  "stderr": "",
+  "started_at": "2026-12-11T12:05:46.830714+00:00",
+  "duration_s": 12.563
+}

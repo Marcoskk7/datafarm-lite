@@ -1,0 +1,1147 @@
+test	Set up job	﻿2026-12-11T11:32:45.8137166Z Current runner version: '2.338.2'
+test	Set up job	2026-12-11T11:32:45.8173880Z ##[group]Runner Image Provisioner
+test	Set up job	2026-12-11T11:32:45.8175363Z Hosted Compute Agent
+test	Set up job	2026-12-11T11:32:45.8176279Z Version: 20261111.635
+test	Set up job	2026-12-11T11:32:45.8177354Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+test	Set up job	2026-12-11T11:32:45.8178494Z Build Date: 2026-11-11T01:49:01Z
+test	Set up job	2026-12-11T11:32:45.8179583Z Worker ID: {40c7d994-d553-49c0-8c1b-8bd6361a7933}
+test	Set up job	2026-12-11T11:32:45.8181032Z Region: eastus2
+test	Set up job	2026-12-11T11:32:45.8181898Z Cloud: Azure
+test	Set up job	2026-12-11T11:32:45.8182789Z ##[endgroup]
+test	Set up job	2026-12-11T11:32:45.8185167Z ##[group]Operating System
+test	Set up job	2026-12-11T11:32:45.8186244Z Ubuntu
+test	Set up job	2026-12-11T11:32:45.8187149Z 26.04.1
+test	Set up job	2026-12-11T11:32:45.8187989Z LTS
+test	Set up job	2026-12-11T11:32:45.8188821Z ##[endgroup]
+test	Set up job	2026-12-11T11:32:45.8189641Z ##[group]Runner Image
+test	Set up job	2026-12-11T11:32:45.8190963Z Image: ubuntu-26.04
+test	Set up job	2026-12-11T11:32:45.8191908Z Version: 20261129.15.1
+test	Set up job	2026-12-11T11:32:45.8193729Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+test	Set up job	2026-12-11T11:32:45.8196535Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+test	Set up job	2026-12-11T11:32:45.8198080Z ##[endgroup]
+test	Set up job	2026-12-11T11:32:45.8200264Z ##[group]GITHUB_TOKEN Permissions
+test	Set up job	2026-12-11T11:32:45.8202921Z Contents: read
+test	Set up job	2026-12-11T11:32:45.8203939Z Metadata: read
+test	Set up job	2026-12-11T11:32:45.8204800Z Packages: read
+test	Set up job	2026-12-11T11:32:45.8205717Z ##[endgroup]
+test	Set up job	2026-12-11T11:32:45.8208842Z Secret source: Actions
+test	Set up job	2026-12-11T11:32:45.8210556Z Cache mode: write
+test	Set up job	2026-12-11T11:32:45.8211936Z Prepare workflow directory
+test	Set up job	2026-12-11T11:32:45.8682804Z Prepare all required actions
+test	Set up job	2026-12-11T11:32:45.8784394Z Getting action download info
+test	Set up job	2026-12-11T11:32:46.1298775Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+test	Set up job	2026-12-11T11:32:46.2468116Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+test	Set up job	2026-12-11T11:32:46.4162602Z Complete job name: test
+test	Run actions/checkout@v4	﻿2026-12-11T11:32:46.5112706Z ##[group]Run actions/checkout@v4
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5113577Z with:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5114057Z   repository: Marcoskk7/datafarm-lite
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5118143Z   token: ***
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5118600Z   ssh-strict: true
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5119060Z   ssh-user: git
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5119527Z   persist-credentials: true
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5120198Z   clean: true
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5120666Z   sparse-checkout-cone-mode: true
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5121201Z   fetch-depth: 1
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5121646Z   fetch-tags: false
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5122109Z   show-progress: true
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5122570Z   lfs: false
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5122988Z   submodules: false
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5123444Z   set-safe-directory: true
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5123958Z   allow-unsafe-pr-checkout: false
+test	Run actions/checkout@v4	2026-12-11T11:32:46.5124674Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9271927Z Syncing repository: Marcoskk7/datafarm-lite
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9275121Z ##[group]Getting Git version info
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9276152Z Working directory is '/home/runner/work/datafarm-lite/datafarm-lite'
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9278059Z [command]/usr/bin/git version
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9285980Z git version 2.56.1
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9309622Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9325532Z Temporarily overriding HOME='/home/runner/work/_temp/a66e906e-53b0-4700-acb3-8f69fe0a803b' before making global git config changes
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9328104Z Adding repository directory to the temporary git global config as a safe directory
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9330951Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/datafarm-lite/datafarm-lite
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9631358Z Deleting the contents of '/home/runner/work/datafarm-lite/datafarm-lite'
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9637073Z ##[group]Initializing the repository
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9644711Z [command]/usr/bin/git init /home/runner/work/datafarm-lite/datafarm-lite
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9746539Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9748374Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9750773Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9752227Z hint: call:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9753534Z hint:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9755089Z hint: 	git config --global init.defaultBranch <name>
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9756488Z hint:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9757677Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9759452Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9761080Z hint:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9761921Z hint: 	git branch -m <name>
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9762902Z hint:
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9764076Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9766049Z Initialized empty Git repository in /home/runner/work/datafarm-lite/datafarm-lite/.git/
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9769410Z [command]/usr/bin/git remote add origin https://github.com/Marcoskk7/datafarm-lite
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9834529Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9836511Z ##[group]Disabling automatic garbage collection
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9838643Z [command]/usr/bin/git config --local gc.auto 0
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9879440Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9881282Z ##[group]Setting up auth
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9886793Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+test	Run actions/checkout@v4	2026-12-11T11:32:46.9930176Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+test	Run actions/checkout@v4	2026-12-11T11:32:47.0464099Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+test	Run actions/checkout@v4	2026-12-11T11:32:47.0503913Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+test	Run actions/checkout@v4	2026-12-11T11:32:47.0800784Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+test	Run actions/checkout@v4	2026-12-11T11:32:47.0838876Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+test	Run actions/checkout@v4	2026-12-11T11:32:47.1131216Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+test	Run actions/checkout@v4	2026-12-11T11:32:47.1172943Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:47.1174612Z ##[group]Fetching the repository
+test	Run actions/checkout@v4	2026-12-11T11:32:47.1184469Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +330aabd50a23f51d739726fd9907da3172e1ee7f:refs/remotes/pull/60/merge
+test	Run actions/checkout@v4	2026-12-11T11:32:47.8776927Z From https://github.com/Marcoskk7/datafarm-lite
+test	Run actions/checkout@v4	2026-12-11T11:32:47.8780169Z  * [new ref]         330aabd50a23f51d739726fd9907da3172e1ee7f -> pull/60/merge
+test	Run actions/checkout@v4	2026-12-11T11:32:47.8785148Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:47.8787150Z ##[group]Determining the checkout info
+test	Run actions/checkout@v4	2026-12-11T11:32:47.8789313Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:47.8793259Z [command]/usr/bin/git sparse-checkout disable
+test	Run actions/checkout@v4	2026-12-11T11:32:47.9093970Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+test	Run actions/checkout@v4	2026-12-11T11:32:47.9126628Z ##[group]Checking out the ref
+test	Run actions/checkout@v4	2026-12-11T11:32:47.9129664Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/60/merge
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0291373Z Note: switching to 'refs/remotes/pull/60/merge'.
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0292804Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0293537Z You are in 'detached HEAD' state. You can look around, make experimental
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0295254Z changes and commit them, and you can discard any commits you make in this
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0296944Z state without impacting any branches by switching back to a branch.
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0297964Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0299143Z If you want to create a new branch to retain commits you create, you may
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0300919Z do so (now or later) by using -c with the switch command. Example:
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0302612Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0303306Z   git switch -c <new-branch-name>
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0304400Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0305131Z Or undo this operation with:
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0306131Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0306781Z   git switch -
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0307630Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0308916Z Turn off this advice by setting config variable advice.detachedHead to false
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0311025Z 
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0313156Z HEAD is now at 330aabd Merge b6924905fa29050ddf9b41548f9d04b15f5f9807 into a2c7b1ccd9ca310315cdd077415a38c11e1b0853
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0319652Z ##[endgroup]
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0513661Z [command]/usr/bin/git log -1 --format=%H
+test	Run actions/checkout@v4	2026-12-11T11:32:48.0542563Z 330aabd50a23f51d739726fd9907da3172e1ee7f
+test	Run actions/setup-python@v5	﻿2026-12-11T11:32:48.1164438Z ##[group]Run actions/setup-python@v5
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1166097Z with:
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1167312Z   python-version: 3.11
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1168732Z   check-latest: false
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1184280Z   token: ***
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1185592Z   update-environment: true
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1187137Z   allow-prereleases: false
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1188651Z   freethreaded: false
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.1190089Z ##[endgroup]
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.2732706Z ##[group]Installed versions
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.2874385Z (node:2390) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.2877518Z (Use `node --trace-deprecation ...` to show where the warning was created)
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.2879652Z Successfully set up CPython (3.11.18)
+test	Run actions/setup-python@v5	2026-12-11T11:32:48.2887382Z ##[endgroup]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	﻿2026-12-11T11:32:48.3137984Z ##[group]Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3141896Z ^[[36;1msudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6^[[0m
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3680445Z shell: /usr/bin/bash -e {0}
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3682087Z env:
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3683256Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3685283Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3687214Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3688903Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3690835Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3692586Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.3694067Z ##[endgroup]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.4739126Z Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.4968427Z Get:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5192646Z Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5231746Z Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5270232Z Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5309618Z Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5375390Z Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [213 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5765234Z Get:8 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1186 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5843796Z Get:9 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [197 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.5902969Z Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [992 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6035447Z Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [220 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6107441Z Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [478 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6214103Z Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [161 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6230579Z Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [708 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6240347Z Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [145 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6245139Z Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [18.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6315638Z Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse Translation-en [2512 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6361750Z Get:18 http://azure.archive.ubuntu.com/ubuntu resolute-security/main amd64v3 Packages [829 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.6542590Z Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-security/main Translation-en [181 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.7035198Z Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe amd64v3 Packages [287 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.7062635Z Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe Translation-en [103 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.7097040Z Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted amd64v3 Packages [680 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.7142903Z Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [141 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.7147782Z Get:24 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [28.7 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:48.7156991Z Get:25 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [4024 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:52.4041635Z Fetched 5806 kB in 1s (10.8 MB/s)
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.1233664Z Reading package lists...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.1583271Z Reading package lists...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.3301830Z Building dependency tree...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.3309425Z Reading state information...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.3669212Z bubblewrap is already the newest version (0.11.1-1ubuntu0.3).
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.3670137Z bubblewrap set to manually installed.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.4364089Z Solving dependencies...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5337700Z The following additional packages will be installed:
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5338509Z   libaacs0 libass9 libasyncns0 libavc1394-0 libavcodec62 libavdevice62
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5339541Z   libavfilter11 libavformat62 libavutil60 libbdplus0 libbluray3 libbs2b0
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5340527Z   libcdio-cdda2t64 libcdio-paranoia2t64 libcdio19t64 libchromaprint1 libcjson1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5341378Z   libcodec2-1.2 libdav1d7 libdc1394-25 libdecor-0-0 libdecor-0-plugin-1-gtk
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5342191Z   libdvdnav4 libdvdread8t64 libfftw3-single3 libflac14 libflite1 libgme0
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5356348Z   libgsm1 libiec61883-0 libjack-jackd2-0 liblilv-0-0 libmbedcrypto16
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5357166Z   libmp3lame0 libmpg123-0t64 libmysofa1 libopenal-data libopenal1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5357920Z   libopenmpt0t64 libopus0 libpipewire-0.3-0t64 libpipewire-0.3-common
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5358710Z   libplacebo360 libpulse0 librav1e0.8 libraw1394-11 librist4 librubberband3
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5359487Z   libsamplerate0 libsdl2-2.0-0 libsdl2-classic libserd-0-0 libshine3
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5360395Z   libsndfile1 libsord-0-0 libsoxr0 libspa-0.2-modules libspeex1 libsratom-0-0
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5361187Z   libsrt1.5-gnutls libssh-4 libsvtav1enc2 libswresample6 libswscale9
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5361975Z   libtheoradec2 libtheoraenc2 libtwolame0 libudfread3 libunibreak6 libva-drm2
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5362793Z   libva-x11-2 libva2 libvdpau1 libvidstab1.1 libvorbisenc2 libvpl2 libvpx12
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5363640Z   libwebrtc-audio-processing-1-3 libx264-165 libx265-215 libxcb-shape0 libxv1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5364414Z   libxvidcore4 libzimg2 libzix-0-0 libzvbi-common libzvbi0t64
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5364973Z   ocl-icd-libopencl1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5365358Z Suggested packages:
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5365892Z   ffmpeg-doc libcuda1 libnvcuvid1 libnvidia-encode1 libbluray-bdj libdvdcss2
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5366683Z   libfftw3-bin libfftw3-dev jackd2 libportaudio2 opus-tools pipewire
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5367459Z   pulseaudio libraw1394-doc serdi sordi speex opencl-icd
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5802781Z The following NEW packages will be installed:
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5804026Z   ffmpeg libaacs0 libass9 libasyncns0 libavc1394-0 libavcodec62 libavdevice62
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5804846Z   libavfilter11 libavformat62 libavutil60 libbdplus0 libbluray3 libbs2b0
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5805634Z   libcdio-cdda2t64 libcdio-paranoia2t64 libcdio19t64 libchromaprint1 libcjson1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5806186Z   libcodec2-1.2 libdav1d7 libdc1394-25 libdecor-0-0 libdecor-0-plugin-1-gtk
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5806738Z   libdvdnav4 libdvdread8t64 libfftw3-single3 libflac14 libflite1 libgme0
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5807222Z   libgsm1 libiec61883-0 libjack-jackd2-0 liblilv-0-0 libmbedcrypto16
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5810669Z   libmp3lame0 libmpg123-0t64 libmysofa1 libopenal-data libopenal1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5820905Z   libopenmpt0t64 libopus0 libosmesa6 libpipewire-0.3-0t64
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5821633Z   libpipewire-0.3-common libplacebo360 libpulse0 librav1e0.8 libraw1394-11
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5825027Z   librist4 librubberband3 libsamplerate0 libsdl2-2.0-0 libsdl2-classic
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5825822Z   libserd-0-0 libshine3 libsndfile1 libsord-0-0 libsoxr0 libspa-0.2-modules
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5826564Z   libspeex1 libsratom-0-0 libsrt1.5-gnutls libssh-4 libsvtav1enc2
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5827299Z   libswresample6 libswscale9 libtheoradec2 libtheoraenc2 libtwolame0
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5828037Z   libudfread3 libunibreak6 libva-drm2 libva-x11-2 libva2 libvdpau1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5828807Z   libvidstab1.1 libvorbisenc2 libvpl2 libvpx12 libwebrtc-audio-processing-1-3
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5829312Z   libx264-165 libx265-215 libxcb-shape0 libxv1 libxvidcore4 libzimg2
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.5829955Z   libzix-0-0 libzvbi-common libzvbi0t64 ocl-icd-libopencl1
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.6063577Z 0 upgraded, 90 newly installed, 0 to remove and 165 not upgraded.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.6064244Z Need to get 73.0 MB of archives.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.6064831Z After this operation, 199 MB of additional disk space will be used.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.6065524Z Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.6503737Z Get:2 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libva2 amd64 2.23.0-1ubuntu1 [77.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.7774782Z Get:3 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libva-drm2 amd64 2.23.0-1ubuntu1 [7126 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.7988262Z Get:4 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libva-x11-2 amd64 2.23.0-1ubuntu1 [12.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.8444406Z Get:5 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libvdpau1 amd64 1.5-4 [27.7 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:53.9081516Z Get:6 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libvpl2 amd64 1:2.16.0-1 [135 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:54.1696869Z Get:7 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 ocl-icd-libopencl1 amd64 2.3.4-1 [41.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:54.2455565Z Get:8 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libavutil60 amd64 7:8.0.1-3ubuntu2 [485 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:32:55.0507147Z Get:9 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libcodec2-1.2 amd64 1.2.0-4 [9016 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:09.9125085Z Get:10 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libdav1d7 amd64 1.5.3-1 [561 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:11.0434078Z Get:11 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libgsm1 amd64 1.0.23-2 [30.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:11.1033278Z Get:12 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libmpg123-0t64 amd64 1.33.3-2 [180 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:11.4313107Z Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libmp3lame0 amd64 3.101~svn6525+dfsg-2ubuntu0.1 [123 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:11.6174909Z Get:14 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libopus0 amd64 1.6.1-1 [3557 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:17.2235057Z Get:15 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 librav1e0.8 amd64 0.8.1-7 [1062 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:18.7331681Z Get:16 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libshine3 amd64 3.1.1-3build1 [24.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:18.7766914Z Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libspeex1 amd64 1.2.1-3ubuntu0.26.04.1 [64.1 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:18.8648096Z Get:18 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsvtav1enc2 amd64 2.3.0+dfsg-1build1 [2782 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:22.7468545Z Get:19 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsoxr0 amd64 0.1.3-4.1 [82.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:22.8507501Z Get:20 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libswresample6 amd64 7:8.0.1-3ubuntu2 [80.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:22.9912690Z Get:21 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtheoradec2 amd64 1.2.0+dfsg-6 [56.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:23.0790765Z Get:22 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtheoraenc2 amd64 1.2.0+dfsg-6 [108 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:23.2380303Z Get:23 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libtwolame0 amd64 0.4.0-2build4 [53.3 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:23.3308665Z Get:24 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libvorbisenc2 amd64 1.3.7-3build2 [79.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:23.4394932Z Get:25 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libvpx12 amd64 1.16.0-3 [1257 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:25.2111194Z Get:26 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libx264-165 amd64 2:0.165.3222+gitb35605ac-3build1 [610 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:26.1520772Z Get:27 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libx265-215 amd64 4.1-4 [1321 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:28.0069025Z Get:28 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libxvidcore4 amd64 2:1.3.7-3 [221 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:28.3148885Z Get:29 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libzvbi-common all 0.2.44-1ubuntu2 [43.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:28.3903121Z Get:30 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libzvbi0t64 amd64 0.2.44-1ubuntu2 [266 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:28.8149810Z Get:31 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libavcodec62 amd64 7:8.0.1-3ubuntu2 [10.2 MB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.0237708Z Get:32 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libraw1394-11 amd64 2.1.2-2build4 [26.3 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.1079514Z Get:33 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libavc1394-0 amd64 0.5.4-5build4 [15.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.1536326Z Get:34 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libunibreak6 amd64 6.1-3build1 [25.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.2059634Z Get:35 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libass9 amd64 1:0.17.4-2 [117 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.4013436Z Get:36 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libudfread3 amd64 1.2.0-2 [17.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.4444484Z Get:37 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libbluray3 amd64 1:1.4.1-1 [133 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.6771563Z Get:38 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libchromaprint1 amd64 1.6.0-2build1 [34.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.8044565Z Get:39 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libdvdread8t64 amd64 7.0.1-1 [63.8 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:45.9530976Z Get:40 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libdvdnav4 amd64 7.0.0-2 [40.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:46.0306785Z Get:41 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libgme0 amd64 0.6.4-1 [145 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:46.2718684Z Get:42 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libopenmpt0t64 amd64 0.8.4-1 [749 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:47.7344427Z Get:43 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libcjson1 amd64 1.7.19-2 [22.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:47.7917981Z Get:44 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libmbedcrypto16 amd64 3.6.5-0.1ubuntu2 [262 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:48.3748399Z Get:45 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 librist4 amd64 0.2.11+dfsg-1build1 [76.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:48.5402578Z Get:46 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsrt1.5-gnutls amd64 1.5.4-3 [342 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:49.2299691Z Get:47 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libssh-4 amd64 0.11.3-1ubuntu2.1 [209 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:49.7222899Z Get:48 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libavformat62 amd64 7:8.0.1-3ubuntu2 [1330 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:52.3970160Z Get:49 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libbs2b0 amd64 3.1.0+dfsg-8build1 [11.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:33:52.4337454Z Get:50 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libflite1 amd64 2.2-7build1 [13.5 MB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:20.9737831Z Get:51 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libserd-0-0 amd64 0.32.6-1 [44.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:21.1059090Z Get:52 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libzix-0-0 amd64 0.8.0-1 [25.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:21.1787168Z Get:53 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsord-0-0 amd64 0.16.20-1 [16.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:21.2291135Z Get:54 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libsratom-0-0 amd64 0.6.20-1 [17.9 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:21.2849394Z Get:55 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 liblilv-0-0 amd64 0.26.2-1 [44.4 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:21.4003135Z Get:56 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libmysofa1 amd64 1.3.3+dfsg-1ubuntu2 [1159 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:24.0513239Z Get:57 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libplacebo360 amd64 7.360.0-3 [2985 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:31.2192061Z Get:58 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libsamplerate0 amd64 0.2.2-4build2 [1342 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:34.1833072Z Get:59 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 librubberband3 amd64 4.0.0+dfsg-2ubuntu1 [154 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:34.5658975Z Get:60 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libswscale9 amd64 7:8.0.1-3ubuntu2 [544 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:35.9328876Z Get:61 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libvidstab1.1 amd64 1.1.0-2.1 [40.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:36.0314569Z Get:62 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libzimg2 amd64 3.0.6+ds1-1 [196 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:36.4931394Z Get:63 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libavfilter11 amd64 7:8.0.1-3ubuntu2 [5073 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:47.6184454Z Get:64 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libcdio19t64 amd64 2.2.0-4build1 [64.8 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:47.7333762Z Get:65 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libcdio-cdda2t64 amd64 10.2+2.0.2-2 [17.1 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:47.7706009Z Get:66 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libcdio-paranoia2t64 amd64 10.2+2.0.2-2 [17.3 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:47.8181419Z Get:67 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libdc1394-25 amd64 2.2.6-6 [101 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:47.9971225Z Get:68 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libiec61883-0 amd64 1.2.0-8 [26.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:48.0479619Z Get:69 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libjack-jackd2-0 amd64 1.9.22~dfsg-5build1 [294 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:48.6426351Z Get:70 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libopenal-data all 1:1.25.1-2 [163 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:48.9096139Z Get:71 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libopenal1 amd64 1:1.25.1-2 [775 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:50.2776146Z Get:72 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libasyncns0 amd64 0.8-7 [12.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:50.3089928Z Get:73 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libflac14 amd64 1.5.0+ds-5 [172 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:50.6451996Z Get:74 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libsndfile1 amd64 1.2.2-4ubuntu0.26.04.2 [227 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:51.1077582Z Get:75 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libpulse0 amd64 1:17.0+dfsg1-2ubuntu4 [295 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:51.6595648Z Get:76 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libxcb-shape0 amd64 1.17.0-2ubuntu1 [6196 B]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:51.7296351Z Get:77 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libxv1 amd64 2:1.0.13-1 [11.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:51.7653043Z Get:78 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libavdevice62 amd64 7:8.0.1-3ubuntu2 [76.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:51.9250618Z Get:79 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libdecor-0-0 amd64 0.2.5-1 [16.5 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:51.9723800Z Get:80 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libsdl2-classic amd64 2.32.10+dfsg-6 [716 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:53.2564855Z Get:81 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libsdl2-2.0-0 amd64 2.32.10+dfsg-6 [14.0 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:53.2926439Z Get:82 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 ffmpeg amd64 7:8.0.1-3ubuntu2 [2036 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:56.9030854Z Get:83 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libaacs0 amd64 0.11.1-4build1 [65.7 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:57.0280436Z Get:84 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libbdplus0 amd64 0.2.0-4build1 [55.2 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:57.1372171Z Get:85 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libdecor-0-plugin-1-gtk amd64 0.2.5-1 [22.7 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:57.2387258Z Get:86 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libfftw3-single3 amd64 3.3.10-2fakesync1build3 [865 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:58.8059923Z Get:87 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libwebrtc-audio-processing-1-3 amd64 1.3-3build2 [416 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:34:59.4313285Z Get:88 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libspa-0.2-modules amd64 1.6.2-1ubuntu1.3 [1163 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:01.5814827Z Get:89 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libpipewire-0.3-0t64 amd64 1.6.2-1ubuntu1.3 [302 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:02.1968520Z Get:90 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libpipewire-0.3-common all 1.6.2-1ubuntu1.3 [12.3 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:02.2361656Z Get:91 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libosmesa6 amd64 25.1.7-1ubuntu3 [3739 kB]
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.5635684Z Fetched 73.0 MB in 2min 16s (539 kB/s)
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.5887266Z Selecting previously unselected package libva2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6110439Z (Reading database ... 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6111154Z (Reading database ... 5%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6111697Z (Reading database ... 10%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6112050Z (Reading database ... 15%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6112417Z (Reading database ... 20%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6112679Z (Reading database ... 25%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6112979Z (Reading database ... 30%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6113394Z (Reading database ... 35%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6113765Z (Reading database ... 40%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6114139Z (Reading database ... 45%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6114486Z (Reading database ... 50%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6288106Z (Reading database ... 55%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6558805Z (Reading database ... 60%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.6719738Z (Reading database ... 65%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.7233608Z (Reading database ... 70%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.7539013Z (Reading database ... 75%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.8517143Z (Reading database ... 80%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:09.9551846Z (Reading database ... 85%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.1490610Z (Reading database ... 90%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3180397Z (Reading database ... 95%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3180921Z (Reading database ... 100%
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3181470Z (Reading database ... 214387 files and directories currently installed.)
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3233026Z Preparing to unpack .../00-libva2_2.23.0-1ubuntu1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3263364Z Unpacking libva2:amd64 (2.23.0-1ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3521151Z Selecting previously unselected package libva-drm2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3670876Z Preparing to unpack .../01-libva-drm2_2.23.0-1ubuntu1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3678031Z Unpacking libva-drm2:amd64 (2.23.0-1ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.3915634Z Selecting previously unselected package libva-x11-2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4065485Z Preparing to unpack .../02-libva-x11-2_2.23.0-1ubuntu1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4073487Z Unpacking libva-x11-2:amd64 (2.23.0-1ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4318246Z Selecting previously unselected package libvdpau1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4469927Z Preparing to unpack .../03-libvdpau1_1.5-4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4477651Z Unpacking libvdpau1:amd64 (1.5-4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4731696Z Selecting previously unselected package libvpl2.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4883598Z Preparing to unpack .../04-libvpl2_1%3a2.16.0-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.4890593Z Unpacking libvpl2 (1:2.16.0-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.5148526Z Selecting previously unselected package ocl-icd-libopencl1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.5299587Z Preparing to unpack .../05-ocl-icd-libopencl1_2.3.4-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.5306945Z Unpacking ocl-icd-libopencl1:amd64 (2.3.4-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.5662590Z Selecting previously unselected package libavutil60:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.5815445Z Preparing to unpack .../06-libavutil60_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.5822781Z Unpacking libavutil60:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.6131167Z Selecting previously unselected package libcodec2-1.2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.6285598Z Preparing to unpack .../07-libcodec2-1.2_1.2.0-4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.6293987Z Unpacking libcodec2-1.2:amd64 (1.2.0-4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.7108378Z Selecting previously unselected package libdav1d7:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.7263397Z Preparing to unpack .../08-libdav1d7_1.5.3-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.7270941Z Unpacking libdav1d7:amd64 (1.5.3-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.7590272Z Selecting previously unselected package libgsm1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.7745110Z Preparing to unpack .../09-libgsm1_1.0.23-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.7753654Z Unpacking libgsm1:amd64 (1.0.23-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8024565Z Selecting previously unselected package libmpg123-0t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8178810Z Preparing to unpack .../10-libmpg123-0t64_1.33.3-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8186403Z Unpacking libmpg123-0t64:amd64 (1.33.3-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8456294Z Selecting previously unselected package libmp3lame0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8609291Z Preparing to unpack .../11-libmp3lame0_3.101~svn6525+dfsg-2ubuntu0.1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8616875Z Unpacking libmp3lame0:amd64 (3.101~svn6525+dfsg-2ubuntu0.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.8876351Z Selecting previously unselected package libopus0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.9028888Z Preparing to unpack .../12-libopus0_1.6.1-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.9036855Z Unpacking libopus0:amd64 (1.6.1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.9463019Z Selecting previously unselected package librav1e0.8:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.9619171Z Preparing to unpack .../13-librav1e0.8_0.8.1-7_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:10.9626501Z Unpacking librav1e0.8:amd64 (0.8.1-7) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0039126Z Selecting previously unselected package libshine3:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0203690Z Preparing to unpack .../14-libshine3_3.1.1-3build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0212558Z Unpacking libshine3:amd64 (3.1.1-3build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0463897Z Selecting previously unselected package libspeex1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0618006Z Preparing to unpack .../15-libspeex1_1.2.1-3ubuntu0.26.04.1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0624836Z Unpacking libspeex1:amd64 (1.2.1-3ubuntu0.26.04.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.0892278Z Selecting previously unselected package libsvtav1enc2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.1046109Z Preparing to unpack .../16-libsvtav1enc2_2.3.0+dfsg-1build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.1065109Z Unpacking libsvtav1enc2:amd64 (2.3.0+dfsg-1build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.1937018Z Selecting previously unselected package libsoxr0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.2204267Z Preparing to unpack .../17-libsoxr0_0.1.3-4.1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.2226119Z Unpacking libsoxr0:amd64 (0.1.3-4.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.2506557Z Selecting previously unselected package libswresample6:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.2665553Z Preparing to unpack .../18-libswresample6_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.2674955Z Unpacking libswresample6:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.3059204Z Selecting previously unselected package libtheoradec2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.3323757Z Preparing to unpack .../19-libtheoradec2_1.2.0+dfsg-6_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.3343292Z Unpacking libtheoradec2:amd64 (1.2.0+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.3637252Z Selecting previously unselected package libtheoraenc2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.3794995Z Preparing to unpack .../20-libtheoraenc2_1.2.0+dfsg-6_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.3802785Z Unpacking libtheoraenc2:amd64 (1.2.0+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4062154Z Selecting previously unselected package libtwolame0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4220957Z Preparing to unpack .../21-libtwolame0_0.4.0-2build4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4228741Z Unpacking libtwolame0:amd64 (0.4.0-2build4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4487597Z Selecting previously unselected package libvorbisenc2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4644096Z Preparing to unpack .../22-libvorbisenc2_1.3.7-3build2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4651508Z Unpacking libvorbisenc2:amd64 (1.3.7-3build2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.4929507Z Selecting previously unselected package libvpx12:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.5089594Z Preparing to unpack .../23-libvpx12_1.16.0-3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.5098896Z Unpacking libvpx12:amd64 (1.16.0-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.5506137Z Selecting previously unselected package libx264-165:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.5664597Z Preparing to unpack .../24-libx264-165_2%3a0.165.3222+gitb35605ac-3build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.5672517Z Unpacking libx264-165:amd64 (2:0.165.3222+gitb35605ac-3build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.6005755Z Selecting previously unselected package libx265-215:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.6163816Z Preparing to unpack .../25-libx265-215_4.1-4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.6172669Z Unpacking libx265-215:amd64 (4.1-4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.6915064Z Selecting previously unselected package libxvidcore4:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.7073075Z Preparing to unpack .../26-libxvidcore4_2%3a1.3.7-3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.7080305Z Unpacking libxvidcore4:amd64 (2:1.3.7-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.7341414Z Selecting previously unselected package libzvbi-common.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.7500204Z Preparing to unpack .../27-libzvbi-common_0.2.44-1ubuntu2_all.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.7507661Z Unpacking libzvbi-common (0.2.44-1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.8724778Z Selecting previously unselected package libzvbi0t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.8883139Z Preparing to unpack .../28-libzvbi0t64_0.2.44-1ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.8892044Z Unpacking libzvbi0t64:amd64 (0.2.44-1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.9173433Z Selecting previously unselected package libavcodec62:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.9332783Z Preparing to unpack .../29-libavcodec62_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:11.9344422Z Unpacking libavcodec62:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.0755186Z Selecting previously unselected package libraw1394-11:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.0912744Z Preparing to unpack .../30-libraw1394-11_2.1.2-2build4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.0919945Z Unpacking libraw1394-11:amd64 (2.1.2-2build4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1173058Z Selecting previously unselected package libavc1394-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1329625Z Preparing to unpack .../31-libavc1394-0_0.5.4-5build4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1336626Z Unpacking libavc1394-0:amd64 (0.5.4-5build4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1580406Z Selecting previously unselected package libunibreak6:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1739530Z Preparing to unpack .../32-libunibreak6_6.1-3build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1746672Z Unpacking libunibreak6:amd64 (6.1-3build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.1999073Z Selecting previously unselected package libass9:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.2158532Z Preparing to unpack .../33-libass9_1%3a0.17.4-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.2170357Z Unpacking libass9:amd64 (1:0.17.4-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.2432960Z Selecting previously unselected package libudfread3:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.2591388Z Preparing to unpack .../34-libudfread3_1.2.0-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.2598563Z Unpacking libudfread3:amd64 (1.2.0-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.2849897Z Selecting previously unselected package libbluray3:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3010619Z Preparing to unpack .../35-libbluray3_1%3a1.4.1-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3018164Z Unpacking libbluray3:amd64 (1:1.4.1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3276277Z Selecting previously unselected package libchromaprint1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3432545Z Preparing to unpack .../36-libchromaprint1_1.6.0-2build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3441561Z Unpacking libchromaprint1:amd64 (1.6.0-2build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3692241Z Selecting previously unselected package libdvdread8t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3850978Z Preparing to unpack .../37-libdvdread8t64_7.0.1-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.3858834Z Unpacking libdvdread8t64:amd64 (7.0.1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4127565Z Selecting previously unselected package libdvdnav4:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4283565Z Preparing to unpack .../38-libdvdnav4_7.0.0-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4291329Z Unpacking libdvdnav4:amd64 (7.0.0-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4560130Z Selecting previously unselected package libgme0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4717917Z Preparing to unpack .../39-libgme0_0.6.4-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4726515Z Unpacking libgme0:amd64 (0.6.4-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.4999389Z Selecting previously unselected package libopenmpt0t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.5154030Z Preparing to unpack .../40-libopenmpt0t64_0.8.4-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.5162319Z Unpacking libopenmpt0t64:amd64 (0.8.4-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.5513703Z Selecting previously unselected package libcjson1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.5664247Z Preparing to unpack .../41-libcjson1_1.7.19-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.5671999Z Unpacking libcjson1:amd64 (1.7.19-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.5914784Z Selecting previously unselected package libmbedcrypto16:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6065321Z Preparing to unpack .../42-libmbedcrypto16_3.6.5-0.1ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6072546Z Unpacking libmbedcrypto16:amd64 (3.6.5-0.1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6337373Z Selecting previously unselected package librist4:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6488193Z Preparing to unpack .../43-librist4_0.2.11+dfsg-1build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6496279Z Unpacking librist4:amd64 (0.2.11+dfsg-1build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6746244Z Selecting previously unselected package libsrt1.5-gnutls:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6896634Z Preparing to unpack .../44-libsrt1.5-gnutls_1.5.4-3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.6904047Z Unpacking libsrt1.5-gnutls:amd64 (1.5.4-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.7185550Z Selecting previously unselected package libssh-4:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.7335892Z Preparing to unpack .../45-libssh-4_0.11.3-1ubuntu2.1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.7343544Z Unpacking libssh-4:amd64 (0.11.3-1ubuntu2.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.7607224Z Selecting previously unselected package libavformat62:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.7758480Z Preparing to unpack .../46-libavformat62_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.7766907Z Unpacking libavformat62:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.8158937Z Selecting previously unselected package libbs2b0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.8311540Z Preparing to unpack .../47-libbs2b0_3.1.0+dfsg-8build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.8318927Z Unpacking libbs2b0:amd64 (3.1.0+dfsg-8build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.8585159Z Selecting previously unselected package libflite1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.8737443Z Preparing to unpack .../48-libflite1_2.2-7build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.8744619Z Unpacking libflite1:amd64 (2.2-7build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:12.9943187Z Selecting previously unselected package libserd-0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0095503Z Preparing to unpack .../49-libserd-0-0_0.32.6-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0103690Z Unpacking libserd-0-0:amd64 (0.32.6-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0363061Z Selecting previously unselected package libzix-0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0514494Z Preparing to unpack .../50-libzix-0-0_0.8.0-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0521971Z Unpacking libzix-0-0:amd64 (0.8.0-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0768464Z Selecting previously unselected package libsord-0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0920204Z Preparing to unpack .../51-libsord-0-0_0.16.20-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.0927760Z Unpacking libsord-0-0:amd64 (0.16.20-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1174060Z Selecting previously unselected package libsratom-0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1325397Z Preparing to unpack .../52-libsratom-0-0_0.6.20-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1333043Z Unpacking libsratom-0-0:amd64 (0.6.20-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1579056Z Selecting previously unselected package liblilv-0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1730113Z Preparing to unpack .../53-liblilv-0-0_0.26.2-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1738055Z Unpacking liblilv-0-0:amd64 (0.26.2-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.1988394Z Selecting previously unselected package libmysofa1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.2143344Z Preparing to unpack .../54-libmysofa1_1.3.3+dfsg-1ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.2157822Z Unpacking libmysofa1:amd64 (1.3.3+dfsg-1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.2787240Z Selecting previously unselected package libplacebo360:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.2940245Z Preparing to unpack .../55-libplacebo360_7.360.0-3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.2948140Z Unpacking libplacebo360:amd64 (7.360.0-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.3621754Z Selecting previously unselected package libsamplerate0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.3812544Z Preparing to unpack .../56-libsamplerate0_0.2.2-4build2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.3813778Z Unpacking libsamplerate0:amd64 (0.2.2-4build2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.4107116Z Selecting previously unselected package librubberband3:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.4260494Z Preparing to unpack .../57-librubberband3_4.0.0+dfsg-2ubuntu1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.4270594Z Unpacking librubberband3:amd64 (4.0.0+dfsg-2ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.4547304Z Selecting previously unselected package libswscale9:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.4699263Z Preparing to unpack .../58-libswscale9_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.4708081Z Unpacking libswscale9:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5023213Z Selecting previously unselected package libvidstab1.1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5176382Z Preparing to unpack .../59-libvidstab1.1_1.1.0-2.1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5184619Z Unpacking libvidstab1.1:amd64 (1.1.0-2.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5435278Z Selecting previously unselected package libzimg2:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5585796Z Preparing to unpack .../60-libzimg2_3.0.6+ds1-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5594012Z Unpacking libzimg2:amd64 (3.0.6+ds1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.5861874Z Selecting previously unselected package libavfilter11:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.6011939Z Preparing to unpack .../61-libavfilter11_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.6019722Z Unpacking libavfilter11:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.6935865Z Selecting previously unselected package libcdio19t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7088597Z Preparing to unpack .../62-libcdio19t64_2.2.0-4build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7098201Z Unpacking libcdio19t64:amd64 (2.2.0-4build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7357654Z Selecting previously unselected package libcdio-cdda2t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7508221Z Preparing to unpack .../63-libcdio-cdda2t64_10.2+2.0.2-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7516018Z Unpacking libcdio-cdda2t64:amd64 (10.2+2.0.2-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7757629Z Selecting previously unselected package libcdio-paranoia2t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7910701Z Preparing to unpack .../64-libcdio-paranoia2t64_10.2+2.0.2-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.7918000Z Unpacking libcdio-paranoia2t64:amd64 (10.2+2.0.2-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8165617Z Selecting previously unselected package libdc1394-25:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8317113Z Preparing to unpack .../65-libdc1394-25_2.2.6-6_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8325050Z Unpacking libdc1394-25:amd64 (2.2.6-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8580584Z Selecting previously unselected package libiec61883-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8733260Z Preparing to unpack .../66-libiec61883-0_1.2.0-8_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8740153Z Unpacking libiec61883-0:amd64 (1.2.0-8) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.8980968Z Selecting previously unselected package libjack-jackd2-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.9133579Z Preparing to unpack .../67-libjack-jackd2-0_1.9.22~dfsg-5build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.9141083Z Unpacking libjack-jackd2-0:amd64 (1.9.22~dfsg-5build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.9432162Z Selecting previously unselected package libopenal-data.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.9583176Z Preparing to unpack .../68-libopenal-data_1%3a1.25.1-2_all.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.9591503Z Unpacking libopenal-data (1:1.25.1-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:13.9852746Z Selecting previously unselected package libopenal1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0009462Z Preparing to unpack .../69-libopenal1_1%3a1.25.1-2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0017384Z Unpacking libopenal1:amd64 (1:1.25.1-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0344549Z Selecting previously unselected package libasyncns0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0498313Z Preparing to unpack .../70-libasyncns0_0.8-7_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0506592Z Unpacking libasyncns0:amd64 (0.8-7) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0757380Z Selecting previously unselected package libflac14:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0913100Z Preparing to unpack .../71-libflac14_1.5.0+ds-5_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.0921489Z Unpacking libflac14:amd64 (1.5.0+ds-5) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.1188335Z Selecting previously unselected package libsndfile1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.1339792Z Preparing to unpack .../72-libsndfile1_1.2.2-4ubuntu0.26.04.2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.1347451Z Unpacking libsndfile1:amd64 (1.2.2-4ubuntu0.26.04.2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.1617817Z Selecting previously unselected package libpulse0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.1768030Z Preparing to unpack .../73-libpulse0_1%3a17.0+dfsg1-2ubuntu4_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.1776741Z Unpacking libpulse0:amd64 (1:17.0+dfsg1-2ubuntu4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2067604Z Selecting previously unselected package libxcb-shape0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2220287Z Preparing to unpack .../74-libxcb-shape0_1.17.0-2ubuntu1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2230777Z Unpacking libxcb-shape0:amd64 (1.17.0-2ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2468171Z Selecting previously unselected package libxv1:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2618082Z Preparing to unpack .../75-libxv1_2%3a1.0.13-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2626255Z Unpacking libxv1:amd64 (2:1.0.13-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.2868274Z Selecting previously unselected package libavdevice62:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3020501Z Preparing to unpack .../76-libavdevice62_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3027969Z Unpacking libavdevice62:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3284991Z Selecting previously unselected package libdecor-0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3435262Z Preparing to unpack .../77-libdecor-0-0_0.2.5-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3443809Z Unpacking libdecor-0-0:amd64 (0.2.5-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3679337Z Selecting previously unselected package libsdl2-classic:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3830677Z Preparing to unpack .../78-libsdl2-classic_2.32.10+dfsg-6_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.3838074Z Unpacking libsdl2-classic:amd64 (2.32.10+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.4170440Z Selecting previously unselected package libsdl2-2.0-0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.4321423Z Preparing to unpack .../79-libsdl2-2.0-0_2.32.10+dfsg-6_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.4329134Z Unpacking libsdl2-2.0-0:amd64 (2.32.10+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.4569307Z Selecting previously unselected package ffmpeg.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.4720642Z Preparing to unpack .../80-ffmpeg_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.4726853Z Unpacking ffmpeg (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.5151974Z Selecting previously unselected package libaacs0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.5303016Z Preparing to unpack .../81-libaacs0_0.11.1-4build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.5311642Z Unpacking libaacs0:amd64 (0.11.1-4build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.5574491Z Selecting previously unselected package libbdplus0:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.5725347Z Preparing to unpack .../82-libbdplus0_0.2.0-4build1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.5734469Z Unpacking libbdplus0:amd64 (0.2.0-4build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.6205362Z Selecting previously unselected package libdecor-0-plugin-1-gtk:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.6358925Z Preparing to unpack .../83-libdecor-0-plugin-1-gtk_0.2.5-1_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.6365683Z Unpacking libdecor-0-plugin-1-gtk:amd64 (0.2.5-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.6621460Z Selecting previously unselected package libfftw3-single3:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.6770997Z Preparing to unpack .../84-libfftw3-single3_3.3.10-2fakesync1build3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.6779371Z Unpacking libfftw3-single3:amd64 (3.3.10-2fakesync1build3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.7141099Z Selecting previously unselected package libwebrtc-audio-processing-1-3:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.7295714Z Preparing to unpack .../85-libwebrtc-audio-processing-1-3_1.3-3build2_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.7304235Z Unpacking libwebrtc-audio-processing-1-3:amd64 (1.3-3build2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.7599435Z Selecting previously unselected package libspa-0.2-modules:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.7753469Z Preparing to unpack .../86-libspa-0.2-modules_1.6.2-1ubuntu1.3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.7761019Z Unpacking libspa-0.2-modules:amd64 (1.6.2-1ubuntu1.3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.8211026Z Selecting previously unselected package libpipewire-0.3-0t64:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.8367107Z Preparing to unpack .../87-libpipewire-0.3-0t64_1.6.2-1ubuntu1.3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.8375027Z Unpacking libpipewire-0.3-0t64:amd64 (1.6.2-1ubuntu1.3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.8666268Z Selecting previously unselected package libpipewire-0.3-common.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.8821500Z Preparing to unpack .../88-libpipewire-0.3-common_1.6.2-1ubuntu1.3_all.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.8828794Z Unpacking libpipewire-0.3-common (1.6.2-1ubuntu1.3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.9077607Z Selecting previously unselected package libosmesa6:amd64.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.9230436Z Preparing to unpack .../89-libosmesa6_25.1.7-1ubuntu3_amd64v3.deb ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:14.9239384Z Unpacking libosmesa6:amd64 (25.1.7-1ubuntu3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0325400Z Setting up libgme0:amd64 (0.6.4-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0346890Z Setting up libchromaprint1:amd64 (1.6.0-2build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0363609Z Setting up libpipewire-0.3-common (1.6.2-1ubuntu1.3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0379889Z Setting up libdvdread8t64:amd64 (7.0.1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0395237Z Setting up libraw1394-11:amd64 (2.1.2-2build4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0411777Z Setting up libfftw3-single3:amd64 (3.3.10-2fakesync1build3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0426475Z Setting up libudfread3:amd64 (1.2.0-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0444909Z Setting up libspeex1:amd64 (1.2.1-3ubuntu0.26.04.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0459718Z Setting up libshine3:amd64 (3.1.1-3build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0475583Z Setting up libvpl2 (1:2.16.0-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0489722Z Setting up libtwolame0:amd64 (0.4.0-2build4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0503997Z Setting up libgsm1:amd64 (1.0.23-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0521742Z Setting up libsoxr0:amd64 (0.1.3-4.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0537933Z Setting up libzix-0-0:amd64 (0.8.0-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0555131Z Setting up libx264-165:amd64 (2:0.165.3222+gitb35605ac-3build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0572442Z Setting up libcodec2-1.2:amd64 (1.2.0-4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0587406Z Setting up libmysofa1:amd64 (1.3.3+dfsg-1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0603378Z Setting up libxcb-shape0:amd64 (1.17.0-2ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0618520Z Setting up libcdio19t64:amd64 (2.2.0-4build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0633353Z Setting up libmpg123-0t64:amd64 (1.33.3-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0648182Z Setting up libcjson1:amd64 (1.7.19-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0662293Z Setting up libxvidcore4:amd64 (2:1.3.7-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0681443Z Setting up libwebrtc-audio-processing-1-3:amd64 (1.3-3build2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0696528Z Setting up libtheoraenc2:amd64 (1.2.0+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0712788Z Setting up libcdio-cdda2t64:amd64 (10.2+2.0.2-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0728624Z Setting up librav1e0.8:amd64 (0.8.1-7) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0743766Z Setting up libtheoradec2:amd64 (1.2.0+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0758282Z Setting up libvpx12:amd64 (1.16.0-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0774299Z Setting up libva2:amd64 (2.23.0-1ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0789095Z Setting up libsvtav1enc2:amd64 (2.3.0+dfsg-1build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0803820Z Setting up libopus0:amd64 (1.6.1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0817200Z Setting up libcdio-paranoia2t64:amd64 (10.2+2.0.2-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0836153Z Setting up libdc1394-25:amd64 (2.2.6-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0850940Z Setting up libxv1:amd64 (2:1.0.13-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0866185Z Setting up libflac14:amd64 (1.5.0+ds-5) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0884635Z Setting up libaacs0:amd64 (0.11.1-4build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0898841Z Setting up libssh-4:amd64 (0.11.3-1ubuntu2.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0912924Z Setting up libplacebo360:amd64 (7.360.0-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0928766Z Setting up libbdplus0:amd64 (0.2.0-4build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0943984Z Setting up libvidstab1.1:amd64 (1.1.0-2.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0959588Z Setting up libsrt1.5-gnutls:amd64 (1.5.4-3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0975533Z Setting up libflite1:amd64 (2.2-7build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.0992219Z Setting up libdav1d7:amd64 (1.5.3-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1009674Z Setting up libva-drm2:amd64 (2.23.0-1ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1024257Z Setting up ocl-icd-libopencl1:amd64 (2.3.4-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1039765Z Setting up libasyncns0:amd64 (0.8-7) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1055621Z Setting up libvdpau1:amd64 (1.5-4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1077607Z Setting up libbs2b0:amd64 (3.1.0+dfsg-8build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1094561Z Setting up libdecor-0-0:amd64 (0.2.5-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1109094Z Setting up libzimg2:amd64 (3.0.6+ds1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1124469Z Setting up libopenal-data (1:1.25.1-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1147560Z Setting up libbluray3:amd64 (1:1.4.1-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1162943Z Setting up libunibreak6:amd64 (6.1-3build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1180449Z Setting up libmbedcrypto16:amd64 (3.6.5-0.1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1195512Z Setting up libx265-215:amd64 (4.1-4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1210654Z Setting up libsamplerate0:amd64 (0.2.2-4build2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1227545Z Setting up libva-x11-2:amd64 (2.23.0-1ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1243298Z Setting up libdecor-0-plugin-1-gtk:amd64 (0.2.5-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1259252Z Setting up libopenmpt0t64:amd64 (0.8.4-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1275087Z Setting up libzvbi-common (0.2.44-1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1290551Z Setting up libmp3lame0:amd64 (3.101~svn6525+dfsg-2ubuntu0.1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1308298Z Setting up libvorbisenc2:amd64 (1.3.7-3build2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1322702Z Setting up libdvdnav4:amd64 (7.0.0-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1345245Z Setting up libiec61883-0:amd64 (1.2.0-8) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1359844Z Setting up libserd-0-0:amd64 (0.32.6-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1377404Z Setting up libosmesa6:amd64 (25.1.7-1ubuntu3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1395646Z Setting up libavc1394-0:amd64 (0.5.4-5build4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1411164Z Setting up libzvbi0t64:amd64 (0.2.44-1ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1428700Z Setting up libavutil60:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1442897Z Setting up libopenal1:amd64 (1:1.25.1-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1468929Z Setting up librist4:amd64 (0.2.11+dfsg-1build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1490102Z Setting up libass9:amd64 (1:0.17.4-2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1505298Z Setting up libswscale9:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1524220Z Setting up librubberband3:amd64 (4.0.0+dfsg-2ubuntu1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1539450Z Setting up libswresample6:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1556981Z Setting up libjack-jackd2-0:amd64 (1.9.22~dfsg-5build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1571874Z Setting up libsord-0-0:amd64 (0.16.20-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1587280Z Setting up libsratom-0-0:amd64 (0.6.20-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1604008Z Setting up libsndfile1:amd64 (1.2.2-4ubuntu0.26.04.2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1619491Z Setting up liblilv-0-0:amd64 (0.26.2-1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1635085Z Setting up libpulse0:amd64 (1:17.0+dfsg1-2ubuntu4) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1655900Z Setting up libspa-0.2-modules:amd64 (1.6.2-1ubuntu1.3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1671087Z Setting up libavcodec62:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1905902Z Setting up libpipewire-0.3-0t64:amd64 (1.6.2-1ubuntu1.3) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1920164Z Setting up libsdl2-classic:amd64 (2.32.10+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1944295Z Setting up libavformat62:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1959366Z Setting up libavfilter11:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1974310Z Setting up libsdl2-2.0-0:amd64 (2.32.10+dfsg-6) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.1992668Z Setting up libavdevice62:amd64 (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.2007804Z Setting up ffmpeg (7:8.0.1-3ubuntu2) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.2027873Z Processing triggers for man-db (2.13.1-1build1) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.2054671Z Not building database; man-db/auto-update is not 'true'.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.2068642Z Processing triggers for libc-bin (2.43-2ubuntu2.7) ...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.8899945Z 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.8900826Z Running kernel seems to be up-to-date.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.8901215Z 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.8901372Z Restarting services...
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9007962Z 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9008501Z Service restarts being deferred:
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9011008Z  systemctl restart hosted-compute-agent.service
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9011436Z 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9012485Z No containers need to be restarted.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9012679Z 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9012857Z No user sessions are running outdated binaries.
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9013137Z 
+test	Run sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6	2026-12-11T11:35:15.9013467Z No VM guests are running outdated hypervisor (qemu) binaries on this host.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	﻿2026-12-11T11:35:17.3589344Z ##[group]Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3589877Z ^[[36;1mpython -m pip install '.[dev,workflow]' 'mujoco==3.12.0'^[[0m
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3629226Z shell: /usr/bin/bash -e {0}
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3629535Z env:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3629835Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3630542Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3631010Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3631405Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3631793Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3632173Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:17.3632526Z ##[endgroup]
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:22.7636614Z Processing ./.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:22.7661348Z   Installing build dependencies: started
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.0926235Z   Installing build dependencies: finished with status 'done'
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.0934341Z   Getting requirements to build wheel: started
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9297002Z   Getting requirements to build wheel: finished with status 'done'
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9306755Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9308010Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9308796Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9309320Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9310707Z           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9311850Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9312347Z           By 2027-Feb-18, you need to update your project and remove deprecated calls
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9313077Z           or your builds will no longer be supported.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9313542Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9314192Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9315049Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9315540Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9315788Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9316084Z     corresp(dist, value, root_dir)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9317242Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9318394Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9318639Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9318882Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9319402Z           Please consider removing the following classifiers in favor of a SPDX license expression:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9319846Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9320382Z           License :: OSI Approved :: MIT License
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9320685Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9321097Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9321626Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9321952Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9322127Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9322342Z     dist._finalize_license_expression()
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9323017Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9323881Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9324138Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9324488Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9325284Z           Please consider removing the following classifiers in favor of a SPDX license expression:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9325987Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9326325Z           License :: OSI Approved :: MIT License
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9327249Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9327665Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9328210Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9328533Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9328713Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9328928Z     self._finalize_license_expression()
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:24.9329269Z   Preparing metadata (pyproject.toml): started
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1241547Z   Preparing metadata (pyproject.toml): finished with status 'done'
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1246019Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1246960Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1247162Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1247443Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1248271Z           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1249388Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1249713Z           By 2027-Feb-18, you need to update your project and remove deprecated calls
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1250366Z           or your builds will no longer be supported.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1250671Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1251109Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1251650Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1251984Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1252165Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1252368Z     corresp(dist, value, root_dir)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1253201Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1253975Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1254166Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1254421Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1255010Z           Please consider removing the following classifiers in favor of a SPDX license expression:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1255519Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1255807Z           License :: OSI Approved :: MIT License
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1256141Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1256566Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1257144Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1257512Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1257700Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1257918Z     dist._finalize_license_expression()
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1258635Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1259347Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1259538Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1259791Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1260610Z           Please consider removing the following classifiers in favor of a SPDX license expression:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1261114Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1261349Z           License :: OSI Approved :: MIT License
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1261682Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1262113Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1262721Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1263097Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1263286Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.1263508Z     self._finalize_license_expression()
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.2375172Z Collecting mujoco==3.12.0
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.2752731Z   Downloading mujoco-3.12.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (232 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.4490683Z Collecting Pillow<13,>=10 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.4572957Z   Downloading pillow-12.3.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.4848548Z Collecting pytest<10,>=8 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.4953174Z   Downloading pytest-9.2.0-py3-none-any.whl.metadata (7.9 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.5122687Z Collecting pytest-subtests<1,>=0.14 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.5201357Z   Downloading pytest_subtests-0.15.0-py3-none-any.whl.metadata (6.0 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.5373967Z Collecting import-linter<3,>=2.1 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.5447989Z   Downloading import_linter-2.17-py3-none-any.whl.metadata (2.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.5822711Z Collecting PyYAML<7,>=6 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.5901847Z   Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.6127189Z Collecting requests<3,>=2.31 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.6201378Z   Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.8411432Z Collecting numpy<3,>=1.26 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.8488289Z   Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.8959812Z Collecting opencv-python-headless<5,>=4.8 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.9036838Z   Downloading opencv_python_headless-4.14.0.94-cp37-abi3-manylinux_2_28_x86_64.whl.metadata (19 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.9446819Z Collecting h5py<4,>=3.10 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:25.9522566Z   Downloading h5py-3.16.0-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (3.0 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.0268180Z Collecting pyarrow<22,>=17 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.0347283Z   Downloading pyarrow-21.0.0-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (3.3 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.1441446Z Collecting scipy<2,>=1.11 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.1518203Z   Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (62 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.2097215Z Collecting av<17,>=12 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.2180341Z   Downloading av-16.1.0-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (4.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.3393503Z Collecting pydantic<3,>=2.7 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.3472398Z   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4032184Z Collecting openai<3,>=1.68 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4108271Z   Downloading openai-2.54.0-py3-none-any.whl.metadata (40 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4385591Z Collecting jsonschema<5,>=4 (from datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4462595Z   Downloading jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4648440Z Collecting absl-py (from mujoco==3.12.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4724203Z   Downloading absl_py-2.5.1-py3-none-any.whl.metadata (3.3 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4901233Z Collecting etils[epath] (from mujoco==3.12.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.4981499Z   Downloading etils-1.15.0-py3-none-any.whl.metadata (6.5 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.5371323Z Collecting glfw (from mujoco==3.12.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.5449275Z   Downloading glfw-2.11.1-py2.py3-none-manylinux_2_28_x86_64.whl.metadata (5.5 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.5625153Z Collecting pyopengl (from mujoco==3.12.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.5700448Z   Downloading pyopengl-3.1.10-py3-none-any.whl.metadata (3.3 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.5912858Z Collecting click>=8.2.0 (from import-linter<3,>=2.1->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.5987000Z   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.7155070Z Collecting grimp>=3.20 (from import-linter<3,>=2.1->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.7247413Z   Downloading grimp-3.20-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.8 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.7526760Z Collecting rich>=14.2.0 (from import-linter<3,>=2.1->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.7601940Z   Downloading rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.7787688Z Collecting attrs>=22.2.0 (from jsonschema<5,>=4->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.7860527Z   Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.8019682Z Collecting jsonschema-specifications>=2023.03.6 (from jsonschema<5,>=4->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.8094164Z   Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.8307427Z Collecting referencing>=0.28.4 (from jsonschema<5,>=4->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:26.8380470Z   Downloading referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.0917995Z Collecting rpds-py>=0.25.0 (from jsonschema<5,>=4->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.0993594Z   Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.1 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.1207032Z Collecting anyio<5,>=3.5.0 (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.1282463Z   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.1432444Z Collecting distro<2,>=1.7.0 (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.1505274Z   Downloading distro-1.9.0-py3-none-any.whl.metadata (6.8 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.1707050Z Collecting httpx<1,>=0.23.0 (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.1783411Z   Downloading httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.2673815Z Collecting jiter<1,>=0.10.0 (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.2750965Z   Downloading jiter-0.19.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.2 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.2921203Z Collecting sniffio (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3000616Z   Downloading sniffio-1.3.1-py3-none-any.whl.metadata (3.9 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3310870Z Collecting tqdm>4 (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3389037Z   Downloading tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3607372Z Collecting typing-extensions<5,>=4.14 (from openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3684913Z   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3868205Z Collecting idna>=2.8 (from anyio<5,>=3.5.0->openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.3944929Z   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.4188447Z Collecting certifi (from httpx<1,>=0.23.0->openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.4268619Z   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.4456801Z Collecting httpcore==1.* (from httpx<1,>=0.23.0->openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.4531682Z   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.4700743Z Collecting h11>=0.16 (from httpcore==1.*->httpx<1,>=0.23.0->openai<3,>=1.68->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.4826467Z   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.5033337Z Collecting annotated-types>=0.6.0 (from pydantic<3,>=2.7->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:27.5110378Z   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.1986708Z Collecting pydantic-core==2.50.5 (from pydantic<3,>=2.7->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2069230Z   Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2222434Z Collecting typing-inspection>=0.4.4 (from pydantic<3,>=2.7->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2296814Z   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2452393Z Collecting iniconfig>=2 (from pytest<10,>=8->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2527720Z   Downloading iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2699059Z Collecting packaging>=24 (from pytest<10,>=8->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2775176Z   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.2939336Z Collecting pluggy<2,>=1.6 (from pytest<10,>=8->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.3013945Z   Downloading pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.3213016Z Collecting pygments>=2.15 (from pytest<10,>=8->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.3294590Z   Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.4461240Z Collecting charset_normalizer<4,>=2 (from requests<3,>=2.31->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.4550767Z   Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.4822803Z Collecting urllib3<3,>=1.26 (from requests<3,>=2.31->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.4898887Z   Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.5209211Z Collecting markdown-it-py>=2.2.0 (from rich>=14.2.0->import-linter<3,>=2.1->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.5282339Z   Downloading markdown_it_py-4.3.0-py3-none-any.whl.metadata (7.9 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.5458267Z Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=14.2.0->import-linter<3,>=2.1->datafarm-lite==1.0.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.5533529Z   Downloading mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.5794647Z Collecting fsspec (from etils[epath]->mujoco==3.12.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.5870681Z   Downloading fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.6178606Z Collecting zipp (from etils[epath]->mujoco==3.12.0)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.6258155Z   Downloading zipp-4.1.2-py3-none-any.whl.metadata (3.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.6433031Z Downloading mujoco-3.12.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (19.7 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.8874986Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 19.7/19.7 MB 83.9 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:28.8962418Z Downloading av-16.1.0-cp311-cp311-manylinux_2_28_x86_64.whl (40.8 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.0578957Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 40.8/40.8 MB 255.9 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.0660983Z Downloading h5py-3.16.0-cp311-cp311-manylinux_2_28_x86_64.whl (5.0 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.0895797Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.0/5.0 MB 232.0 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.0985432Z Downloading import_linter-2.17-py3-none-any.whl (652 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.1135225Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 652.2/652.2 kB 31.1 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.1212018Z Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.1305439Z Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.1812987Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.9/16.9 MB 346.9 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.1892813Z Downloading openai-2.54.0-py3-none-any.whl (1.7 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.1967471Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.7/1.7 MB 275.3 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.2042322Z Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.2141488Z Downloading distro-1.9.0-py3-none-any.whl (20 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.2232056Z Downloading httpx-0.29.0-py3-none-any.whl (73 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.2325424Z Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.2424292Z Downloading jiter-0.19.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (337 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.2526006Z Downloading opencv_python_headless-4.14.0.94-cp37-abi3-manylinux_2_28_x86_64.whl (62.0 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.4283786Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.0/62.0 MB 356.7 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.4367264Z Downloading pillow-12.3.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (6.9 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.4606389Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.9/6.9 MB 343.9 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.4773312Z Downloading pyarrow-21.0.0-cp311-cp311-manylinux_2_28_x86_64.whl (42.8 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.6442495Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 42.8/42.8 MB 258.8 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.6521195Z Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.6633991Z Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.6720517Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 315.4 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.6798778Z Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.6914241Z Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7022062Z Downloading pytest_subtests-0.15.0-py3-none-any.whl (9.2 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7125837Z Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (828 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7184518Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 828.0/828.0 kB 170.6 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7262563Z Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7358716Z Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (263 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7466660Z Downloading idna-3.22-py3-none-any.whl (70 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.7571414Z Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (35.3 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.8587180Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 35.3/35.3 MB 354.4 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.8665447Z Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.8758234Z Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.8853830Z Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.8946645Z Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9040637Z Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9145256Z Downloading click-8.5.1-py3-none-any.whl (126 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9242639Z Downloading grimp-3.20-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9339564Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 284.0 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9416114Z Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9513035Z Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9602554Z Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9692190Z Downloading packaging-26.4-py3-none-any.whl (140 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9791591Z Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9855276Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 241.4 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:29.9931323Z Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0023498Z Downloading rich-15.0.0-py3-none-any.whl (310 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0124524Z Downloading markdown_it_py-4.3.0-py3-none-any.whl (96 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0221211Z Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0314846Z Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0419285Z Downloading tqdm-4.70.1-py3-none-any.whl (80 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0512426Z Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0606137Z Downloading absl_py-2.5.1-py3-none-any.whl (137 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0700172Z Downloading etils-1.15.0-py3-none-any.whl (177 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0796346Z Downloading fsspec-2026.9.0-py3-none-any.whl (221 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0891980Z Downloading glfw-2.11.1-py2.py3-none-manylinux_2_28_x86_64.whl (248 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.0996418Z Downloading pyopengl-3.1.10-py3-none-any.whl (3.2 MB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.1113609Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.2/3.2 MB 323.7 MB/s  0:00:00
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.1189480Z Downloading sniffio-1.3.1-py3-none-any.whl (10 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.1280833Z Downloading zipp-4.1.2-py3-none-any.whl (10 kB)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.5470330Z Building wheels for collected packages: datafarm-lite
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.5478504Z   Building wheel for datafarm-lite (pyproject.toml): started
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9784058Z   Building wheel for datafarm-lite (pyproject.toml): finished with status 'done'
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9789172Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9790181Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9790387Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9790661Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9791708Z           Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9792844Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9793169Z           By 2027-Feb-18, you need to update your project and remove deprecated calls
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9793631Z           or your builds will no longer be supported.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9794003Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9794577Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9795119Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9795450Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9795627Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9795834Z     corresp(dist, value, root_dir)
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9796577Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9797288Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9797477Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9797717Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9798234Z           Please consider removing the following classifiers in favor of a SPDX license expression:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9798691Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9798958Z           License :: OSI Approved :: MIT License
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9799248Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9799653Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9800339Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9800645Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9800817Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9801030Z     dist._finalize_license_expression()
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9801687Z   /tmp/pip-build-env-_o03rs0h/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9802325Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9802511Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9802755Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9803269Z           Please consider removing the following classifiers in favor of a SPDX license expression:
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9804037Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9804258Z           License :: OSI Approved :: MIT License
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9804545Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9804947Z           See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9805476Z           ********************************************************************************
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9805800Z   
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9805977Z   !!
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9806190Z     self._finalize_license_expression()
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9808912Z   Created wheel for datafarm-lite: filename=datafarm_lite-1.0.0-py3-none-any.whl size=1090050 sha256=2a7979f72926943ba312cfb9462267cfeca1c1c34a85aeb81f6d9a37027372bf
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9810285Z   Stored in directory: /tmp/pip-ephem-wheel-cache-uuumji30/wheels/85/0b/a6/a1e0eacbcfbfb5f88c72af7fc1110b94564519b441edae2b67
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:30.9842919Z Successfully built datafarm-lite
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:31.1139537Z Installing collected packages: pyopengl, glfw, zipp, urllib3, typing-extensions, tqdm, sniffio, rpds-py, PyYAML, pygments, pyarrow, pluggy, Pillow, packaging, numpy, mdurl, jiter, iniconfig, idna, h11, grimp, fsspec, etils, distro, click, charset_normalizer, certifi, av, attrs, annotated-types, absl-py, typing-inspection, scipy, requests, referencing, pytest, pydantic-core, opencv-python-headless, markdown-it-py, httpcore, h5py, datafarm-lite, anyio, rich, pytest-subtests, pydantic, jsonschema-specifications, httpx, openai, mujoco, jsonschema, import-linter
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:46.9329066Z 
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:46.9357082Z Successfully installed Pillow-12.3.0 PyYAML-6.0.4 absl-py-2.5.1 annotated-types-0.8.0 anyio-4.16.0 attrs-26.1.0 av-16.1.0 certifi-2026.11.20 charset_normalizer-3.5.3 click-8.5.1 datafarm-lite-1.0.0 distro-1.9.0 etils-1.15.0 fsspec-2026.9.0 glfw-2.11.1 grimp-3.20 h11-0.16.0 h5py-3.16.0 httpcore-1.0.9 httpx-0.29.0 idna-3.22 import-linter-2.17 iniconfig-2.3.1 jiter-0.19.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 markdown-it-py-4.3.0 mdurl-0.1.2 mujoco-3.12.0 numpy-2.4.6 openai-2.54.0 opencv-python-headless-4.14.0.94 packaging-26.4 pluggy-1.7.0 pyarrow-21.0.0 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pyopengl-3.1.10 pytest-9.2.0 pytest-subtests-0.15.0 referencing-0.37.0 requests-2.34.2 rich-15.0.0 rpds-py-2026.9.1 scipy-1.17.1 sniffio-1.3.1 tqdm-4.70.1 typing-extensions-4.16.0 typing-inspection-0.4.5 urllib3-2.8.0 zipp-4.1.2
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:46.9366016Z 
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:46.9366576Z [notice] A new release of pip is available: 26.3 -> 26.3.1
+test	Run python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'	2026-12-11T11:35:46.9427953Z [notice] To update, run: pip install --upgrade pip
+test	Verify required native regression dependency	﻿2026-12-11T11:35:47.2354414Z ##[group]Run python -c "import mujoco; assert mujoco.__version__ == '3.12.0', mujoco.__version__"
+test	Verify required native regression dependency	2026-12-11T11:35:47.2355107Z ^[[36;1mpython -c "import mujoco; assert mujoco.__version__ == '3.12.0', mujoco.__version__"^[[0m
+test	Verify required native regression dependency	2026-12-11T11:35:47.2392445Z shell: /usr/bin/bash -e {0}
+test	Verify required native regression dependency	2026-12-11T11:35:47.2392719Z env:
+test	Verify required native regression dependency	2026-12-11T11:35:47.2393005Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Verify required native regression dependency	2026-12-11T11:35:47.2393466Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Verify required native regression dependency	2026-12-11T11:35:47.2393942Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Verify required native regression dependency	2026-12-11T11:35:47.2394340Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Verify required native regression dependency	2026-12-11T11:35:47.2394725Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Verify required native regression dependency	2026-12-11T11:35:47.2395102Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Verify required native regression dependency	2026-12-11T11:35:47.2395447Z ##[endgroup]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	﻿2026-12-11T11:35:47.4743684Z ##[group]Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4744309Z ^[[36;1mCUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests^[[0m
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4781388Z shell: /usr/bin/bash -e {0}
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4781658Z env:
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4781937Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4782381Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4782815Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4783203Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4783602Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4783983Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4784313Z   MUJOCO_GL: osmesa
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4784549Z   PYOPENGL_PLATFORM: osmesa
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:35:47.4784795Z ##[endgroup]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:11.9247113Z ........................................................................ [  2%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:20.5596213Z ........................................................................ [  4%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:29.1996480Z ........................................................................ [  7%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:36.8348265Z ....................................ss..........ssssss.................................................................... [ 11%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:51.0824345Z ........................................................................ [ 13%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:54.1489111Z ........................................................................ [ 16%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:36:59.0022406Z ................................................................. [ 18%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:37:01.4913499Z ........................ssss............................................ [ 20%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:37:04.1331982Z ........................................................................ [ 23%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:37:05.4168531Z ........................................................................ [ 25%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:37:52.9596424Z ........................................................................................ssss.......... [ 29%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:38:08.6094856Z ...................................................................... [ 31%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:38:57.0917712Z ........................................................................ [ 33%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:10.7218005Z ........................................................................ [ 36%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:14.4825288Z ........................................................................ [ 38%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:16.2192013Z ........................................................................ [ 41%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:21.4129832Z ........................................................................ [ 43%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:32.1982660Z ........................................................................ [ 46%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:35.4105819Z ........................................................................ [ 48%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:40.2606761Z ...................................................................... [ 50%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:46.1995400Z ........................................................................ [ 53%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:46.8206338Z .......................ss........s......................s....ss......... [ 55%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:47.5657526Z .....................sss................................................ [ 58%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:54.9252919Z ........................................................................ [ 60%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:42:56.5822473Z .................................................................. [ 62%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:43:20.9250708Z ............................................................ [ 64%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:43:24.0703151Z ........................................................ [ 66%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:43:59.7093698Z .................................................................... [ 68%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:44:09.8134732Z ........................................................................ [ 71%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:44:10.0479240Z .........................sss............................................ [ 73%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:44:10.6382169Z ...............s........................................................ [ 76%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:45:04.1907767Z ........................................................................ [ 78%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:45:58.2775179Z ........................................................................ [ 81%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:45:58.8569690Z ........................................................................ [ 83%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:00.0774811Z ............................................................. [ 85%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:00.1456079Z ................................................................ [ 87%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:21.4534995Z ...............................................................s........ [ 90%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:36.2901507Z ..................................................... [ 91%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:42.4274011Z ................................................................... [ 94%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:47.9044593Z ........................................................................ [ 96%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:54.1837979Z ...............................................................ssss [ 98%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:54.8891464Z s.................................                                       [100%]
+test	Run CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests	2026-12-11T11:46:54.8892233Z 2934 passed, 36 skipped, 161 subtests passed in 665.91s (0:11:05)
+test	Run python tools/lint_standing_rules.py	﻿2026-12-11T11:46:56.2480415Z ##[group]Run python tools/lint_standing_rules.py
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2481254Z ^[[36;1mpython tools/lint_standing_rules.py^[[0m
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2523865Z shell: /usr/bin/bash -e {0}
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2524150Z env:
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2524436Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2524890Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2525334Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2525729Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2526114Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2526512Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:56.2526867Z ##[endgroup]
+test	Run python tools/lint_standing_rules.py	2026-12-11T11:46:57.3432001Z 11 rules: 0 new, 0 known, 0 waived violation(s); 0 stale known entr(ies)
+test	Run python tools/audit_instruction_layers.py	﻿2026-12-11T11:46:57.3551954Z ##[group]Run python tools/audit_instruction_layers.py
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3552676Z ^[[36;1mpython tools/audit_instruction_layers.py^[[0m
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3623684Z shell: /usr/bin/bash -e {0}
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3624124Z env:
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3624559Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3625298Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3626025Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3626647Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3627323Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3627958Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:57.3628540Z ##[endgroup]
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:59.6057818Z {
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:59.6058242Z   "files": 1007,
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:59.6058612Z   "embedded_prompts": 54,
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:59.6058976Z   "roles": 8,
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:59.6059267Z   "errors": []
+test	Run python tools/audit_instruction_layers.py	2026-12-11T11:46:59.6059659Z }
+test	Post Run actions/setup-python@v5	﻿2026-12-11T11:46:59.6261016Z Post job cleanup.
+test	Post Run actions/setup-python@v5	2026-12-11T11:46:59.7552070Z (node:31332) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+test	Post Run actions/setup-python@v5	2026-12-11T11:46:59.7552945Z (Use `node --trace-deprecation ...` to show where the warning was created)
+test	Post Run actions/checkout@v4	﻿2026-12-11T11:46:59.7732813Z Post job cleanup.
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8700915Z [command]/usr/bin/git version
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8748621Z git version 2.56.1
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8790582Z Temporarily overriding HOME='/home/runner/work/_temp/d5b0f6d0-9e66-488f-a638-46971b256f78' before making global git config changes
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8791868Z Adding repository directory to the temporary git global config as a safe directory
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8797248Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/datafarm-lite/datafarm-lite
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8851015Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.8895409Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.9291495Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.9355481Z http.https://github.com/.extraheader
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.9391450Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.9414746Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.9775545Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+test	Post Run actions/checkout@v4	2026-12-11T11:46:59.9831055Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+test	Complete job	﻿2026-12-11T11:47:00.0311710Z Cleaning up orphan processes
+test	Complete job	2026-12-11T11:47:00.0716529Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

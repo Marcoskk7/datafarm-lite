@@ -1,0 +1,423 @@
+{
+  "schema": "datafarm.evidence-copy-index/1",
+  "assembled_at": "2026-12-11T12:23:35.146101+00:00",
+  "documentation_parent_head": "b6924905fa29050ddf9b41548f9d04b15f5f9807",
+  "tested_server_head": "47c0843ed8f4a5893e6cb5de70f5a4404d364d78",
+  "copy_scope": "PRoot runtime recovery, finite IPC, existing regression, independent review, original CI",
+  "review_scope": "Review01 is a separate reasoning execution, not independent runtime rerun; see full enumerated limits. Later ssh087..090 and Python closure manifest outside its reviewed scope.",
+  "files": [
+    {
+      "path": "ssh-command-061.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-061.json",
+      "bytes": 2231,
+      "sha256": "b1fe66184d70d2f540cc914ca7b5ab411e0ceafd7e9d833d216cdf183cf8837b",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-062.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-062.json",
+      "bytes": 3134,
+      "sha256": "fa983b0b20ef3d8cb0dc64f11ada1442f9ee1aea750f9baf748663f5ed8d867b",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-063.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-063.json",
+      "bytes": 2271,
+      "sha256": "6bb7969633bc1b43f2d77998a1bb79c24ebbd690f6173127777e57bc55f5dcd2",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-064.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-064.json",
+      "bytes": 2494,
+      "sha256": "58bbf2d4f3b30335012535e8a09710d8a91dab44f699ad857a3d48cdc86dbdc2",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-065.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-065.json",
+      "bytes": 469,
+      "sha256": "c6efb58835e53f7f4d6b93ddddb97b188ad6eeaaa5667dd0de12e450e21d400e",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-066.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-066.json",
+      "bytes": 515,
+      "sha256": "54426e72812c9496f3ff014e377ab15a8a4d2fa51277bd441b247f0fa3a020f0",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-067.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-067.json",
+      "bytes": 11574,
+      "sha256": "48c4f9965a84f9f5a736afc3a189ee1448182f1c8fe59b4bf89db67a15da21f4",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-068.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-068.json",
+      "bytes": 469,
+      "sha256": "e12a3e5af696e68ada9389dcf58fad4e467993b7726019ba20fd5d43632f3d26",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-069.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-069.json",
+      "bytes": 2604,
+      "sha256": "06d5d9744dcb6154046fb3158a08d613733ac70a71df5a307631859e192268b4",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-070.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-070.json",
+      "bytes": 469,
+      "sha256": "0d3d24e728dbb540e53bb72a6ebb0c790aa8c01c23c1ead3a285061953607f75",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-071.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-071.json",
+      "bytes": 2603,
+      "sha256": "20ed73e1f7afcce83129ba58975ff39b1c02d7c4f0b2cf2d12660c0dd673dc7f",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-072.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-072.json",
+      "bytes": 2088,
+      "sha256": "fd389bf8d03a0ac9f60b1aea43781bd7c3b422cffc103bf4c1fcd962fd6cc5f7",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-073.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-073.json",
+      "bytes": 469,
+      "sha256": "9a7623134b554b960b29214d627e1e920d4ac4ad8052c07f427a370254086546",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-074.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-074.json",
+      "bytes": 2601,
+      "sha256": "9b0eb9b51cc2acb8085dc563168bc104b3627422ce76113075628efa9c6e7110",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-075.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-075.json",
+      "bytes": 480,
+      "sha256": "fa52783f434513d71359b199abc287577e138391411faa4c9d3b46d6ed781dc4",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-076.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-076.json",
+      "bytes": 481,
+      "sha256": "cc16c9b1aef4613f1a6d6d8a5e17a62b8d9211ca28c79338120d5f8a4faef6b9",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-077.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-077.json",
+      "bytes": 481,
+      "sha256": "c6ffc3280abf330066bf6973297326d0671a77f7b6d07438f5aa0849dca9c6c1",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-078.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-078.json",
+      "bytes": 492,
+      "sha256": "3199983b9b414cbabd631a1731ea3a5417d07f9066af36f7276c9f5a23c97808",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-079.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-079.json",
+      "bytes": 499,
+      "sha256": "42921881ad3747e6b1abe5bedf2588e4ee160d27eae3e61c395972d38ab89005",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-080.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-080.json",
+      "bytes": 1846,
+      "sha256": "f7f866571826ef0a8cd6e6afbb4d9ba4f9522c5b90a6b0cb39055022ba8f8a77",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-081.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-081.json",
+      "bytes": 2608,
+      "sha256": "f9d93147e198e05ce4ac260322aa288d6e718519a543efc169242cc87872613e",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-082.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-082.json",
+      "bytes": 1378,
+      "sha256": "0e2177423f8ad9026dd3bd4ead10ef6953fff2991b6c122e68b738e7f91f2080",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-083.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-083.json",
+      "bytes": 478,
+      "sha256": "3adeb9cbcbddef53791a50bb58688e88d3c0adb46902f7504cbd56a4704c91f1",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-084.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-084.json",
+      "bytes": 476,
+      "sha256": "337836d852016a562905becbc20a808ad4f2e31bfdff6c983bbed329b9b312e6",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-085.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-085.json",
+      "bytes": 480,
+      "sha256": "257802758a0ef2ae99a4ed489f0afce84dc3a2297e68ac1502783fb3dc9c1a3e",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-086.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-086.json",
+      "bytes": 465,
+      "sha256": "9e3c7088cf6f8496fe2fca7b43571ec61b5329208e16f5378c0d5d0535594dbd",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-087.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-087.json",
+      "bytes": 1411,
+      "sha256": "cd83df58317b03e6fadfb31d7f522f63a4e77d3094bfd12b38ab48a178a11ba3",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-088.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-088.json",
+      "bytes": 2924,
+      "sha256": "cb85e1f9c90cebfeaf60ad5c6e93976b1197c8a457f13eb2ba0499c99c9fc8fa",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-089.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-089.json",
+      "bytes": 481,
+      "sha256": "95f0976d8e37562436a68bb466f1a387f812b8af17f5f39e533f03eb6215643a",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ssh-command-090.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-090.json",
+      "bytes": 479,
+      "sha256": "c65b1e13c6cf4135db031c78d0216b3ac6c66938bed733bd2b394abb8c4b291f",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-01.py",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01.py",
+      "bytes": 3284,
+      "sha256": "892def5b81aee6826cae5891a55eaa5b936e85df9e30cf5567019d834fb1425e",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-02.py",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-02.py",
+      "bytes": 3627,
+      "sha256": "00aa04a3eaf5a38797190e87b9c6d81bd089ea04909ab2e34497f92831237f5d",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-03.py",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03.py",
+      "bytes": 3647,
+      "sha256": "75769b1919ab1c45d960c02bee041dbd6a0f3e5d940d5ad9980a72beae38f191",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-04.py",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04.py",
+      "bytes": 4690,
+      "sha256": "fb948dd21c1cd3c2a839882d1e10c522b8eedc31eb66dfcc0003d3c980ef5374",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-01-result.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-01-result.json",
+      "bytes": 4250,
+      "sha256": "c831e79d04bf627867ea1e8e45e1c4b89a25d6215f2d20ff891a170ae29ffc5c",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-02-result.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-02-result.json",
+      "bytes": 4879,
+      "sha256": "09fb976bee428c4b095282e933706b54d329ea1874002a8d91633fd50506f078",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-03-result.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-03-result.json",
+      "bytes": 4878,
+      "sha256": "fb852fcc524db1be6031a2b4bd39514820ee3ae5d4fb02a3677233bc435d63fb",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-04-result.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04-result.json",
+      "bytes": 5507,
+      "sha256": "b4669bc1c16bf902dc88214af62462e51fce855c31a9e9523846b22b0d533658",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-ipc-04.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-ipc-04.log",
+      "bytes": 7380,
+      "sha256": "08c09ea60517e97c4a95b35b2fcbc719823c6c09e65a668328e2bce6d4583178",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-python312-runtime.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-runtime.json",
+      "bytes": 431,
+      "sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-python312-manifest.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-manifest.json",
+      "bytes": 159768,
+      "sha256": "a0fac34e4354ad8aec10b24a35cff65f9a987321b498442fe11b3ad7c0e95b56",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-user-correction.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-user-correction.json",
+      "bytes": 868,
+      "sha256": "ef5390cd1d61f046438da1e3d05d86d0f0c0d53f786af80023869958e14d20ba",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-regression-01.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-01.log",
+      "bytes": 1006,
+      "sha256": "e9a0866ec7189934782ed6a5de20318fd19e90aaa079fa838b49e913772c309e",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-regression-02.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-02.log",
+      "bytes": 14474,
+      "sha256": "6b93d83fffb73a2c3f75ce545a1e33c15a366144e92cf8cb040b3a1a25513595",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-regression-03.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-03.log",
+      "bytes": 99,
+      "sha256": "28a1049f722ff01575390c0cad58cc46fc074e1a525cb2e0ea9213c1e3bc5327",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-regression-03.xml",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-regression-03.xml",
+      "bytes": 3655,
+      "sha256": "eef607b499340d0284df13d941b91703fdc14b087188e71e93a74b8fe1b3bb31",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "independent-proot-ipc-review-01/report.md",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-proot-ipc-review-01\\report.md",
+      "bytes": 16074,
+      "sha256": "e9ad2d479f7dcda9287eecb47cee45b41afe8f0dcfeea23dab1fddc7ce9717b6",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "independent-proot-ipc-review-01/review.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-proot-ipc-review-01\\review.json",
+      "bytes": 48744,
+      "sha256": "ffe634a73bf7991ca52346a9c4062459b1079e0df77ac680cfd9777974ce8390",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "b692490-ci-final.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\b692490-ci-final.json",
+      "bytes": 1589,
+      "sha256": "eadae94cdb41a7f9025fb598367fa577b7d7c7a708f8458fac77c8c8a4580371",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ci-48774050021-original.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48774050021-original.log",
+      "bytes": 186008,
+      "sha256": "2af553da865e2434fd08c0a5f30d1369b1a557ff7c38a5bbdc50c6b4c71182ce",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "ci-48774058667-original.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48774058667-original.log",
+      "bytes": 187634,
+      "sha256": "156c59718ee3bf7c480644ef62c6e54b06d2fc6a8b0dc8d2384018c03137e7bd",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "independent-closeout-review-01/report.md",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-closeout-review-01\\report.md",
+      "bytes": 10124,
+      "sha256": "5490ab3b97989af73c3b7018cd66635540837d4861b569e8dc0ac492f3142f74",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "independent-closeout-review-01/review.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\independent-closeout-review-01\\review.json",
+      "bytes": 71095,
+      "sha256": "208198b863ee7f8d6c3f3fc37b7f8efb0a27303da90e2d3bcc15a1c67b1c5394",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-closeout-static-result.json",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-closeout-static-result.json",
+      "bytes": 2440,
+      "sha256": "4f5151c9f77c1532063ea8efb883788b319917091c42842ee2c45ca306d1a6ae",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-closeout-static-01.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-closeout-static-01.log",
+      "bytes": 74,
+      "sha256": "443d0d4631ac8f344e0829f35a2677567affcc71ab55d980d414571491d725b0",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-closeout-static-02.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-closeout-static-02.log",
+      "bytes": 82,
+      "sha256": "0c6b5e5b160674122e211b5719fee8469e2d1d255d698748629c4105b9e9617d",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-closeout-static-03.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-closeout-static-03.log",
+      "bytes": 608,
+      "sha256": "d01561d045c1fc784fb4250fa97067f90f272c80236dd48c9e5652a7225cc8b2",
+      "method": "exact byte copy; no normalization"
+    },
+    {
+      "path": "proot-closeout-static-04.log",
+      "source": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-closeout-static-04.log",
+      "bytes": 906,
+      "sha256": "812ab6bf2d952917c5aebecfb70997e6041bc34e606be9def1e5be067c5bbef6",
+      "method": "exact byte copy; no normalization"
+    }
+  ],
+  "not_qualification": [
+    "physics",
+    "Isaac GPU",
+    "RTX",
+    "full G1-G5",
+    "Phase4"
+  ]
+}

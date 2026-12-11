@@ -1,0 +1,9 @@
+{
+  "op": "get",
+  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\proot-python312-runtime.json",
+  "remote": "/opt/data/private/datafarm-i04-resume-20261211/evidence/proot-ipc-04/expert-runtime.json",
+  "bytes": 431,
+  "sha256": "48e3ff7f540de08ce0a0d97038c737a682e0119055a482282030fffdfc0f77d6",
+  "started_at": "2026-12-11T12:00:14.542064+00:00",
+  "duration_s": 0.125
+}
