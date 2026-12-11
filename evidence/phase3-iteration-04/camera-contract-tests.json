@@ -1863,20 +1863,58 @@
       "judgementadmissionupgraded": false
     },
     "fullsuite05": {
-      "status": "running_not_completed",
-      "supervisor_pid": 401,
-      "pytest_pid": 409,
-      "source_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
-      "cap_s": 900,
-      "method": "one_detachedsequentialrecoveryafterverifiedprevioushandlesmissing",
-      "log": "R/logs/i04-byte-exact-full-regression-05.log",
-      "xml": "R/logs/i04-byte-exact-full-regression-05.xml",
-      "exit": "R/logs/full-regression05.exit"
+      "status": "interrupted_notcompleted",
+      "original_processes_missing": [
+        401,
+        408,
+        409
+      ],
+      "exit_file": false,
+      "junit": false,
+      "final_summary": false,
+      "sole_cause": "unknown"
     },
     "G1": "FAIL",
     "G4": "NOT EXECUTED",
     "Phase3": "INCOMPLETE_NOT_FROZEN",
     "guard": "unchanged",
     "formalIsaacGPUcalls": 0
+  },
+  "latest_closeout": {
+    "snapshot_id": "local-closeout-20261211-01",
+    "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
+    "production_code_commit": "ad84e22dbf2217f89990b559992643ba62c5be20",
+    "test_repair_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+    "current_full_suite_pass": false,
+    "fullsuite05": {
+      "status": "interrupted_notcompleted",
+      "original_processes_missing": [
+        401,
+        408,
+        409
+      ],
+      "exit_file": false,
+      "junit": false,
+      "final_summary": false,
+      "sole_cause": "unknown"
+    },
+    "bounded_selfcheck": {
+      "passed": 10,
+      "duration_s": 2.21,
+      "exit": 0,
+      "scope": "singleCPUfile_notfullsuite"
+    },
+    "independent_RTX_review": "accept_with_nonblocking_notes_noP1P2",
+    "native_complete_validation": "interrupted_notcompleted_cap_notexecuted",
+    "remote_server": "SSH3timeouts;currentreadinessunknown",
+    "G1": "FAIL",
+    "G2": "PARTIAL_SOFTWARE_EVIDENCE",
+    "G3": "PARTIAL_SOFTWARE_AND_SMALL_NATIVE_EVIDENCE",
+    "G4": "NOT EXECUTED",
+    "G5": "PARTIAL",
+    "Phase3": "INCOMPLETE_NOT_FROZEN",
+    "no_live_simulator_claim": true,
+    "data_kind": "simulation_synthetic_not_real_ready",
+    "next_action": "Restoreauthorizedserveraccessandhostgraphics/sandboxplusofficialdependencyrepair;freshreadinessfirst. Localfulltestprocesslossrequiresboundedhostdiagnosis,noblindrepeat."
   }
 }

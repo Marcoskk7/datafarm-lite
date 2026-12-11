@@ -323,7 +323,7 @@
       "sha256": "cf6673d9c4320883553483b7a1fdd310cde16e52e7c41df05f04dd78e89eac77",
       "byte_count": 2670,
       "mtime_utc": "2026-12-10T15:44:58.650939+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/00-goal-and-scope.md"
     },
     {
@@ -331,7 +331,7 @@
       "sha256": "fe8eb50067284cadce03e9e9d0bd2a7da1e1dffdb9d7160e0c0996d140b73012",
       "byte_count": 22413,
       "mtime_utc": "2026-12-10T16:51:54.901653+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/01-environment-isolation.md"
     },
     {
@@ -339,7 +339,7 @@
       "sha256": "e94ed57c3feefdb2c2ef13bef04cc52392c912764947bb03908fb62ee2f40f45",
       "byte_count": 13085,
       "mtime_utc": "2026-12-10T15:56:04.447238+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/02-camera-contract.md"
     },
     {
@@ -347,7 +347,7 @@
       "sha256": "5090cacd15b6f21cea2384ff73cd6840329512e40a77f03a6b913c59d90945b7",
       "byte_count": 17418,
       "mtime_utc": "2026-12-10T16:31:01.728082+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/03-image-preprocessing.md"
     },
     {
@@ -355,7 +355,7 @@
       "sha256": "390ffea831b6675e1ac30dc001f033c6983f9db5a21b7dc0b18562a32e4b5556",
       "byte_count": 17613,
       "mtime_utc": "2026-12-10T16:24:08.389823+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/04-observation-quality-gate.md"
     },
     {
@@ -363,15 +363,15 @@
       "sha256": "94c92b195958c5a7e522a5fa77f4ee88059128b006fb1bc6beccfdc4e1766d75",
       "byte_count": 29983,
       "mtime_utc": "2026-12-10T17:38:09.740742+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/05-isaac-lab-e2e.md"
     },
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\06-regression-results.md",
-      "sha256": "8a508ba115c983d5ebee8d49dfe9f24e26d56a6815ddb6364388f09d9a999c23",
-      "byte_count": 17477,
+      "sha256": "2e2071eccfffe7126115712dadbbf65de24dddfff0529336973ad24c5036d12d",
+      "byte_count": 19059,
       "mtime_utc": "2026-12-11T01:03:57.455395+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "docs/phase3/iteration-04/06-regression-results.md"
     }
   ],
@@ -391,10 +391,10 @@
   },
   "acceptance_report": {
     "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\07-acceptance-report.md",
-    "sha256": "f0ca9312f5c896eba7469f83b4e4d9ebe5b8288f570090b401628bb7309e762d",
-    "byte_count": 48873,
+    "sha256": "43d0e2f51842b76a861e7c0b675f07ff4c7c5944254194a32d75d5bc4445f7de",
+    "byte_count": 50455,
     "mtime_utc": "2026-12-11T01:03:57.457310+00:00",
-    "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+    "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
     "relative_path": "docs/phase3/iteration-04/07-acceptance-report.md"
   },
   "raw_log_copies": [
@@ -2054,6 +2054,71 @@
       "copied_byte_count": 722,
       "copy_kind": "exact_bytes",
       "verified_at_utc": "2026-12-11T01:32:30.432569+00:00"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-byte-exact-full-regression-05.log",
+        "sha256": "3e3f55e5f0ba6873327c8a84242d0597ce99c259b433c9159fa8bcdc26e0a022",
+        "byte_count": 923,
+        "observed_at_utc": "2026-12-11T01:36:01.125621+00:00"
+      },
+      "copied_path": "logs/i04-byte-exact-full-regression-05.log",
+      "copied_sha256": "3e3f55e5f0ba6873327c8a84242d0597ce99c259b433c9159fa8bcdc26e0a022",
+      "copied_byte_count": 923,
+      "copy_kind": "exact_bytes",
+      "verified_at_utc": "2026-12-11T01:36:01.125621+00:00"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\full-regression05-supervisor.pid",
+        "sha256": "5d94ef1d04a57469912deb42e29ecee5168b983c775efa906cb9268596ba9f84",
+        "byte_count": 4,
+        "observed_at_utc": "2026-12-11T01:36:01.125621+00:00"
+      },
+      "copied_path": "logs/full-regression05-supervisor.pid",
+      "copied_sha256": "5d94ef1d04a57469912deb42e29ecee5168b983c775efa906cb9268596ba9f84",
+      "copied_byte_count": 4,
+      "copy_kind": "exact_bytes",
+      "verified_at_utc": "2026-12-11T01:36:01.125621+00:00"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-host-loss-selfcheck-01.log",
+        "sha256": "47dcb2b0037cb1d0c6870321bdd488d3ba30058b134f8f50fa78999173d5a6c5",
+        "byte_count": 166,
+        "observed_at_utc": "2026-12-11T01:36:01.125621+00:00"
+      },
+      "copied_path": "logs/i04-host-loss-selfcheck-01.log",
+      "copied_sha256": "47dcb2b0037cb1d0c6870321bdd488d3ba30058b134f8f50fa78999173d5a6c5",
+      "copied_byte_count": 166,
+      "copy_kind": "exact_bytes",
+      "verified_at_utc": "2026-12-11T01:36:01.125621+00:00"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-host-loss-selfcheck-01.xml",
+        "sha256": "fed65d7eb16833a579b82a6002960c1ab9da929d5a6cff6a0b039cdfe2929a0e",
+        "byte_count": 1568,
+        "observed_at_utc": "2026-12-11T01:36:01.125621+00:00"
+      },
+      "copied_path": "logs/i04-host-loss-selfcheck-01.xml",
+      "copied_sha256": "fed65d7eb16833a579b82a6002960c1ab9da929d5a6cff6a0b039cdfe2929a0e",
+      "copied_byte_count": 1568,
+      "copy_kind": "exact_bytes",
+      "verified_at_utc": "2026-12-11T01:36:01.125621+00:00"
+    },
+    {
+      "source": {
+        "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\runtime\\host-loss-selfcheck-01.sh",
+        "sha256": "6e85deb11194039ab0ed3fde09c0a2c2d106fb072d5d57f8066092063381da73",
+        "byte_count": 624,
+        "observed_at_utc": "2026-12-11T01:36:01.125621+00:00"
+      },
+      "copied_path": "logs/host-loss-selfcheck-01.sh",
+      "copied_sha256": "6e85deb11194039ab0ed3fde09c0a2c2d106fb072d5d57f8066092063381da73",
+      "copied_byte_count": 624,
+      "copy_kind": "exact_bytes",
+      "verified_at_utc": "2026-12-11T01:36:01.125621+00:00"
     }
   ],
   "source_records": [
@@ -3320,50 +3385,50 @@
   "json_files": [
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\environment-audit.json",
-      "sha256": "8601d1e5687b861a2b80c44c4287a7d1ccd46ceb0342800dd4458129abe0d7f7",
-      "byte_count": 129436,
+      "sha256": "41a3cdf655c00c823cf8f1e6991216a58a26a6d6c32a4a6486ff91ddb808446a",
+      "byte_count": 130654,
       "mtime_utc": "2026-12-11T01:04:32.384790+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "environment-audit.json"
     },
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\environment-verification.json",
-      "sha256": "0529651baa23468f503ec3cb2c19a28c70478783de13cdee1485ef421e514855",
-      "byte_count": 146556,
+      "sha256": "15334c13592e722477db5cf66337cbd2dd104ed1b9a7f6f584df76d942e0a09a",
+      "byte_count": 147774,
       "mtime_utc": "2026-12-11T01:04:32.389034+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "environment-verification.json"
     },
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\isaac-lab-e2e.json",
-      "sha256": "ad0ed450e62aaaf975c9e496a5fd404d6f99b618f7f49308cb3bcd4ecc811363",
-      "byte_count": 157436,
+      "sha256": "4a0320cdc3b20d5a53d0451d8bd6b4decd8fa2e8765f6c64a1ce657359c00488",
+      "byte_count": 158654,
       "mtime_utc": "2026-12-11T01:04:32.392859+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "isaac-lab-e2e.json"
     },
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\camera-contract-tests.json",
-      "sha256": "8ae620b744bf3245c348739177aa8d8778ab1a0a5cf2bd8c7ad8b3c598b2574c",
-      "byte_count": 88023,
+      "sha256": "c63376a24a61bf196296e0ec4f1984a41b6fa14d6a9683cff64dddb8b34d9c43",
+      "byte_count": 89241,
       "mtime_utc": "2026-12-11T01:04:32.394860+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "camera-contract-tests.json"
     },
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\visibility-quality-tests.json",
-      "sha256": "02f86748d65eaa390ff3a045c5346bc3fc7933b19c9ea1a592ca446d5cc2ead9",
-      "byte_count": 117404,
+      "sha256": "a0ff3c1fab304ef602f67f6c0d077cc1f454d37c0dfac2d0afb4a7b11ba571b7",
+      "byte_count": 118622,
       "mtime_utc": "2026-12-11T01:04:32.399126+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "visibility-quality-tests.json"
     },
     {
       "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\hdf5-readback.json",
-      "sha256": "5bd5c940077aa9387a3e44c7d93413c3ea57d0ba82985b3bb579cff9486edc56",
-      "byte_count": 98582,
+      "sha256": "e45fc93240764498effbe114aaedc1203ac77c0351c44b29aac8e8a187233fd2",
+      "byte_count": 99800,
       "mtime_utc": "2026-12-11T01:04:32.401761+00:00",
-      "observed_at_utc": "2026-12-11T01:32:30.432569+00:00",
+      "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
       "relative_path": "hdf5-readback.json"
     }
   ],
@@ -4353,20 +4418,58 @@
       "judgementadmissionupgraded": false
     },
     "fullsuite05": {
-      "status": "running_not_completed",
-      "supervisor_pid": 401,
-      "pytest_pid": 409,
-      "source_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
-      "cap_s": 900,
-      "method": "one_detachedsequentialrecoveryafterverifiedprevioushandlesmissing",
-      "log": "R/logs/i04-byte-exact-full-regression-05.log",
-      "xml": "R/logs/i04-byte-exact-full-regression-05.xml",
-      "exit": "R/logs/full-regression05.exit"
+      "status": "interrupted_notcompleted",
+      "original_processes_missing": [
+        401,
+        408,
+        409
+      ],
+      "exit_file": false,
+      "junit": false,
+      "final_summary": false,
+      "sole_cause": "unknown"
     },
     "G1": "FAIL",
     "G4": "NOT EXECUTED",
     "Phase3": "INCOMPLETE_NOT_FROZEN",
     "guard": "unchanged",
     "formalIsaacGPUcalls": 0
+  },
+  "latest_closeout": {
+    "snapshot_id": "local-closeout-20261211-01",
+    "observed_at_utc": "2026-12-11T01:36:01.125621+00:00",
+    "production_code_commit": "ad84e22dbf2217f89990b559992643ba62c5be20",
+    "test_repair_commit": "b4bc4627e04a6ce8aa36f97040af51d074a0a949",
+    "current_full_suite_pass": false,
+    "fullsuite05": {
+      "status": "interrupted_notcompleted",
+      "original_processes_missing": [
+        401,
+        408,
+        409
+      ],
+      "exit_file": false,
+      "junit": false,
+      "final_summary": false,
+      "sole_cause": "unknown"
+    },
+    "bounded_selfcheck": {
+      "passed": 10,
+      "duration_s": 2.21,
+      "exit": 0,
+      "scope": "singleCPUfile_notfullsuite"
+    },
+    "independent_RTX_review": "accept_with_nonblocking_notes_noP1P2",
+    "native_complete_validation": "interrupted_notcompleted_cap_notexecuted",
+    "remote_server": "SSH3timeouts;currentreadinessunknown",
+    "G1": "FAIL",
+    "G2": "PARTIAL_SOFTWARE_EVIDENCE",
+    "G3": "PARTIAL_SOFTWARE_AND_SMALL_NATIVE_EVIDENCE",
+    "G4": "NOT EXECUTED",
+    "G5": "PARTIAL",
+    "Phase3": "INCOMPLETE_NOT_FROZEN",
+    "no_live_simulator_claim": true,
+    "data_kind": "simulation_synthetic_not_real_ready",
+    "next_action": "Restoreauthorizedserveraccessandhostgraphics/sandboxplusofficialdependencyrepair;freshreadinessfirst. Localfulltestprocesslossrequiresboundedhostdiagnosis,noblindrepeat."
   }
 }

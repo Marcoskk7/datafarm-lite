@@ -446,3 +446,26 @@ Isaac/GPU test substituted. See `R/runtime/byte-exact-full-regression-05.sh`.
 
 Formal status stays **INCOMPLETE**, strictG1/graphics/strong-isolation blockers plus
 SSH access unresolved; full Isaac C/Q and admitted HDF5 are NOT EXECUTED. No freeze.
+### Latest local closeout — fullsuite05 interrupted, no further blind repeat
+
+Detached sequential fullsuite05 also ended without its supervisor exit file,
+pytest summary or JUnit. Its supervisor401/timeout408/pytest409 were actually absent
+on recheck; WSL boot ID remained `b92573b0-3ffa-4f59-a031-ab0ac86786d5` during the
+latest observations. Do not equate this to a proven WSL restart or a test failure.
+The OOM4339 record remains earlier evidence with unestablished victim identity.
+Source/tests were not changed and no heavy validator ran in parallel. This means
+foreground-session transport alone is not a proved sole cause. The host cause of
+these losses is unresolved; no more unbounded full-suite repeats were started.
+
+The nearby self-check CPU/timeout file was independently run, without skip:
+`tests/test_cap_self_check.py` — **10 passed in2.21s**, exit0. It does not reproduce
+process loss alone and does not pass the full suite. Logs/JUnit:
+`R/logs/i04-host-loss-selfcheck-01.{log,xml}`. Earlier fullsuite02 remains
+17failed/2714passed/8skipped, fixed-source99 and RTX101/105 remain independently
+scoped passes, and fullsuite03/04/05 remain interrupted, not complete.
+
+No local/remote simulator worker is claimed live. The GPU server's three SSH
+attempts timed out; current remote readiness is unknown. Strict dependency,
+NVIDIA graphics/ICD and strong expert sandbox gaps still require external changes.
+Original Native full-validator03 and CAP remain incomplete. Preserve all original
+and interrupted runs; do not downgrade the final acceptance or freeze Phase3.
