@@ -1,7 +1,28 @@
 # DataFarm documentation
 
-Start with [quickstart](quickstart.md), [deployment](deployment.md) and [architecture](architecture.md).
+Start with the [fork quickstart](../README.md#quickstart), [deployment](deployment.md) and [architecture](architecture.md).
+[quickstart.md](quickstart.md) is the legacy calibration-episode reference, not the fork entry point.
 [Troubleshooting](troubleshooting.md) maps runtime statuses to recovery steps, and [development](development.md) lists the rules for changing this code.
+
+## Phase 3 and reproduction
+
+| Entry | Scope |
+|---|---|
+| [Phase 3: AIRBOT G2 grasp, replay and capture](research/iteration-03/README.md) | Portable `reproduction.py native` → `verify` smoke; action/offline/online distinctions; export and camera boundaries |
+| [Iteration 03 original delivery](research/iteration-03/iteration-03-final-delivery.md) | Historical fixed-scene CaP 3/3 public Dev, not Holdout or generalization; original source pins and failures retained |
+| [Simulator configuration regression](research/iteration-03/simulator-config-regression.md), [mimic/gripper validation](research/iteration-03/robot-mimic-gripper-validation.md) | Measured native configuration and joint mapping, not just declared settings |
+| [Contact solver diagnostics](research/iteration-03/contact-solver-diagnostics.md), [grasp following](research/iteration-03/grasp-following-validation.md) | Independent physical stages and qualified P0 findings |
+| [Online camera/capture validation](research/iteration-03/online-camera-capture-validation.md) | Historical advancing-host RGB and HDF5 alignment; visibility/calibration/admission not certified |
+| [Native action replay](reference/native-action-replay.md) | Fresh action-driven physics host; Python API and explicit tolerances |
+| [RenderSpec and native terminal capture](ir/render-spec.md) | Offline state playback, independent terminal image and full tail-action endpoint mapping |
+| [Phase 2 reproduction infrastructure](reproduction/00-summary.md) | Versioned historical acceptance and separate deployment scopes |
+| [Portable deployment sequence](reproduction/06-reproduction-entrypoints.md), [assets/storage](reproduction/03-assets-and-storage.md), [backup/restore](reproduction/05-backup-restore.md) | Qualified interpreter, private resource closure, fresh output paths and separate verification |
+
+All outputs here are **simulation-synthetic, not real-ready**. In this integration,
+projection only checks out-of-frame geometry; **VLA cropping and automatic occlusion
+filtering are not implemented**. Historical task success, infrastructure smoke,
+software CI, image alignment and visual acceptance have different evidence and
+must not be reported as one end-to-end pass.
 
 ## Reference
 

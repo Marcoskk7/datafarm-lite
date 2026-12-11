@@ -115,6 +115,73 @@ def _audit_self_contained_hdf5(handle) -> None:
         pending.extend(reversed(children))
 
 
+def _audit_terminal_frames(group, payload, steps, row):
+    """Audit separate terminal datasets and the complete observation/action tail.
+
+    This checks stored self-consistency only; source PNG/depth pixels and measured
+    camera binding are authenticated separately by ``audit_source_images``.
+    """
+    import h5py
+    import numpy as np
+    from datafarm.render.terminal_capture import observation_intervals
+
+    label = group.name
+    if group.attrs.get("terminal_coverage") != "complete" or "terminal" not in group:
+        raise ValueError(f"{label}: terminal capture missing/incomplete")
+    terminal = group["terminal"]
+    if not isinstance(terminal, h5py.Group):
+        raise ValueError(f"{label}: terminal must be a group")
+
+    def numeric(parent, key, expected, dtype):
+        if key not in parent or not isinstance(parent[key], h5py.Dataset):
+            raise ValueError(f"{label}: terminal/action mapping dataset missing: {key}")
+        dataset = parent[key]
+        expected = np.asarray(expected, dtype=dtype)
+        # [()] supports scalar terminal step/time as well as mapping arrays.
+        if dataset.dtype != expected.dtype or dataset.shape != expected.shape or not np.array_equal(dataset[()], expected):
+            raise ValueError(f"{label}: terminal/action mapping differs: {key}")
+
+    last = len(payload["actions"])
+    if not payload["termination"]["trace_complete"] or payload["state_trace"][-1]["control_step"] != last:
+        raise ValueError(f"{label}: terminal requires a complete Episode")
+    numeric(terminal, "control_step", last, "int64")
+    numeric(terminal, "time_s", payload["state_trace"][-1]["time_s"], "float64")
+    expected_pose = row["T_world_camera"]["position_m"] + row["T_world_camera"]["quaternion_xyzw"]
+    numeric(terminal, "T_world_camera", expected_pose, "float64")
+    if (terminal.attrs.get("capture_status") != "ok" or
+            terminal.attrs.get("state_sha256") != row["state_sha256"] or
+            terminal.attrs.get("mode") != "offline_terminal_event_recorded_state_replay"):
+        raise ValueError(f"{label}: terminal capture status/state/mode differs")
+    for modality, reference in row["images"].items():
+        if modality not in terminal or not isinstance(terminal[modality], h5py.Dataset):
+            raise ValueError(f"{label}: terminal {modality} missing")
+        if json.loads(terminal.attrs.get(modality + "_ref", "null")) != reference:
+            raise ValueError(f"{label}: terminal {modality} reference differs")
+        image = terminal[modality]
+        expected_shape = group["rgb"].shape[1:] if modality == "rgb" else group["rgb"].shape[1:3]
+        if image.shape != expected_shape or (modality == "rgb" and image.dtype != np.dtype("uint8")):
+            raise ValueError(f"{label}: terminal {modality} shape/dtype differs")
+        if modality == "depth":
+            values = image[()]
+            if image.dtype.kind != "f" or not np.isfinite(values).all() or (values < 0).any():
+                raise ValueError(f"{label}: terminal depth invalid")
+    if {k for k in ("rgb", "depth") if k in terminal} != set(row["images"]):
+        raise ValueError(f"{label}: terminal modalities differ")
+    if "observation_intervals" not in group or not isinstance(group["observation_intervals"], h5py.Group):
+        raise ValueError(f"{label}: terminal observation/action tail mapping missing")
+    mapping = group["observation_intervals"]
+    intervals = observation_intervals(steps.tolist(), last)
+    for key in ("start_step", "end_step", "start_index", "end_index"):
+        numeric(mapping, key, [i[key] for i in intervals], "int64")
+    for key in ("start_kind", "end_kind"):
+        if key not in mapping or not isinstance(mapping[key], h5py.Dataset) or h5py.check_string_dtype(mapping[key].dtype) is None:
+            raise ValueError(f"{label}: terminal/action mapping missing/invalid: {key}")
+        if mapping[key].shape != (len(intervals),) or mapping[key].asstr()[()].tolist() != [i[key] for i in intervals]:
+            raise ValueError(f"{label}: terminal/action mapping differs: {key}")
+    for key, step_key in (("start_time_s", "start_step"), ("end_time_s", "end_step")):
+        numeric(mapping, key, [payload["state_trace"][i[step_key]]["time_s"] for i in intervals], "float64")
+
+
 def audit_hdf5(payload: dict, path: Path, reference: dict) -> dict:
     """Actual readback of all shared numeric/text datasets and image timing, not visual QA."""
     import h5py
@@ -139,11 +206,43 @@ def audit_hdf5(payload: dict, path: Path, reference: dict) -> dict:
         for name, value in arrays["attrs"].items():
             if name != "export_schema" and handle["meta"].attrs[name] != value:
                 raise ValueError(f"HDF5 metadata differs: {name}")
+        capture_raw = handle["meta"].attrs.get("terminal_capture", "")
+        capture = json.loads(capture_raw) if capture_raw else None
+        completeness = handle["meta"].attrs.get("image_completeness")
+        if completeness not in (None, "unknown_legacy", "complete"):
+            raise ValueError("HDF5 image completeness invalid")
+        if capture is not None:
+            from datafarm.ir.render_spec import validate_terminal_capture
+            from datafarm.render.terminal_capture import source_event
+            if not isinstance(capture, dict) or capture.get("status") != "complete" or completeness != "complete":
+                raise ValueError("HDF5 terminal capture metadata incomplete")
+            # Without the ArtifactStore this is a consistency check, not source
+            # authentication. The source-image audit compares the real manifest.
+            validate_terminal_capture(capture, {
+                "episode": reference, "scene_graph": payload["setup"]["scene_ref"],
+                "render_spec": capture["render_spec"],
+                "streams": [{"variant_id": r["variant_id"], "camera_id": r["camera_id"],
+                             "intrinsics": r["intrinsics"]} for r in capture["views"]],
+            })
+            event, origin = source_event(payload, allow_legacy=capture["event_origin"] == "legacy_derived")
+            if capture["event"] != event or capture["event_origin"] != origin:
+                raise ValueError("HDF5 terminal event differs from source Episode")
+            terminal_rows = {(r["camera_id"], r["variant_id"]): r for r in capture["views"]}
+        else:
+            terminal_rows = {}
+            if completeness == "complete":
+                raise ValueError("HDF5 terminal capture metadata missing")
         def visit(name, group):
-            if not isinstance(group, h5py.Group) or "rgb" not in group:
+            # Only camera/variant groups are periodic streams. A nested
+            # terminal group has a 3-D RGB and scalar control_step/time_s.
+            if len(name.split("/")) != 2 or not isinstance(group, h5py.Group):
                 return
+            if "rgb" not in group:
+                raise ValueError(f"{name}: periodic RGB missing")
             rgb = group["rgb"]
             steps = group["control_step"][:]
+            if steps.ndim != 1:
+                raise ValueError(f"{name}: invalid frame source steps")
             count = len(steps)
             if count == 0 or steps.dtype != np.dtype("int64") or not np.all(np.diff(steps) > 0) or not np.all((steps >= 0) & (steps < len(payload["state_trace"]))):
                 raise ValueError(f"{name}: invalid frame source steps")
@@ -162,9 +261,21 @@ def audit_hdf5(payload: dict, path: Path, reference: dict) -> dict:
                 raise ValueError(f"{name}: camera convention/extrinsics invalid")
             if not np.allclose(np.linalg.norm(extrinsics[:, 3:], axis=1), 1, rtol=0, atol=1e-6):
                 raise ValueError(f"{name}: camera quaternion invalid")
-            streams.append({"path": name, "frames": count, "rgb_shape": list(rgb.shape), "source_timing": "PASS", "camera_pose_shape": "PASS", "image_content": "NOT EVALUATED", "camera_binding_to_render_manifest": "NOT EVALUATED"})
+            row = terminal_rows.get(tuple(name.split("/")))
+            marked_terminal = (group.attrs.get("terminal_coverage") not in (None, "unknown_legacy") or
+                               "terminal" in group or "observation_intervals" in group)
+            if capture is not None or marked_terminal:
+                if row is None:
+                    raise ValueError(f"{name}: terminal capture metadata/selected view missing")
+                _audit_terminal_frames(group, payload, steps, row)
+            streams.append({"path": name, "frames": count, "rgb_shape": list(rgb.shape), "source_timing": "PASS", "terminal_timing_and_action_tail": "PASS" if row is not None else "UNKNOWN LEGACY", "camera_pose_shape": "PASS", "image_content": "NOT EVALUATED", "camera_binding_to_render_manifest": "NOT EVALUATED"})
         if "frames" in handle:
             handle["frames"].visititems(visit)
+        if capture is not None:
+            variants = json.loads(handle["meta"].attrs.get("render_variants", "null"))
+            actual = {tuple(s["path"].split("/")) for s in streams}
+            if not actual <= set(terminal_rows) or variants != dict(actual):
+                raise ValueError("HDF5 terminal selected camera/variant coverage differs")
         schema = handle["meta"].attrs["export_schema"]
         if schema not in ("datafarm.episode-hdf5/1", "datafarm.episode-hdf5/2") or bool(streams) != (schema == "datafarm.episode-hdf5/2"):
             raise ValueError("HDF5 export schema/streams inconsistent")
