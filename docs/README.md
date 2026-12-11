@@ -3,6 +3,17 @@
 Start with [quickstart](quickstart.md), [deployment](deployment.md) and [architecture](architecture.md).
 [Troubleshooting](troubleshooting.md) maps runtime statuses to recovery steps, and [development](development.md) lists the rules for changing this code.
 
+## Phase 3
+
+- [Phase 3 index and portable minimal reproduction](phase3/README.md).
+- [I04 goal and scope](phase3/iteration-04/00-goal-and-scope.md), [environment](phase3/iteration-04/01-environment-isolation.md),
+  [camera contract](phase3/iteration-04/02-camera-contract.md), [image preprocessing](phase3/iteration-04/03-image-preprocessing.md).
+- [Observation Quality Gate](phase3/iteration-04/04-observation-quality-gate.md), [Isaac E2E](phase3/iteration-04/05-isaac-lab-e2e.md),
+  [regression results](phase3/iteration-04/06-regression-results.md), [acceptance report](phase3/iteration-04/07-acceptance-report.md).
+
+I04 remains incomplete. Historical fixed-scene records and CPU/Native checks do not imply
+Isaac GPU acceptance, Holdout/generalization or real-world readiness.
+
 ## Reference
 
 One note per component. Each states what the code guarantees and what it does not, with its records, entry points and configuration.

@@ -469,3 +469,26 @@ attempts timed out; current remote readiness is unknown. Strict dependency,
 NVIDIA graphics/ICD and strong expert sandbox gaps still require external changes.
 Original Native full-validator03 and CAP remain incomplete. Preserve all original
 and interrupted runs; do not downgrade the final acceptance or freeze Phase3.
+### Resume 2026-12-11 — current acceptance boundary
+
+The published I04 source includes terminal/rawPNG reproduction audit repair4290013
+and explicit CPU offscreen-GL CI configuration80e11b1. Limited400-test software and
+7-test real Native small-model passes do not close full-suite or fullIsaac acceptance.
+Fresh full CI and independent oldNative full validator/readback are tracked separately
+in `R/resume-20261211-02`. Do not add repeated test totals or silently replace old logs.
+The main-integration PR59 is separate: its earlier CI/Native smoke does not qualify I04.
+
+G1 remains unpassed: server access currently times out, pinned official metadata
+conflicts have no published same-version resolution in the fresh query, and old
+server graphics/namespace failures require fresh readiness after access returns.
+G4 fullIsaac GPU/C1/C2/C6 remains NOT EXECUTED. G2/G3 have scoped software+Native
+implementation evidence, not the required fullIsaac run. **I04 INCOMPLETE; no freeze
+or merge.** See the new [Phase3 index](../README.md) for portable minimal commands,
+mode/camera/export distinctions and the automaticVLA-crop/occlusion boundaries.
+
+The80e11b1 fullCI now completed SUCCESS (2797passed/35skipped/161subtests).
+The independent fixed Native smoke also passed20/20readback checks with complete
+terminal/tail, but remains Phase2 infrastructure-only offline playback evidence.
+Independent review found no new blocking RGB/terminal issue; existing optional-depth
+integrity gaps are explicitly retained and not certified. G1/G4 remain unpassed.
+No fullPhase3 success/freeze/merge is declared; later commits need their own CI.

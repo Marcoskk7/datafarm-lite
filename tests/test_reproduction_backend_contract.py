@@ -39,6 +39,10 @@ def test_static_protocol_inventory_does_not_claim_runtime():
         "Contact", "Episode", "Camera", "Judge", "HDF5",
     }
     assert all(len(s["sha256"]) == 64 for s in result["sources"])
+    hdf5 = next(row for row in result['matrix'] if row['module'] == 'HDF5')
+    assert 'arbitrary physical/virtual' in hdf5['specific']
+    assert 'explicit variants' in hdf5['specific']
+    assert 'requires head+left_wrist' not in hdf5['specific']
 
 
 def test_missing_static_sources_fail_closed(tmp_path):

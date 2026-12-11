@@ -287,3 +287,62 @@ attempts timed out; current remote readiness is unknown. Strict dependency,
 NVIDIA graphics/ICD and strong expert sandbox gaps still require external changes.
 Original Native full-validator03 and CAP remain incomplete. Preserve all original
 and interrupted runs; do not downgrade the final acceptance or freeze Phase3.
+### Resume 2026-12-11 — HDF5 source/tail repair and CI rendering diagnosis
+
+Commit4290013 adapts the main-integration terminal audit repair to I04's arbitrary
+physical/virtual cameras, explicit subsets/sync and raw PNG sources. Only camera/variant
+periodic groups use arrays; separate terminal scalars use `[()]`. Complete terminal
+metadata, source pixels/pose/time and every observation/action interval including the
+last are verified. Lossy MP4 is still fully decoded for integrity/count but cannot
+replace authoritative PNG pixels. Old formats remain UNKNOWN LEGACY; stripping all
+new evidence cannot pass the source RenderManifest audit.
+
+Worker's frozen seven-file HDF5/camera/terminal regression: **400passed/145.39s**,
+exit0/no skips; this is software evidence, not Isaac GPU. Independent code review and
+fresh Native smoke are separate executions. Matrix prose now describes the actual
+shared arbitrary-camera export contract, with a45-test dedicated contract run passed.
+
+CI48697009149 at cef3325 **FAILED**, exit134. At60% pytest aborted in
+`test_native_visibility.py:38` → MuJoCo Renderer construction. New real native ID
+tests had no explicit headless GL runtime, aborting the whole interpreter. Original
+failed logs are retained; this was not a failing HDF5/LLM/physics judgement.
+Commit80e11b1 installs libosmesa6 and selects MUJOCO_GL/PYOPENGL_PLATFORM=osmesa in
+CPU CI. Tests still execute actual RGB/IDs; no mocks/skips/assertion weakening. A
+module fixture fails with a clear backend prerequisite before unsupported default
+GL construction. On the clean80e11b1 source, actual WSL EGL integration ran
+**7passed/6.15s**, no skips. Neither software OSMesa nor this EGL small-model run is
+Isaac qualification. New-head CI48698458672 remains pending until final receipt.
+
+Local standing lint:11rules0violations; import contracts7kept0broken; instruction
+layer audit905files54prompts8roleserrors[]. An initial attempted nonexistent
+`tools/lint_imports.py` command failed; the corrected actual Makefile import-linter
+entry ran successfully. Failed log retained, not counted as pass.
+
+### Completed new-head CI and independent fixed Native smoke
+
+CI48698458672 on80e11b1868647d84bc555c659f523b0156b714ef completed SUCCESS:
+**2797passed,35skipped,161subtests/543.10s**; standing lint and instruction audit
+also passed. The35skips are not passes. OSMesa CPU configuration preserves actual
+native RGB/ID integration execution; the earlier cef3325 abort remains in the log.
+Subsequent source/doc changes require their own CI; this receipt does not cover them.
+
+Separate reviewer/executor ran clean80e11b1 `reproduction.py native → verify` through
+ledger PRUN-20261211-1200-i04-native-smoke07. Actual worker persistence was observed
+twice with I/O progress; ledger is complete. Native exit0; independent CLI verify
+**20/20PASS**,26states/25actions. Head/wrist/third-person each have7periodic
+frames `[0,4,8,12,16,20,24]`, fresh terminal step25/time0.20833333333333334 and
+last action interval `[24,25)` (periodic index6→terminal index0), exact terminal
+source pixels and source-state camera binding. HDF5 SHA256
+`aa8636b85b6f3cf20e0ef53bc1da0f4ebdd3fdc2cb6d37487d130e5ad7538b44`.
+`R/resume-20261211-02/native-smoke-07{,-verify.json,-terminal-tail.json,-command.json}`.
+This is the retained Phase2 fixed infrastructure smoke; periodic images are lossy
+legacy MP4 decode. It does not establish online rawRGB, arbitrary-camera fulltask,
+CaP grasp, Holdout/generalization or Isaac GPU. Original assets/judgement unchanged.
+
+Independent HDF5 code review05 found **no new blocking finding for I04 RGB/terminal**.
+It recorded pre-existing optional-depth audit gaps (periodic pixels/missing datasets
+and units/convention); those are not removed functionality or RGB regressions. Five
+review diagnostics confirmed the gaps, not five passed integrity gates. No depth
+training modality is added. Report and original failed/timed-out reviewer test attempts
+are retained in `R/resume-20261211-02/hdf5-independent-review-05.{md,json}`.
+Optional-depth source integrity is not certified by this RGB/terminal change.

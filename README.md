@@ -16,6 +16,7 @@ not provide a pi0.5 training quickstart, and does not produce real-ready data.
 - [Installation](#installation)
 - [Quickstart](#quickstart)
 - [Quick Check](#quick-check)
+- [Phase 3 validation](#phase-3-validation)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
 - [Limitations](#limitations)
@@ -105,6 +106,23 @@ GPU, a model request or a real rollout.
   actual camera frames and verify frame-to-action alignment. No camera frames means the
   visual check is still open.
 
+## Phase 3 validation
+
+Start at the [Phase 3 index](docs/phase3/README.md) for portable reproduction commands,
+backend-specific evidence and export/camera entry points. [Iteration 04](docs/phase3/iteration-04/07-acceptance-report.md)
+adds configurable camera selection, original RGB provenance and a separate Observation
+Quality Gate. **Iteration 04 is incomplete; it is not an Isaac GPU qualification or a
+Phase 3 freeze.** Native smoke/CPU passes cannot fill the missing Isaac full-task evidence.
+
+Keep three distinct results: **action-driven physics replay** re-executes recorded actuator
+inputs; **offline state playback** sets recorded states to render images without replaying
+physics; **online RGB** renders the same advancing simulator state. Export and independent
+readback have their own checks. No path claims real-ready data, VLA performance or general
+physical task success. Original frames are retained; model preprocessing belongs to its
+consumer. Projection checks detect out-of-frame geometry, not occlusion. Automatic VLA
+crop selection is not implemented. The I04 segmentation gate is an explicit, separately
+validated path, not a universal automatic filter on every existing export.
+
 ## Repository layout
 
 ```text
@@ -160,7 +178,7 @@ note lists what its component does not guarantee, for example:
 
 - processes running as the same user are not a security boundary;
 - the shipped simulator-qualification evaluators cover cloth only, and a task's probe runner is task code;
-- the native MuJoCo path does not validate native camera replay;
+- Native action replay, offline camera playback and online capture have separate source-bound checks; no cross-backend or general task guarantee;
 - PRoot compatibility does not establish agent isolation or Judge secrecy.
 
 ## Citation

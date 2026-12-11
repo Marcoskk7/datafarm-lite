@@ -1,0 +1,106 @@
+{
+  "G1": "UNPASSED current server inaccessible; official metadata constraint conflicts",
+  "historical_readback": "running separate bounded execution at cef3325; not yet full PASS",
+  "G4": "NOT EXECUTED",
+  "observed_at": "2026-12-11T02:42:13.4874056Z",
+  "hdf5_patch_tests": {
+    "passed": 400,
+    "duration_s": 145.39,
+    "scope": "seven CPU/Native contract files; worker result, not additive"
+  },
+  "native_visibility": {
+    "backend": "real MuJoCo EGL small model",
+    "passed": 7,
+    "duration_s": 6.15
+  },
+  "no_freeze": true,
+  "ci": {
+    "skipped": 35,
+    "passed": 2797,
+    "status": "SUCCESS",
+    "duration_s": 543.1,
+    "subtests": 161,
+    "id": 48698458672
+  },
+  "files": [
+    {
+      "bytes": 16006,
+      "sha256": "2a25182198f4206d7f9f8de9af3ac38cc7b00cbb7ce44de6be28fbd694309a7f",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\ci-cef3325-failed.log"
+    },
+    {
+      "bytes": 185541,
+      "sha256": "5192bc884c2578e375cb1de64244269ef4cfa3473d3b3642c94eebab9ada921c",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\ci-80e11b1-success.log"
+    },
+    {
+      "bytes": 98,
+      "sha256": "2006d85ea13e0f03a5187ddd8cae481528e40918206f5c500b8bcba66f05c9a2",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-visibility-egl-06.log"
+    },
+    {
+      "bytes": 1271,
+      "sha256": "d3a1825ac2ed870eee957b3580b89aefc3937a73b057d00716202a617bce1d00",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-visibility-egl-06.xml"
+    },
+    {
+      "bytes": 99,
+      "sha256": "d5e6b61d584e29482933a6f1e8c2dec718d4b71670ef4e0d86c5ab07c2ce6905",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\backend-matrix-doc-07.log"
+    },
+    {
+      "bytes": 12705,
+      "sha256": "098affb79154b881df144fc9b4f88718be50c86775f8aacf12e3ecdbbc3ee7f1",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\hdf5-independent-review-05.json"
+    },
+    {
+      "bytes": 9776,
+      "sha256": "b8f37d4732e6b016ac996bc5aa2abcece4df28211555ed0fc7be77eab4f958b7",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-smoke-07-verify.json"
+    },
+    {
+      "bytes": 5671,
+      "sha256": "3ca50a5062dcab6daae6d7bcbe91e91ba1f5aca6f74ea1b06d57c82195e4491d",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-smoke-07-terminal-tail.json"
+    },
+    {
+      "bytes": 1269,
+      "sha256": "330e01cde5aeaf15c36680b2f2ce1b70ca3e2f4942f23da4b55ef19ac61970f5",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\native-smoke-07-command.json"
+    },
+    {
+      "bytes": 80,
+      "sha256": "505f21a7b335078c526f350495b86f1ae9a7f2faf4bf5bb7a59098f706ba6607",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\server-access-recheck-07.log"
+    },
+    {
+      "bytes": 2221,
+      "sha256": "06b7a04a46eecf2f3e857728952048ad2d44eba5b3332ccd546f9e03a5ccc7d5",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\connectivity-and-local-host.json"
+    },
+    {
+      "bytes": 1044,
+      "sha256": "7ae99f9add1fbdc2882491fb040e01ff7b89b51c27ef193ff263d35722bc725e",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\local-isaac-environment-metadata.json"
+    },
+    {
+      "bytes": 6302,
+      "sha256": "bd6d7904386669a8ddd1bd1152689cdfb5a11d86f088498182919f4009e05f0e",
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\resume-20261211-02\\dependency-recheck-01\\receipt.json"
+    }
+  ],
+  "native_smoke": {
+    "hdf5_sha256": "aa8636b85b6f3cf20e0ef53bc1da0f4ebdd3fdc2cb6d37487d130e5ad7538b44",
+    "checks": 20,
+    "status": "PASS",
+    "scope": "Phase2 fixed infrastructure only; offline playback not online RGB or fulltask",
+    "states": 26,
+    "actions": 25
+  },
+  "schema": "datafarm.i04-resume-verification/1",
+  "data_kind": "simulation_synthetic",
+  "no_merge": true,
+  "independent_review": "NO NEW BLOCKING I04 RGB/TERMINAL FINDINGS; optional-depth historical gaps not certified",
+  "source_commit": "80e11b1868647d84bc555c659f523b0156b714ef",
+  "overall": "INCOMPLETE"
+}

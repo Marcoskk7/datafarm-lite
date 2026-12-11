@@ -316,3 +316,37 @@ The prior archived audit SHA `87f4b71b...d459aa9` remains bound to earlier serve
 this explicitly authorized repair creates a new source hash. Do not overwrite historical
 verification reports or claim their source hash is unchanged. Main must stage the revised
 script and produce a new verification attempt, with exact explicit source roots.
+
+### Resume 2026-12-11 — fresh environment/access check, not a readiness pass
+
+New evidence root: `R/resume-20261211-02` (R is the original I04 runtime directory).
+Windows and WSL SSH both timed out to the specified server. A further Windows check
+also exited255; no remote command ran. Current server GPU/graphics/sandbox state is
+**UNKNOWN / inaccessible**, not revalidated from the earlier startup snapshots.
+
+Local WSL has RTX4060 Laptop/8188MiB, driver617.71, Python3.12.3/Native MuJoCo3.12.0.
+That8GiB GPU does not meet the earlier observed Isaac6.2 minimum10GiB, and local
+Native results cannot qualify G1/G4. The existing isolated Windows Isaac environment's
+metadata probe also returned `No module named pip`; that is not a successful pip check.
+No global PyTorch/CUDA/library mutation or new unsupported local RTX run was made.
+
+Fresh official dependency recheck made18 successful TLS-verified requests. Official
+NVIDIA/PyPI6.2 publications still expose only6.2.0.0 for the checked packages. Raw
+METADATA retains `fsspec==2026.2.0` versus floor>=2026.6.0 and
+`urllib3==2.7.0` versus floor>=2.8.0: no satisfiable intersection was found. No
+installation, metadata patch, downgrade or server pip check was performed. Receipt
+`dependency-recheck-01/receipt.json` SHA256
+`bd6d7904386669a8ddd1bd1152689cdfb5a11d86f088498182919f4009e05f0e`.
+Earlier graphics-ICD/Vulkan and bwrap EPERM failures remain historical evidence,
+not fresh proof of their current state. G1 remains unpassed; G4 NOT EXECUTED.
+
+Minimum access recheck on an authorized network (contains no credential):
+
+```bash
+ssh -p 25513 -o ConnectTimeout=10 root@10.1.3.100 'uname -a; nvidia-smi'
+```
+
+After access recovery, independently rerun environment/source/pip/GPU/graphics/strong
+sandbox readiness before any formal Episode. Do not weaken readiness or silently
+substitute Native/PRoot; a corrected official compatible dependency publication or
+an explicit revised compatibility decision is needed for the disjoint pinned floors.
