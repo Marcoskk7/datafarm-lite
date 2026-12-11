@@ -829,7 +829,7 @@ def proot_selection(monkeypatch):
     monkeypatch.setattr(scene_proot,'validate_runtime',lambda v: dict(v))
     monkeypatch.setattr(scene_proot,'runtime_record',lambda v: dict(metadata))
     from datafarm.entry import reproduction as r
-    monkeypatch.setattr(r,'runtime_dependency_record',lambda v: {'sha256':'6'*64})
+    monkeypatch.setattr(r,'runtime_dependency_record',lambda v: {'schema':'datafarm.reproduction-runtime-dependencies/1','sha256':'6'*64,'stdlib_files':{},'libpython':{}})
     return config, metadata
 
 
@@ -895,7 +895,8 @@ def prepare_proot_deployment(case,selection):
     run,store,setup,roots,inputs,bundle,anchor,graph,runtime,write=case
     config,metadata=selection;inputs.update(expert_runtime=copy.deepcopy(config),expert_runtime_record=copy.deepcopy(metadata),
         expert_runtime_dependencies=r.runtime_dependency_record(config),root=str(r.ROOT),python=sys.executable)
-    setup['execution_runtime']={**copy.deepcopy(metadata),'dependencies':r.runtime_dependency_record(config)}
+    from datafarm.adapters.sandbox.scene_proot import dependency_identity
+    setup['execution_runtime']={**copy.deepcopy(metadata),'dependencies':dependency_identity(r.runtime_dependency_record(config))}
     write(run/'deployment-config.json',r.native_deployment_config(run/'scene',setup['task_ref'],setup['task_contract_ref'],bundle,anchor,expert_runtime=config,runtime_dependencies=r.runtime_dependency_record(config)))
     digest=sha256_file(run/'deployment-config.json')
     trusted={'entry':'datafarm.entry.scene_job','configuration_sha256':digest,'factory_sha256':inputs['factory_sha256']}
@@ -990,7 +991,7 @@ def test_l4_rejects_mismatched_proof(tmp_path,monkeypatch,proot_selection,select
     monkeypatch.setattr(r,'verify_manifest',lambda *a:{'status':'PASS','files':0,'total_bytes':0})
     monkeypatch.setattr(scene_execution,'run_expert',lambda *a,**kw:None)
     monkeypatch.setattr(r,'verify_native',lambda p:{'status':'PASS'})
-    inputs={'expert_runtime':config,'expert_runtime_record':metadata,'expert_runtime_dependencies':{'sha256':'6'*64},'resource_manifest':'a'*64}
+    inputs={'expert_runtime':config,'expert_runtime_record':metadata,'expert_runtime_dependencies':{'schema':'datafarm.reproduction-runtime-dependencies/1','sha256':'6'*64,'stdlib_files':{},'libpython':{}},'resource_manifest':'a'*64}
     if selection=='bwrap':inputs={}
     elif selection=='other-proot':inputs['expert_runtime']={**config,'python':'other'}
     else:inputs['resource_manifest']='b'*64
@@ -1087,7 +1088,7 @@ def test_scene_job_dependency_boundary(tmp_path,monkeypatch,proot_selection,drif
     from types import SimpleNamespace
     from datafarm.entry import scene_job
     from datafarm.adapters.sandbox import scene_proot
-    config,metadata=proot_selection;expected={'sha256':'6'*64};current=dict(expected)
+    config,metadata=proot_selection;expected={'schema':'datafarm.reproduction-runtime-dependencies/1','sha256':'6'*64,'stdlib_files':{},'libpython':{}};current=dict(expected)
     monkeypatch.setattr(scene_proot,'runtime_dependencies',lambda v:dict(current))
     monkeypatch.setattr('datafarm.judge.contract_binding.verify_contract',lambda *a,**kw:None)
     expert=tmp_path/'expert.py';expert.write_bytes(b'def run(actions): pass')
@@ -1097,7 +1098,8 @@ def test_scene_job_dependency_boundary(tmp_path,monkeypatch,proot_selection,drif
                 'task_ref':{},'scene_ref':{},'task_contract_ref':{},'expert_budget':{'timeout_s':1,'max_calls':1}}
     calls=[]
     def recorder(**kw):
-        calls.append(kw);assert kw['execution_runtime']=={**metadata,'dependencies':expected}
+        from datafarm.adapters.sandbox.scene_proot import dependency_identity
+        calls.append(kw);assert kw['execution_runtime']=={**metadata,'dependencies':dependency_identity(expected)}
         if drift=='during':current['sha256']='8'*64
         return {'episode_ref':{'sha256':'9'*64}}
     monkeypatch.setattr(scene_job,'record_scene_episode',recorder)
@@ -1128,3 +1130,16 @@ def test_divergent_executable_bytecode_changes_runtime_identity(tmp_path,monkeyp
     result=subprocess.check_output([sys.executable,'-I','-S','-B','-c',
         'import sys;sys.path.insert(0,sys.argv[1]);import sample;print(sample.VALUE)',str(stdlib)],text=True)
     assert result.strip()=='999'  # why executable caches must be included, not ignored
+
+
+
+def test_dependency_episode_identity_is_portable(tmp_path):
+    from datafarm.adapters.sandbox.scene_proot import dependency_identity
+    from datafarm.kernel.schema import canonical_json_bytes
+    manifest={'schema':'datafarm.reproduction-runtime-dependencies/1','sha256':'a'*64,
+              'stdlib_files':{'module.py':{'resolved_target':str(tmp_path/'module.py')}},
+              'libpython':{'/private/libpython.so':{'resolved_target':'/private/target.so'}}}
+    value=dependency_identity(manifest)
+    canonical_json_bytes({'setup':{'execution_runtime':{'dependencies':value}}})
+    assert value['stdlib_file_count']==1 and value['library_count']==1
+    assert '/private' not in str(value)

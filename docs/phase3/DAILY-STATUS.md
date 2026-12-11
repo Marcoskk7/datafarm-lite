@@ -323,3 +323,19 @@ Server resource closure recheck:340files/73090835bytesPASS at existing manifest
 bb10870458c382cc23c71b87dc9aa1144af9b9feca7c3b39ef86af130c7be64b (ssh115).
 Server source still47c0843; actual new Native run and new-source CI pending.
 Isaac strict dependency conflicts remain unwaived; Phase3G1/G4 notPASS.
+
+
+### Actual server Native01 failure and portable dependency fix
+
+At source6e3faca the selected PRoot L3 preflight actually PASSed, including native
+EGL, restored340-file closure and real workerIPC. Original Native CLI then exited2:
+Broker sim_exit1, weakPRoot, noEpisode. `SchemaError` rejected absolute filesystem
+paths in `setup.execution_runtime.dependencies.libpython` at Episode serialization.
+This is a software regression, not LLM/grasp/physics failure. The full manifest
+belongs to deployment/run evidence, not portable IR. The repair now records only
+schema/digest/counts in Episode, while verifying them against the full manifest.
+Local WSL follow-up:360passed/3skipped/109.93s/exit0. Native01 is retained; a fresh
+Native02 is required. Source6e3faca pushCI48806789713 SUCCESS:2949passed/35skipped/
+161subtests/469.43s; this is not CI for the portable follow-up. PR60 has a genuine
+main conflict (main stilla2c7b1c, includes earlier explicitPROOT_COMPAT work); no
+merge or Phase3freeze. Reconcile rather than discard either branch's behavior.

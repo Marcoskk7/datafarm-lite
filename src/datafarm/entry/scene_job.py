@@ -33,10 +33,10 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         runtime_metadata = runtime_record(runtime)
     dependencies=config.get('expert_runtime_dependencies')
     if dependencies is not None:
-        from datafarm.adapters.sandbox.scene_proot import runtime_dependencies
+        from datafarm.adapters.sandbox.scene_proot import runtime_dependencies, dependency_identity
         if runtime is None or dependencies != runtime_dependencies(runtime):
             raise ValueError('selected runtime dependency manifest differs before execution')
-        runtime_metadata={**runtime_metadata,'dependencies':dependencies}
+        runtime_metadata={**runtime_metadata,'dependencies':dependency_identity(dependencies)}
     # The broker's per-attempt snapshot is an explicit factory input, so a factory can pin the
     # expert that actually runs instead of a fixed baseline.
     resources = dict(factory({**deepcopy(config), 'expert_snapshot': str(expert_file.resolve())}, seed=seed))

@@ -214,7 +214,8 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
     mode = 'proot' if selected is not None else 'bwrap'
     if selected is not None:
         runtime, metadata = selected_expert_runtime(selected)
-        if (selected != runtime or inputs.get('expert_runtime_record') != metadata or setup.get('execution_runtime') != {**metadata,'dependencies':inputs.get('expert_runtime_dependencies')}
+        from datafarm.adapters.sandbox.scene_proot import dependency_identity
+        if (selected != runtime or inputs.get('expert_runtime_record') != metadata or setup.get('execution_runtime') != {**metadata,'dependencies':dependency_identity(inputs['expert_runtime_dependencies'])}
                 or inputs.get('expert_runtime_dependencies') != runtime_dependency_record(runtime)):
             raise ValueError('selected PRoot runtime configuration/binaries/Episode binding differs')
     elif 'expert_runtime_record' in inputs or setup.get('execution_runtime') is not None:

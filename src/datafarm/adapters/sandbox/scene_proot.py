@@ -96,6 +96,12 @@ def runtime_dependencies(value):
             'stdlib_files':files,'libpython':libraries,'sha256':sha256_json({'stdlib_files':files,'libpython':libraries})}
 
 
+def dependency_identity(record):
+    """Portable Episode digest; full filesystem manifest stays in deployment evidence."""
+    return {'schema':record['schema'],'sha256':record['sha256'],
+            'stdlib_file_count':len(record['stdlib_files']),'library_count':len(record['libpython'])}
+
+
 @contextmanager
 def expert_command(runtime, expert_source, worker, *, timeout_s, class_name=None):
     value = validate_runtime(runtime)
