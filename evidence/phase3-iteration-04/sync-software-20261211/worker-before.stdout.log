@@ -1,0 +1,395 @@
+FFFFFFFFFFFFFFFFFF                                                       [100%]
+================================== FAILURES ===================================
+____________ test_sync_group_invalid_preserves_state_action[None] _____________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_invalid_preser0')
+group = None
+
+    @pytest.mark.parametrize("group", [None, "", " ", "rig main", 3])
+    def test_sync_group_invalid_preserves_state_action(tmp_path, group):
+        r = evaluate(sync_case(fixture(tmp_path), [group]))
+        assert r["state_action_eligibility"]["status"] == "pass"
+>       assert r["rgb_eligibility"]["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E         
+E         - fail
+E         + pass
+
+tests\test_observation_quality.py:714: AssertionError
+______________ test_sync_group_invalid_preserves_state_action[] _______________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_invalid_preser1')
+group = ''
+
+    @pytest.mark.parametrize("group", [None, "", " ", "rig main", 3])
+    def test_sync_group_invalid_preserves_state_action(tmp_path, group):
+        r = evaluate(sync_case(fixture(tmp_path), [group]))
+        assert r["state_action_eligibility"]["status"] == "pass"
+>       assert r["rgb_eligibility"]["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E         
+E         - fail
+E         + pass
+
+tests\test_observation_quality.py:714: AssertionError
+______________ test_sync_group_invalid_preserves_state_action[ ] ______________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_invalid_preser2')
+group = ' '
+
+    @pytest.mark.parametrize("group", [None, "", " ", "rig main", 3])
+    def test_sync_group_invalid_preserves_state_action(tmp_path, group):
+        r = evaluate(sync_case(fixture(tmp_path), [group]))
+        assert r["state_action_eligibility"]["status"] == "pass"
+>       assert r["rgb_eligibility"]["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E         
+E         - fail
+E         + pass
+
+tests\test_observation_quality.py:714: AssertionError
+__________ test_sync_group_invalid_preserves_state_action[rig main] ___________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_invalid_preser3')
+group = 'rig main'
+
+    @pytest.mark.parametrize("group", [None, "", " ", "rig main", 3])
+    def test_sync_group_invalid_preserves_state_action(tmp_path, group):
+        r = evaluate(sync_case(fixture(tmp_path), [group]))
+        assert r["state_action_eligibility"]["status"] == "pass"
+>       assert r["rgb_eligibility"]["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E         
+E         - fail
+E         + pass
+
+tests\test_observation_quality.py:714: AssertionError
+______________ test_sync_group_invalid_preserves_state_action[3] ______________
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_invalid_preser4')
+group = 3
+
+    @pytest.mark.parametrize("group", [None, "", " ", "rig main", 3])
+    def test_sync_group_invalid_preserves_state_action(tmp_path, group):
+        r = evaluate(sync_case(fixture(tmp_path), [group]))
+        assert r["state_action_eligibility"]["status"] == "pass"
+>       assert r["rgb_eligibility"]["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E         
+E         - fail
+E         + pass
+
+tests\test_observation_quality.py:714: AssertionError
+__ test_sync_group_fault_excludes_all_members_but_keeps_other_group[stride] ___
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_fault_excludes0')
+fault = 'stride'
+
+    @pytest.mark.parametrize("fault", ["stride", "echo", "missing", "clock"])
+    def test_sync_group_fault_excludes_all_members_but_keeps_other_group(tmp_path, fault):
+        case = sync_case(fixture(tmp_path, cameras=3), ["rig.main", "rig.main", "rig.other"],
+                         strides=[1, 2, 1] if fault == "stride" else None,
+                         time_offsets=[-6e-10, 6e-10, 0] if fault == "clock" else None)
+        if fault == "echo":
+            case[3]["cameras"][0]["sync_group"] = "rig.other"
+        if fault == "missing":
+            case[3]["cameras"].pop(0)
+        r = evaluate(case)
+        assert r["state_action_eligibility"]["status"] == r["rgb_eligibility"]["status"] == "pass"
+>       assert [c["alignment"]["status"] for c in r["camera_statistics"]] == ["fail", "fail", "pass"]
+E       AssertionError: assert ['pass', 'pass', 'pass'] == ['fail', 'fail', 'pass']
+E         
+E         At index 0 diff: 'pass' != 'fail'
+E         Use -v to get more diff
+
+tests\test_observation_quality.py:729: AssertionError
+___ test_sync_group_fault_excludes_all_members_but_keeps_other_group[echo] ____
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_fault_excludes1')
+fault = 'echo'
+
+    @pytest.mark.parametrize("fault", ["stride", "echo", "missing", "clock"])
+    def test_sync_group_fault_excludes_all_members_but_keeps_other_group(tmp_path, fault):
+        case = sync_case(fixture(tmp_path, cameras=3), ["rig.main", "rig.main", "rig.other"],
+                         strides=[1, 2, 1] if fault == "stride" else None,
+                         time_offsets=[-6e-10, 6e-10, 0] if fault == "clock" else None)
+        if fault == "echo":
+            case[3]["cameras"][0]["sync_group"] = "rig.other"
+        if fault == "missing":
+            case[3]["cameras"].pop(0)
+        r = evaluate(case)
+        assert r["state_action_eligibility"]["status"] == r["rgb_eligibility"]["status"] == "pass"
+>       assert [c["alignment"]["status"] for c in r["camera_statistics"]] == ["fail", "fail", "pass"]
+E       AssertionError: assert ['pass', 'pass', 'pass'] == ['fail', 'fail', 'pass']
+E         
+E         At index 0 diff: 'pass' != 'fail'
+E         Use -v to get more diff
+
+tests\test_observation_quality.py:729: AssertionError
+__ test_sync_group_fault_excludes_all_members_but_keeps_other_group[missing] __
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_fault_excludes2')
+fault = 'missing'
+
+    @pytest.mark.parametrize("fault", ["stride", "echo", "missing", "clock"])
+    def test_sync_group_fault_excludes_all_members_but_keeps_other_group(tmp_path, fault):
+        case = sync_case(fixture(tmp_path, cameras=3), ["rig.main", "rig.main", "rig.other"],
+                         strides=[1, 2, 1] if fault == "stride" else None,
+                         time_offsets=[-6e-10, 6e-10, 0] if fault == "clock" else None)
+        if fault == "echo":
+            case[3]["cameras"][0]["sync_group"] = "rig.other"
+        if fault == "missing":
+            case[3]["cameras"].pop(0)
+        r = evaluate(case)
+        assert r["state_action_eligibility"]["status"] == r["rgb_eligibility"]["status"] == "pass"
+>       assert [c["alignment"]["status"] for c in r["camera_statistics"]] == ["fail", "fail", "pass"]
+E       AssertionError: assert ['fail', 'pass', 'pass'] == ['fail', 'fail', 'pass']
+E         
+E         At index 1 diff: 'pass' != 'fail'
+E         Use -v to get more diff
+
+tests\test_observation_quality.py:729: AssertionError
+___ test_sync_group_fault_excludes_all_members_but_keeps_other_group[clock] ___
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_fault_excludes3')
+fault = 'clock'
+
+    @pytest.mark.parametrize("fault", ["stride", "echo", "missing", "clock"])
+    def test_sync_group_fault_excludes_all_members_but_keeps_other_group(tmp_path, fault):
+        case = sync_case(fixture(tmp_path, cameras=3), ["rig.main", "rig.main", "rig.other"],
+                         strides=[1, 2, 1] if fault == "stride" else None,
+                         time_offsets=[-6e-10, 6e-10, 0] if fault == "clock" else None)
+        if fault == "echo":
+            case[3]["cameras"][0]["sync_group"] = "rig.other"
+        if fault == "missing":
+            case[3]["cameras"].pop(0)
+        r = evaluate(case)
+        assert r["state_action_eligibility"]["status"] == r["rgb_eligibility"]["status"] == "pass"
+>       assert [c["alignment"]["status"] for c in r["camera_statistics"]] == ["fail", "fail", "pass"]
+E       AssertionError: assert ['pass', 'pass', 'pass'] == ['fail', 'fail', 'pass']
+E         
+E         At index 0 diff: 'pass' != 'fail'
+E         Use -v to get more diff
+
+tests\test_observation_quality.py:729: AssertionError
+___ test_sync_group_valid_and_independent_clocks[groups0-strides0-offsets0] ___
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_valid_and_inde0')
+groups = ['rig.main', 'rig.main'], strides = [2, 2], offsets = [0, 5e-10]
+
+    @pytest.mark.parametrize("groups,strides,offsets", [
+        (["rig.main", "rig.main"], [2, 2], [0, 5e-10]),
+        (["rig.main", "rig.other"], [1, 2], [0, 0]),
+        (["__absent__", "__absent__"], [1, 2], [0, 0])])
+    def test_sync_group_valid_and_independent_clocks(tmp_path, groups, strides, offsets):
+        r = evaluate(sync_case(fixture(tmp_path, cameras=2), groups, echo=False,
+                               strides=strides, time_offsets=offsets))
+        assert r["status"] == "pass", r
+>       assert [c["sync_group"] for c in r["camera_statistics"]] == [g if g != "__absent__" else "" for g in groups]
+                ^^^^^^^^^^^^^^^
+E       KeyError: 'sync_group'
+
+tests\test_observation_quality.py:748: KeyError
+___ test_sync_group_valid_and_independent_clocks[groups1-strides1-offsets1] ___
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_valid_and_inde1')
+groups = ['rig.main', 'rig.other'], strides = [1, 2], offsets = [0, 0]
+
+    @pytest.mark.parametrize("groups,strides,offsets", [
+        (["rig.main", "rig.main"], [2, 2], [0, 5e-10]),
+        (["rig.main", "rig.other"], [1, 2], [0, 0]),
+        (["__absent__", "__absent__"], [1, 2], [0, 0])])
+    def test_sync_group_valid_and_independent_clocks(tmp_path, groups, strides, offsets):
+        r = evaluate(sync_case(fixture(tmp_path, cameras=2), groups, echo=False,
+                               strides=strides, time_offsets=offsets))
+        assert r["status"] == "pass", r
+>       assert [c["sync_group"] for c in r["camera_statistics"]] == [g if g != "__absent__" else "" for g in groups]
+                ^^^^^^^^^^^^^^^
+E       KeyError: 'sync_group'
+
+tests\test_observation_quality.py:748: KeyError
+___ test_sync_group_valid_and_independent_clocks[groups2-strides2-offsets2] ___
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_valid_and_inde2')
+groups = ['__absent__', '__absent__'], strides = [1, 2], offsets = [0, 0]
+
+    @pytest.mark.parametrize("groups,strides,offsets", [
+        (["rig.main", "rig.main"], [2, 2], [0, 5e-10]),
+        (["rig.main", "rig.other"], [1, 2], [0, 0]),
+        (["__absent__", "__absent__"], [1, 2], [0, 0])])
+    def test_sync_group_valid_and_independent_clocks(tmp_path, groups, strides, offsets):
+        r = evaluate(sync_case(fixture(tmp_path, cameras=2), groups, echo=False,
+                               strides=strides, time_offsets=offsets))
+        assert r["status"] == "pass", r
+>       assert [c["sync_group"] for c in r["camera_statistics"]] == [g if g != "__absent__" else "" for g in groups]
+                ^^^^^^^^^^^^^^^
+E       KeyError: 'sync_group'
+
+tests\test_observation_quality.py:748: KeyError
+_______ test_sync_group_export_authoritative_metadata[groups0-strides0] _______
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_export_authori0')
+groups = ['rig.main', 'rig.main'], strides = [2, 2]
+
+    @pytest.mark.parametrize("groups,strides", [(["rig.main", "rig.main"], [2, 2]),
+        (["rig.main", "rig.other"], [1, 2]), (["__absent__", "__absent__"], [1, 2])])
+    def test_sync_group_export_authoritative_metadata(tmp_path, groups, strides):
+        store, er, rr, _ = sync_sources(tmp_path, groups, strides=strides, echo=False)
+        path = tmp_path / "groups.h5"
+        write_training_sample(store, er, rr, path, camera_ids=["camera.0", "camera.1"])
+        expected = {f"camera.{i}": g if g != "__absent__" else "" for i, g in enumerate(groups)}
+        with h5py.File(path, "r") as h:
+>           assert json.loads(h["meta"].attrs["camera_sync_groups"]) == expected
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_quality_hdf5.py:282: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+h5py/_objects.pyx:54: in h5py._objects.with_phil.wrapper
+    ???
+h5py/_objects.pyx:55: in h5py._objects.with_phil.wrapper
+    ???
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\h5py\_hl\attrs.py:55: in __getitem__
+    attr = h5a.open(self._id, self._e(name))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+h5py/_objects.pyx:54: in h5py._objects.with_phil.wrapper
+    ???
+h5py/_objects.pyx:55: in h5py._objects.with_phil.wrapper
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+>   ???
+E   KeyError: "Unable to synchronously open attribute (can't locate attribute: 'camera_sync_groups')"
+
+h5py/h5a.pyx:79: KeyError
+_______ test_sync_group_export_authoritative_metadata[groups1-strides1] _______
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_export_authori1')
+groups = ['rig.main', 'rig.other'], strides = [1, 2]
+
+    @pytest.mark.parametrize("groups,strides", [(["rig.main", "rig.main"], [2, 2]),
+        (["rig.main", "rig.other"], [1, 2]), (["__absent__", "__absent__"], [1, 2])])
+    def test_sync_group_export_authoritative_metadata(tmp_path, groups, strides):
+        store, er, rr, _ = sync_sources(tmp_path, groups, strides=strides, echo=False)
+        path = tmp_path / "groups.h5"
+        write_training_sample(store, er, rr, path, camera_ids=["camera.0", "camera.1"])
+        expected = {f"camera.{i}": g if g != "__absent__" else "" for i, g in enumerate(groups)}
+        with h5py.File(path, "r") as h:
+>           assert json.loads(h["meta"].attrs["camera_sync_groups"]) == expected
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_quality_hdf5.py:282: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+h5py/_objects.pyx:54: in h5py._objects.with_phil.wrapper
+    ???
+h5py/_objects.pyx:55: in h5py._objects.with_phil.wrapper
+    ???
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\h5py\_hl\attrs.py:55: in __getitem__
+    attr = h5a.open(self._id, self._e(name))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+h5py/_objects.pyx:54: in h5py._objects.with_phil.wrapper
+    ???
+h5py/_objects.pyx:55: in h5py._objects.with_phil.wrapper
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+>   ???
+E   KeyError: "Unable to synchronously open attribute (can't locate attribute: 'camera_sync_groups')"
+
+h5py/h5a.pyx:79: KeyError
+_______ test_sync_group_export_authoritative_metadata[groups2-strides2] _______
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_export_authori2')
+groups = ['__absent__', '__absent__'], strides = [1, 2]
+
+    @pytest.mark.parametrize("groups,strides", [(["rig.main", "rig.main"], [2, 2]),
+        (["rig.main", "rig.other"], [1, 2]), (["__absent__", "__absent__"], [1, 2])])
+    def test_sync_group_export_authoritative_metadata(tmp_path, groups, strides):
+        store, er, rr, _ = sync_sources(tmp_path, groups, strides=strides, echo=False)
+        path = tmp_path / "groups.h5"
+        write_training_sample(store, er, rr, path, camera_ids=["camera.0", "camera.1"])
+        expected = {f"camera.{i}": g if g != "__absent__" else "" for i, g in enumerate(groups)}
+        with h5py.File(path, "r") as h:
+>           assert json.loads(h["meta"].attrs["camera_sync_groups"]) == expected
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_quality_hdf5.py:282: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+h5py/_objects.pyx:54: in h5py._objects.with_phil.wrapper
+    ???
+h5py/_objects.pyx:55: in h5py._objects.with_phil.wrapper
+    ???
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\site-packages\h5py\_hl\attrs.py:55: in __getitem__
+    attr = h5a.open(self._id, self._e(name))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+h5py/_objects.pyx:54: in h5py._objects.with_phil.wrapper
+    ???
+h5py/_objects.pyx:55: in h5py._objects.with_phil.wrapper
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+>   ???
+E   KeyError: "Unable to synchronously open attribute (can't locate attribute: 'camera_sync_groups')"
+
+h5py/h5a.pyx:79: KeyError
+______ test_sync_group_export_cannot_bypass_bad_group_by_selection[ids0] ______
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_export_cannot_0')
+ids = ['camera.0']
+
+    @pytest.mark.parametrize("ids", [["camera.0"], ["camera.1"], ["camera.0", "camera.1"]])
+    def test_sync_group_export_cannot_bypass_bad_group_by_selection(tmp_path, ids):
+        store, er, rr, _ = sync_sources(tmp_path, ["rig.main", "rig.main", "rig.other"], strides=[1, 2, 1])
+        path = tmp_path / "rejected.h5"
+>       with pytest.raises(ValueError, match="not independently admitted"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_quality_hdf5.py:291: Failed
+______ test_sync_group_export_cannot_bypass_bad_group_by_selection[ids1] ______
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_export_cannot_1')
+ids = ['camera.1']
+
+    @pytest.mark.parametrize("ids", [["camera.0"], ["camera.1"], ["camera.0", "camera.1"]])
+    def test_sync_group_export_cannot_bypass_bad_group_by_selection(tmp_path, ids):
+        store, er, rr, _ = sync_sources(tmp_path, ["rig.main", "rig.main", "rig.other"], strides=[1, 2, 1])
+        path = tmp_path / "rejected.h5"
+>       with pytest.raises(ValueError, match="not independently admitted"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_quality_hdf5.py:291: Failed
+______ test_sync_group_export_cannot_bypass_bad_group_by_selection[ids2] ______
+
+tmp_path = WindowsPath('C:/Users/31557/AppData/Local/Temp/pytest-of-31557/pytest-221/test_sync_group_export_cannot_2')
+ids = ['camera.0', 'camera.1']
+
+    @pytest.mark.parametrize("ids", [["camera.0"], ["camera.1"], ["camera.0", "camera.1"]])
+    def test_sync_group_export_cannot_bypass_bad_group_by_selection(tmp_path, ids):
+        store, er, rr, _ = sync_sources(tmp_path, ["rig.main", "rig.main", "rig.other"], strides=[1, 2, 1])
+        path = tmp_path / "rejected.h5"
+>       with pytest.raises(ValueError, match="not independently admitted"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests\test_quality_hdf5.py:291: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_observation_quality.py::test_sync_group_invalid_preserves_state_action[None]
+FAILED tests/test_observation_quality.py::test_sync_group_invalid_preserves_state_action[]
+FAILED tests/test_observation_quality.py::test_sync_group_invalid_preserves_state_action[ ]
+FAILED tests/test_observation_quality.py::test_sync_group_invalid_preserves_state_action[rig main]
+FAILED tests/test_observation_quality.py::test_sync_group_invalid_preserves_state_action[3]
+FAILED tests/test_observation_quality.py::test_sync_group_fault_excludes_all_members_but_keeps_other_group[stride]
+FAILED tests/test_observation_quality.py::test_sync_group_fault_excludes_all_members_but_keeps_other_group[echo]
+FAILED tests/test_observation_quality.py::test_sync_group_fault_excludes_all_members_but_keeps_other_group[missing]
+FAILED tests/test_observation_quality.py::test_sync_group_fault_excludes_all_members_but_keeps_other_group[clock]
+FAILED tests/test_observation_quality.py::test_sync_group_valid_and_independent_clocks[groups0-strides0-offsets0]
+FAILED tests/test_observation_quality.py::test_sync_group_valid_and_independent_clocks[groups1-strides1-offsets1]
+FAILED tests/test_observation_quality.py::test_sync_group_valid_and_independent_clocks[groups2-strides2-offsets2]
+FAILED tests/test_quality_hdf5.py::test_sync_group_export_authoritative_metadata[groups0-strides0]
+FAILED tests/test_quality_hdf5.py::test_sync_group_export_authoritative_metadata[groups1-strides1]
+FAILED tests/test_quality_hdf5.py::test_sync_group_export_authoritative_metadata[groups2-strides2]
+FAILED tests/test_quality_hdf5.py::test_sync_group_export_cannot_bypass_bad_group_by_selection[ids0]
+FAILED tests/test_quality_hdf5.py::test_sync_group_export_cannot_bypass_bad_group_by_selection[ids1]
+FAILED tests/test_quality_hdf5.py::test_sync_group_export_cannot_bypass_bad_group_by_selection[ids2]
+18 failed, 79 deselected in 8.00s

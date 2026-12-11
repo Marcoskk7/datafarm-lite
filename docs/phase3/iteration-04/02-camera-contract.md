@@ -228,3 +228,14 @@ contract evidence only; this document does not self-certify pipeline acceptance.
 installation/isolation and physical end-to-end acceptance. No fixture results
 substitute for those gates. This workstream is archival export infrastructure;
 training admission remains the separate independently evaluated quality flow.
+
+
+### Online quality-sample synchronization closure
+
+The software-only follow-up applies the same explicit grouping rule to online
+Observation Quality Gate and `training-sample-hdf5/1`, not just archival `/2`.
+See [quality contract](04-observation-quality-gate.md#software-only-sync-contract-repair-2026-12-11).
+The quality spec is source-bound to RenderSpec membership/stride; grouped source
+clocks and exported group attributes are verified. Independent ungrouped legacy
+files remain supported. This closes a demonstrated software admission omission;
+it does not establish actual Isaac capture, physical success or Phase3 completion.

@@ -255,3 +255,59 @@ def test_cli_rejects_omitting_required_camera_before_publication(tmp_path, segme
                             env={**os.environ, 'PYTHONPATH': str(root / 'src')})
     assert result.returncode == 2 and 'EVENT_VIEW_MISSING' in result.stderr, result
     assert not output.exists()
+
+
+def sync_sources(tmp_path, groups, *, strides=None, echo=True):
+    from test_observation_quality import sync_case
+    original = sources(tmp_path, cameras=len(groups))
+    store, er, rr, receipt = original
+    spec = store.load(ArtifactRef.from_dict(receipt["quality_spec_ref"]))
+    capture = store.load(ArtifactRef.from_dict(receipt["capture_ref"]))
+    sync_case((store, er, spec, capture), groups, strides=strides, echo=echo)
+    sr = store.put_json("task-quality-spec", spec).to_dict()
+    cr = store.put_json("observation-capture", capture).to_dict()
+    receipt = evaluate_observation_quality(store, er, sr, cr)
+    rr = store.put_json("observation-quality-receipt", receipt).to_dict()
+    return store, er, rr, receipt
+
+
+@pytest.mark.parametrize("groups,strides", [(["rig.main", "rig.main"], [2, 2]),
+    (["rig.main", "rig.other"], [1, 2]), (["__absent__", "__absent__"], [1, 2])])
+def test_sync_group_export_authoritative_metadata(tmp_path, groups, strides):
+    store, er, rr, _ = sync_sources(tmp_path, groups, strides=strides, echo=False)
+    path = tmp_path / "groups.h5"
+    write_training_sample(store, er, rr, path, camera_ids=["camera.0", "camera.1"])
+    expected = {f"camera.{i}": g if g != "__absent__" else "" for i, g in enumerate(groups)}
+    with h5py.File(path, "r") as h:
+        assert json.loads(h["meta"].attrs["camera_sync_groups"]) == expected
+        for cid, group in expected.items():
+            assert h[f"frames/{cid}/raw"].attrs["sync_group"] == group
+
+
+@pytest.mark.parametrize("ids", [["camera.0"], ["camera.1"], ["camera.0", "camera.1"]])
+def test_sync_group_export_cannot_bypass_bad_group_by_selection(tmp_path, ids):
+    store, er, rr, _ = sync_sources(tmp_path, ["rig.main", "rig.main", "rig.other"], strides=[1, 2, 1])
+    path = tmp_path / "rejected.h5"
+    with pytest.raises(ValueError, match="not independently admitted"):
+        write_training_sample(store, er, rr, path, camera_ids=ids)
+    assert not path.exists()
+    valid = tmp_path / "valid.h5"
+    result = write_training_sample(store, er, rr, valid)
+    assert result["camera_ids"] == ["camera.2"]
+    with h5py.File(valid, "r") as h:
+        assert json.loads(h["meta"].attrs["camera_sync_groups"]) == {"camera.2": "rig.other"}
+
+
+@pytest.mark.parametrize("group", [None, ""])
+def test_sync_group_invalid_spec_export_keeps_state_action(tmp_path, group):
+    store, er, rr, receipt = sync_sources(tmp_path, [group])
+    assert receipt["state_action_eligibility"]["status"] == "pass"
+    rejected = tmp_path / "invalid-group.h5"
+    with pytest.raises(ValueError, match="RGB not admitted"):
+        write_training_sample(store, er, rr, rejected)
+    assert not rejected.exists()
+    path = tmp_path / "states-only.h5"
+    write_training_sample(store, er, rr, path, modalities=("state_action",))
+    with h5py.File(path, "r") as h:
+        assert "frames" not in h
+        assert json.loads(h["meta"].attrs["camera_sync_groups"]) == {}

@@ -122,7 +122,10 @@ def write_training_sample(store, episode_ref, receipt_ref, output, *, modalities
                        ("camera_id", "view_id", "variant_id")) == key]
             if len(matches) != 1:
                 raise ValueError("capture stream identity is ambiguous")
-            camera = matches[0]
+            # Group membership comes from the verified authoritative receipt,
+            # never the optional producer echo. Selection has already excluded
+            # every member of a broken group, even if just one was requested.
+            camera = {**matches[0], "sync_group": c.get("sync_group", "")}
             frames = [f for f in camera["frames"] if context_start <= f["control_step"] <= context_end]
             if not frames or frames[0]["control_step"] != context_start or frames[-1]["control_step"] != context_end:
                 raise ValueError("segment endpoint observations missing; no copied frames")
@@ -145,6 +148,8 @@ def write_training_sample(store, episode_ref, receipt_ref, output, *, modalities
             meta.attrs["modalities"] = json.dumps(list(modalities))
             if "rgb" in modalities:
                 meta.attrs["selected_camera_quality"] = json.dumps(selection_result)
+            meta.attrs["camera_sync_groups"] = json.dumps(
+                {c["camera_id"]: c["sync_group"] for c, _ in selected})
             meta.attrs["segmentation_exported"] = False
             shapes = {}
             for path, (rows, dtype) in arrays["datasets"].items():
@@ -163,6 +168,7 @@ def write_training_sample(store, episode_ref, receipt_ref, output, *, modalities
                 base = f"frames/{camera['camera_id']}/{camera['variant_id']}"
                 group = handle.create_group(base)
                 group.attrs["view_id"] = camera["view_id"]
+                group.attrs["sync_group"] = camera["sync_group"]
                 group.attrs["rgb_source"] = "raw_capture_pixels"
                 calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
                 group.attrs["intrinsics_ref"] = json.dumps(camera["intrinsics_ref"])

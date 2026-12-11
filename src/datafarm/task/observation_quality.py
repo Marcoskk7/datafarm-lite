@@ -12,7 +12,7 @@ from typing import Any
 from datafarm.ir.episode_state import validate_state
 from datafarm.kernel.artifacts import ArtifactRef
 from datafarm.kernel.io import is_finite_number, sha256_file, sha256_json, utc_now
-from datafarm.kernel.schema import validate_ref
+from datafarm.kernel.schema import IDENTIFIER_PATTERN, validate_ref
 from datafarm.kernel.store import ArtifactStore
 
 SPEC_SCHEMA = "datafarm.task-quality-spec/1"
@@ -333,6 +333,54 @@ def _capture_camera(store: ArtifactStore, camera: dict, declared: dict, episode:
     return output
 
 
+
+def _sync_groups(cameras: list[dict], declared: list[dict], actual: dict) -> None:
+    """Validate whole authoritative groups BEFORE pooling or selecting streams.
+
+    No group declaration means an independent clock. Capture echo is optional
+    for old producers, but never overrides the quality spec. A broken member
+    invalidates every member of its declared group, including singleton subsets.
+    This RGB-only validation runs after independent state/action evaluation.
+    """
+    grouped: dict[str, list[dict]] = {}
+    for camera, spec_camera in zip(cameras, declared, strict=True):
+        group = spec_camera.get("sync_group", "")
+        camera["sync_group"] = group
+        key = tuple(spec_camera[k] for k in ("camera_id", "view_id", "variant_id"))
+        capture = actual.get(key, {})
+        invalid = "sync_group" in spec_camera and not (
+            isinstance(group, str) and IDENTIFIER_PATTERN.fullmatch(group))
+        if invalid:
+            camera["alignment"] = _and([camera["alignment"], _decision("fail", "SYNC_GROUP_INVALID")])
+        elif group:
+            grouped.setdefault(group, []).append(camera)
+        if "sync_group" in capture and (not isinstance(capture["sync_group"], str)
+                                      or capture["sync_group"] != group):
+            camera["alignment"] = _and([camera["alignment"], _decision("fail", "SYNC_GROUP_BINDING_MISMATCH")])
+        # An explicit empty echo is invalid, even for an independent stream:
+        # independent producers must omit it rather than declare a group.
+        elif "sync_group" in capture and not capture["sync_group"]:
+            camera["alignment"] = _and([camera["alignment"], _decision("fail", "SYNC_GROUP_INVALID")])
+    for members in grouped.values():
+        specs = [c for c in declared if c.get("sync_group") == members[0]["sync_group"]]
+        strides = {c["sample_stride_steps"] for c in specs}
+        clocks = [[(f["control_step"], f["time_s"]) for f in c["frames"]] for c in members]
+        base = clocks[0]
+        same_clock = all(len(clock) == len(base) and
+                         [step for step, _ in clock] == [step for step, _ in base]
+                         for clock in clocks[1:])
+        if same_clock:
+            same_clock = all(max(times) - min(times) <= 1e-9 for times in
+                             zip(*[[time for _, time in clock] for clock in clocks], strict=True))
+        failures = [c["alignment"] for c in members if c["alignment"]["status"] != "pass"]
+        if len(strides) != 1 or not same_clock:
+            failures.append(_decision("fail", "SYNC_GROUP_CLOCK_MISMATCH"))
+        if failures:
+            failure = _and([*failures, _decision("fail", "SYNC_GROUP_MEMBER_INVALID")])
+            for camera in members:
+                camera["alignment"] = _and([camera["alignment"], failure])
+
+
 def _motion(episode: dict, spec: dict) -> dict:
     states, actions, policy = episode["state_trace"], episode["actions"], spec["motion"]
     roles = spec["critical_roles"]
@@ -535,7 +583,8 @@ def _rgb_decision(cameras: list[dict], spec: dict, episode: dict, start: int, en
             summary = _visibility_summary([(f["control_step"], f["role_visibility"][role["role"]]) for f in c["frames"]],
                                           spec["visibility"], windows, episode, role["role"], start, end)
             summaries.append({"role": role["role"], "entity_id": role["entity_id"], **summary})
-        per_camera.append({**{k: c[k] for k in ("camera_id", "view_id", "variant_id")}, "roles": summaries,
+        per_camera.append({**{k: c[k] for k in ("camera_id", "view_id", "variant_id")},
+                           "sync_group": c.get("sync_group", ""), "roles": summaries,
                            **_and([c["alignment"], *summaries])})
     for role in spec["critical_roles"]:
         selected = [c for c in cameras if c["view_id"] in role["views"]]
@@ -663,6 +712,7 @@ def evaluate_observation_quality(store: ArtifactStore, episode_ref: Any,
                                 "alignment": _decision("fail", "CAMERA_CAPTURE_MISSING")})
             else:
                 cameras.append(_capture_camera(store, actual[key], c, episode, er.to_dict(), spec))
+        _sync_groups(cameras, list(declared.values()), actual)
         rgb, per_camera = _rgb_decision(cameras, spec, episode, 0, len(episode["actions"]))
         # Modality cannot rescue an empty/useless state/action sample.
         if rgb["status"] != "not_applicable":

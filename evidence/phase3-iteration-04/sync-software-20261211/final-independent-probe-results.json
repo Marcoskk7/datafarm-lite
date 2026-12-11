@@ -1,0 +1,42 @@
+[
+  {
+    "case": "omitted_capture_echo_grouped",
+    "status": "PASS",
+    "hdf5_sha256": "cedb7a6d413db2e5eb08db8f5cb6498eea8e965ad4a45395ff37ee69f82a2855",
+    "readback_status": "READ_BACK"
+  },
+  {
+    "case": "group_clock_spread_8e-10_and_exact_hdf5_capture",
+    "status": "PASS",
+    "tamper_rejection": "HDF5 source dataset mismatch: frames/camera.0/raw/time_s"
+  },
+  {
+    "case": "forged_echo_invalidates_whole_group_subset_cannot_bypass_other_group_kept",
+    "status": "PASS",
+    "subset_rejections": [
+      "requested camera not independently admitted: capture alignment",
+      "requested camera not independently admitted: capture alignment"
+    ],
+    "retained": [
+      "camera.2"
+    ]
+  },
+  {
+    "case": "missing_group_member_single_remaining_member_refused",
+    "status": "PASS"
+  },
+  {
+    "case": "legacy_ungrouped_optional_attrs_invented_map_rejected",
+    "status": "PASS",
+    "tamper_rejection": "HDF5 source metadata mismatch: camera_sync_groups"
+  },
+  {
+    "case": "input_precheck_actual_render_spec_group_binding",
+    "status": "PASS",
+    "negative_rejections": [
+      "quality camera identity/stride/sync group differs from actual RenderSpec",
+      "quality camera identity/stride/sync group differs from actual RenderSpec",
+      "quality camera identity/stride/sync group differs from actual RenderSpec"
+    ]
+  }
+]

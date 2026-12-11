@@ -15,3 +15,6 @@ evidence/phase3-iteration-04/logs/** -diff
 # Software-only regression receipts keep their original CRLF/LF bytes and hashes.
 # They are diagnostic evidence, not source text to whitespace-normalize.
 evidence/phase3-iteration-04/software-only-20261211/** -diff
+
+# Preserve synchronization regression raw diagnostic receipts without normalization.
+evidence/phase3-iteration-04/sync-software-20261211/** -diff

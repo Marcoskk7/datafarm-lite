@@ -272,3 +272,36 @@ using the authorized WSL native Python with `PYTHONPATH=src:tests` and
 `observation-camera-selection-02.xml`. This is CPU synthetic integration evidence,
 NOT Isaac Lab GPU qualification. Only evaluator, its tests and this document
 were modified for the selected-set repair; no exporter file was edited here.
+
+
+## Software-only sync contract repair (2026-12-11)
+
+The online quality capture contract shares the existing RenderSpec synchronization
+policy; no parallel Camera IR is introduced. `cameras[].sync_group` in the sealed
+quality spec is an optional, nonempty stable identifier with the existing IR ID
+syntax. Omission means independent. Null/empty/illegal IDs are invalid, not omission.
+The qualification input precheck binds camera identity, stride AND synchronization
+membership to the actual RenderSpec before startup. Capture may omit an echo for
+legacy compatibility; a present echo must exactly match the authoritative spec.
+
+Group members must use the same declared stride and complete control-step clock,
+including the exact final observation. Group time comparisons use the existing
+1e-9-second source-clock tolerance, not resampling. Ungrouped or different-group
+streams may have independent strides, frame counts and resolutions. A malformed
+or misaligned group cannot contribute reliable RGB evidence via pooling, segment
+admission or a smaller camera selection. A separate valid camera can still supply
+visual evidence when the task's roles/event windows allow it. State/action remains
+independently evaluated; synchronization failure is not physical task failure.
+
+Training HDF5 preserves `frames/<camera_id>/<variant_id>` attribute `sync_group`
+and `meta.camera_sync_groups`, a JSON mapping of EXACT selected camera IDs to their
+source group (empty string for independent). The independent qualification readback
+checks both against sealed external sources and original clocks. Missing or changed
+metadata on grouped sources is rejected. Legacy ungrouped files may omit these
+attributes, but if present they must still match; no invented sync claim is accepted.
+No raw pixels, state/action indices, thresholds or historical receipts are rewritten.
+Re-evaluate source-bound receipts after evaluator changes as already required.
+
+Regression evidence is recorded separately in the daily status and regression
+report. These are CPU software fixtures only. Isaac/GPU and server-dependent
+qualification remain NOT EXECUTED — user-deferred.

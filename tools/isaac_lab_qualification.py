@@ -124,6 +124,26 @@ def validate_config(config):
     return deepcopy(config)
 
 
+def validate_quality_camera_contract(spec, quality_spec):
+    """Bind quality declarations to the actual RenderSpec, including explicit sync.
+
+    Run before simulator startup. Omitted groups remain independent; no camera-role
+    inference, new Camera IR or image resampling is introduced.
+    """
+    from datafarm.ir.common import identifier
+    from datafarm.render import plan
+    views = {v["view_id"]: v for v in spec["views"]}
+    def group(value):
+        return identifier(value["sync_group"], "camera.sync_group") if "sync_group" in value else None
+    expected = {(plan.stream_camera_id(spec, v["view"]), v["view"], v["variant_id"]):
+                (120 // views[v["view"]]["fps"], group(views[v["view"]])) for v in spec["variants"]}
+    declared = {(c["camera_id"], c["view_id"], c["variant_id"]):
+                (c["sample_stride_steps"], group(c)) for c in quality_spec["cameras"]}
+    if (declared != expected or len(declared) != len(quality_spec["cameras"])
+            or any(type(c["sample_stride_steps"]) is not int for c in quality_spec["cameras"])):
+        raise ValueError("quality camera identity/stride/sync group differs from actual RenderSpec")
+
+
 def resolve_inputs(config):
     """Read actual repo contracts before any Isaac imports or simulator startup."""
     config = validate_config(config)
@@ -161,14 +181,7 @@ def resolve_inputs(config):
     quality_spec = store.load(ArtifactRef.from_dict(config["quality_spec_ref"]))
     if quality_spec.get("task_ref") != config["task_ref"]:
         raise ValueError("quality spec task source differs")
-    from datafarm.render import plan
-    expected = {(plan.stream_camera_id(spec, v["view"]), v["view"], v["variant_id"]):
-                120 // next(view["fps"] for view in spec["views"] if view["view_id"] == v["view"])
-                for v in spec["variants"]}
-    declared = {(c["camera_id"], c["view_id"], c["variant_id"]): c["sample_stride_steps"]
-                for c in quality_spec["cameras"]}
-    if declared != expected or len(declared) != len(quality_spec["cameras"]):
-        raise ValueError("quality camera identity/stride differs from actual RenderSpec")
+    validate_quality_camera_contract(spec, quality_spec)
     return config, store, prepared, resolved, spec
 
 
@@ -809,12 +822,22 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
                 rows = [r for r in rows if context_start <= json.loads(r)["control_step"] <= context_end]
             compare(key, rows, dtype)
         compare("action/training_mask", [start <= i < end for i in range(context_start, context_end)], "bool")
-        sync_steps = {}
         declarations = {c["camera_id"]: c for c in receipt["thresholds"]["cameras"]}
+        expected_sync = {c["camera_id"]: declarations[c["camera_id"]].get("sync_group", "") for c, _ in selected}
+        # Legacy files over ungrouped sources have no group metadata. Once the
+        # source declares synchronization, both the map and each stream MUST
+        # carry it. Present metadata always authenticates against external sources.
+        if any(expected_sync.values()) or "camera_sync_groups" in meta:
+            attr("camera_sync_groups", expected_sync, encoded=True)
+        sync_clocks = {}
         for camera, frames in selected:
             base = f"frames/{camera['camera_id']}/{camera['variant_id']}"
             group = handle[base]
             calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
+            sync = expected_sync[camera["camera_id"]]
+            if sync or "sync_group" in group.attrs:
+                if group.attrs.get("sync_group") != sync:
+                    raise ValueError("HDF5 camera sync metadata missing or mismatched: " + base)
             for key, expected in {"view_id": camera["view_id"], "rgb_source": "raw_capture_pixels",
                     "intrinsics_ref": json.dumps(camera["intrinsics_ref"]),
                     "extrinsics_ref": json.dumps(camera["extrinsics_ref"]), "intrinsics": json.dumps(calibration)}.items():
@@ -853,15 +876,16 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
                 if not np.array_equal(rgb[i], decode_image(store, frame["rgb_ref"], "rgb", calibration)):
                     raise ValueError("HDF5 raw PNG pixel mismatch: " + base)
                 count += 1
-            declared_sync = declarations[camera["camera_id"]].get("sync_group")
-            sync = camera.get("sync_group", declared_sync)
-            if declared_sync is not None and sync != declared_sync:
+            if "sync_group" in camera and camera["sync_group"] != (sync or None):
                 raise ValueError("HDF5 capture/spec sync group mismatch")
             steps = [f["control_step"] for f in frames]
-            if sync is not None:
-                if sync in sync_steps and sync_steps[sync] != steps:
+            times = [f["time_s"] for f in frames]
+            if sync:
+                previous = sync_clocks.get(sync)
+                if previous is not None and (previous[0] != steps or any(
+                        abs(a - b) > 1e-9 for a, b in zip(previous[1], times, strict=True))):
                     raise ValueError("HDF5 explicitly synchronized source clocks differ")
-                sync_steps[sync] = steps
+                sync_clocks[sync] = (steps, times)
             streams.append({"camera_id": camera["camera_id"], "variant_id": camera["variant_id"],
                 "frames": len(frames), "first_step": steps[0], "last_step": steps[-1],
                 "last_action_interval": intervals[-1], "sync_group": sync})

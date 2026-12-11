@@ -291,6 +291,11 @@ def test_quality_readback_independent_clocks_and_explicit_sync(tmp_path, strides
     result = runner.readback(path, episode, **kwargs)
     assert [s["frames"] for s in result["streams"]] == ([4, 3] if strides == (2, 4) else [3, 3])
     assert len(result["camera_ids"]) == 2
+    import h5py, json
+    with h5py.File(path, "r") as h:
+        assert json.loads(h["meta"].attrs["camera_sync_groups"]) == {
+            "camera.0": sync or "", "camera.1": sync or ""}
+        assert all(h[f"frames/{cid}/raw"].attrs["sync_group"] == (sync or "") for cid in result["camera_ids"])
 
 
 def test_quality_readback_two_endpoint_frames_and_full_segment(tmp_path):
@@ -309,9 +314,10 @@ def test_quality_readback_two_endpoint_frames_and_full_segment(tmp_path):
 
 
 def test_quality_readback_rejects_mismatched_explicit_sync_source(tmp_path):
-    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(2, 4), sync_group="paired")
-    with pytest.raises(ValueError, match="synchronized source clocks"):
-        runner.readback(path, episode, **kwargs)
+    # Group violation must fail upstream, before publishing any training sample.
+    with pytest.raises(ValueError, match="(?:RGB not admitted|selected-set RGB|camera not independently admitted)"):
+        quality_readback_fixture(tmp_path, strides=(2, 4), sync_group="paired")
+    assert not (tmp_path / "quality-export.h5").exists()
 
 
 def test_quality_readback_explicit_subset_and_missing_camera(tmp_path):
@@ -1272,3 +1278,79 @@ def test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite(tmp_
     assert error["status"]=="RTX_WORKER_TIMEOUT" and error["timeout_s"]==600
     assert error["method"]=="single_child_no_retry" and len(calls)==1
     assert runner.read_json(args.output/"isaac-lab-e2e.json")==progress
+
+
+@pytest.mark.parametrize("group", [None, "rig.main"])
+def test_camera_quality_contract_binds_render_spec_sync(group):
+    _, spec = graph_spec()
+    cameras = [{"camera_id": "camera.overhead", "view_id": "top", "variant_id": "top.raw",
+                "sample_stride_steps": 4}]
+    if group is not None:
+        spec["views"][0]["sync_group"] = cameras[0]["sync_group"] = group
+    runner.validate_quality_camera_contract(spec, {"cameras": cameras})
+
+
+@pytest.mark.parametrize("corruption", ["omitted", "unexpected", "changed", "null", "empty", "illegal",
+                                        "stride", "bool_stride", "duplicate"])
+def test_camera_quality_contract_rejects_render_spec_drift(corruption):
+    _, spec = graph_spec()
+    spec["views"][0]["sync_group"] = "rig.main"
+    cameras = [{"camera_id": "camera.overhead", "view_id": "top", "variant_id": "top.raw",
+                "sample_stride_steps": 4, "sync_group": "rig.main"}]
+    if corruption == "omitted":
+        cameras[0].pop("sync_group")
+    elif corruption == "unexpected":
+        spec["views"][0].pop("sync_group")
+    elif corruption in ("changed", "null", "empty", "illegal"):
+        cameras[0]["sync_group"] = {"changed": "other", "null": None, "empty": "", "illegal": "../bad"}[corruption]
+    elif corruption == "stride":
+        cameras[0]["sample_stride_steps"] = 2
+    elif corruption == "bool_stride":
+        cameras[0]["sample_stride_steps"] = True
+    else:
+        cameras.append(deepcopy(cameras[0]))
+    with pytest.raises(ValueError, match="(?:sync|stride)"):
+        runner.validate_quality_camera_contract(spec, {"cameras": cameras})
+
+
+@pytest.mark.parametrize("corruption", ["missing_stream", "changed_stream", "missing_map", "changed_map"])
+def test_quality_readback_rejects_sync_metadata_loss_or_tamper(tmp_path, corruption):
+    import h5py
+    import json
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(4, 4), sync_group="rig.main")
+    with h5py.File(path, "r+") as h:
+        group = h["frames/camera.0/raw"]
+        if corruption == "missing_stream":
+            if "sync_group" in group.attrs:
+                del group.attrs["sync_group"]
+        elif corruption == "changed_stream":
+            group.attrs["sync_group"] = "other"
+        elif corruption == "missing_map":
+            if "camera_sync_groups" in h["meta"].attrs:
+                del h["meta"].attrs["camera_sync_groups"]
+        else:
+            h["meta"].attrs["camera_sync_groups"] = json.dumps({"camera.0": "other", "camera.1": "rig.main"})
+    with pytest.raises(ValueError, match="(?:sync|metadata)"):
+        runner.readback(path, episode, **kwargs)
+
+
+def test_quality_readback_legacy_independent_group_metadata_optional(tmp_path):
+    import h5py
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(2, 4))
+    with h5py.File(path, "r+") as h:
+        if "camera_sync_groups" in h["meta"].attrs:
+            del h["meta"].attrs["camera_sync_groups"]
+        for cid in ("camera.0", "camera.1"):
+            attrs = h[f"frames/{cid}/raw"].attrs
+            if "sync_group" in attrs:
+                del attrs["sync_group"]
+    assert runner.readback(path, episode, **kwargs)["status"] == "READ_BACK"
+
+
+def test_quality_readback_independent_metadata_cannot_claim_sync(tmp_path):
+    import h5py
+    path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(2, 4))
+    with h5py.File(path, "r+") as h:
+        h["frames/camera.0/raw"].attrs["sync_group"] = "invented"
+    with pytest.raises(ValueError, match="(?:sync|metadata)"):
+        runner.readback(path, episode, **kwargs)

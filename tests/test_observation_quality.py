@@ -677,3 +677,107 @@ def test_selection_duplicate_stream_camera_identity_fails(tmp_path):
 def test_selection_invalid_source_span_rejected(tmp_path, start, end):
     assert selection(fixture(tmp_path), ["camera.0"], start_step=start,
                      end_step=end)["rgb_eligibility"]["status"] == "fail"
+
+
+def sync_case(case, groups, *, echo=True, strides=None, time_offsets=None):
+    """Reseal actual CPU capture clocks, including internal segmentation echoes."""
+    store, _, spec, capture = case
+    for i, group in enumerate(groups):
+        declared, camera = spec["cameras"][i], capture["cameras"][i]
+        if group != "__absent__":
+            declared["sync_group"] = group
+            if echo:
+                camera["sync_group"] = group
+        stride = strides[i] if strides else declared["sample_stride_steps"]
+        declared["sample_stride_steps"] = stride
+        last = camera["frames"][-1]["control_step"]
+        keep = set(range(0, last + 1, stride)) | {last}
+        ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))["frames"]
+        pairs = [(f, e) for f, e in zip(camera["frames"], ext) if f["control_step"] in keep]
+        for index, (frame, pose) in enumerate(pairs):
+            frame["frame_index"] = pose["frame_index"] = index
+            offset = time_offsets[i] if time_offsets else 0
+            frame["time_s"] += offset
+            pose["time_s"] = frame["time_s"]
+            mapping = store.load(ArtifactRef.from_dict(frame["segmentation"]["mapping_ref"]))
+            mapping.update(frame_index=index, time_s=frame["time_s"])
+            frame["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
+        camera["frames"] = [f for f, _ in pairs]
+        camera["extrinsics_ref"] = store.put_json("camera.extrinsics", {"frames": [e for _, e in pairs]}).to_dict()
+    return case
+
+
+@pytest.mark.parametrize("group", [None, "", " ", "rig main", 3, "Rig.main", "r" * 129])
+def test_sync_group_invalid_preserves_state_action(tmp_path, group):
+    r = evaluate(sync_case(fixture(tmp_path), [group]))
+    assert r["state_action_eligibility"]["status"] == "pass"
+    assert r["rgb_eligibility"]["status"] == "fail"
+    assert "SYNC_GROUP_INVALID" in r["reason_codes"]
+
+
+@pytest.mark.parametrize("fault", ["stride", "echo", "missing", "clock"])
+def test_sync_group_fault_excludes_all_members_but_keeps_other_group(tmp_path, fault):
+    case = sync_case(fixture(tmp_path, cameras=3), ["rig.main", "rig.main", "rig.other"],
+                     strides=[1, 2, 1] if fault == "stride" else None,
+                     time_offsets=[-6e-10, 6e-10, 0] if fault == "clock" else None)
+    if fault == "echo":
+        case[3]["cameras"][0]["sync_group"] = "rig.other"
+    if fault == "missing":
+        case[3]["cameras"].pop(0)
+    r = evaluate(case)
+    assert r["state_action_eligibility"]["status"] == r["rgb_eligibility"]["status"] == "pass"
+    assert [c["alignment"]["status"] for c in r["camera_statistics"]] == ["fail", "fail", "pass"]
+    assert [c["sync_group"] for c in r["per_camera_eligibility"]] == ["rig.main", "rig.main", "rig.other"]
+    from datafarm.task.observation_quality import evaluate_camera_selection
+    episode = case[0].document(ArtifactRef.from_dict(case[1])).payload
+    for ids in (["camera.0"], ["camera.1"], ["camera.0", "camera.1"]):
+        selected = evaluate_camera_selection(r, episode, ids, start_step=0, end_step=4)
+        assert selected["rgb_eligibility"]["status"] == "fail"
+    assert all([c["status"] for c in s["per_camera_eligibility"]] == ["fail", "fail", "pass"]
+               for s in r["segment_eligibility"])
+
+
+@pytest.mark.parametrize("groups,strides,offsets", [
+    (["rig.main", "rig.main"], [2, 2], [0, 5e-10]),
+    (["rig.main", "rig.other"], [1, 2], [0, 0]),
+    (["__absent__", "__absent__"], [1, 2], [0, 0])])
+def test_sync_group_valid_and_independent_clocks(tmp_path, groups, strides, offsets):
+    r = evaluate(sync_case(fixture(tmp_path, cameras=2), groups, echo=False,
+                           strides=strides, time_offsets=offsets))
+    assert r["status"] == "pass", r
+    assert [c["sync_group"] for c in r["camera_statistics"]] == [g if g != "__absent__" else "" for g in groups]
+
+
+def test_sync_group_three_members_compare_full_time_spread(tmp_path):
+    case = sync_case(fixture(tmp_path, cameras=3), ["rig.main"] * 3,
+                     time_offsets=[0, -6e-10, 6e-10])
+    r = evaluate(case)
+    assert r["state_action_eligibility"]["status"] == "pass"
+    assert r["rgb_eligibility"]["status"] == "fail"
+    assert all(c["alignment"]["status"] == "fail" for c in r["camera_statistics"])
+
+
+@pytest.mark.parametrize("echo", [None, "", "rig.other"])
+def test_sync_group_independent_stream_rejects_spurious_echo(tmp_path, echo):
+    case = fixture(tmp_path, cameras=2)
+    case[3]["cameras"][0]["sync_group"] = echo
+    r = evaluate(case)
+    assert r["state_action_eligibility"]["status"] == r["rgb_eligibility"]["status"] == "pass"
+    assert [c["alignment"]["status"] for c in r["camera_statistics"]] == ["fail", "pass"]
+
+
+def test_sync_group_independent_dimensions_preserved(tmp_path):
+    case = sync_case(fixture(tmp_path, cameras=2), ["rig.main", "rig.other"], strides=[1, 2])
+    store, _, _, capture = case
+    camera = capture["cameras"][1]
+    calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
+    calibration.update(width=8)
+    camera["intrinsics_ref"] = store.put_json("camera.intrinsics", calibration).to_dict()
+    for frame in camera["frames"]:
+        buf = BytesIO(); Image.new("RGB", (8, 4), (120, 60, 20)).save(buf, format="PNG")
+        frame["rgb_ref"] = store.put_bytes("capture.rgb", buf.getvalue(), media_type="image/png").to_dict()
+        labels = np.zeros((4, 8), dtype=np.int32); labels[0, :4] = 1
+        buf = BytesIO(); np.save(buf, labels, allow_pickle=False)
+        frame["segmentation"]["ref"] = store.put_bytes("capture.ids", buf.getvalue(),
+            media_type="application/x-npy").to_dict()
+    assert evaluate(case)["status"] == "pass"

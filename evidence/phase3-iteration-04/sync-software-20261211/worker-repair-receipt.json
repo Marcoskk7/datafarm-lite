@@ -1,0 +1,90 @@
+{
+  "schema": "datafarm.software-repair-evidence/1",
+  "created_at": "2026-12-11T04:48:28.137287+00:00",
+  "base_head": "19c2794191488414c83e5b26e7aa004a40afd098",
+  "write_set": [
+    "src/datafarm/task/observation_quality.py",
+    "src/datafarm/adapters/export/quality_hdf5.py",
+    "tests/test_observation_quality.py",
+    "tests/test_quality_hdf5.py"
+  ],
+  "metadata": {
+    "receipt_camera_statistics": "authoritative sync_group; absent = empty string",
+    "receipt_per_camera_eligibility": "same authoritative sync_group",
+    "frames_attributes": "sync_group",
+    "meta_attributes": "camera_sync_groups JSON mapping selected camera_id to group (independent empty string)"
+  },
+  "scope": "CPU software fixtures only; no server, simulator, GPU, training, commit or push",
+  "results": {
+    "before": {
+      "exit_code": 1,
+      "started_at": "2026-12-11T04:44:27.833242+00:00",
+      "ended_at": "2026-12-11T04:44:37.346519+00:00",
+      "source_sha256": {
+        "src/datafarm/task/observation_quality.py": "56a254ce31171b3728afd14764d73c3c0105629ae059d4048a90f95bc68eb924",
+        "src/datafarm/adapters/export/quality_hdf5.py": "396e15e5bff092a0c7ccb0d588b2b3319bbd08a83d82ba7f7524ccb39cb99a6f",
+        "tests/test_observation_quality.py": "1db1b86c42bca87864f574eaa6cb00a2c3f5ed772a2fe4989bcbbac2406ba9b7",
+        "tests/test_quality_hdf5.py": "bd669e4b65af4da30b3ee9b0fcda09b464782a57cfee295b93cdcb1f3157e0d5"
+      }
+    },
+    "after": {
+      "exit_code": 0,
+      "started_at": "2026-12-11T04:46:13.514513+00:00",
+      "ended_at": "2026-12-11T04:46:21.894914+00:00",
+      "source_sha256": {
+        "src/datafarm/task/observation_quality.py": "3e16a47eb41b6021aab7de99036cea73059108cfc3e8de1022f610f7663791a9",
+        "src/datafarm/adapters/export/quality_hdf5.py": "d9301bb64d693dda900534ed93d67b147ddf98b4fc6a0b59a05733288948c5a4",
+        "tests/test_observation_quality.py": "1db1b86c42bca87864f574eaa6cb00a2c3f5ed772a2fe4989bcbbac2406ba9b7",
+        "tests/test_quality_hdf5.py": "bd669e4b65af4da30b3ee9b0fcda09b464782a57cfee295b93cdcb1f3157e0d5"
+      }
+    },
+    "full": {
+      "exit_code": 0,
+      "started_at": "2026-12-11T04:47:01.951166+00:00",
+      "ended_at": "2026-12-11T04:47:32.576600+00:00",
+      "source_sha256": {
+        "src/datafarm/task/observation_quality.py": "172754ce2e237c3845f5db583d4fdf0a727f55e5a414083161b490015c716b78",
+        "src/datafarm/adapters/export/quality_hdf5.py": "d9301bb64d693dda900534ed93d67b147ddf98b4fc6a0b59a05733288948c5a4",
+        "tests/test_observation_quality.py": "3ae38f63885afebc38b6b7326cab68e22a2497cadc43c0afdcf243e953e2fa8c",
+        "tests/test_quality_hdf5.py": "f793fb789f82994daddba81bf22e017d1afceba0cad8bfadcf024bdcb9ce7af3"
+      }
+    }
+  },
+  "junit": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "106",
+    "time": "28.905",
+    "timestamp": "2026-12-11T12:47:03.370861+08:00",
+    "hostname": "Zdragon"
+  },
+  "ast_parse": "PASS",
+  "diff_check_exit_code": 0,
+  "final_source_sha256": {
+    "src/datafarm/task/observation_quality.py": "172754ce2e237c3845f5db583d4fdf0a727f55e5a414083161b490015c716b78",
+    "src/datafarm/adapters/export/quality_hdf5.py": "d9301bb64d693dda900534ed93d67b147ddf98b4fc6a0b59a05733288948c5a4",
+    "tests/test_observation_quality.py": "3ae38f63885afebc38b6b7326cab68e22a2497cadc43c0afdcf243e953e2fa8c",
+    "tests/test_quality_hdf5.py": "f793fb789f82994daddba81bf22e017d1afceba0cad8bfadcf024bdcb9ce7af3"
+  },
+  "sources_unchanged_during_full_run": true,
+  "evidence_sha256": {
+    "after.execution.json": "e410f956c8fad646a4fee8ff80077b394407de30c5654fa75fc6470039cb61ed",
+    "after.junit.xml": "20fc85e07f7a4f4c759a5c6dc263b6b3736ad1249ffe478ccddf5e3a16e3bb34",
+    "after.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "after.stdout.log": "3f9477bebf18d751e8b7c42d5e34442b7608a6d9d06433cc58f9bead783e1fe3",
+    "before.execution.json": "3e9bacbd2b5f618f27fe9cbde27210ec97efb56e4a702b72ce50e98671e94e6c",
+    "before.junit.xml": "d4d183a1b8ef5c432705c5ffa9f931d49443e5f13122c50881bd3ce8ccc1ce03",
+    "before.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "before.stdout.log": "b9e73cf24473f5d762349f7c27dd2dcfa0012e7fdd1d94dac22bb1a0f251fcf2",
+    "diff-check.stderr.log": "a4b8beb4d523481b2bc634f06c85aabb4cd9a41ee6fb9cae9e7b84d76931847c",
+    "diff-check.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "full.execution.json": "aa12aedf4774220307671b2e6d0fbe19be3f95d334b2fcdd8a6ef6653f368011",
+    "full.junit.xml": "45c6865c225b53d8212584eac659fca9d415ccf16a9fe7b02ab145ff632a808d",
+    "full.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "full.stdout.log": "daa64753b94d292df5c97d462f3c07ddfa10610098c0e8b6165ca4639c1ddcd8",
+    "repair.diff": "79a7aade8b890ffb83d76f48bc9b615632417ade0c94e412d996cb1579179cc1"
+  },
+  "runtime_status": "NOT EXECUTED - user deferred"
+}

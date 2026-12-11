@@ -133,3 +133,53 @@ Final separate review accepted the patch and verified the two P2 fixes:
 8passed/152deselected/2.92s,exit0. These8cases overlap the175-case author suite and
 are not added. Source hashes stayed unchanged; author evidence file hashes match.
 Review01/02 retained with their original output-retention limits.
+
+
+## Software synchronization follow-up — 2026-12-11
+
+Independent G2/G3 review reproduced P1 `G2G3-SYNC-01`: the online gate and
+training exporter accepted incompatible clocks in the same explicit group and
+dropped group metadata. This is distinct from the earlier terminal/tail readback
+repair; previous records and failures are retained unchanged.
+
+The repair validates stable group IDs, authoritative spec membership and optional
+capture echoes, full source clocks/stride (1e-9-second time tolerance), and excludes
+all members of a broken group before pooling/segment/selection. Other valid groups
+and State–Action independent admission remain usable. Training export preserves
+per-stream groups and the exact selected camera-group map. Qualification precheck
+binds quality groups to actual RenderSpec before startup; independent HDF5 readback
+rejects missing/changed group metadata while retaining ungrouped legacy files.
+No raw images/actions, physics, task criteria or thresholds were modified.
+
+Actual new integration command (Windows Python3.12.10, CPU fixtures only):
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:PYTHONPATH='src;tests'
+python -B -m pytest -q -p no:cacheprovider tests/test_observation_quality.py tests/test_quality_hdf5.py tests/test_isaac_qualification_contract.py
+```
+
+**283 passed /135.43s, exit0, zero failures/errors/skips**. All six source hashes
+were unchanged during execution. Worker106cases and parent11cases overlap this
+result; no additive totals. Repair-before18failures and independent-readback
+metadata-before5failures are preserved. Standing11rules/0violations, import
+layers7kept/0broken, instruction audit errors[] and diff check pass.
+
+Small raw logs, JUnit, execution receipts and initial independent review:
+`evidence/phase3-iteration-04/sync-software-20261211/`.
+External root: `E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/sync-contract-software-20261211/`.
+New independent final review and new-head CI are pending at this record; prior
+19c2794 CI is not attributed to this patch. Final completion will be recorded as
+a new result in PR60 and external checkpoint, not by rewriting historical logs.
+
+G1/G4 and genuine Isaac C/Q matrix: **NOT EXECUTED — user-deferred**.
+No SSH, server install, simulator datasets, GPU run or training after deferral.
+Phase3 stays INCOMPLETE, no tag/freeze/merge; Phase4 not started.
+
+
+Final independent sync-patch review: **ACCEPT**, P1 `G2G3-SYNC-01` closed, no new
+reproducible P1/P2 in its bounded scope. Separate reviewer ran24targeted CPU cases
+(0skips,9.58s,exit0) and6independent probes, with six source/test and two document
+hashes unchanged. Cases overlap283integration, not an added denominator. Raw
+review receipt/stdout/JUnit and probe results are retained in the same evidence
+folder. New-head CI is still pending at commit time; PR remains Draft, no merge.

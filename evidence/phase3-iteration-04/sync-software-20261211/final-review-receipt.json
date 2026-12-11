@@ -1,0 +1,84 @@
+{
+  "schema": "datafarm.bounded-software-patch-review/1",
+  "verdict": "ACCEPT",
+  "base_commit": "19c2794191488414c83e5b26e7aa004a40afd098",
+  "reviewed_files": {
+    "tests/test_observation_quality.py": "3ae38f63885afebc38b6b7326cab68e22a2497cadc43c0afdcf243e953e2fa8c",
+    "docs/phase3/iteration-04/02-camera-contract.md": "82043542184d94b364b7026cd632d7f5a0033cf61eff1b30d1cbee151c023629",
+    "tests/test_quality_hdf5.py": "f793fb789f82994daddba81bf22e017d1afceba0cad8bfadcf024bdcb9ce7af3",
+    "docs/phase3/iteration-04/04-observation-quality-gate.md": "f98ca27c30eba4afc05807edf7ff99642b21ce5775f4d6bdf1f665b9cadf44d5",
+    "src/datafarm/task/observation_quality.py": "172754ce2e237c3845f5db583d4fdf0a727f55e5a414083161b490015c716b78",
+    "tests/test_isaac_qualification_contract.py": "28a2ec87b0b08e7d71cb4e42be337c06332efd2b4d24ca9377ee21e02d335cf5",
+    "tools/isaac_lab_qualification.py": "b11ce9edf01330039387e47797df1c030bd32554394c0506483c8dd68bcf1a05",
+    "src/datafarm/adapters/export/quality_hdf5.py": "d9301bb64d693dda900534ed93d67b147ddf98b4fc6a0b59a05733288948c5a4"
+  },
+  "source_changed_during_review": [],
+  "original_p1": "G2G3-SYNC-01 closed in bounded software scope",
+  "new_p1": [],
+  "new_p2": [],
+  "scope": "Independent read-only six source/test files plus two docs; CPU fixtures only; no SSH/Isaac/simulator/GPU/training/full CI",
+  "commands": {
+    "pytest_executable": "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+    "independent_probes": [
+      "python",
+      "-B",
+      "E:\\Zdragon\\CodeLLM-Driven animation\\g2g3-sync-patch-review-20261211-125019\\independent-probes.py",
+      "E:\\Zdragon\\CodeLLM-Driven animation\\g2g3-sync-patch-review-20261211-125019"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\src;C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\tests"
+    },
+    "pytest_arguments": [
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "--basetemp",
+      "E:\\Zdragon\\CodeLLM-Driven animation\\g2g3-sync-patch-review-20261211-125019\\pytest-temp",
+      "--junitxml",
+      "E:\\Zdragon\\CodeLLM-Driven animation\\g2g3-sync-patch-review-20261211-125019\\targeted-junit.xml",
+      "tests/test_observation_quality.py::test_sync_group_invalid_preserves_state_action",
+      "tests/test_observation_quality.py::test_sync_group_fault_excludes_all_members_but_keeps_other_group",
+      "tests/test_observation_quality.py::test_sync_group_three_members_compare_full_time_spread",
+      "tests/test_observation_quality.py::test_sync_group_valid_and_independent_clocks",
+      "tests/test_quality_hdf5.py::test_sync_group_export_cannot_bypass_bad_group_by_selection",
+      "tests/test_isaac_qualification_contract.py::test_quality_readback_rejects_sync_metadata_loss_or_tamper",
+      "tests/test_isaac_qualification_contract.py::test_quality_readback_legacy_independent_group_metadata_optional",
+      "tests/test_isaac_qualification_contract.py::test_quality_readback_independent_metadata_cannot_claim_sync"
+    ]
+  },
+  "tests": {
+    "skipped": 0,
+    "exit_code": 0,
+    "passed": 24,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_s": 9.58
+  },
+  "independent_probe_scenarios": 6,
+  "independent_probe_exit_code": 0,
+  "python_ast_files": 6,
+  "evidence_hashes": {
+    "targeted-exit.txt": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "independent-probe-exit.txt": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+    "targeted-junit.xml": "b773473bba934038d556139738294fafc3afac0a6dfbbd9b8127524e8bd34d67",
+    "syntax-stdout.log": "8774063ae3aac6c68da5da9c05671ac26f7e9808a7870f33e50467edf3f41f82",
+    "reviewed-diff.txt": "9c3166a10e39e1620599249e2cf464c94d5b5b62cd753e7979a2c5ed01ab1657",
+    "source-snapshot.json": "4d33f62c528c25558290a9b1c6b4bd4ea8bb849e759420720666ee33a0369b6e",
+    "independent-probe-stdout.log": "a6130e76e9e4169621e0dfad9ea13d17267610265f79993499ea1cea4b44902e",
+    "independent-probes.py": "7b9f7f241464e94734b03807ef52706764ffe1834e3fab0b5367085af58b24be",
+    "independent-probe-results.json": "2b38db221c0740db9b08e3cea4fe730694ea97ddbcd7589760c40ec5f793982d",
+    "targeted-stdout.log": "d240de68382514b68711bdb8a4f64efa72a403192f7d99defe79785a07878ca0",
+    "review-report.md": "57dfc9b51994bfec3682b34f3af2ee44fb20e7c2b5c6146ddb79cf78c4b9622a"
+  },
+  "not_executed": [
+    "Full integration/CI",
+    "SSH/server",
+    "Isaac/GPU/physical task",
+    "Training"
+  ],
+  "receipt_created_at": "2026-12-11T12:53:08.7596154+08:00"
+}

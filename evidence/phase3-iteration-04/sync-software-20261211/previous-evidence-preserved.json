@@ -1,0 +1,48 @@
+{
+  "time_utc": "2026-12-11T04:44:37.637401+00:00",
+  "prior_source": "19c2794191488414c83e5b26e7aa004a40afd098",
+  "checks": [
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\ci19c2794-push-success.log",
+      "sha256": "4bd73de88cdf05d2e7ac27c00d6d3104432d36546b2aff720f9fe381f4efba92",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\ci19c2794-pr-success.log",
+      "sha256": "830e11e88284375bba3ea4c6faab08913bca9ace0a5eec57a2eb27afac6584e9",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\ci19c2794-push-success.json",
+      "sha256": "95345fe86b9b27aa6aa0c12d40745208a918a4a40ed603de2e5ed3a568de3ad8",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\ci19c2794-pr-success.json",
+      "sha256": "415299451737f5b43f143b2bc6ddd7500c8ae4e7a992fc1a051e6ebeee2e13a5",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\pr60-after-green-ci.json",
+      "sha256": "5795ea1a80523eb47ab7212a24d01033dc2868b0ec3f5e8f1bc73228022673ac",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\software-delivery-pin.json",
+      "sha256": "11779996e5c6ed05b63c6f2c8d2061a8d5faa203c2a8acbaa3a79e315b0c64c9",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\independent-review-02.json",
+      "sha256": "e207b70fc3bf387d91033596681d947e28e040e16bb9410d63e7e478bc44797a",
+      "matches_prior": true
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\phase4-handoff-precheck-20261211-113935\\p2-worker-34e6aa0f019343a9832e23d3ddad5181\\receipt.json",
+      "sha256": "25bc18d8e8692d674f69c06a706396b495d3c2a5ddc089f3d2cd22b316f27beb",
+      "matches_prior": true
+    }
+  ],
+  "all_pass": true,
+  "scope": "retained previous software evidence integrity; no simulation/server"
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "datafarm.bounded-software-review/1",
+  "source_commit": "19c2794191488414c83e5b26e7aa004a40afd098",
+  "scope": "Read-only G2/G3 software audit. CPU fixture probes only; no SSH, simulator, GPU, training, full CI or repaired online-readback reruns.",
+  "reviewed_files": {
+    "tests/test_observation_quality.py": "1d25a601ad7e6e1061065bf6fdca58d3949c5bc5c392554a4a778f2a77a3c6a5",
+    "src/datafarm/adapters/export/quality_hdf5.py": "396e15e5bff092a0c7ccb0d588b2b3319bbd08a83d82ba7f7524ccb39cb99a6f",
+    "src/datafarm/task/observation_quality.py": "56a254ce31171b3728afd14764d73c3c0105629ae059d4048a90f95bc68eb924",
+    "tests/test_quality_hdf5.py": "07de3aaa3c9587d85d0a191a57bdddbec0893d651487110b8fab6c923feea121"
+  },
+  "focused_pytest": {
+    "skipped": 0,
+    "elapsed_s": 3.33,
+    "passed": 9,
+    "exit_code": 0
+  },
+  "probes": {
+    "completed_cases": 12,
+    "exit_code": 0,
+    "results": "E:\\Zdragon\\CodeLLM-Driven animation\\g2g3-review-final-hqyz7pcw\\probe-results.json"
+  },
+  "retained_failed_probe": {
+    "reason": "Initial probe attempted export of a gate-only fixture whose replay lacked export validation fields; corrected fixture setup, not production code.",
+    "exit_code": 1,
+    "root": "E:\\Zdragon\\CodeLLM-Driven animation\\g2g3-review-ii_z_6nt"
+  },
+  "findings": [
+    {
+      "status": "reproduced",
+      "id": "G2G3-SYNC-01",
+      "priority": "P1",
+      "summary": "Online quality gate and training exporter ignore explicit sync_group validity, membership and common sampling; export succeeds for steps [0,1,2,3,4] versus [0,2,4], no sync_group attribute."
+    }
+  ],
+  "limitations": [
+    "Same physical camera with two views: quality PASS, selection/export ambiguous; scope/design clarification required, not independent multi-view blocker.",
+    "Same view with two variants rejected by spec uniqueness; offline one-variant-per-camera policy not treated as defect.",
+    "No additional reproduced modality/segment/event blocker within bounded controls."
+  ],
+  "working_tree_clean": true
+}

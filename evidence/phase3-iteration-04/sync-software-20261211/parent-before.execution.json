@@ -1,0 +1,43 @@
+{
+  "argv": [
+    "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "tests/test_isaac_qualification_contract.py",
+    "-k",
+    "sync_metadata_loss_or_tamper or independent_metadata_cannot_claim_sync",
+    "--junitxml=E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\sync-contract-software-20261211\\parent-before.xml"
+  ],
+  "cwd": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+  "start_utc": "2026-12-11T04:41:34.874203+00:00",
+  "end_utc": "2026-12-11T04:41:41.192005+00:00",
+  "duration_s": 6.313000000009197,
+  "exit_code": 1,
+  "source_hashes_before": {
+    "tools/isaac_lab_qualification.py": "76bbdc911f2da733cdb2712316e5db9d1e240c341dd490c1bbee5ef5d5f2a109",
+    "tests/test_isaac_qualification_contract.py": "96880c73c749a8dd567585e9fb9c83c7e5ccf06f5e9f99d6d86a0db904d057ad",
+    "src/datafarm/task/observation_quality.py": "56a254ce31171b3728afd14764d73c3c0105629ae059d4048a90f95bc68eb924",
+    "src/datafarm/adapters/export/quality_hdf5.py": "396e15e5bff092a0c7ccb0d588b2b3319bbd08a83d82ba7f7524ccb39cb99a6f",
+    "tests/test_observation_quality.py": "1d25a601ad7e6e1061065bf6fdca58d3949c5bc5c392554a4a778f2a77a3c6a5",
+    "tests/test_quality_hdf5.py": "07de3aaa3c9587d85d0a191a57bdddbec0893d651487110b8fab6c923feea121"
+  },
+  "source_hashes_after": {
+    "tools/isaac_lab_qualification.py": "76bbdc911f2da733cdb2712316e5db9d1e240c341dd490c1bbee5ef5d5f2a109",
+    "tests/test_isaac_qualification_contract.py": "96880c73c749a8dd567585e9fb9c83c7e5ccf06f5e9f99d6d86a0db904d057ad",
+    "src/datafarm/task/observation_quality.py": "56a254ce31171b3728afd14764d73c3c0105629ae059d4048a90f95bc68eb924",
+    "src/datafarm/adapters/export/quality_hdf5.py": "396e15e5bff092a0c7ccb0d588b2b3319bbd08a83d82ba7f7524ccb39cb99a6f",
+    "tests/test_observation_quality.py": "1d25a601ad7e6e1061065bf6fdca58d3949c5bc5c392554a4a778f2a77a3c6a5",
+    "tests/test_quality_hdf5.py": "07de3aaa3c9587d85d0a191a57bdddbec0893d651487110b8fab6c923feea121"
+  },
+  "scope": "CPU fixtures only, not simulation/GPU/experiment data",
+  "junit": {
+    "total": 5,
+    "failures": 5,
+    "errors": 0,
+    "skipped": 0
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "argv": [
+    "C:\\Users\\31557\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "tests/test_observation_quality.py",
+    "tests/test_quality_hdf5.py",
+    "-k",
+    "sync_group",
+    "--basetemp=E:\\Zdragon\\CodeLLM-Driven animation\\sync-group-repair-20261211-124427\\after-fixtures",
+    "--junitxml=E:\\Zdragon\\CodeLLM-Driven animation\\sync-group-repair-20261211-124427\\after.junit.xml"
+  ],
+  "started_at": "2026-12-11T04:46:13.514513+00:00",
+  "ended_at": "2026-12-11T04:46:21.894914+00:00",
+  "exit_code": 0,
+  "source_sha256": {
+    "src/datafarm/task/observation_quality.py": "3e16a47eb41b6021aab7de99036cea73059108cfc3e8de1022f610f7663791a9",
+    "src/datafarm/adapters/export/quality_hdf5.py": "d9301bb64d693dda900534ed93d67b147ddf98b4fc6a0b59a05733288948c5a4",
+    "tests/test_observation_quality.py": "1db1b86c42bca87864f574eaa6cb00a2c3f5ed772a2fe4989bcbbac2406ba9b7",
+    "tests/test_quality_hdf5.py": "bd669e4b65af4da30b3ee9b0fcda09b464782a57cfee295b93cdcb1f3157e0d5"
+  },
+  "source_sha256_after": {
+    "src/datafarm/task/observation_quality.py": "3e16a47eb41b6021aab7de99036cea73059108cfc3e8de1022f610f7663791a9",
+    "src/datafarm/adapters/export/quality_hdf5.py": "d9301bb64d693dda900534ed93d67b147ddf98b4fc6a0b59a05733288948c5a4",
+    "tests/test_observation_quality.py": "1db1b86c42bca87864f574eaa6cb00a2c3f5ed772a2fe4989bcbbac2406ba9b7",
+    "tests/test_quality_hdf5.py": "bd669e4b65af4da30b3ee9b0fcda09b464782a57cfee295b93cdcb1f3157e0d5"
+  }
+}
