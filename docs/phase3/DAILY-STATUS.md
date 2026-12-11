@@ -183,3 +183,43 @@ reproducible P1/P2 in its bounded scope. Separate reviewer ran24targeted CPU cas
 hashes unchanged. Cases overlap283integration, not an added denominator. Raw
 review receipt/stdout/JUnit and probe results are retained in the same evidence
 folder. New-head CI is still pending at commit time; PR remains Draft, no merge.
+
+## Server25262 recovery closeout — 2026-12-11
+
+Current phase: Phase3 I04. Workstream: environment recovery and evidence/docs
+closeout. The later user-supplied SSH endpoint supersedes the earlier unavailable-
+server/software-only scope. Tested source: `47c0843`; this later documentation
+commit is separate. No Phase4 experiment has started.
+
+Completed: fresh OS/GPU/Python audit; clean Git-bundle checkout; official Lab source
+pin; project-private CPU venv/sysroot; two separate CPU suites (283/0/0 and 341/0/0).
+The first 158-pass/183-skip attempt and actual Native L3 failure are retained.
+Current-source CI runs48716823156 and48716829313 both SUCCESS. Commands, child
+exits, JUnit, hashes and independent review boundaries are in
+[new evidence](../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md).
+
+Resources:171 privately extracted deb files /131927108 bytes; Lab archive28822389
+bytes; test durations99.68s and345.71s, separate scopes. No global Python, torch,
+CUDA or driver modification; no new GPU allocation, paid resource, experiment
+capture, training or LLM API call in this documentation pass. Review-agent usage
+and cost remain unknown, not zero.
+
+Long-term blockers: required mount/namespace sandbox permission; NVIDIA graphics
+libraries/ICD unavailable to the tested Vulkan loader; fixed official Lab/Sim raw
+dependency conflicts. Official tested-overrides is documented but is not an
+approved raw-pip-check waiver. Repeating identical installation/probes without an
+external change is not a solution. Next: deployment graphics/sandbox repair and
+corrected publication or explicit compatibility-policy decision; independently
+qualify readiness, then genuine full Isaac C/Q capture and readback.
+
+G1/G4 BLOCKED; full G2/G3 NOT EXECUTED. PR60 stays Draft; no merge, tag, freeze or
+Phase4 launch. See [latest acceptance](iteration-04/07-acceptance-report.md).
+
+Supplemental independent review02: ACCEPT for selected test03 JUnit/log/hash,
+original PID completion, Vulkan child failure and latest gate matrix only. It
+is not full I04/Isaac/RTX/Native approval and did not independently rehash remote
+payloads. Original test03 process exit was not captured and remains UNKNOWN;
+341 passing results are supported by complete JUnit/log, not a fabricated exit0.
+WSL context and detailed old CI counts were outside its final verified scope;
+parent-owned original context receipt and CI-log summaries are separately attached.
+See the new evidence index; no old review/report was overwritten.

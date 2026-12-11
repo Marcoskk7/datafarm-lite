@@ -572,3 +572,42 @@ reproducible P1/P2 in its bounded scope. Separate reviewer ran24targeted CPU cas
 hashes unchanged. Cases overlap283integration, not an added denominator. Raw
 review receipt/stdout/JUnit and probe results are retained in the same evidence
 folder. New-head CI is still pending at commit time; PR remains Draft, no merge.
+
+## Latest acceptance boundary — server25262 recovery,2026-12-11
+
+This addendum supersedes only endpoint/deferral/pending-status statements. Earlier
+executions, failures, pins and reviews remain unchanged. Tested clean source:
+`47c0843`; endpoint `root@10.1.3.100:25262`; persistent project root
+`/opt/data/private/datafarm-i04-resume-20261211`.
+
+| Gate | Current status | Remaining requirement |
+|---|---|---|
+| G1 Environment Isolation | BLOCKED | Full Isaac raw-dependency check, strong sandbox and NVIDIA graphics readiness |
+| G2 Camera Decoupling | NOT EXECUTED (complete acceptance) | Software passes; actual full Isaac C1/C2/C6 readback absent |
+| G3 Observation Quality Gate | NOT EXECUTED (complete acceptance) | Software passes; genuine Isaac Q1–Q8 evidence absent |
+| G4 Isaac Lab E2E | BLOCKED | No complete qualified GPU Episode/RGB/IDs/quality/HDF5/readback |
+| G5 Regression & Documentation | PASS (scoped software/docs); final closure NOT EXECUTED | New server283/341 software suites and tested-source CI pass; runtime closure incomplete |
+
+C1–C6 and Q1–Q8 remain NOT EXECUTED for full actual Isaac acceptance. Fixtures and
+old Native samples cannot promote a matrix entry. Actual Native production fails
+L3(exit2,no run.json), so verify NOT EXECUTED. GPU inventory, CPU OSMesa RGB,
+official source pin and historical-resource hashes are useful but distinct.
+
+Environment blockers/external fixes: [01](01-environment-isolation.md#new-instance25262--actual-recovery-audit-2026-12-11).
+Separate regression/CI boundaries: [06](06-regression-results.md).
+[Raw copies/hash index](../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md).
+Independent review01 covers only ssh001..039, not later341-test/Vulkan results or
+remote payload rehash; supplemental review is a separate execution.
+
+**I04 INCOMPLETE. PR60 stays Draft; no merge, final tag, Phase3 freeze, Phase4
+branch, experiments or training.** No strong-isolation/raw-dependency waiver.
+All data is simulation-synthetic, not real-ready.
+
+Supplemental independent review02: ACCEPT for selected test03 JUnit/log/hash,
+original PID completion, Vulkan child failure and latest gate matrix only. It
+is not full I04/Isaac/RTX/Native approval and did not independently rehash remote
+payloads. Original test03 process exit was not captured and remains UNKNOWN;
+341 passing results are supported by complete JUnit/log, not a fabricated exit0.
+WSL context and detailed old CI counts were outside its final verified scope;
+parent-owned original context receipt and CI-log summaries are separately attached.
+See the new evidence index; no old review/report was overwritten.

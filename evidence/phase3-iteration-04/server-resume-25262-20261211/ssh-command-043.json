@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "set -eu; R=/opt/data/private/datafarm-i04-resume-20261211; export PATH=\"$R/environment/cpu-venv/bin:$R/environment/sysroot/usr/bin:$PATH\" LD_LIBRARY_PATH=\"$R/environment/sysroot/usr/lib/x86_64-linux-gnu:$R/environment/sysroot/usr/lib/x86_64-linux-gnu/pulseaudio:$R/environment/sysroot/usr/lib/x86_64-linux-gnu/blas:$R/environment/sysroot/usr/lib/x86_64-linux-gnu/lapack${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa; ffmpeg -version > \"$R/evidence/ffmpeg-version-02.log\"; ffprobe -version > \"$R/evidence/ffprobe-version-02.log\"; head -2 \"$R/evidence/ffmpeg-version-02.log\"; cd \"$R/checkout\"; PYTHONPATH=\"$R/checkout/src:$R/checkout/tests\" python -B -m pytest -q -p no:cacheprovider tests/test_camera_decoupling.py tests/test_camera_transform_contract.py tests/test_hdf5_native_online.py tests/test_reproduction_runner.py --junitxml=\"$R/evidence/native-cpu-regression-03.xml\" > \"$R/evidence/native-cpu-regression-03.log\" 2>&1; tail -20 \"$R/evidence/native-cpu-regression-03.log\"; git status --short",
+  "exit_code": null,
+  "timed_out": true,
+  "stdout": "ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright (c) 2000-2021 the FFmpeg developers\nbuilt with gcc 11 (Ubuntu 11.2.0-19ubuntu1)\n",
+  "stderr": "",
+  "started_at": "2026-12-11T10:53:48.824363+00:00",
+  "duration_s": 180.047
+}

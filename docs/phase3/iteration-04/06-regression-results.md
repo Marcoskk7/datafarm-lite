@@ -488,3 +488,44 @@ reproducible P1/P2 in its bounded scope. Separate reviewer ran24targeted CPU cas
 hashes unchanged. Cases overlap283integration, not an added denominator. Raw
 review receipt/stdout/JUnit and probe results are retained in the same evidence
 folder. New-head CI is still pending at commit time; PR remains Draft, no merge.
+
+## Actual server25262 software regression — source47c0843
+
+Results are separate from historical local CPU and GitHub CI results:
+
+| Scope / attempt | Actual result | Boundary |
+|---|---|---|
+| observation_quality, quality_hdf5, isaac_qualification_contract |283 passed /0 failed /0 skipped,99.68s | CPU fixtures, not Isaac |
+| camera_decoupling, camera_transform_contract, hdf5_native_online, reproduction_runner, first |158 passed /183 skipped,52.10s | Missing ffmpeg/ffprobe; incomplete regression |
+| Same four files after private media-tool closure, attempt03 |341 passed /0 failed /0 skipped,345.71s | CPU OSMesa/software regression, not full task |
+
+SSH wait timed out at180s during03, but did not kill remote PID4888. Its process,
+ffmpeg child and log progress were rechecked; original JUnit completed341/0/0 and
+original PID exited. No duplicate submission. Keep first skip/loader failures.
+
+Server standing rules:11 rules/0 violations. Explicit-PATH instruction audit:
+936 files/54 embedded prompts/8 roles/errors[] PASS; earlier missing-Git PATH
+failure retained. Composite exit0 was not treated as child PASS. Local Windows
+context CLI fails on POSIX-only fcntl; unchanged checkout context CLI ran in WSL,
+exit0 with14 instruction hashes. No production workaround was patched.
+
+Reread current-source CI: push48716823156 SUCCESS
+(2900 passed/35 skipped/161 subtests); PR48716829313 SUCCESS
+(2934 passed/36 skipped/161 subtests). Merge preview has a different tree. Do not
+add denominators; skips are not passes. These runs do not certify a later doc commit.
+
+Actual `reproduction.py native`: exit2, L3 prerequisite failure, no run.json;
+verify NOT EXECUTED. Producer historical-resource verification:340 files/73090835
+bytes PASS; remote independent payload rehash UNVERIFIED. No new online assets,
+full task, Isaac RGB or Holdout success is inferred.
+
+[Exact logs/JUnit/command receipts](../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md).
+
+Supplemental independent review02: ACCEPT for selected test03 JUnit/log/hash,
+original PID completion, Vulkan child failure and latest gate matrix only. It
+is not full I04/Isaac/RTX/Native approval and did not independently rehash remote
+payloads. Original test03 process exit was not captured and remains UNKNOWN;
+341 passing results are supported by complete JUnit/log, not a fabricated exit0.
+WSL context and detailed old CI counts were outside its final verified scope;
+parent-owned original context receipt and CI-log summaries are separately attached.
+See the new evidence index; no old review/report was overwritten.

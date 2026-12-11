@@ -38,3 +38,12 @@ image copying, default crop/resize, or segmentation model input is permitted.
 Separate deterministic review execution must precede training export. Receipt presence
 or a string naming a reviewer is not evidence of host isolation. The production runner
 must preserve the actual review command, process, source refs and outputs.
+
+## Current endpoint and qualification — recovery2026-12-11
+
+Later endpoint `root@10.1.3.100:25262` replaces25513 for new execution; authentication
+remains interactive-only. Tested clean source: `47c0843`. Persistent project root:
+`/opt/data/private/datafarm-i04-resume-20261211`. The progress rows above are
+historical, not current readiness PASS. Full I04 remains INCOMPLETE: G1/G4 BLOCKED,
+full Isaac G2/G3 NOT EXECUTED; scoped software passes and docs are available.
+See07's latest matrix. No final freeze, tag, Phase4 branch or merge.

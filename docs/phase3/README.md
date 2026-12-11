@@ -95,3 +95,14 @@ Episode, capture and quality receipt refs, with complete frame/endpoints,
 extrinsics and last action-interval verification. This is not the offline `/2`
 terminal subgroup format. Valid software fixture results demonstrate the auditor
 and export contract, not actual Isaac capture or VLA training value.
+
+## Latest scope — server25262 recovery
+
+The later user-supplied25262 SSH endpoint supersedes the historical software-only
+scope above. Real recovery audit and private CPU regressions completed; full Isaac
+production remains BLOCKED. See [environment](iteration-04/01-environment-isolation.md),
+[gate matrix](iteration-04/07-acceptance-report.md) and
+[new raw receipts](../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md).
+Do not reuse the old25513 endpoint or assume `/root/datafarm-i04` exists. Use the
+portable production commands only after required preflight PASS. No Phase3 freeze,
+Phase4 launch or merge.

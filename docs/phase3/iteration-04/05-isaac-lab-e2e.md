@@ -492,3 +492,12 @@ The online auditor follows the existing≤1e-9 Quality Gate tolerance only for
 capture-vs-Episode time; exported HDF5-vs-capture values remain exact. Link-level
 inspection rejects undeclared/aliased hardlinks and never follows soft/external
 links. Both are software contract fixes, not changes to physics or task criteria.
+
+## Resume on server25262 — readiness still blocked
+
+The later endpoint supersedes unavailable-server deferral, not acceptance criteria.
+Actual new-server Native production exits2 at its L3 prerequisite, before run.json.
+The full Isaac runner, C1–C6/Q1–Q8, sealed Episode, online RGB and admitted HDF5
+readback remain NOT EXECUTED. Do not retry production until independent readiness
+PASS. Separate CPU-suite283/341 passes are reported in06. See01 for sandbox,
+NVIDIA graphics and raw-metadata blockers, and07 for the current gate matrix.

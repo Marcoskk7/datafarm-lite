@@ -350,3 +350,52 @@ After access recovery, independently rerun environment/source/pip/GPU/graphics/s
 sandbox readiness before any formal Episode. Do not weaken readiness or silently
 substitute Native/PRoot; a corrected official compatible dependency publication or
 an explicit revised compatibility decision is needed for the disjoint pinned floors.
+
+## New instance25262 — actual recovery audit, 2026-12-11
+
+The user's later SSH endpoint `root@10.1.3.100:25262` supersedes the earlier
+server-unavailable deferral and old endpoint25513 for this recovery. Earlier
+measurements remain historical; they do not describe the new instance.
+
+Actual inventory: Ubuntu22.04.3, GLIBC2.35, kernel5.4.0-100, RTX5090
+32607MiB, driver580.95.05, 503GiB RAM and about455GiB free overlay. System
+Python3.10.12 and Conda Python3.10.14/torch2.3cu121 are unchanged. The old
+`/root/datafarm-i04` is absent. New persistent project:
+`/opt/data/private/datafarm-i04-resume-20261211`.
+
+`checkout/` was restored from a full Git bundle: clean47c0843 HEAD and baseline
+ancestry checked. The earlier `source/` archive contains Windows newline variants;
+content-equivalence is not byte-exact HEAD. Official Lab3.0.0 source binding passes
+5424 entries at e3f7d9f, archive SHA256
+`3c85f8a2914bd0e8ef75cd7c4a739e5f6546a055f6c8b9e12e19bd4c9811a508`.
+This is source identity, not simulator startup.
+
+Independent `environment/cpu-venv/` Python3.12.3 has no system/user-site/global torch
+inheritance; CPU-only pip check passes. **Full Isaac pip check, torch CUDA/GPU and
+Isaac/RTX readiness have not passed.** Git/OSMesa/ffmpeg/Vulkan tools were only
+extracted into `environment/sysroot/`, not globally installed ;171 deb files,
+131927108 bytes, separately hashed. No base-image torch/CUDA/driver upgrade/uninstall.
+
+Three actual external blockers remain:
+
+1. bwrap0.6.1: `Failed to make / slave: Permission denied`; mount namespace EPERM
+   and worker `SCENE_EXPERT_ISOLATION_UNAVAILABLE`. User namespace alone is not the
+   required sandbox. Seccomp0, docker-default(enforce), missing CAP_SYS_ADMIN are
+   observations; AppArmor/runtime policy is a direction, not a proved sole cause.
+   No PRoot substitution or privilege bypass was performed.
+2. Project Vulkan loader: `vulkaninfo --summary` child exit1,
+   `vkCreateInstance ERROR_INCOMPATIBLE_DRIVER`; no NVIDIA graphics/ICD found in the
+   tested locations. libcuda loads and CPU OSMesa64x64 RGB is nonzero, neither proves RTX.
+   Host/deployment needs correct NVIDIA graphics+utility+compute mounts/ICD.
+3. Fresh official metadata recheck preserves the conflict:
+   Sim core fsspec==2026.2.0 versus Lab override>=2026.6.0;
+   Sim kernel urllib3==2.7.0 versus Lab direct/override>=2.8.0.
+   **Torch raw metadata requires fsspec>=0.8.5**, not>=2026.6.0. The latter floor is
+   from the fixed Lab workspace. Official tested-overrides is documented, but resolver
+   success is not raw pip check success. No compatibility-policy change is approved,
+   no dist-info was edited, and no version downgrade was made.
+
+See [new evidence](../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md),
+[official independent recheck](../../../evidence/phase3-iteration-04/server-resume-25262-20261211/official-metadata-recheck/report.md).
+Recover host graphics/sandbox readiness and corrected publication or explicit policy
+before retrying full Isaac. Repeating the same large installation is not a fix.

@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "set -eu; R=/opt/data/private/datafarm-i04-resume-20261211; tar -czf \"$R/environment/server-resume-evidence-03.tar.gz\" -C \"$R\" evidence; sha256sum \"$R/environment/server-resume-evidence-03.tar.gz\"; python3 -c 'import pathlib,json,hashlib; r=pathlib.Path(\"/opt/data/private/datafarm-i04-resume-20261211/environment\"); files=sorted((r/\"apt/packages\").glob(\"*.deb\"))+sorted((r/\"apt/cache/archives\").glob(\"*.deb\")); p=[{\"path\":str(f),\"bytes\":f.stat().st_size,\"sha256\":hashlib.sha256(f.read_bytes()).hexdigest()} for f in files]; (r/\"private-sysroot-package-manifest.json\").write_text(json.dumps({\"scope\":\"downloaded signed Ubuntu packages extracted into project-only sysroot; no global install\",\"files\":p},indent=2)); print(len(p),sum(x[\"bytes\"] for x in p))'; printf 'FINAL GPU AND WORKER STATE\\n'; nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader; ps -p 4884,4888 -o pid,comm || true; printf 'GLOBAL CUDA PRESERVED\\n'; readlink -f /usr/local/cuda; printf 'FINAL CHECKOUT\\n'; LD_LIBRARY_PATH=\"$R/environment/sysroot/usr/lib/x86_64-linux-gnu\" \"$R/environment/sysroot/usr/bin/git\" -C \"$R/checkout\" status --short",
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "4143acfc14020be4e7bb0ab8d65a8a5b62a5d47958cf8f885ba1164eb9ea94b0  /opt/data/private/datafarm-i04-resume-20261211/environment/server-resume-evidence-03.tar.gz\n171 131927108\nFINAL GPU AND WORKER STATE\n    PID COMMAND\nGLOBAL CUDA PRESERVED\n/usr/local/cuda-12.1\nFINAL CHECKOUT\n",
+  "stderr": "",
+  "started_at": "2026-12-11T11:02:30.790190+00:00",
+  "duration_s": 1.187
+}

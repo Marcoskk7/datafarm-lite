@@ -18,3 +18,7 @@ evidence/phase3-iteration-04/software-only-20261211/** -diff
 
 # Preserve synchronization regression raw diagnostic receipts without normalization.
 evidence/phase3-iteration-04/sync-software-20261211/** -diff
+
+# New-server raw receipts are exact copies (including CRLF and original whitespace).
+# Do not normalize them merely to pass source whitespace checks.
+evidence/phase3-iteration-04/server-resume-25262-20261211/** -diff

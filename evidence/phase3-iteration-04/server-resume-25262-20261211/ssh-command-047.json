@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "R=/opt/data/private/datafarm-i04-resume-20261211; for I in 1 2 3 4 5 6; do if test -f \"$R/evidence/native-cpu-regression-03.xml\"; then tail -12 \"$R/evidence/native-cpu-regression-03.log\"; break; fi; sleep 8; done; printf 'PID STATUS\\n'; ps -p 4884,4888 -o pid,ppid,etime,stat; wc -c \"$R/evidence/native-cpu-regression-03.log\"; date -u +%FT%TZ",
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "........................................................................ [ 21%]\n........................................................................ [ 42%]\n........................................................................ [ 63%]\n........................................................................ [ 84%]\n.....................................................                    [100%]\n341 passed in 345.71s (0:05:45)\nPID STATUS\n    PID    PPID     ELAPSED STAT\n432 /opt/data/private/datafarm-i04-resume-20261211/evidence/native-cpu-regression-03.log\n2026-12-11T10:59:58Z\n",
+  "stderr": "",
+  "started_at": "2026-12-11T10:59:16.862094+00:00",
+  "duration_s": 24.093
+}

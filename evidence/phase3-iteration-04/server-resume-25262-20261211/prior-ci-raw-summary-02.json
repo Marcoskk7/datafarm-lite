@@ -1,0 +1,30 @@
+[
+  {
+    "run_id": 48716823156,
+    "started_at": "2026-12-11T11:30:50.567438+00:00",
+    "finished_at": "2026-12-11T11:30:52.833761+00:00",
+    "exit_code": 0,
+    "raw_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48716823156-original.log",
+    "raw_bytes": 186017,
+    "raw_sha256": "fbba1f6c8a23e53ebd33ffd115ae42fd81a59a19113493143f18095a6ac30f0a",
+    "exact_summary_lines": [
+      "test\tRun actions/checkout@v4\t2026-12-11T04:55:29.2386683Z ##[group]Checking out the ref",
+      "test\tRun CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests\t2026-12-11T05:07:16.6515022Z 2900 passed, 35 skipped, 161 subtests passed in 669.87s (0:11:09)"
+    ],
+    "stderr": ""
+  },
+  {
+    "run_id": 48716829313,
+    "started_at": "2026-12-11T11:30:52.833761+00:00",
+    "finished_at": "2026-12-11T11:30:54.990156+00:00",
+    "exit_code": 0,
+    "raw_path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ci-48716829313-original.log",
+    "raw_bytes": 187628,
+    "raw_sha256": "6f4414f92b97db7d27091afe75eaf40c23d77adfbde5dd55553a324e26292bf8",
+    "exact_summary_lines": [
+      "test\tRun actions/checkout@v4\t2026-12-11T04:55:32.4708287Z ##[group]Checking out the ref",
+      "test\tRun CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests\t2026-12-11T05:05:26.0820686Z 2934 passed, 36 skipped, 161 subtests passed in 551.63s (0:09:11)"
+    ],
+    "stderr": ""
+  }
+]

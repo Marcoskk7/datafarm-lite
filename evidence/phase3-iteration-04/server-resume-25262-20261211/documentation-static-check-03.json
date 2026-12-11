@@ -1,0 +1,37 @@
+[
+  {
+    "argv": [
+      "python",
+      "tools/lint_standing_rules.py"
+    ],
+    "started_at": "2026-12-11T11:31:33.939501+00:00",
+    "finished_at": "2026-12-11T11:31:37.310350+00:00",
+    "exit_code": 0,
+    "stdout": "11 rules: 0 new, 0 known, 0 waived violation(s); 0 stale known entr(ies)\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "python",
+      "tools/audit_instruction_layers.py"
+    ],
+    "started_at": "2026-12-11T11:31:37.311477+00:00",
+    "finished_at": "2026-12-11T11:31:39.483333+00:00",
+    "exit_code": 0,
+    "stdout": "{\n  \"files\": 961,\n  \"embedded_prompts\": 54,\n  \"roles\": 8,\n  \"errors\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "python",
+      "-B",
+      "-c",
+      "from importlinter.cli import lint_imports_command; lint_imports_command()"
+    ],
+    "started_at": "2026-12-11T11:31:39.483333+00:00",
+    "finished_at": "2026-12-11T11:31:40.217756+00:00",
+    "exit_code": 0,
+    "stdout": "=============\nImport Linter\n=============\n\n\n---------\nContracts\n---------\n\nAnalyzed 263 files, 761 dependencies.\n-------------------------------------\n\nLayers: entry > orchestration > adapters > business > shared support > kernel KEPT (6 ignored imports)\nAdapters do not import orchestration or entry KEPT\nBusiness packages do not import orchestration or entry KEPT\ntask does not import render, training or expert KEPT\nrender does not import training KEPT\ngrounding does not import task, render or training KEPT\nkernel imports nothing else in datafarm KEPT\n\nContracts: 7 kept, 0 broken.\n",
+    "stderr": ""
+  }
+]

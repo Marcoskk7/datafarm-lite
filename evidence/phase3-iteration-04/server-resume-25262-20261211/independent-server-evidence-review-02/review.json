@@ -1,0 +1,236 @@
+{
+  "schema": "datafarm.i04.independent-server-evidence-review/2",
+  "verdict": "ACCEPT",
+  "acceptance_scope": "Finite selected local evidence only; broader items UNVERIFIED, no fullI04/runtime approval.",
+  "execution": {
+    "first_review_tool_at_utc": "2026-12-11T11:08:52.7511823+00:00",
+    "final_narrow_execution_start_utc": "2026-12-11T11:29:40.273130+00:00",
+    "final_narrow_execution_end_utc": "2026-12-11T11:29:40.396219+00:00",
+    "elapsed_final_narrow_seconds": 0.123,
+    "source_head": "47c0843ed8f4a5893e6cb5de70f5a4404d364d78",
+    "requested_source_pin": "47c0843ed8f4a5893e6cb5de70f5a4404d364d78",
+    "workspace": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure",
+    "evidence_root": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211",
+    "reviewer": "Separate host-dispatched reviewer session; actual hosttool transcript; no fabricatedsession/OSisolation certificate",
+    "network_calls": 0,
+    "ssh_calls": 0,
+    "installs": 0,
+    "test_or_production_runs": 0,
+    "hidden_judge_holdout_payload_reads": 0,
+    "source_edits": 0,
+    "commits": 0,
+    "writes": [
+      "report.md",
+      "review.json"
+    ],
+    "earlier_writer_failures": [
+      "Windowscommandlength206 rejected beforeprocesscreation",
+      "Wrong expectedtransfercount assertion aborted beforeoutputwriting; actual040..060 get/put count10, not11"
+    ],
+    "instructions": "Repository build_context in memory earlier; no contextCLI/WSL executed.",
+    "parent_changes": "Docs and exactcopies/attributes belong to parent; reviewer did not edit them.",
+    "no_tracked_src_tools_tests_diff": true,
+    "review_cost_usd": null
+  },
+  "reviewed_files": [
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\final-checkpoint.json",
+      "scope": "selected checkpoint",
+      "bytes": 3097,
+      "sha256": "2cf3d8d97264c279c2bef75b8d04c98cf8f109cf3f202b205cc48d69adbd12d0"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\native-cpu-regression-03.xml",
+      "scope": "selected raw JUnit",
+      "bytes": 48592,
+      "sha256": "61315709e2f03eb199a804dfa55749899252c4f867c02b82bc759a593a8ea01d"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\native-cpu-regression-03.log",
+      "scope": "selected raw test log",
+      "bytes": 432,
+      "sha256": "5bf182824c6d1ab9daf4460335069a6c3778aed0c69a36489fa579df9fed82ad"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-047.json",
+      "scope": "selected original command receipt; not executed",
+      "bytes": 1137,
+      "sha256": "477d8f9a4b8bffd7fae51fb420117bccc5094b499ac9cb4d1aafbf804a9bf201"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-054.json",
+      "scope": "selected original command receipt; not executed",
+      "bytes": 2160,
+      "sha256": "e257465a4505b79bcbf56465684dbe8351e4c691f8544e7f66d563532b2ab72a"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\ssh-command-056.json",
+      "scope": "selected original command receipt; not executed",
+      "bytes": 1652,
+      "sha256": "361c5c928ea4a3827ab29e7f2f4b16c8b5574426134c54dd080b33a65752cb54"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\instruction-audit-02.log",
+      "scope": "selected audit log",
+      "bytes": 75,
+      "sha256": "145e053aba9cddd2bce5db51030a697e7dcd2e0642aedf00bbf7f76515c75c7d"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\vulkan-enumeration-01.log",
+      "scope": "selected Vulkan log",
+      "bytes": 257,
+      "sha256": "2ac8af315bf0f6c2da46886134ff2d16fa4cf5d39a04fe1a790c0246873f7133"
+    },
+    {
+      "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\docs\\phase3\\iteration-04\\07-acceptance-report.md",
+      "scope": "final matrix complete-file hash; only latest addendum read",
+      "bytes": 59783,
+      "sha256": "2bb4043bb4a07756d172835409af691d08fcc61a071cbe561fde95cbd03c91d6"
+    },
+    {
+      "path": "C:\\Users\\31557\\.codex\\worktrees\\phase3-grasp-physical-reliability\\datafarm-reproduction-infrastructure\\evidence\\phase3-iteration-04\\server-resume-25262-20261211\\index.json",
+      "scope": "final index digest/source metadata only; no payload rescan",
+      "bytes": 12213,
+      "sha256": "2eabde8178dcb0e3bd11d1586899c15b287b55a7b6420f542841adffafd087da"
+    }
+  ],
+  "checks": {
+    "source_pin_matches": true,
+    "test03_checkpoint_counts_hash_match": true,
+    "test03_log_counts_time_match": true,
+    "vulkan_checkpoint_hash_match": true,
+    "audit_checkpoint_hash_match": true,
+    "receipt047_final_test_log_present": true,
+    "receipt054_vulkan_child_exit1": true,
+    "receipt054_vulkan_error": true,
+    "matrix_latest_addendum_found": true,
+    "no_tracked_src_tools_tests_diff": true
+  },
+  "test03": {
+    "cases": 341,
+    "passed": 341,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "unique_classname_name_pairs": 341,
+    "xml_suite_seconds": 345.707,
+    "xml_timestamp": "2026-12-11T10:54:09.337418+00:00",
+    "log_seconds": 345.71,
+    "testcase_seconds_sum": 343.303
+  },
+  "selected_receipts": [
+    {
+      "file": "ssh-command-047.json",
+      "operation": "exec",
+      "recorded_start": "2026-12-11T10:59:16.862094+00:00",
+      "recorded_duration_s": 24.093,
+      "recorded_outer_exit": 0,
+      "recorded_timeout": false
+    },
+    {
+      "file": "ssh-command-054.json",
+      "operation": "exec",
+      "recorded_start": "2026-12-11T11:01:32.670252+00:00",
+      "recorded_duration_s": 10.547,
+      "recorded_outer_exit": 0,
+      "recorded_timeout": false
+    },
+    {
+      "file": "ssh-command-056.json",
+      "operation": "exec",
+      "recorded_start": "2026-12-11T11:02:30.790190+00:00",
+      "recorded_duration_s": 1.187,
+      "recorded_outer_exit": 0,
+      "recorded_timeout": false
+    }
+  ],
+  "instruction_audit": {
+    "files": 936,
+    "embedded_prompts": 54,
+    "roles": 8,
+    "errors": []
+  },
+  "vulkan": {
+    "recorded_child_exit": 1,
+    "recorded_outer_exit": 0,
+    "error": "ERROR_INCOMPATIBLE_DRIVER"
+  },
+  "findings": [
+    {
+      "id": "F01",
+      "verdict": "ACCEPT",
+      "claim": "Selected checkpoint, test03 JUnit/log, audit/Vulkan hashes and source pins are consistent.",
+      "limit": "Finite local receipt consistency only; not full checkpoint verification or runtime acceptance."
+    },
+    {
+      "id": "F02",
+      "verdict": "ACCEPT",
+      "claim": "341 unique testcases,341passed,0failures/errors/skips; XML345.707s rounds to log345.71s.",
+      "limit": "CPU software/OSMesa fixtures, not successful actual Native/Isaac/RTX production."
+    },
+    {
+      "id": "F03",
+      "verdict": "ACCEPT",
+      "claim": "Original047records final341passes and no rows for originalPIDs4884/4888;056later probe records no originalPIDrows.",
+      "limit": "Original03pytest exitcode remains UNKNOWN; outerprobeexit0 is not pytestexit0. Prior reviewed044..046 showed samePID progress; no new process or submit executed byreviewer."
+    },
+    {
+      "id": "F04",
+      "verdict": "ACCEPT",
+      "claim": "054outerexit0 explicitly containsVULKAN_EXIT1 andERROR_INCOMPATIBLE_DRIVER.",
+      "limit": "No successful graphics enumeration; empty boundedICDsearch does not prove hostwideabsence or uniquecause."
+    },
+    {
+      "id": "F05",
+      "verdict": "ACCEPT",
+      "claim": "Latest matrix preservesG1/G4BLOCKED, fullG2/G3NOT EXECUTED, scopedG5PASSwithruntimeclosureNOT EXECUTED; review01cutoff distinct.",
+      "limit": "Only this finalnewmatrix addendum accepted; not entirehistoricaldocs, fullI04 or futurecommit."
+    },
+    {
+      "id": "F06",
+      "verdict": "REJECT",
+      "claim": "Independentremote340payloadrehash, successfulIsaac/RTX/actualNative/fullI04approval.",
+      "reason": "Not evidenced; explicitly excluded by user. OriginalNativeexit2/no-run.json belongs to earlier receipts, not fresh production."
+    },
+    {
+      "id": "F07",
+      "verdict": "UNVERIFIED",
+      "claim": "Latest index allpayloads/currentREADME/staticchecks and fullotherdocfinalhashes.",
+      "reason": "Finalnarrowrequest stops payloadrescan. Parent reports27exactcopies andstaticchecks; not reviewerexecution."
+    }
+  ],
+  "documentation": {
+    "final_matrix_addendum": "## Latest acceptance boundary — server25262 recovery,2026-12-11\r\n\r\nThis addendum supersedes only endpoint/deferral/pending-status statements. Earlier\r\nexecutions, failures, pins and reviews remain unchanged. Tested clean source:\r\n`47c0843`; endpoint `root@10.1.3.100:25262`; persistent project root\r\n`/opt/data/private/datafarm-i04-resume-20261211`.\r\n\r\n| Gate | Current status | Remaining requirement |\r\n|---|---|---|\r\n| G1 Environment Isolation | BLOCKED | Full Isaac raw-dependency check, strong sandbox and NVIDIA graphics readiness |\r\n| G2 Camera Decoupling | NOT EXECUTED (complete acceptance) | Software passes; actual full Isaac C1/C2/C6 readback absent |\r\n| G3 Observation Quality Gate | NOT EXECUTED (complete acceptance) | Software passes; genuine Isaac Q1–Q8 evidence absent |\r\n| G4 Isaac Lab E2E | BLOCKED | No complete qualified GPU Episode/RGB/IDs/quality/HDF5/readback |\r\n| G5 Regression & Documentation | PASS (scoped software/docs); final closure NOT EXECUTED | New server283/341 software suites and tested-source CI pass; runtime closure incomplete |\r\n\r\nC1–C6 and Q1–Q8 remain NOT EXECUTED for full actual Isaac acceptance. Fixtures and\r\nold Native samples cannot promote a matrix entry. Actual Native production fails\r\nL3(exit2,no run.json), so verify NOT EXECUTED. GPU inventory, CPU OSMesa RGB,\r\nofficial source pin and historical-resource hashes are useful but distinct.\r\n\r\nEnvironment blockers/external fixes: [01](01-environment-isolation.md#new-instance25262--actual-recovery-audit-2026-12-11).\r\nSeparate regression/CI boundaries: [06](06-regression-results.md).\r\n[Raw copies/hash index](../../../evidence/phase3-iteration-04/server-resume-25262-20261211/README.md).\r\nIndependent review01 covers only ssh001..039, not later341-test/Vulkan results or\r\nremote payload rehash; supplemental review is a separate execution.\r\n\r\n**I04 INCOMPLETE. PR60 stays Draft; no merge, final tag, Phase3 freeze, Phase4\r\nbranch, experiments or training.** No strong-isolation/raw-dependency waiver.\r\nAll data is simulation-synthetic, not real-ready.\r\n",
+    "index_selected_file_count": 27,
+    "index_payloads_rehashed_in_final_execution": false,
+    "other_doc_findings_from_earlier_inspection": [
+      {
+        "id": "D01",
+        "status": "UNVERIFIED",
+        "claim": "docs06WSLcontextCLIexit0/14instructionhashes",
+        "detail": "Earlier inspection found no originalWSLcommand/contextreceipt in inspectedSroot/index. Attach exactexistingproof or qualify/remove; no repeatexecution requested."
+      },
+      {
+        "id": "D02",
+        "status": "UNVERIFIED",
+        "claim": "docs06exactCI2900/35/161 and2934/36/161 anddifferentmergetree",
+        "detail": "Earlier inspected copiedCIstatusreceipts establishedSUCCESS/headSHA only, not detailedcounts/mergetree. Link retainedoriginalproof or qualify; no freshCI/network/tests."
+      }
+    ],
+    "parent_static_results": "Parent reports lint11/0, import7/0, instruction956/54/8/errors[], diffPASS; not repeated or independentlycertified."
+  },
+  "official_metadata": {
+    "status": "SEPARATE-SOURCE / priorlocalinspection only; not re-reviewed in final execution",
+    "prior_verified": "Earlier local report/manifests inspection found53inventory and24savedbodies1509668bytesmatching; torchrawfsspec>=0.8.5; Lab/Simfloorsdisjoint; officialoverridesguidance notwaiver.",
+    "fresh_network_or_runtime": false,
+    "limits": "No currentpublication, installeddistribution, wheel/embeddedmetadata or server/runtime acceptance."
+  },
+  "limits": [
+    "No liveendpoint/liveness verification or independentremote payloadrehash.",
+    "Original03pytest exitcodeUNKNOWN; no duplicationobserved earlierwithin040..060 only, not globalproof.",
+    "No actualNative/Isaac/RTX/fullEpisode/physical/visual/gateapproval.",
+    "Finalreport binds only selectedfiles andmatrix/indexdigests; parentfixes/futurecommit notpreaccepted.",
+    "Preserve rawfailures/skips/CRLF; no rawrewriting or attributeediting byreviewer."
+  ],
+  "report_sha256": "803d53bff2bcd048066557af26425b0d9193b2bab231588ef51520ee68835133"
+}
