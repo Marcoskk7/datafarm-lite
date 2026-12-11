@@ -1,5 +1,10 @@
 """CPU synthetic contract tests only: NOT Isaac/GPU/physical qualification."""
 from copy import deepcopy
+from functools import wraps
+import inspect
+import os
+import subprocess
+import xml.etree.ElementTree as ET
 import importlib.util
 from io import BytesIO
 from pathlib import Path
@@ -584,6 +589,86 @@ def test_launcher_never_drops_unknowns_or_abbreviates(declared, extra):
 
 
 # Process-launch and filesystem spies only; no native Isaac/USD imports or GPU claims.
+# These contracts model a fresh RTX worker, not the interpreter shared by a full
+# suite (which legitimately imports usd-core elsewhere). Execute the ORIGINAL
+# test body in a new interpreter; never delete sys.modules entries, reload USD,
+# spoof /proc/self/maps, or replace the production read-only guard to isolate it.
+def _usd_process_state():
+    modules = {name: module for name, module in sys.modules.copy().items()
+               if name == "pxr" or name.startswith("pxr.")}
+    maps = Path("/proc/self/maps")
+    libraries = tuple(line for line in maps.read_text(encoding="utf-8").splitlines()
+                      if "libusd" in line) if maps.is_file() else ()
+    return modules, libraries
+
+
+_FRESH_RTX_BOOTSTRAP = """
+import os
+from pathlib import Path
+import sys
+root, node_id, receipt = sys.argv[1:]
+sys.path[:0] = [str(Path(root) / 'src'), str(Path(root) / 'tests')]
+import pytest
+class FreshRTXContract:
+    def pytest_configure(self, config):
+        config._datafarm_fresh_rtx_contract = (os.getpid(), node_id)
+raise SystemExit(pytest.main(
+    [node_id, '-q', '-o', 'addopts=', '--junitxml=' + receipt],
+    plugins=[FreshRTXContract()]))
+"""
+
+
+def _run_fresh_rtx_contract(request, tmp_path):
+    receipt = tmp_path / "fresh-rtx-contract.xml"
+    env = dict(os.environ)
+    # Child-only pytest controls: do not inherit parent suite selection/options
+    # or third-party startup plugins; the parent's environment stays unchanged.
+    env.pop("PYTEST_ADDOPTS", None)
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    command = [sys.executable, "-I", "-B", "-c", _FRESH_RTX_BOOTSTRAP,
+               str(ROOT), request.node.nodeid, str(receipt)]
+    try:
+        result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True,
+                                text=True, encoding="utf-8", timeout=120)
+    except subprocess.TimeoutExpired as exc:
+        pytest.fail(f"Fresh CPU RTX contract timed out (no retry): {exc}", pytrace=False)
+    (tmp_path / "fresh-rtx-contract.stdout.log").write_text(result.stdout, encoding="utf-8")
+    (tmp_path / "fresh-rtx-contract.stderr.log").write_text(result.stderr, encoding="utf-8")
+    if result.returncode != 0:
+        pytest.fail(f"Fresh CPU RTX contract exited {result.returncode}\n"
+                    f"{result.stdout}\n{result.stderr}", pytrace=False)
+    # A successful exit without one executed, non-skipped test is not success.
+    suites = list(ET.parse(receipt).getroot().iter("testsuite"))
+    assert len(suites) == 1 and suites[0].get("tests") == "1"
+    assert all(suites[0].get(key) == "0" for key in ("failures", "errors", "skipped"))
+    cases = list(suites[0].iter("testcase"))
+    assert len(cases) == 1 and cases[0].get("name") == request.node.name
+
+
+def fresh_rtx_contract(test):
+    """Preserve parametrization and assertions, with a PID/node-bound child mode.
+
+    The child plugin token exists only in that pytest Config; it is not inherited
+    through environment variables, and only the exact selected test may use it.
+    CPU isolated fixture evidence is NOT Isaac startup or GPU qualification.
+    """
+    @wraps(test)
+    def isolated(*args, request, **kwargs):
+        child = getattr(request.config, "_datafarm_fresh_rtx_contract", None)
+        if child is not None:
+            assert child == (os.getpid(), request.node.nodeid)
+            assert _usd_process_state() == ({}, ()), "CPU RTX child must start without native USD"
+            return test(*args, **kwargs)
+        before = _usd_process_state()
+        _run_fresh_rtx_contract(request, kwargs["tmp_path"])
+        after = _usd_process_state()
+        assert before[1] == after[1], "Parent native USD libraries must remain untouched"
+        assert before[0].keys() == after[0].keys()
+        assert all(after[0][name] is module for name, module in before[0].items())
+    signature = inspect.signature(test)
+    isolated.__signature__ = signature.replace(parameters=[
+        *signature.parameters.values(), inspect.Parameter("request", inspect.Parameter.KEYWORD_ONLY)])
+    return isolated
 def rtx_layout(tmp_path, monkeypatch):
     root = tmp_path / "isaacsim"
     extension = root / "extscache" / "omni.usd.libs-test"
@@ -606,6 +691,7 @@ def rtx_layout(tmp_path, monkeypatch):
     return SimpleNamespace(root=root, extension=extension, library=library, tf=tf, usd=usd, plugins=plugins)
 
 
+@fresh_rtx_contract
 def test_rtx_binding_exact_metadata_and_hashes(tmp_path, monkeypatch):
     layout = rtx_layout(tmp_path, monkeypatch)
     binding = runner.rtx_usd_binding()
@@ -617,6 +703,7 @@ def test_rtx_binding_exact_metadata_and_hashes(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("change", ["missing_lib", "missing_tf", "multi_lib", "multi_tf", "different_root",
                                     "missing_plugins", "wrong_backend", "foreign_pxr"])
+@fresh_rtx_contract
 def test_rtx_binding_negative_inputs_fail_before_native_import(tmp_path, monkeypatch, change):
     layout = rtx_layout(tmp_path, monkeypatch)
     if change == "missing_lib": layout.library.unlink()
@@ -628,8 +715,14 @@ def test_rtx_binding_negative_inputs_fail_before_native_import(tmp_path, monkeyp
         path = layout.root / "extscache/omni.usd.libs-other" / ("bin/libusd_tf.so" if change == "multi_lib" else "pxr/Tf/__init__.py")
         path.parent.mkdir(parents=True); path.write_bytes(b"alternate")
         if change == "different_root": layout.tf.unlink()
-    with pytest.raises((ValueError, RuntimeError, FileNotFoundError)):
-        runner.rtx_usd_binding()
+    before = _usd_process_state()
+    if change == "foreign_pxr":
+        with pytest.raises(RuntimeError, match="FOREIGN_USD_ALREADY_LOADED: pxr"):
+            runner.rtx_usd_binding()
+    else:
+        with pytest.raises((ValueError, RuntimeError, FileNotFoundError)):
+            runner.rtx_usd_binding()
+    assert _usd_process_state() == before  # guard only inspects, never unloads
 
 
 def rtx_parent_inputs(tmp_path, monkeypatch, engine="isaac_rtx"):
@@ -642,6 +735,7 @@ def rtx_parent_inputs(tmp_path, monkeypatch, engine="isaac_rtx"):
 
 
 @pytest.mark.parametrize("original", [None,"","/driver::/path with spaces:/tail/"])
+@fresh_rtx_contract
 def test_rtx_parent_launch_preserves_env_and_provenance_before_single_child(tmp_path, monkeypatch, original):
     rtx_layout(tmp_path,monkeypatch)
     config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
@@ -675,6 +769,7 @@ def test_newton_path_never_locates_preloads_or_launches_rtx(tmp_path,monkeypatch
     with pytest.raises(ValueError,match="NON_RTX"): runner.execute_request(config,ready,args)
 
 
+@fresh_rtx_contract
 def test_rtx_worker_failure_never_retries(tmp_path,monkeypatch):
     rtx_layout(tmp_path,monkeypatch);config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
     calls=[]
@@ -696,6 +791,7 @@ def rtx_worker_inputs(tmp_path,monkeypatch):
 
 
 @pytest.mark.parametrize("change", ["schema","selected","parent_pid","config_sha256","runner_sha256","server_ready","env"])
+@fresh_rtx_contract
 def test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop(tmp_path,monkeypatch,change):
     _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
     if change=="env": monkeypatch.setenv("LD_LIBRARY_PATH","/wrong")
@@ -705,6 +801,7 @@ def test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop(tmp_path,mon
     assert sys.path==before
 
 
+@fresh_rtx_contract
 def test_rtx_worker_preloads_verified_sources_and_never_respawns(tmp_path,monkeypatch):
     import builtins
     layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
@@ -740,6 +837,7 @@ def test_rtx_worker_marker_cannot_be_used_for_validate(tmp_path):
 
 
 @pytest.mark.parametrize("kind",["missing_distribution","wrong_kernel"])
+@fresh_rtx_contract
 def test_rtx_kernel_metadata_missing_or_wrong_is_not_guessed(tmp_path,monkeypatch,kind):
     layout=rtx_layout(tmp_path,monkeypatch)
     if kind=="missing_distribution":
@@ -752,6 +850,7 @@ def test_rtx_kernel_metadata_missing_or_wrong_is_not_guessed(tmp_path,monkeypatc
 
 
 @pytest.mark.parametrize("wrong",["Tf","Usd"])
+@fresh_rtx_contract
 def test_rtx_actual_wrong_loaded_source_fails_without_simulator_import(tmp_path,monkeypatch,wrong):
     import builtins
     layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
@@ -767,6 +866,7 @@ def test_rtx_actual_wrong_loaded_source_fails_without_simulator_import(tmp_path,
         runner.preload_rtx_usd(binding,config,ready)
 
 
+@fresh_rtx_contract
 def test_rtx_already_loaded_foreign_usd_library_fails_readonly(tmp_path,monkeypatch):
     layout=rtx_layout(tmp_path,monkeypatch)
     original=Path.is_file;read=Path.read_text
@@ -818,6 +918,7 @@ def test_production_source_preload_precedes_live_imports_and_no_worker_env_write
 
 
 
+@fresh_rtx_contract
 def test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite(tmp_path,monkeypatch):
     rtx_layout(tmp_path,monkeypatch);config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
     progress={"status":"CAPTURED_UNQUALIFIED","actual_progress":"CPU test marker not native evidence"}
