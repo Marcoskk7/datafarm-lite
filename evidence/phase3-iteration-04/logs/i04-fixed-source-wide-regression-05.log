@@ -1,0 +1,8 @@
+........................................................................ [ 72%]
+...........................                                              [100%]
+99 passed in 50.99s
+WIDE_EXIT=0
+/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/fixed-source-wide-regression-05.sh: line 10: make: command not found
+LINT_EXIT=127
+/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/runtime/fixed-source-wide-regression-05.sh: line 12: make: command not found
+AUDIT_EXIT=127

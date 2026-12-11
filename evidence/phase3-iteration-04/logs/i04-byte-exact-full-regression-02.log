@@ -1,0 +1,240 @@
+SOURCE_ARCHIVE_COMMIT=1e83fde575b6340b0ca60577dcf883ff12a4971d
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  7%]
+.......................................................................................................................... [ 12%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+................................................................. [ 19%]
+........................................................................ [ 22%]
+........................................................................ [ 25%]
+........................................................................ [ 27%]
+........................................................................................ssss.......... [ 31%]
+...................................................................... [ 34%]
+........................................................................ [ 36%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+.................................F........FFF.FFFFFFFFF....FFF....F..... [ 47%]
+........................................................................ [ 49%]
+...................................................................... [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+.............................................................................................................................. [ 67%]
+........................................................ [ 69%]
+.................................................................... [ 72%]
+..................................................................sss... [ 74%]
+........................................................................ [ 77%]
+........................................................................ [ 80%]
+........................................................................ [ 82%]
+............................................................. [ 84%]
+................................................................ [ 87%]
+........................................................................ [ 89%]
+................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 96%]
+................................................................... [ 99%]
+...................                                                      [100%]
+=================================== FAILURES ===================================
+__________________ test_rtx_binding_exact_metadata_and_hashes __________________
+tests/test_isaac_qualification_contract.py:611: in test_rtx_binding_exact_metadata_and_hashes
+    binding = runner.rtx_usd_binding()
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_ test_rtx_parent_launch_preserves_env_and_provenance_before_single_child[None] _
+tests/test_isaac_qualification_contract.py:664: in test_rtx_parent_launch_preserves_env_and_provenance_before_single_child
+    runner.execute_request(config,ready,args)
+tools/isaac_lab_qualification.py:439: in execute_request
+    selected = rtx_usd_binding()
+               ^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+__ test_rtx_parent_launch_preserves_env_and_provenance_before_single_child[] ___
+tests/test_isaac_qualification_contract.py:664: in test_rtx_parent_launch_preserves_env_and_provenance_before_single_child
+    runner.execute_request(config,ready,args)
+tools/isaac_lab_qualification.py:439: in execute_request
+    selected = rtx_usd_binding()
+               ^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_ test_rtx_parent_launch_preserves_env_and_provenance_before_single_child[/driver::/path with spaces:/tail/] _
+tests/test_isaac_qualification_contract.py:664: in test_rtx_parent_launch_preserves_env_and_provenance_before_single_child
+    runner.execute_request(config,ready,args)
+tools/isaac_lab_qualification.py:439: in execute_request
+    selected = rtx_usd_binding()
+               ^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+____________________ test_rtx_worker_failure_never_retries _____________________
+tests/test_isaac_qualification_contract.py:683: in test_rtx_worker_failure_never_retries
+    with pytest.raises(RuntimeError,match="exit 127"): runner.execute_request(config,ready,args)
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'exit 127'
+E     Actual message: 'FOREIGN_USD_ALREADY_LOADED: pxr'
+___ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[schema] ____
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+__ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[selected] ___
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[parent_pid] __
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[config_sha256] _
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[runner_sha256] _
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[server_ready] _
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_____ test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[env] _____
+tests/test_isaac_qualification_contract.py:700: in test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop
+    _,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+_________ test_rtx_worker_preloads_verified_sources_and_never_respawns _________
+tests/test_isaac_qualification_contract.py:710: in test_rtx_worker_preloads_verified_sources_and_never_respawns
+    layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+____ test_rtx_actual_wrong_loaded_source_fails_without_simulator_import[Tf] ____
+tests/test_isaac_qualification_contract.py:757: in test_rtx_actual_wrong_loaded_source_fails_without_simulator_import
+    layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+___ test_rtx_actual_wrong_loaded_source_fails_without_simulator_import[Usd] ____
+tests/test_isaac_qualification_contract.py:757: in test_rtx_actual_wrong_loaded_source_fails_without_simulator_import
+    layout,config,ready,binding=rtx_worker_inputs(tmp_path,monkeypatch)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_isaac_qualification_contract.py:688: in rtx_worker_inputs
+    layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+tools/isaac_lab_qualification.py:391: in rtx_usd_binding
+    reject_foreign_usd(extension)
+tools/isaac_lab_qualification.py:364: in reject_foreign_usd
+    raise RuntimeError("FOREIGN_USD_ALREADY_LOADED: " + name)
+E   RuntimeError: FOREIGN_USD_ALREADY_LOADED: pxr
+__________ test_rtx_already_loaded_foreign_usd_library_fails_readonly __________
+tests/test_isaac_qualification_contract.py:777: in test_rtx_already_loaded_foreign_usd_library_fails_readonly
+    with pytest.raises(RuntimeError,match="FOREIGN_USD_LIBRARY"):
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'FOREIGN_USD_LIBRARY'
+E     Actual message: 'FOREIGN_USD_ALREADY_LOADED: pxr'
+___ test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite ____
+tests/test_isaac_qualification_contract.py:832: in test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite
+    with pytest.raises(RuntimeError,match="RTX_WORKER_TIMEOUT"):
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'RTX_WORKER_TIMEOUT'
+E     Actual message: 'FOREIGN_USD_ALREADY_LOADED: pxr'
+=========================== short test summary info ============================
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_binding_exact_metadata_and_hashes
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_parent_launch_preserves_env_and_provenance_before_single_child[None]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_parent_launch_preserves_env_and_provenance_before_single_child[]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_parent_launch_preserves_env_and_provenance_before_single_child[/driver::/path with spaces:/tail/]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_failure_never_retries
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[schema]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[selected]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[parent_pid]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[config_sha256]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[runner_sha256]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[server_ready]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_sentinel_rejects_mismatch_before_import_or_loop[env]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_worker_preloads_verified_sources_and_never_respawns
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_actual_wrong_loaded_source_fails_without_simulator_import[Tf]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_actual_wrong_loaded_source_fails_without_simulator_import[Usd]
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_already_loaded_foreign_usd_library_fails_readonly
+FAILED tests/test_isaac_qualification_contract.py::test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite
+17 failed, 2714 passed, 8 skipped, 161 subtests passed in 541.86s (0:09:01)
+FULL_SUITE_EXIT=1

@@ -1,0 +1,42 @@
+{
+  "schema": "phase3.i04.independent-regression-review/1",
+  "reviewer_agent_id": "01a26061-c75a-7080-a7f9-ebd1a0dd80df",
+  "observed_at_utc": "2026-12-11T01:02:53.739640+00:00",
+  "method": "separate resumed reviewer execution; original logs/source/manifests and exacttar/Linuxindex re-read; no source edits/test reruns",
+  "verdict": "pass_with_limitations",
+  "source_commit": "1e83fde575b6340b0ca60577dcf883ff12a4971d",
+  "test_result": {
+    "passed": 99,
+    "duration_s": 45.28,
+    "failures": 0,
+    "errors": 0
+  },
+  "conclusions": [
+    "No current production regression is established by the original snapshot error; unchanged snapshot/prepare code and exact-source rerun support source stability/filesystem explanation.",
+    "Original exact trigger not uniquely established; no old failure is overwritten or re-labelled pass.",
+    "Full suite remains separately pending, not included in99-case pass.",
+    "No Isaac GPU Episode/admission evidence."
+  ],
+  "evidence": [
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-wsl-git-regression-04.log",
+      "sha256": "0cc6c666b5deae7728b91787011da6e0f0164eb458969947874f4d6a4d78a14d"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-wsl-git-regression-04.xml",
+      "sha256": "84124ec30c06c7464fbda23e7cf7c46413ed785d4536e6aab48052ffb4f0890b"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-byte-exact-wide-regression-06.log",
+      "sha256": "5d09e995831358e486a580678e370d29a32fd018a04a29ac09b4c15ac1e77d3a"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\logs\\i04-byte-exact-wide-regression-06.xml",
+      "sha256": "bc1ebfbe6def20531bd976da93630175ddccd7f3fb7965f900588993c05588f8"
+    },
+    {
+      "path": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\reports\\linux-source-readback-01.json",
+      "sha256": "3a0af939893fc1d54d26dc99cbeaf0b280e98c32f8259eebedfbf0d4a7f1cac6"
+    }
+  ]
+}

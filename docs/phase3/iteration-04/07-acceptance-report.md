@@ -310,3 +310,65 @@ R/reports/startup05-collider-comparison-01.json SHA **de7c4008671d470da33a6b0c7d
 ### 12.5 Bounded delivery / evidence index refresh
 
 六份required JSON新增bounded_refresh和latest_source_pin，原provenance/dirty snapshot/旧failure语义不改；manifest新增refresh记录和原索引hash历史，当前六JSON/本报告/newpin hashes另更新。新增12份最小原log/XML/JSON副本（总71份），不覆盖旧副本，不复制keys、NPY/PNG/HDF5/archive/store大payload。后续docs/evidence第二commit由main负责，**本审查不gitcommit、不push**。本addendum后不继续扩大诊断或功能；完整E2E、严格依赖、strong isolation和graphics资格仍待证据。
+
+## 13. Resume snapshot — fixed-source regression and server access (2026-12-11)
+
+This section supersedes prior **current-status** statements, not their historical
+records. Source/code commit remains `ad84e22…`; docs/evidence was committed as
+`1e83fde575b6340b0ca60577dcf883ff12a4971d`. Branch remains
+`feat/phase3-i04-camera-quality-gate`; main/approved baseline are unchanged.
+No complete Isaac Episode, RGB capture, QualityReceipt or admitted Isaac HDF5 has
+been produced. **G1 FAIL / G4 NOT EXECUTED / Phase3 INCOMPLETE, not frozen.**
+
+- Old session10139 ended exit1:93passed,1failed,5errors/6907.90s. Original evidence is
+  retained; checkpoint no longer claims it is running.
+- Same original four files now pass **99/99 in45.28s**, in a fresh immutable Linux
+  ext4 source mirror from commit1e83fde. All988 archive/source hashes and Git
+  executable modes were verified, independently reviewed, with no validator/test
+  patch. ArchiveSHA256 `0ebef8714a26cc9b5bb95a182e87f228e70a2cdad632e2a1bc2c0ca6afc90eb4`.
+- This is a new environment result: the old exact snapshot trigger is not uniquely
+  established. Five setup stderr streams are missing; first failure predates both
+  commits. See docs06 resume addendum and original/new logs.
+- Direct lint/import/audit recipes pass (11rules/0violations,7contracts/0broken,
+  889files/54prompts/8roles/errors[]). `make` itself is unavailable and its earlier
+  exit127 is not called PASS.
+- Complete unfiltered tests are a separate live attempt,
+  `i04-byte-exact-full-regression-02`; final result is NOT COMPLETED until collected.
+  No additive428+99 or other overlapping totals.
+- Raw logs receive scoped `-diff` only; original bytes and all79 old Git evidence
+  blobs remain intact. Previous whitespace-check warnings are not erased.
+
+Three bounded Windows-native SSH attempts to `root@10.1.3.100:25513` now time out
+exit255; no remote command ran. This is an access failure, not newly executed pip,
+physics or GPU evidence. GitHub ls-remote works: main `a2c7b1ccd9ca310315cdd077415a38c11e1b0853`,
+approved Phase3 branch `2408e609d743da3731986206266a1d1ca2d9b129`; the new branch is
+not yet published. No duplicate GPU diagnostic was launched.
+
+Previous measured blockers remain unresolved/not remotely revalidated:
+1. Original pip check: official Sim6.2 core fsspec==2026.2.0 vs installed2026.6.0,
+   kernel urllib3==2.7.0 vs installed2.8.0. Resolver overrides do not fix metadata;
+   do not downgrade floors, patch installed metadata or waive strictG1.
+2. bwrap namespace/mount EPERM. Administrator must enable the deployment's intended
+   isolation; no implicit PRoot downgrade.
+3. NVIDIA graphics ICD/vendor libraries absent in the container. Generic libGL fix
+   is not RTX readiness; last actual32step buffers remain allzero. Administrator
+   must recreate/configure the container runtime with graphics capability and real
+   driver/ICD mounts, preserving image/volumes/authorized GPU identity. An env change
+   in an already-running process cannot create those host mounts.
+
+Shortest next check after access is restored:
+
+```bash
+/root/datafarm-i04/venv/bin/python -I -B -m pip check
+/root/datafarm-i04/bootstrap/tools-02/bin/bwrap --ro-bind / / --proc /proc --dev /dev --unshare-user --unshare-pid /bin/true
+env LD_LIBRARY_PATH=/root/datafarm-i04/bootstrap/graphics-01/root/usr/lib/x86_64-linux-gnu XDG_RUNTIME_DIR=/root/datafarm-i04/bootstrap/graphics-01/xdg /root/datafarm-i04/bootstrap/graphics-01/root/usr/bin/vulkaninfo --summary
+```
+
+Detailed fresh commands/source/log/limitations:
+`R/reports/resume-regression-and-blockers-02.md`. Do not start the formal ledger
+Episode run until readiness and isolation are truly verified. C1-C6/Q1-Q8 actual
+Isaac matrix remains NOT EXECUTED; simulation-synthetic, not real-ready.
+
+### Full-suite result collected (supersedes running status only)
+
+`i04-byte-exact-full-regression-02`: **17 failed,2714 passed,8 skipped,161 subtests passed /541.86s**, exit1. All17 failures are in RTX contract tests: earlier real USD tests load an external `pxr` into the shared pytest process; the production read-only foreign-USD guard then rejects the filesystem-spy RTX cases before their intended branch. This is a newly discovered test-execution-isolation defect, not an authorized reason to weaken the guard. A bounded worker is repairing test isolation only. The8skips include root-required sandbox tests, Windows-only junction checks and PI0.5 checkpoint-restore collection; skipped is not PASS. No full-suite PASS or Isaac E2E is claimed.

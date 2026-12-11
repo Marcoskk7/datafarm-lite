@@ -2422,15 +2422,15 @@
           "time_s": 0.26666666666666666,
           "root_pos_w": [
             [
-              1.0102353398266928e-9,
-              -1.7018637610277665e-9,
+              1.0102353398266928e-09,
+              -1.7018637610277665e-09,
               0.019502365961670876
             ]
           ],
           "root_lin_vel_w": [
             [
-              -5.6249248814310704e-8,
-              5.459842711275087e-8,
+              -5.6249248814310704e-08,
+              5.459842711275087e-08,
               0.1318136751651764
             ]
           ]
@@ -2499,15 +2499,15 @@
           "time_s": 0.26666666666666666,
           "root_pos_w": [
             [
-              1.0102353398266928e-9,
-              -1.7018637610277665e-9,
+              1.0102353398266928e-09,
+              -1.7018637610277665e-09,
               0.019502365961670876
             ]
           ],
           "root_lin_vel_w": [
             [
-              -5.6249248814310704e-8,
-              5.459842711275087e-8,
+              -5.6249248814310704e-08,
+              5.459842711275087e-08,
               0.1318136751651764
             ]
           ]
@@ -2846,15 +2846,15 @@
               "time_s": 0.26666666666666666,
               "root_pos_w": [
                 [
-                  1.0102353398266928e-9,
-                  -1.7018637610277665e-9,
+                  1.0102353398266928e-09,
+                  -1.7018637610277665e-09,
                   0.019502365961670876
                 ]
               ],
               "root_lin_vel_w": [
                 [
-                  -5.6249248814310704e-8,
-                  5.459842711275087e-8,
+                  -5.6249248814310704e-08,
+                  5.459842711275087e-08,
                   0.1318136751651764
                 ]
               ]
@@ -2900,15 +2900,15 @@
               "time_s": 0.26666666666666666,
               "root_pos_w": [
                 [
-                  1.0102353398266928e-9,
-                  -1.7018637610277665e-9,
+                  1.0102353398266928e-09,
+                  -1.7018637610277665e-09,
                   0.019502365961670876
                 ]
               ],
               "root_lin_vel_w": [
                 [
-                  -5.6249248814310704e-8,
-                  5.459842711275087e-8,
+                  -5.6249248814310704e-08,
+                  5.459842711275087e-08,
                   0.1318136751651764
                 ]
               ]
@@ -3124,5 +3124,69 @@
     ]
   },
   "latest_source_pin": "source-pin-latest.json",
-  "history_preservation": "Original provenance/snapshot/status/matrices and execution evidence above remain historical. bounded_refresh contains later actualcommit/test/diagnostic observations, not a retroactive dirty-pin replacement."
+  "history_preservation": "Original provenance/snapshot/status/matrices and execution evidence above remain historical. bounded_refresh contains later actualcommit/test/diagnostic observations, not a retroactive dirty-pin replacement.",
+  "resume_fixed_source": {
+    "snapshot_id": "i04-resume-fixed-source-02",
+    "observed_at_utc": "2026-12-11T01:04:32.233406+00:00",
+    "source_commit": "1e83fde575b6340b0ca60577dcf883ff12a4971d",
+    "code_commit": "ad84e22dbf2217f89990b559992643ba62c5be20",
+    "archive_sha256": "0ebef8714a26cc9b5bb95a182e87f228e70a2cdad632e2a1bc2c0ca6afc90eb4",
+    "git_archive_and_linux_files_verified": 988,
+    "original_regression04": {
+      "passed": 93,
+      "failed": 1,
+      "errors": 5,
+      "duration_s": 6907.9,
+      "preserved": true
+    },
+    "byte_exact_regression06": {
+      "passed": 99,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "duration_s": 45.28,
+      "timestamp": "2026-12-11T08:55:17.134808+08:00"
+    },
+    "direct_recipe_checks": {
+      "standing_rules": "11rules0violations",
+      "imports": "7kept0broken6declaredignored",
+      "instruction_audit": "889files54embedded8roleserrors[]",
+      "make_available": false,
+      "previous_make_exit": 127
+    },
+    "full_regression02": {
+      "status": "fail",
+      "failed": 17,
+      "passed": 2714,
+      "skipped": 8,
+      "subtests_passed": 161,
+      "duration_s": 541.86,
+      "scope": "fullunfilteredtests;notIsaac",
+      "repair": "testisolationonly;productionguardunchanged"
+    },
+    "server_access": {
+      "status": "unreachable",
+      "attempts": 3,
+      "exit_code": 255,
+      "remote_commands_executed": false,
+      "previous_pip_graphics_sandbox_status": "unresolved_notremotelyrevalidated"
+    },
+    "G1": "FAIL",
+    "G4": "NOT EXECUTED",
+    "Phase3": "INCOMPLETE_NOT_FROZEN",
+    "detail_report": {
+      "relative_path": "logs/resume-regression-and-blockers-02.md",
+      "sha256": "12ce28b92a3a8e36dc4e7e39d2a210c272ef17308448d1b5d9601bfacb3533d5"
+    },
+    "review": {
+      "relative_path": "logs/independent-regression-review-03.json",
+      "sha256": "043a74f28943e739379e013035beac1ec7bdc6551ea8c1a360db2aae6b1d4e75"
+    },
+    "scope_notes": [
+      "No immutable-source tests patch production snapshot/fixtures/control/evaluation.",
+      "Previous exact trigger not uniquely established; no historical failures relabelled pass.",
+      "Counts are independent invocations; never add99+428.",
+      "Raw logs -diff only affects display; -text preserves bytes. Previous whitespace warnings retained."
+    ]
+  }
 }

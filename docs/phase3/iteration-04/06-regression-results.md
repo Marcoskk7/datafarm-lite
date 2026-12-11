@@ -135,3 +135,58 @@ New Native capture, Isaac GPU capture/E2E, EGL pixel/physical calibration
 qualification, Observation Quality Gate/admission, training and new HDF5 export.
 Only current software read compatibility and source/pixel/time consistency are
 being checked. No export code or other workers' source/tests/documents are edited.
+
+## Resume addendum — immutable Linux source and regression recovery (2026-12-11)
+
+The prior interrupted/failed results above remain historical. The resumed checkout
+was clean at docs/evidence commit `1e83fde575b6340b0ca60577dcf883ff12a4971d`
+(code `ad84e22dbf2217f89990b559992643ba62c5be20`). Session10139 has now ended:
+**93 passed,1 failed,5 errors /6907.90s**, exit1. Its original log/JUnit are preserved.
+The explicit failure is `source changed while creating snapshot` during prepare;
+five setup child stderr streams are not fully exposed by the JUnit. No attribution
+to CaP/LLM or physical simulator is supported by these software failures.
+
+A fresh immutable archive was produced with
+`git -c core.autocrlf=false archive` from `1e83fde…`, SHA256
+`0ebef8714a26cc9b5bb95a182e87f228e70a2cdad632e2a1bc2c0ca6afc90eb4`.
+All **988 files** match Git blob bytes and executable modes; the extracted Linux
+ext4 tree and its full Git index were independently read back with zero differences.
+The existing WSL VHD is at `D:/WSL/Ubuntu-24.04`; no new C: environment was installed.
+No fixture, snapshot validator, source-root API or production controller was patched.
+Linux Git executable bits differ from Windows mounted st_mode: this is a **new
+environment run**, not retrospective correction of the previous result.
+
+The same four original test modules, without exclusions:
+`test_agent_instructions`, `test_task_inputs`, `test_pipeline_phases`,
+`test_task_cost_budget` — **99 passed in45.28s**, zero failures/errors/skips.
+Logs/JUnit: `R_i04/logs/i04-byte-exact-wide-regression-06.{log,xml}`.
+Independent review: `R_i04/reports/independent-regression-review-03.json`.
+Snapshot/prepare code is unchanged relative to the approved baseline; source/docs/
+evidence changed during the old run, and 9P I/O delay was directly observed. The
+first old failure predates both commits, and no failing per-file manifest delta was
+retained, so neither commit nor any single filesystem mechanism is proved the sole
+cause. The fresh PASS does not erase the six original unsuccessful cases.
+
+The exact archive also passed direct Makefile recipes: **11 standing rules, zero
+violations;7 import contracts kept,0 broken;889 instruction-audit files,54 embedded
+prompts,8 roles,errors=[]**. WSL has no make: the earlier make invocation exits127
+and remains failed. Direct recipe success is not a claim that `make test lint audit`
+was successfully invoked. An initial Windows archive had CRLF conversion and is
+retained separately; its6-case and99-case passes do not count as byte-exact tests.
+
+A separate complete, unfiltered `tests` run uses the same byte-exact archive:
+`R_i04/logs/i04-byte-exact-full-regression-02.{log,xml}`. Until its final receipt is
+collected it is **NOT COMPLETED**, not full-suite PASS. Counts are never added to428
+or99. Python3.12.3,MuJoCo3.12.0,NumPy2.5.5,h5py3.16.0,pytest9.2.0 are explicitly
+recorded in `R_i04/reports/cpu-regression-environment-06.json`; small Native EGL and
+CPU tests do not substitute for actual Isaac GPU qualification.
+
+Raw evidence packaging preserves every payload byte. A new scoped `logs/** -diff`
+attribute avoids treating terminal/CRLF raw logs as normalized source diffs; the
+existing `-text` retains bytes. Disk/Git blob checks verified all79 existing evidence
+files. Earlier raw-log whitespace warnings remain historical; the new scoped
+baseline-to-checkout diff check exits0 without stripping raw logs.
+
+### Full-suite result collected (supersedes running status only)
+
+`i04-byte-exact-full-regression-02`: **17 failed,2714 passed,8 skipped,161 subtests passed /541.86s**, exit1. All17 failures are in RTX contract tests: earlier real USD tests load an external `pxr` into the shared pytest process; the production read-only foreign-USD guard then rejects the filesystem-spy RTX cases before their intended branch. This is a newly discovered test-execution-isolation defect, not an authorized reason to weaken the guard. A bounded worker is repairing test isolation only. The8skips include root-required sandbox tests, Windows-only junction checks and PI0.5 checkpoint-restore collection; skipped is not PASS. No full-suite PASS or Isaac E2E is claimed.

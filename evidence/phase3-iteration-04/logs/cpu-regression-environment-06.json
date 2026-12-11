@@ -1,0 +1,28 @@
+{
+  "schema": "phase3.i04.cpu-regression-environment/1",
+  "observed_at_utc": "2026-12-11T01:00:48.336791+00:00",
+  "source_archive_commit": "1e83fde575b6340b0ca60577dcf883ff12a4971d",
+  "source_root": "/home/ubuntu/datafarm-i04-regression-1e83fde-exact",
+  "python": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/bin/python",
+  "python_version": "3.12.3 (main, Jul 15 2026, 23:46:41) [GCC 13.3.0]",
+  "packages": {
+    "numpy": {
+      "version": "2.5.5",
+      "file": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/lib/python3.12/site-packages/numpy/__init__.py"
+    },
+    "h5py": {
+      "version": "3.16.0",
+      "file": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/lib/python3.12/site-packages/h5py/__init__.py"
+    },
+    "mujoco": {
+      "version": "3.12.0",
+      "file": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/lib/python3.12/site-packages/mujoco/__init__.py"
+    },
+    "pytest": {
+      "version": "9.2.0",
+      "file": "/mnt/e/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/environments/native/lib/python3.12/site-packages/pytest/__init__.py"
+    }
+  },
+  "git_diff": "",
+  "scope": "CPU regression and real small Native EGL; not Isaac Lab dynamic qualification; no installation/global environment edits"
+}
