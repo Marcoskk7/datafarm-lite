@@ -16,6 +16,17 @@ a complete pinned checkout and `RESOURCE_ARCHIVE`/`WHEELHOUSE` must already be a
 and available. This documents real CLI syntax. The final local Native05 evidence combines the repaired
 installer, explicit exact locks, new Core/Native environments and restored resources.
 It does not claim that this generic new-server sequence was executed on a second host.
+That **Phase 2 local Native05** is distinct from the later **Phase 3 server Native05**
+on `d100b239`; see the current-source readback section below.
+
+Production, `verify` and Level 4 must share the same qualified host loader environment.
+The host supplies `HOST_NATIVE_TOOL_PATH` (directories containing the selected
+Git/PRoot/media tools) and `HOST_NATIVE_LIBRARY_PATH` (the **complete** qualified
+media/NVIDIA library search path, including required transitive and existing loader
+paths). Keep the qualified host EGL vendor configuration, including
+`__EGL_VENDOR_LIBRARY_FILENAMES` when used. These are measured deployment inputs,
+not fixed paths copied from another server. Merely finding `ffprobe` on PATH does
+not prove that its dynamic dependencies load.
 
 ```bash
 set -euo pipefail
@@ -33,6 +44,19 @@ DEPLOYMENT_BINDINGS="$EVIDENCE/deployment-bindings.json"
 RUN="$DEPLOY/runs/native-smoke-001"
 mkdir -p "$EVIDENCE" "$DEPLOY/environments" "$DEPLOY/runs"
 cd "$REPO"
+export PATH="${HOST_NATIVE_TOOL_PATH:?supply qualified host tool directories}:$PATH"
+export LD_LIBRARY_PATH="${HOST_NATIVE_LIBRARY_PATH:?supply complete qualified host library path}"
+export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
+# Independently check the media tool's exit; do not pipe it through head/tail.
+test ! -e "$EVIDENCE/ffprobe-version.log"
+test ! -e "$EVIDENCE/ffprobe-version.exit"
+test ! -e "$EVIDENCE/ffmpeg-version.log"
+if ffprobe -version >"$EVIDENCE/ffprobe-version.log" 2>&1; then
+  printf '0\n' >"$EVIDENCE/ffprobe-version.exit"
+else
+  rc=$?; printf '%s\n' "$rc" >"$EVIDENCE/ffprobe-version.exit"; exit "$rc"
+fi
+ffmpeg -version >"$EVIDENCE/ffmpeg-version.log" 2>&1
 "$HOST_PYTHON" -I -c 'import sys; assert sys.platform == "linux" and sys.version_info[:2] == (3, 12), "select native Linux CPython 3.12"'
 git rev-parse HEAD
 
@@ -72,14 +96,14 @@ PY
 "$CORE_ENV/bin/python" tools/reproduction.py preflight --root "$REPO" \
   --profile core --level 2 --restored "$RESTORED" \
   --output-root "$DEPLOY/runs" --output "$EVIDENCE/core-preflight.json"
-MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_ENV/bin/python" tools/reproduction.py \
+"$NATIVE_ENV/bin/python" tools/reproduction.py \
   preflight --root "$REPO" --profile native-mujoco --level 3 --restored "$RESTORED" \
   --output-root "$DEPLOY/runs" --output "$EVIDENCE/native-preflight.json"
 
 # 5. Fresh Native smoke; use the deployment ledger for formal background work.
-MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_ENV/bin/python" tools/reproduction.py \
+"$NATIVE_ENV/bin/python" tools/reproduction.py \
   native --restored "$RESTORED" --output "$RUN"
-# 6. Separate invocation reads bound source, freeze, trace, arrays and decoded RGB.
+# 6. Independent process; inherit the SAME qualified media/NVIDIA environment.
 "$NATIVE_ENV/bin/python" tools/reproduction.py verify --run "$RUN" \
   --output "$EVIDENCE/verify-001.json"
 "$NATIVE_ENV/bin/python" tools/reproduction.py preflight --root "$REPO" \
@@ -106,6 +130,67 @@ or prior installation to current-source acceptance. Source/config line endings a
 interpreter identity must match their actual bound hashes. Private/protected Judge
 and UNKNOWN asset licenses remain outside public distribution.
 
+## Current-source Phase 3 Native readback
+
+On source `d100b2393889a6f4ce91bcf736f2d9ad4f06cceb` (including main `b1be2eb`),
+server Native05 production returned exit0. Independent verify05 returned **exit2**:
+`production.integrity` failed because `ffprobe` could not load `libavdevice.so.58`.
+The main process restored the **producer's full explicit media/EGL
+environment**, including its qualified private LD_LIBRARY_PATH and wrote a new verify06 receipt against the unchanged Native05:
+**exit0, 20 checks PASS**. This is not a strict single-variable experiment. No source, HDF5, Episode or criteria were changed, and
+production was not repeated. Original exit2/log/FAIL remain in the archive; a later
+exit0 cannot replace their result.
+
+The verified data has 26 states / 25 actions, three streams with seven periodic
+frames each and separate terminal frames. Terminal pixels, time, extrinsics and
+the last action interval/tail mapping pass. The periodic pixels are
+`legacy_decoded_mp4`; this is short fixed-scene **offline state playback**, not
+complete 47mm grasp, CaP generation, Holdout, action-driven replay or online RGB.
+Visibility is NOT ACCEPTED. [Phase 3 summary](../phase3/README.md#original-evidence-and-recovery)
+records the exact HDF5/Episode/receipt hashes and authorized private archive paths;
+the current receipts are not in the historical public Git archive.
+
+Current-source push CI `48830734696` and PR merge-preview CI `48830747633` both
+completed SUCCESS, each 2990 passed / 36 skipped / 161 subtests passed. The PR
+checkout was `744093398e70ac51a3fcad7d6b10c1fbebf5a087`, not the branch HEAD.
+These are software/CPU results, not Isaac qualification. A separate trusted
+guest diagnostic through the shared launcher and its independent 57-check review
+confirm the actual interpreter/UID, sys.path/sysconfig and ten sampled module
+paths/hashes; they do not certify all imports or a model Agent tool loop. Core
+doctor/context CLI and scoped Native migration checks also pass. The final
+documentation-only CI and G5 closeout are tracked in Draft PR #60. G1/G4 remain
+BLOCKED and real Isaac G2/G3 capture/readback NOT EXECUTED.
+
+For a verifier-only recovery, first restore the recorded qualified host environment,
+check `ffprobe -version` and its exit as above, then use a new output receipt:
+
+```bash
+set -euo pipefail
+# REPO/NATIVE_ENV and host loader variables are qualified inputs, not new defaults.
+EXISTING_RUN=/absolute/path/to/existing-native-run
+NEW_VERIFY=/absolute/path/to/new-independent-verify.json
+export PATH="${HOST_NATIVE_TOOL_PATH:?}:$PATH"
+export LD_LIBRARY_PATH="${HOST_NATIVE_LIBRARY_PATH:?}"
+export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
+cd "${REPO:?}"
+test ! -e "$NEW_VERIFY"
+test ! -e "$NEW_VERIFY.ffprobe.log"
+test ! -e "$NEW_VERIFY.ffprobe.exit"
+if ffprobe -version >"$NEW_VERIFY.ffprobe.log" 2>&1; then
+  printf '0\n' >"$NEW_VERIFY.ffprobe.exit"
+else
+  rc=$?; printf '%s\n' "$rc" >"$NEW_VERIFY.ffprobe.exit"; exit "$rc"
+fi
+"${NATIVE_ENV:?}/bin/python" -B tools/reproduction.py verify \
+  --run "$EXISTING_RUN" --output "$NEW_VERIFY"
+```
+
+Keep the parent run and failed verification unchanged. If the source/runtime/asset
+identity changes, this environment-only recovery is not applicable: follow the
+[recovery contract](09-recovery-and-idempotency.md) and create a matched new batch.
+Every sequence uses `set -e`; examine each failed command/receipt, not just the final
+shell exit. Fresh output parent directories must already exist.
+
 ## Scope and records
 
 `run.json` records source SHA, interpreter, resource/runner/factory/environment fingerprints, commands,
@@ -130,11 +215,16 @@ resources/renderer are BLOCKED and block the corresponding run.
 Use the existing `tools/datafarm_runs.py` ledger for supervised/background formal jobs; a terminal
 session or sentinel heartbeat is not persistent progress or completion. Preserve current run IDs.
 State playback is **not Action Replay**; image/action alignment is **not visual visibility acceptance**.
+Action replay reapplies the recorded applied actuator inputs while advancing physics;
+offline state playback restores recorded states for rendering with no physics replay;
+online RGB records the advancing simulator. Each needs its own source-bound validation,
+so an offline HDF5 readback cannot certify action replay or online RGB.
 A TCP-displacement smoke is **not plate placement**, **not CaP generation**, **not real-ready**.
 
 ## Core and static checks
 
 ```bash
+set -euo pipefail
 "$NATIVE_ENV/bin/python" tools/reproduction_environment.py inventory --profile native-mujoco --output /persistent/evidence/env.json
 PYTHONPATH=src:tests "$NATIVE_ENV/bin/python" -m pytest -q tests
 make PYTHON="$NATIVE_ENV/bin/python" lint audit
@@ -177,16 +267,18 @@ When the host is root, real nonroot `run_as` is required. Source/helper/runtime 
 must already be readable by that user; preflight does not mutate their permissions.
 
 ```bash
-# REPO/RESTORED/NATIVE_ENV/EVIDENCE are defined above.
+set -euo pipefail
+# REPO/RESTORED/NATIVE_ENV/EVIDENCE and exported qualified media/NVIDIA environment
+# are defined above; rerun the ffprobe exit check in a newly opened shell.
 RUNTIME=/absolute/new/acknowledged-proot-runtime.json
 NEW_RUN=/absolute/new/native-proot-smoke
 cd "$REPO"
-MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_ENV/bin/python" -B tools/reproduction.py \
+"$NATIVE_ENV/bin/python" -B tools/reproduction.py \
   preflight --root "$REPO" --profile native-mujoco --level 3 \
   --restored "$RESTORED" --expert-runtime "$RUNTIME" \
   --output "$EVIDENCE/proot-l3-new.json"
 # Formal full runs use tools/datafarm_runs.py register/launch and independent finalize.
-MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$NATIVE_ENV/bin/python" -B tools/reproduction.py \
+"$NATIVE_ENV/bin/python" -B tools/reproduction.py \
   native --restored "$RESTORED" --expert-runtime "$RUNTIME" --output "$NEW_RUN"
 "$NATIVE_ENV/bin/python" -B tools/reproduction.py verify --run "$NEW_RUN" \
   --output "$EVIDENCE/proot-verify-new.json"
@@ -203,4 +295,5 @@ non-required diagnostics only for this explicitly selected compatibility profile
 Readback never accepts a PRoot Episode as a strong-isolation Episode. Fresh-prepare
 identity, NFS atomic publication, hardware EGL and RTX are separate qualifications.
 See [the phase summary and fixed Host B reports](README.md) for historical evidence
-and limits. No new Host B run is implied by these commands.
+and limits, and [Phase 3](../phase3/README.md) for the current-source Native05/verify06
+record. The generic commands do not claim an additional run on another host.

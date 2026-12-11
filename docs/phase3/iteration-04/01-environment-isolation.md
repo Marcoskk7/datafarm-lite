@@ -71,10 +71,33 @@ Only observed generated directories can be explicitly listed with repeated
 
 The qualification runner requires `verify`, PASS, the exact release/commit pin and
 all required checks PASS. A source allowance never waives torch origin or pip conflicts.
-The last private Native/PRoot smoke passed, but the inspected old Isaac interpreter
-was unusable; a fresh current pip check was **not executed**. Historical conflicts
-included fsspec and urllib3 raw Sim pins versus Lab overrides. Private Vulkan/EGL
-probes passed but are not Isaac RTX qualification. G1/G4 remain BLOCKED.
+Current-source Native05/PRoot production and separate verify06 pass on `d100b239`;
+verify05's media-loader failure remains preserved (see the stage summary). Fresh
+server inventory distinguishes the actual environments:
+
+- CPU venv: CPython 3.12.3, isolated, raw `pip check` exit0; no full Isaac stack.
+- Old Isaac venv: dangling interpreter, Python/pip **UNAVAILABLE**, not a newly
+  executed dependency-conflict result.
+- Other functional private venv: CPython 3.12.16, no pip/Isaac/Torch; raw pip exit1
+  (`No module named pip`), with an old editable source path.
+- System Python 3.10: pygobject/pycairo conflict, left untouched; its system check
+  is not the private CPU/Isaac environment's qualification.
+
+The server enumerated RTX 5090 / 32,607 MiB and driver 580.95.05. This is inventory,
+not a Torch GPU kernel, Isaac physics or RGB/Instance Segmentation result. A complete
+current Isaac environment and its raw pip qualification remain **NOT EXECUTED**.
+The inspected official pins are disjoint: Sim core `fsspec==2026.2.0` versus Lab
+workspace override `fsspec>=2026.6.0`, and Sim kernel `urllib3==2.7.0` versus Lab's
+security floor `urllib3>=2.8.0`. No original version satisfies each corresponding
+pair. Lab override guidance does not waive the mandatory raw pip check.
+
+Do not repeat a many-GB install of the same incompatible metadata, edit dist-info,
+lower the security floor or silently switch versions/backends. The shortest strict
+recovery is a supported corrected package set in a **new** isolated environment,
+then the audit/verify sequence above. Adopting official overrides while retaining
+raw pip FAIL, or changing source/backend pins, requires explicit user approval and
+fresh matching qualification. Private Vulkan/EGL probes are not Isaac RGB.
+**G1/G4 remain BLOCKED; no Phase 3 freeze or Phase 4 launch.**
 
 Current execution selection is explicit PRoot via the existing `expert_runtime`
 contract: weak isolation, no readonly/network/PID or hidden-Judge secrecy guarantee.
