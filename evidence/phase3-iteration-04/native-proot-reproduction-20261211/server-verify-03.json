@@ -1,0 +1,356 @@
+{
+  "checks": [
+    {
+      "actual": {
+        "all_numeric_datasets": "PASS",
+        "deployment": {
+          "configuration_sha256": "9700936b33d1cb99d3c80f50e7321ce2ee5f8f5ec6133ed081d4e1835e8a2600",
+          "expert_isolation": "proot",
+          "expert_sha256": "bf4bb0eaed6b7d75a7bd91fa342e37d24a24e4ccdf02900925f5325194579820",
+          "locator_mapping": "PASS",
+          "runtime_binding": "PASS",
+          "security_boundary": false
+        },
+        "images": [
+          {
+            "all_decoded_pixels": "PASS",
+            "camera": "camera.head",
+            "frames": 7,
+            "rgb_source": "legacy_decoded_mp4",
+            "terminal_pixels_time_pose_and_action_tail": "PASS",
+            "variant": "head.m0.l0",
+            "video_integrity": "PASS"
+          },
+          {
+            "all_decoded_pixels": "PASS",
+            "camera": "camera.left_wrist",
+            "frames": 7,
+            "rgb_source": "legacy_decoded_mp4",
+            "terminal_pixels_time_pose_and_action_tail": "PASS",
+            "variant": "left_wrist.m0.l0",
+            "video_integrity": "PASS"
+          },
+          {
+            "all_decoded_pixels": "PASS",
+            "camera": "view.third_person",
+            "frames": 7,
+            "rgb_source": "legacy_decoded_mp4",
+            "terminal_pixels_time_pose_and_action_tail": "PASS",
+            "variant": "third_person.m0.l0",
+            "video_integrity": "PASS"
+          }
+        ],
+        "live_freeze": "PASS",
+        "restored_files": 340,
+        "source_scope": "exact Git bytes or explicit Windows CRLF checkout bytes; not arbitrary WIP"
+      },
+      "check_id": "production.integrity",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "actions": 25,
+        "states": 26,
+        "termination": {
+          "event": {
+            "control_step": 25,
+            "episode_id": "episode-31ec74354217ec5c8be038ff543d4e5697eefcad6ce1dc6772ad1b35b1a27b08",
+            "event_id": "36fa14c49d44936abeaa2279606770405e16bc87331cc4a7051c9b00270e1887",
+            "expected_control_step": 25,
+            "last_recorded_control_step": 25,
+            "reason_code": "EXPERT_RETURNED",
+            "schema": "datafarm.terminal-event/1",
+            "state_sha256": "3abb53bdb428d5065e45217f1ccb166f27fad25d4e01b33422fdba4d94c04dba",
+            "termination_status": "completed",
+            "time_s": 0.20833333333333334,
+            "trace_complete": true,
+            "unclosed_action_interval_steps": null
+          },
+          "reason_code": "EXPERT_RETURNED",
+          "status": "completed",
+          "trace_complete": true
+        }
+      },
+      "check_id": "episode.trace",
+      "status": "PASS"
+    },
+    {
+      "actual": 0,
+      "check_id": "broker.exit",
+      "status": "PASS"
+    },
+    {
+      "actual": "success",
+      "check_id": "judge.evaluation",
+      "status": "PASS"
+    },
+    {
+      "actual": "full source control steps/timestamps",
+      "check_id": "state.full",
+      "status": "PASS"
+    },
+    {
+      "actual": 25,
+      "check_id": "action.intervals",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "frames": 7,
+        "sampled_steps": [
+          0,
+          4,
+          8,
+          12,
+          16,
+          20,
+          24
+        ],
+        "shape": [
+          7,
+          360,
+          640,
+          3
+        ]
+      },
+      "check_id": "camera.camera.head.head.m0.l0",
+      "status": "PASS"
+    },
+    {
+      "actual": [
+        {
+          "control_step": 0,
+          "frame": 0,
+          "image": "sample-camera.head-0.png",
+          "std": 19.204390101506064
+        },
+        {
+          "control_step": 12,
+          "frame": 3,
+          "image": "sample-camera.head-3.png",
+          "std": 19.206466797118516
+        },
+        {
+          "control_step": 24,
+          "frame": 6,
+          "image": "sample-camera.head-6.png",
+          "std": 19.20890389758763
+        }
+      ],
+      "check_id": "pixels.camera.head",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "convention": "opencv",
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "915a122077ba239934e98989f8b593aa0e5503dbbb21873a95312e08ac6fe3a7"
+        },
+        "frame_map": 7,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "ebf62a5ec4151eec3143a4e09edf2f24c7bc6ddfb64d85946fd99914bdc31b44"
+        }
+      },
+      "check_id": "binding.camera.head",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "bytes": 5876,
+        "sha256": "9c878ee06bce38d7677798c9308a02299eeababb4e05eeb5dbb86f1d9fedc84d"
+      },
+      "check_id": "video.camera.head",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "frames": 7,
+        "sampled_steps": [
+          0,
+          4,
+          8,
+          12,
+          16,
+          20,
+          24
+        ],
+        "shape": [
+          7,
+          480,
+          640,
+          3
+        ]
+      },
+      "check_id": "camera.camera.left_wrist.left_wrist.m0.l0",
+      "status": "PASS"
+    },
+    {
+      "actual": [
+        {
+          "control_step": 0,
+          "frame": 0,
+          "image": "sample-camera.left_wrist-0.png",
+          "std": 15.091213384228746
+        },
+        {
+          "control_step": 12,
+          "frame": 3,
+          "image": "sample-camera.left_wrist-3.png",
+          "std": 15.21598716081966
+        },
+        {
+          "control_step": 24,
+          "frame": 6,
+          "image": "sample-camera.left_wrist-6.png",
+          "std": 15.535136449786249
+        }
+      ],
+      "check_id": "pixels.camera.left_wrist",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "convention": "opencv",
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "bfc246b4659659b50385c7efc8e58ad4a29e3553e14b8ced3dba40d57c73c07f"
+        },
+        "frame_map": 7,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "2210dd47106be84e7276ee26e1b5c41ae5c4572fd5e138557cbfb4b6705477c9"
+        }
+      },
+      "check_id": "binding.camera.left_wrist",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "bytes": 3596,
+        "sha256": "126d7ad0a30fd4055681691a9a96a7f18fb16bf3ffc9958aa18e01cd6b65f60a"
+      },
+      "check_id": "video.camera.left_wrist",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "frames": 7,
+        "sampled_steps": [
+          0,
+          4,
+          8,
+          12,
+          16,
+          20,
+          24
+        ],
+        "shape": [
+          7,
+          480,
+          640,
+          3
+        ]
+      },
+      "check_id": "camera.view.third_person.third_person.m0.l0",
+      "status": "PASS"
+    },
+    {
+      "actual": [
+        {
+          "control_step": 0,
+          "frame": 0,
+          "image": "sample-view.third_person-0.png",
+          "std": 18.620032446230077
+        },
+        {
+          "control_step": 12,
+          "frame": 3,
+          "image": "sample-view.third_person-3.png",
+          "std": 18.625481818535885
+        },
+        {
+          "control_step": 24,
+          "frame": 6,
+          "image": "sample-view.third_person-6.png",
+          "std": 18.61541356314972
+        }
+      ],
+      "check_id": "pixels.view.third_person",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "convention": "opencv",
+        "extrinsics_ref": {
+          "kind": "camera.extrinsics",
+          "media_type": "application/json",
+          "sha256": "3231ae35e421d9a8f617108380f40d53ed3ae76154ef24dcb01f7315d5762cb2"
+        },
+        "frame_map": 7,
+        "intrinsics_ref": {
+          "kind": "camera.intrinsics",
+          "media_type": "application/json",
+          "sha256": "4217a34fa067dfed5a01edcc084624487e2f2b80065e3e786d5fb0da8fce8f88"
+        }
+      },
+      "check_id": "binding.view.third_person",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "bytes": 7309,
+        "sha256": "9fec98d293573a46bf9e714026037be9fdd8a8e3a51ce31c21b78733e0ff4a49"
+      },
+      "check_id": "video.view.third_person",
+      "status": "PASS"
+    },
+    {
+      "actual": [
+        "camera.head",
+        "camera.left_wrist",
+        "view.third_person"
+      ],
+      "check_id": "multiview.coverage",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "episode": {
+          "kind": "episode-ir",
+          "media_type": "application/json",
+          "sha256": "6ee080cbeee213840ed9d67220b1586360b2b4c1d20e70f18a6472d671fbe5bb"
+        },
+        "scene": {
+          "kind": "ir.scene-graph",
+          "media_type": "application/json",
+          "sha256": "906e5f378649db9121194c7f45db437aac2cc6ea5b31b739ed58784d579f0412"
+        },
+        "state_playback": {
+          "max_joint_error": 0.0,
+          "max_position_error_m": 0.0,
+          "max_rotation_error_rad": 2.9802322387695312e-08,
+          "notes": "Native measured-state playback with complete root/joint/link readback and zero physics steps; clock restored from each source state",
+          "status": "verified",
+          "tolerance_m": 1e-05
+        }
+      },
+      "check_id": "manifest.source",
+      "status": "PASS"
+    }
+  ],
+  "episode_ref": {
+    "kind": "episode-ir",
+    "media_type": "application/json",
+    "sha256": "6ee080cbeee213840ed9d67220b1586360b2b4c1d20e70f18a6472d671fbe5bb"
+  },
+  "hdf5_sha256": "239d708bda493f514c527e1ebbe6b677a257be234aec8ccca405ecc6c39165f5",
+  "schema": "datafarm.reproduction-alignment/1",
+  "scope": "independent process raw array/trace/image readback; state playback != action replay; visibility NOT ACCEPTED",
+  "status": "PASS"
+}

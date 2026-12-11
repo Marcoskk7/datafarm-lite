@@ -60,7 +60,7 @@ def test_recursive_closure_pack_restore_bindings(tmp_path):
     assert len(manifest['resources']) == 5
     assert rr.build_manifest(selection, roots) == manifest
     assert rr.verify_manifest(manifest, roots)['status'] == 'PASS'
-    assert ArtifactRef.from_dict(next(r['artifact_ref'] for r in manifest['resources'] if r.get('artifact_ref'))) 
+    assert ArtifactRef.from_dict(next(r['artifact_ref'] for r in manifest['resources'] if r.get('artifact_ref')))
     archive = tmp_path / 'backup.tar'
     assert rr.pack_resources(manifest, roots, archive)['status'] == 'PASS'
     assert rr.pack_resources(manifest, roots, archive)['reused']

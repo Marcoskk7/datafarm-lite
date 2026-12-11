@@ -1,0 +1,109 @@
+{
+  "schema": "datafarm.hostb-g01-g17/1",
+  "host_a_scope": "historical frozen Native05 local Linux/WSL; unchanged",
+  "host_b_scope": "independent recovery; zero new production Episode",
+  "rows": [
+    {
+      "id": "G01",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "Frozen b7 source clean; independent own Git recovered"
+    },
+    {
+      "id": "G02",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "new independent Core/Native environments; original Conda unchanged"
+    },
+    {
+      "id": "G03",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "44/54 packages exact offline installs, pip check0; initial online timeout failures retained"
+    },
+    {
+      "id": "G04",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "host/package/driver/tool inventory; actual cgroup quota recorded"
+    },
+    {
+      "id": "G05",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "340file closure verified after overlay restore"
+    },
+    {
+      "id": "G06",
+      "host_a": "PASS",
+      "host_b": "PARTIAL",
+      "evidence": "relocated resources and same SceneGraph plan/check; isolated production cannot run; fresh prepare3AssetRecords completed, robotmigrationFAIL frozen recipe sourcebinding mismatch; not reused as qualified production"
+    },
+    {
+      "id": "G07",
+      "host_a": "PASS",
+      "host_b": "BLOCKED",
+      "evidence": "CoreL2PASS; NativeL3strong bwrap/worker fail closed"
+    },
+    {
+      "id": "G08",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "exact integration candidate local ext4 1824passed/12skip/161subtests; hosted CI not yet verified"
+    },
+    {
+      "id": "G09",
+      "host_a": "PASS",
+      "host_b": "BLOCKED",
+      "evidence": "new frozen Native05 ledger exits2 before capture; zero new Episode"
+    },
+    {
+      "id": "G10",
+      "host_a": "PASS",
+      "host_b": "BLOCKED",
+      "evidence": "No new Episode/render/HDF5; restored historical independent readback112checksPASS/21RGBbyte-exact; terminal visual coveragepartial; softwareEGLllvmpipe"
+    },
+    {
+      "id": "G11",
+      "host_a": "PASS",
+      "host_b": "PARTIAL",
+      "evidence": "archive transferred/hash/overlayrestorePASS; NFS atomic publication fails; retention unverified"
+    },
+    {
+      "id": "G12",
+      "host_a": "BLOCKED",
+      "host_b": "BLOCKED",
+      "evidence": "original run1206 closure remains unavailable"
+    },
+    {
+      "id": "G13",
+      "host_a": "PASS",
+      "host_b": "PASS",
+      "evidence": "public report plus private raw receipts/commands"
+    },
+    {
+      "id": "G14",
+      "host_a": "PASS",
+      "host_b": "PARTIAL",
+      "evidence": "no limits/judge/physics/isolation weakening; strong isolation unavailable"
+    },
+    {
+      "id": "G15",
+      "host_a": "PASS",
+      "host_b": "PARTIAL",
+      "evidence": "Native contract/scene tested; no new Isaac backend run"
+    },
+    {
+      "id": "G16",
+      "host_a": "PASS",
+      "host_b": "PARTIAL",
+      "evidence": "install repeat reused:true; no successful production repeat"
+    },
+    {
+      "id": "G17",
+      "host_a": "PARTIAL",
+      "host_b": "NOT_TESTED",
+      "evidence": "Isaac remains outside HostB scope; original Lab physics/controlFAIL"
+    }
+  ]
+}

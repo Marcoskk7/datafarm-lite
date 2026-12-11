@@ -738,3 +738,41 @@ Native02 is required. Source6e3faca pushCI48806789713 SUCCESS:2949passed/35skipp
 161subtests/469.43s; this is not CI for the portable follow-up. PR60 has a genuine
 main conflict (main stilla2c7b1c, includes earlier explicitPROOT_COMPAT work); no
 merge or Phase3freeze. Reconcile rather than discard either branch's behavior.
+
+
+## PRoot selection reconciliation with main — 2026-12-11
+
+Actual Native03 at939af04 passed original CLI and separate verify20/20 after the
+portable dependency repair and private ffmpeg loader recovery. It is historical
+short fixed-scene TCP-displacement smoke,26states/25actions, offline state playback;
+NOT full47mmgrasp/action replay/online RGB/Isaac/holdout. Native01/02 failures remain.
+Full939af04CI48809960151 SUCCESS:2950passed/35skipped/161subtests/678.41s.
+
+Remote main a2c7b1c already contains PROOT_COMPAT. Current merge reconciles its
+original JSON path binding, actual nonroot/rootfs/mapping/exit/IPC/timeout canaries
+and retained failed-preflight behavior with I04 full stdlib/bytecode/libpython,
+portable Episode identities, exact argv, source pins and terminal/tail HDF5 audits.
+Historical dictionary API remains explicit and does not silently default to bwrap;
+older runs never receive a newer execution-profile claim. PRoot is weak isolation.
+
+Current merge regression/independent review/CI remain pending. No main merge,
+Phase3freeze/tag or Phase4. G1/G4 remain incomplete because strict raw Isaac
+package constraints are unresolved and full Isaac GPU/RTX capture has not run.
+Private NVIDIA EGL recovery does not imply Isaac RTX qualification.
+
+
+### Main integration review and targeted regression completed
+
+Corrected merge contents passed454tests/3skipped/179.76s/exit0, including both
+main PROOT_COMPAT and I04 terminal/dependency/source regression contracts.
+Independent review PASS for exact recorded file hashes; authentic old preflight
+layout and identity-tamper controls checked without adding nonexistent metadata.
+No full server verification implied by the isolated review. Standing rules11/0,
+imports7/0, diffcheckPASS. WSL instruction audit failed on the Windows worktree
+Git pointer; rerun using native Windows Git passed1096files/54prompts/8roles/errors[].
+The aggregate static shell exit0 did not certify the earlier audit; its failure is retained.
+
+[Raw software result](../../../evidence/phase3-iteration-04/native-proot-reproduction-20261211/merge-regression.json)
+and independent review are separately source-bound. Full merged-source CI and
+fresh server native→verify are still pending; the earlier939af04Native03/CI are
+not reused as new-source acceptance. Phase3 remains incomplete, no freeze/tag/Phase4.

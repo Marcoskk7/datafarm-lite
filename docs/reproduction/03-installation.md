@@ -127,3 +127,94 @@ seeds, Frozen Judge, source-bound Episode capture and replay/export require the 
 production smoke. No Isaac physics/RTX capability is inferred from Native EGL success.
 
 Corrected combined Native/WSL software regression: `native-scoped-integration-tests.log` — **93 passed, 0 skipped** (6.92 s). This covers environment/resources/backend-contract/runner unit tests, not the full Production smoke.
+
+
+## Post-repair actual exact-lock installation and safety recheck
+
+The preceding local results are **historical pre-repair receipts**, not permission to
+reuse their environment markers under a changed installer. The installation/cache
+repair is now included in main commit
+`b7e5d3d37467ee36a551a5c3282157df18548d21`. At documentation readback, its installer
+SHA-256 is `0c1e43757c638cdd1402e863ab179893b811b0254e96deef9da92c2a991608e5`
+and installer-test SHA-256 is
+`d8507d3967e319364af86651c69a690a2e91fab41b1300e3874706586ae30bde`.
+No code was changed for this documentation update.
+
+### Actual Linux cp312 exact installs (non-mock)
+
+Evidence under the same `environment-evidence/` root:
+
+* `installer-safety-recheck-bootstrap-real-exact-install.json` / `.log`: actual
+  `/usr/bin/python3`-based Core and Native installs into new WSL ext4 targets
+  `/tmp/installer-bootstrap-recheck-2l13504f/real-exact-core` and
+  `/tmp/installer-bootstrap-recheck-2l13504f/real-exact-native-mujoco`.
+  Both used the explicit local Linux wheelhouse and respectively
+  `configs/reproduction/locks/core-linux-cp312.txt` and `native-linux-cp312.txt`.
+  Both completed, enforced exact distribution equality, and returned `pip check=0`.
+* Identical-input repeats returned `reused: true`; all environment/control file
+  hashes remained unchanged. Changing the installer hash in the disposable source
+  snapshot caused explicit input-hash rejection, including with `--resume`; old
+  environment/control hashes still matched. No old production environment was adopted,
+  repaired, cleared or relabelled.
+* Both cached pip wheels matched the actual pinned bootstrap SHA-256
+  `9655943313a94722b7774661c21049070f6bbb0a1516bf02f7c8d5d9201514cd`.
+  This is a newer **explicit-lock** recheck; the earlier
+  `installer-safety-recheck-real-installer.json` run omitted `--lock` and retains
+  only its original installation/repeat/refusal scope.
+
+The exact-install recheck used a `d6e96d93e8d1ed788e0f678daa5f100b52d19853` HEAD
+archive plus the two installer/test overlays. Those two hashes match the later
+`b7e5d3d` code, but the recheck was **not** execution of the entire final commit:
+concurrent main verifier/HDF5 changes were not part of that snapshot. It ran on this
+machine's existing Ubuntu 24.04 WSL, not a fresh OS or another server.
+
+### R1 / F04-P2-1 cache safety and Windows evidence
+
+`evidence/review-final04.json` identifies the bootstrap-cache defect as **F04-P2-1**
+(the installation repair handoff calls it R1). The unsafe original flow followed a
+dangling `control/pip-25.3-py3-none-any.whl` symlink and created an outside file.
+The repaired implementation reuses no-follow regular-file/ancestor checks for cached
+wheel reads and explicit wheelhouse inputs, rejects symlinks/junctions/reparse points,
+hardlinks and nonregular files such as FIFOs, and never opens the cache for truncation.
+Fresh bytes go to an exclusive anchored partial, are SHA-256 checked, and are published
+without replacing an existing destination. Failed partials remain evidence.
+
+* `installer-safety-recheck-bootstrap-summary.json`: actual pinned-wheel negative
+  replay, **no hash monkeypatch**, safely rejected the dangling destination symlink;
+  the outside target was **not created**. Tests additionally cover existing
+  symlink/hardlink/FIFO, unsafe source/ancestor, cache-read and publication swaps,
+  exclusive temporary creation, corrupt-cache refusal and safe cache reuse.
+* `installer-safety-recheck-bootstrap-pinned-wheel-tests.log`: **69 passed,
+  3 skipped** in the WSL ext4 source snapshot. The three skips are Windows-only
+  junction creation tests. Safe reuse preserves cache bytes/mtime and needs no network.
+* `installer-safety-recheck-bootstrap-scoped-tests.log`: **165 passed, 3 skipped**
+  across environment/resources/runner/backend-contract tests. Both accompanying lint
+  logs passed: 11 standing rules without violations, 7 import contracts kept.
+* `installer-safety-recheck-bootstrap-windows.log` / `.json`: **38 passed,
+  34 skipped** with actual Windows `msvcrt` concurrency, junction, hardlink and
+  no-replace/cache fixture checks. Symlink creation lacked host privilege and
+  POSIX FIFO/socket cases were skipped; they are not claimed as Windows passes.
+  Windows uses reparse/type/identity checks around operations rather than POSIX
+  directory descriptors; neither platform result proves malicious same-UID isolation.
+* Online-transport unit coverage supplies a stream double. It is **not** a successful
+  online wheel download or a network/provider connectivity result. Real installation
+  above was explicit offline transport; no full test suite was started for this repair.
+
+### Final same-pin entry chain is separate
+
+Main owns the final E-drive `native-final-clean` exact cp312-lock reinstallation and
+new Native05 run using unified final source/resource identities. This documentation
+update neither launches nor certifies those jobs. Native04 used its separately
+recorded earlier Native interpreter; do not combine its result with these ext4 new
+installs to claim an already verified repaired same-entry chain.
+
+A changed installer/profile/pyproject/source-root/lock/wheelhouse fingerprint requires
+a **new target**. Do not edit an old `.datafarm-environment.json`, manufacture a
+`reused` receipt, or treat `--resume` as a mismatch override. Preserve old markers,
+attempt logs and raw runs. Private/protected Judge and UNKNOWN asset redistribution
+licenses remain unchanged; offsite copy, second-server reproduction, public release,
+Native05 same-pin acceptance and full Phase 2 readiness require their separate evidence.
+
+## Main final same-pin actual entry (b7e5d3d)
+
+Both E-drive new targets core-final-clean/native-final-clean completed exact cp312-lock installs and pip check0. Core L2/repeat and Native repeat reused:true passed. Native05 actually used native-final-clean and clean source-b7e5d3d with historical/main paths masked. Independent review-final-native05.json passed after explicitly reconciling Native installer profile/pyproject hashes to exact Git CRLF checkout bytes (no marker changes). This supplements, not rewrites, all earlier overlays/install attempts. See 10-acceptance-report.md and final-acceptance/g01-g17-matrix.json. New-host/offsite/RTX/fulltask not claimed.

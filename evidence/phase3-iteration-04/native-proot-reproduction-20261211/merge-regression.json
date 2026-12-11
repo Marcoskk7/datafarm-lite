@@ -1,0 +1,22 @@
+{
+  "schema": "datafarm.i04-merge-regression/1",
+  "at": "2026-12-11T15:57:50.565434+00:00",
+  "premerge_head": "939af04610ff5c4a591ec45b755b7484dbac0662",
+  "merge_main": "a2c7b1ccd9ca310315cdd077415a38c11e1b0853",
+  "targeted": {
+    "status": "PASS",
+    "passed": 454,
+    "skipped": 3,
+    "duration_s": 179.76,
+    "exit": 0,
+    "log_sha256": "8221fc6c64a70ec5092ee1a3af12c5713c2f8756dcbceedfd2c1ac92e0d9dd62"
+  },
+  "standing_rules": "PASS 11/0",
+  "import_contracts": "PASS 7kept/0broken",
+  "instruction_audit": "PASS native Windows Git:1096files/54embedded prompts/8roles/errors[]; WSL Windows-pointer failure retained",
+  "diff_check": "PASS",
+  "independent_review": "PASS scoped software review at recorded subjects; no full CI/server/Isaac acceptance",
+  "full_ci": "NOT EXECUTED merged source",
+  "new_source_native": "NOT EXECUTED",
+  "data_scope": "simulation synthetic only"
+}

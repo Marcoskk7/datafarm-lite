@@ -1,0 +1,200 @@
+{
+  "root": "${WORKSPACE_ROOT}\\datafarm-lite",
+  "untracked_preserved": [
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\judge_case_scene_final_author_delivery.json",
+      "sha256": "78cebfbe92f5eecb3aa41adfca60ed7e546be65bda6afaa210a7e0986ec75215",
+      "bytes": 2018
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\judge_cli_host_scene_pending.json",
+      "sha256": "d52fd2f1cafdc8130351e53993947a4cc364a3f009253a2986d63a151334ab75",
+      "bytes": 867
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\judge_cli_pending_superseded_delivery.json",
+      "sha256": "3efc1d19780cfc0494d53bdab0aa899573761f7fe5692b4366a18d92c00c67de",
+      "bytes": 1610
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_build_geometry_scene_v10.py",
+      "sha256": "832933490741764233a5a04074996992fd7a5b901bd6ed02c8abb2f9262cf228",
+      "bytes": 12549
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_build_geometry_scene_v12_stream.py",
+      "sha256": "1cb6d5476370458bc5c13792b6bc23ad266f870fb05405e521a7441be0c0ffc0",
+      "bytes": 5243
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_geometry_v10_profile_cache.py",
+      "sha256": "636e6b6688bff08ec1a062806ea29fe633a21906297645318dbd0095a5fbac84",
+      "bytes": 4663
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_core_judge_case_scenes.py",
+      "sha256": "7a7bfe840fe0deb9dc6b8a1f205a27a60682c0d052402f2a7826506d1918953f",
+      "bytes": 9591
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_core_judge_case_scenes_v2.py",
+      "sha256": "7b56ea0d77ddb9b3d282fb1d84cee993994af9cc4a7a742ebb21a4e2de0f954d",
+      "bytes": 9675
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_core_judge_case_scenes_v3.py",
+      "sha256": "eeaaf6f8f721787bd29fa3fdb0279d076433dd16e7582fc6b3be0ac64ee04791",
+      "bytes": 9678
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_exact_shell_review.py",
+      "sha256": "53bf8941ce3e013a5353707ce4d2249a1d5f85b2d7f2a4c997fb4545ee5a90ba",
+      "bytes": 21642
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_exact_shell_v2_review.py",
+      "sha256": "d1af9f27c8df2bb8aed81eb73151432854bccc40709606a761fad7ca1b609469",
+      "bytes": 12725
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_hdf5_v10_audit.py",
+      "sha256": "af043342e1552e78741fcfc09551898441950b8bcf4b0f4e44c8cc38a61e5a6e",
+      "bytes": 11595
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_judge_native_launcher_v4.py",
+      "sha256": "1a79ef2e1eadfbd5dab306308e535874b74412827de48fb33b2fb43e0b9da5ad",
+      "bytes": 10743
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_judge_native_launcher_v5.py",
+      "sha256": "1fdcf9f0dd7ead21e59c3aa31f0bb356319492c1df604ab998475a637a71e7c8",
+      "bytes": 12831
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder05_preflight_review.py",
+      "sha256": "11d61c5abedc98a346f472dcd5b80774a4ff6d0d083c94113a50440128c70b2a",
+      "bytes": 14877
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder06_preflight_review.py",
+      "sha256": "5592192ff4119f947341219f8a4f0dd6b21ebf0f7e01665117d7533c90b3e37c",
+      "bytes": 10639
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder07_preflight_review.py",
+      "sha256": "e0125cb76607e00d575e74e325e975ec67fe1b5d6761a7be1dee955d83559dac",
+      "bytes": 12379
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder07_preflight_review_v2.py",
+      "sha256": "9f8ee778b232220d00def4660889d19aaf44cab6c04362bd133277f98d2ce677",
+      "bytes": 12779
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder08_preflight_review.py",
+      "sha256": "50f5c07d24474bd1ba3850a9f81fc5e7748fdf79dfebd3222fa4c5c2bb7b2b5a",
+      "bytes": 14181
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder08_runtime_audit.py",
+      "sha256": "1a46f16a22c20d7de3971818dcf8e1d5fe741b533ffd03c0b465b7a311fbd068",
+      "bytes": 7310
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder09_preflight_review.py",
+      "sha256": "d13ad6d4cfad6b3e6b514d1c5903dfbf129214b99ec7be8145b01541d0f3a8e7",
+      "bytes": 8121
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_recorder11_preflight_review.py",
+      "sha256": "3d92a6476b1950e8a1e80802f73aa3c91b3abd9250b62e9e591c9c3c6bc4a0d8",
+      "bytes": 5775
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_replay_v11_review.py",
+      "sha256": "356bf60d0a90032b3d86c119562d88e8f376eb9d185435e9770ca02fa612823b",
+      "bytes": 18209
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_replay_v13_review.py",
+      "sha256": "f384ef9c411e7a4bac7b44ae6f60cce00a9f8e0708018f791505fe2d36c73c4e",
+      "bytes": 20912
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_replay_v14_review.py",
+      "sha256": "2cf9facb5e0f882588f187d3ec4ac5205879e5543cdb1aa4940e54de03ce00af",
+      "bytes": 20541
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_replay_v15_review.py",
+      "sha256": "6a52a722596c457434bb21420941afe55ff87e9879c5f0273bfc16f75e1b6626",
+      "bytes": 21719
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_runtime09_audit.py",
+      "sha256": "ee7757f84e9b9214522232507be11fa3f923eb40582957372d494b91aa49ea92",
+      "bytes": 8901
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_scene12_prepare_preflight.py",
+      "sha256": "2ef404935b8d5ccfffa1067888bd8463d78d7d7196e9523fa3daf5dea33c61f3",
+      "bytes": 4970
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_scene13_check_preflight.py",
+      "sha256": "9f54f2af40ebffdd617f1e91d17844d997978d6551e8c0a2d0020d8a5f702291",
+      "bytes": 8260
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_scene_v10_geometry_review.py",
+      "sha256": "2cd145d64172f80fbf18bfdff8910d82cb1c85112554b478f452be2666d37a76",
+      "bytes": 15248
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_substep_v6_review.py",
+      "sha256": "930c5857b79d18b7a849176625b67537192e8f7017a821dbfa525bf6e989465a",
+      "bytes": 20935
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_independent_warp_dual_smoke_review.py",
+      "sha256": "e594f8992d24f3ed99840ad907c5d506b083c7146664dc31e409f25a3cbac89c",
+      "bytes": 12821
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_judge_case_scenes.py",
+      "sha256": "1a1b115a3251b84b8e7c8cda1a3b2fc9270bb678cca2302ae2f135de04a59405",
+      "bytes": 8264
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_judge_toolfree_launcher_v3.py",
+      "sha256": "2ba470f8d2b39e66ba0c3334eb8172834305762974b92d516b48d08058935170",
+      "bytes": 4798
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_recorder06_author_helpers.py",
+      "sha256": "14ac42d42a3cb641ab73a040716768f3bdfc0ff4e84b22d482523f15f5f40e0f",
+      "bytes": 7039
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_recorder07_author_journal.py",
+      "sha256": "28a7ec24727cbe9bc091a01df16572f8707f2503c505d12740b9f34f784b361e",
+      "bytes": 2977
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_recorder08_author_export.py",
+      "sha256": "36c47b83a880de8e879142a279d155c539cd336b888dc60476b54d2835236c9a",
+      "bytes": 2827
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_scene_v6_independent_floor_review.py",
+      "sha256": "663873decef9753278f98ec7237eaebf2c5f8e5f2995ab1f7c2353ee05d6ae19",
+      "bytes": 21595
+    },
+    {
+      "path": "${WORKSPACE_ROOT}\\datafarm-lite\\tests\\test_scene_v7_independent_floor_review.py",
+      "sha256": "5f8863c6935fb933f0a6ee76588a7248ef1b84036727724fba9084297614acb7",
+      "bytes": 24384
+    }
+  ]
+}

@@ -1,0 +1,379 @@
+{
+  "commands": [
+    {
+      "command": [
+        "git",
+        "log",
+        "-80",
+        "--format=%H %ad %s",
+        "--date=short"
+      ],
+      "exit_code": 0,
+      "stdout": "d8564f7c025480bd22abe5abe8cf3a3eead91752 2026-12-09 docs(mujoco): record production-interface smoke and replay evidence\n8649c679ebb51d286ba23c59a8e59ae6d46e5c62 2026-12-09 Merge remote-tracking branch 'origin/main' into feat/native-mujoco-replay-admission\n38542e7153b7e6977e5c384abefbbb121c025cd5 2026-12-09 feat(mujoco): add source-bound broker capture and generic recorded-state replay\nf15ef507bf2a23aaaee2fa51dbe546b0a283ff86 2026-12-08 Merge pull request #56 from Marcoskk7/fix/render-per-view-clipping\n8b9e0a9d5143ddfb93420537960481a422fa71af 2026-12-08 feat(render): port per-view RTX clipping with strict validation\n895b0f36811baa88e253ad26bed0419aba2d90aa 2026-12-08 Merge pull request #51 from Marcoskk7/feat/e2e-preflight\n000bf22f106a15c61fb077d878d857cfa9b56244 2026-12-08 Merge pull request #50 from Marcoskk7/fix/handoff-seed-leak-trust\n39a4a042acd1633ba1856dca10e12cc898fb057b 2026-12-08 fix(e2e): preflight and approve prospective downstream reruns\n6a42c09d0b7b44cb17a48d48d1caee9a11c1a7b5 2026-12-08 fix(expert): fail closed on corrupt ledgers and numeric seed aliases\n4c2d25cfe87154912d024d6696019d9768a9c8d2 2026-12-08 merge: integrate latest main preserving preflight and retry approval\ndbeed719615c443ff995a183a40af54a0434935d 2026-12-08 Merge remote-tracking branch 'origin/main' into fix/handoff-seed-leak-trust\n38b5643c06890d144eeab9825322c0f5ecb47f79 2026-12-08 Merge pull request #55 from Marcoskk7/fix/cap-output-contract\na8b604c907e8970a2b17d461d30b66006766fb92 2026-12-08 fix(cap): spell out the exact structured decision envelope\n69919756657c0071f1d627a4e304c0c25a5865f1 2026-12-08 Merge pull request #54 from Marcoskk7/feat/judge-observations\nbaba79d240fe8dee8f870f2d29fe7537ea5c1177 2026-12-08 Merge remote-tracking branch 'origin/main' into feat/judge-observations\nb8b37640af55e679b1be8b5f8aa38b9f9093928f 2026-12-08 Merge pull request #52 from Marcoskk7/fix/proot-binds-retry-approval\n5e7443ab1e72236b73e64177c9e00d9802e6b8bd 2026-12-08 feat(sim): retain numeric pose reference inputs for independent audit\n5efd29d2b07ad80c4a70f590d196b6bae3055234 2026-12-08 docs: explain non-mutating compiled pose diagnostic scope\n82073c56e94fdf0ebc97206a9f6bf2865ed99f97 2026-12-08 feat(sim): compare compiled geometry poses with copied CPU kinematics\ndc812800572efa2387ae3a43f0827f927c98236e 2026-12-08 fix(judge): reject public observation nodes outside bound scene\n2af22c5ff219245fd3f5c2774235e9b39c779c36 2026-12-08 feat: preserve source geometry and diagnose failed measured episodes\na5d77237b81ce4ce6a13cf06f3126b7e427555b4 2026-12-08 feat: add diagnostic v1 solver measurement capture and Judge transport\nd817ec7c5b741962312c4c9bf2e5ef6d8592d98d 2026-12-08 Merge remote-tracking branch 'origin/main' into fix/proot-binds-retry-approval\n51fe1592d72361f936d87f483a2e34ea5607b4f4 2026-12-08 Merge pull request #53 from Marcoskk7/fix/review-pipeline-blockers\n33167257c58a58acecb077a1282d6119ad850c8e 2026-12-08 fix(batch): a finished attempt clears the unknown crash cost only with valid cost evidence\n8f1eae73bb8daf5beac72db9c66468a3855cae0d 2026-12-07 fix(batch): launch nothing while a crashed attempt's cost is unknown\n821b07469cdb4bb0c71df97e5b120d89bfc16aaa 2026-12-07 fix: close CodeRabbit follow-ups on crash cost and judge reuse\na67ae22bff9e35e01e35e665d0ca230e32105ce0 2026-12-07 fix: address CodeRabbit review on PR #52\n1359136e111a58646c8ce9a6b8bba3fab0feb17a 2026-12-07 fix(scene,expert): keep holdout seeds and judge sources out of agent view\nc80bf9faa20dad0395726040c409b93efc506389 2026-12-07 fix(sim): reject non-world node poses and apply the robot's declared joint_state\n2da264443a857b4113b18cd5d33f96eaffd29709 2026-12-07 fix(entry): unblock candidate experts, env-script checks, image exports and TCP checker\n1ddeaf6ef0f7b7ea92f5be5488901465b3c60464 2026-12-07 fix(e2e): invalidate stale success, reap stage group on interrupt, lock work dir\ne08bc86ae835bf4b3cd07d96c6fc34aca14c59e0 2026-12-07 revert(sandbox): keep binding host /proc in proot allowlist mode\n62ed61dcffafc112b45429d24cf20921ef81da08 2026-12-07 fix: resolve remaining review findings across sim, scene, judge and sandbox\n25f07bf9863f5f54761995fd84a198cc235d13f8 2026-12-07 feat(e2e): fail fast on missing stage prerequisites\nb12225673b8208604f2b4c316fae54a588438468 2026-12-07 Merge pull request #49 from Marcoskk7/test/e2e-block-stack-run-1206\n1643b9be542b07596885b90275a5c9d9d68f8c98 2026-12-07 fix(sandbox): keep proot bind targets and per-mask empty dirs; gate retried stages\n87adabe9651181379460a8608d5ad3f6ea553137 2026-12-07 fix(expert): refuse agent handoff JSON that does not decode\n3ff5430bf14b1db1b2afde87599f4c47e2357051 2026-12-07 docs(block-stack): record run-1206 gate pass in README\n26c44a1dd1ece531926c1dbcc8294f28ff93e8a0 2026-12-07 fix(expert): also scan decoded JSON values in agent handoff files\n417ef64dcf6c16dd8b4268a30356aa6440827e88 2026-12-07 fix(expert): exempt measurement keys only in harness-written ledgers\n369059657edfe9e54dc6c29430a386f89b13b3ff 2026-12-06 test(e2e): record the Judge fixes and run-1206, the first block-stack run to pass the gate\n01ba38124028e3e87ae1d6f5a17c62f8ccbe1b9a 2026-12-06 Merge pull request #38 from Marcoskk7/feat/e2e-block-stack\n69b1d34784dbc815790bf694c03292dc15d58468 2026-12-06 merge: origin/main into feat/e2e-block-stack\na0487be83968d15e921788ddfbe560dd542d9bf3 2026-12-06 Merge pull request #41 from Marcoskk7/fix/handoff-seed-leak-pid\n9fb5bc25a1b5783cda32a44f361f6427f9b3c002 2026-12-06 Merge pull request #34 from Marcoskk7/feat/A-airbot-g2-skill\nbe550e33d9aac01de7baed026149c12557f5d2d0 2026-12-06 fix(e2e): pin the accept rollout's judge freeze as {directory, sha256}\n48d7cfaf2d4b0bce1c6f40a21e30ffaf70232e8a 2026-12-06 feat(judge): reviewer cases are keyframes the host expands on the recorded template\n7cb29f051f772a6bd32fe9a0a01bd79b91d711a1 2026-12-06 Merge pull request #48 from Marcoskk7/fix/judge-runtime-scene-composition\n197c65f1be2614fa2725b71522bc7129ef24d85e 2026-12-06 fix(judge): give the reviewer the real episode layout and define null contact ends\n96d3ff2c2c76a98f5d0f82a2285fcf148b37af86 2026-12-06 fix(judge): bind runtime observation policy to checked scene\nfb3eb24e97995413356c964b03f0e566f43a6d66 2026-12-06 fix(judge): size the judge worker input and memory to full-scene episodes\nc399d7ea476fd52b2c8a754f82e8c0a1c8633343 2026-12-06 fix(codex): a CLI that closes after the completion event does not void a completed upstream response\nd21b741e6bf7ec492e8eb36d45126dcfe80da710 2026-12-06 fix(e2e): stage identity ignores work-directory files named in the command\ndd6366235504bdeed4fdf39a119633b3ae9b9a3c 2026-12-06 fix(e2e): judge-build moves an earlier judge folder aside before rebuilding\n0ea03d63481a9ed5ae4a0181caed61296b0c9205 2026-12-06 feat(e2e): faster iteration: stage identity from what a stage consumes, auto dev label\n0693346b2795911b456c3ac5670484191b9a5eb8 2026-12-06 Merge pull request #42 from Marcoskk7/fix/B-stage-mimic-targets\nc7546354f738c804f64aed043acdc87dd8d108ba 2026-12-06 fix(e2e): floor-mount the block-stack robot without clamp hardware and damp the carry\n5b1d6f0efb42a306e95add492abeb255dbf8577f 2026-12-06 fix: resolve driven mimic chains through passive followers\nf01b980a607e85c36c911aa8af0638daf35e5980 2026-12-06 Merge remote-tracking branch 'origin/main' into fix/pr42-passive-mimic-chain\n54a413aea6e9ad432d4d30729039b22bfa909ed1 2026-12-06 Merge pull request #46 from Marcoskk7/fix/acceptance-regressions\n253f9f3fc28b5224bf1fcf1b5293a898ee4ae95d 2026-12-06 Merge remote-tracking branch 'origin/main' into fix/acceptance-regressions\ned1054b4f9dec190e4c168260bd6876fb84b953b 2026-12-06 fix: separate robot layer discovery from prepare verification\nd90d80cfa329f8e364474a3173202c9611f078e5 2026-12-06 Merge pull request #45 from Marcoskk7/fix/acceptance-regressions\nf0173f5801dae190e5911d85e092afc28e9a6c3e 2026-12-06 fix: preserve source-bound judge and asset verification contracts\nc7fc26b0365e053328faccd94647ce25c3ce3629 2026-12-06 test(e2e): record run-1203b and the instance end before run-1203c\n8bbe922ac9b0ae1e420af8e5822aa0e1e2efebe3 2026-12-06 feat(e2e): operator labels are a run input, not source\n2350d834c4e5b381a956c9f196c8b62b78314827 2026-12-05 Merge pull request #44 from Marcoskk7/docs/archive-ab-split\n007b2966cd9bb30117f97a50f5f2d0bf7b1d9e65 2026-12-05 docs: move the B-line baseline into docs/archive\nfbf7e89ea4277dcadace6f83784821906eae2b71 2026-12-05 docs: drop the A/B line segment from branch names\nd15f52a1833bc798186d823ddaeb6679fc8bda17 2026-12-05 docs: archive the early A/B ownership split\nb673984b2e498dd11eecca6cef662770b0d7ea98 2026-12-04 Merge pull request #43 from Marcoskk7/fix/B-judge-and-quick-check\n1d17b6a61b82c7340efd9e637d500b120f41bcc2 2026-12-04 fix(judge): validate independent review episode contracts\nfc01de7848065dfb5236af7d357e25d0b6a8e299 2026-12-03 docs: fix fork quickstart and add PRoot quick checks\n9912ba1d8f4baf4a19f50a67b2d1affc860cc698 2026-12-04 feat(e2e): label the run-1203 dev episode success and frame the third-person view on the workspace\nf36b3c34053bff7b7a68e432d861fb4d6db41bfb 2026-12-04 test(e2e): record robot-assets-20261203 and the run-1203 dev rollout\n0f3ccee0b43e6999876c20be589135ba7557eaf9 2026-12-04 feat(e2e): key block-stack operator labels by episode sha256\nee72596ec6f7b95743a53a6cbe108e743911318e 2026-12-04 fix(e2e): with_env.sh is executable; the runner execs it directly\n85fe7fa2f21a7611b17795966800dff8353236d6 2026-12-04 feat(assets): robot-assets-20261203 with AIRBOT G2 grasp-contact solver options\n10cf7935abeed12a2c38f2aa05d476f6a49fe8db 2026-12-03 Merge remote-tracking branch 'origin/main' into feat/e2e-block-stack",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "branch",
+        "-avv"
+      ],
+      "exit_code": 0,
+      "stdout": "docs/B-robot-docs                                  18e35b1 [origin/main: behind 235] docs(B): add Chinese docstrings to Robot API and translate B-line docs to English\n  docs/fork-quick-check                              1505d70 [origin/main: ahead 1, behind 118] docs: fix fork quickstart and add PRoot quick checks\n  feat/B-action-replay                               6b4da12 fix(replay): validate source lineage and owned full-state restoration\n  feat/B-episode-state-runtime                       d145b67 feat(B): unify source-bound Judge /1 state and shared PRoot execution\n  feat/B-fyp-gateway                                 9d8b055 [origin/main: behind 216] Merge pull request #10 from Marcoskk7/refactor/B-scene-integration\n  feat/B-judge-episode-contract                      a916f95 feat(judge): integrate source-bound episode execution and FYP gateway\n  feat/B-judge-generation                            2c8d3e4 feat(B-control): add Isaac Lab TCP IK control\n  feat/B-judge-runtime                               6009a9c feat(judge): migrate reviewed freeze and new adapter/1 integration\n  feat/B-proot-runtime                               c3c6de5 feat(B): add opt-in weak-isolation PRoot runtime\n  feat/B-request-task-plan                           daffb54 feat(B-task): compile request-bound scene task plans and public CaP tasks\n  feat/B-scene-episode                               cfc570d feat(episode): record request-bound full-scene measured trajectories\n  feat/B-scene-harness                               cba5b0b feat(judge): bind frozen judges to request and full measured episodes\n  feat/B-scene-proot                                 cba90c0 [origin/main: ahead 13, behind 216] feat(runtime): execute scene experts with explicit PRoot and frozen host authority\n+ feat/B-task-identifiers                            adaa8c6 (${USER_HOME}/.codex/worktrees/b-task-identifiers/datafarm-lite) feat(B-task): add versioned identifiers and portable storage keys\n  feat/B-tcp-ik-control                              6c271bb feat(control): migrate bounded Isaac Lab TCP IK tracking\n  feat/aspire-cap-repair                             f937fc8 feat(cap): add trace-guided expert repair and verified skill reuse\n  feat/b-control                                     375aa53 fix: separate judge review from source authoring instructions\n  feat/judge-observations                            baba79d Merge remote-tracking branch 'origin/main' into feat/judge-observations\n* feat/native-mujoco-replay-admission                d8564f7 docs(mujoco): record production-interface smoke and replay evidence\n  fix/B-adapter-contract                             ac9e7a4 fix(adapter): adopt logical identity contract directly in adapter/1\n  fix/B-cap-decision-schema                          049dfa2 fix(cap): constrain reasoning strings to nonwhitespace\n  fix/B-contract-tests                               8989ab7 test(B): make broker timeout coverage deterministic\n  fix/B-current-contract-tests                       99e7115 test(B): align regression coverage with current self-check contracts\n  fix/B-harness-template                             0a76310 fix(harness): make the shipped template satisfy adapter identity\n  fix/B-judge-and-quick-check                        1d17b6a fix(judge): validate independent review episode contracts\n  fix/B-judge-review-contract                        766bee5 fix(judge): validate independent review episode contracts\n  fix/acceptance-regressions                         253f9f3 Merge remote-tracking branch 'origin/main' into fix/acceptance-regressions\n+ fix/acceptance-source-and-judge-contracts          55f0e65 (${WORKSPACE_ROOT}/datafarm-lite) wip: snapshot uncommitted FYP gateway / judge-generation work before cleanup\n  fix/cap-output-contract                            a8b604c fix(cap): spell out the exact structured decision envelope\n  fix/judge-observation-dataflow-v1                  3d74c53 feat(sim): retain numeric pose reference inputs for independent audit\n  fix/judge-runtime-scene-composition                96d3ff2 fix(judge): bind runtime observation policy to checked scene\n  fix/kernel-portable-host                           e008d9f fix(kernel): use portable locks and safe Windows host operations\n  fix/pr42-passive-mimic-chain                       5b1d6f0 fix: resolve driven mimic chains through passive followers\n+ fix/render-per-view-clipping                       8b9e0a9 (${WORKSPACE_ROOT}/datafarm-render-clipping) feat(render): port per-view RTX clipping with strict validation\n  main                                               fbe14b4 [origin/main: ahead 2, behind 39] fix: export explicitly selected source-bound virtual camera streams\n  refactor/B-codex-structured-call                   399025c refactor(codex): move structured Codex call to adapters; drop built-in FYP gateway\n  refactor/B-episode-runtime                         b261925 Merge local replay Judge and explicit scene PRoot execution chain\n  refactor/B-runtime-integration                     60056c3 refactor(runtime): integrate opt-in PRoot alongside B foundations\n  refactor/B-scene-integration                       c0811c5 refactor(B): integrate reviewed runtime and scene episode branches\n+ wip/scene-harness-local                            1329580 (${USER_HOME}/.codex/worktrees/b-scene-episode/datafarm-lite) wip: snapshot uncommitted scene harness work before cleanup\n  remotes/origin/HEAD                                -> origin/main\n  remotes/origin/docs/B-robot-docs                   18e35b1 docs(B): add Chinese docstrings to Robot API and translate B-line docs to English\n  remotes/origin/docs/branch-naming                  a8d1475 docs: define branch and MR naming (<type>/<line>-<slug>)\n  remotes/origin/docs/refresh-stale                  07b334c docs: refresh claims that the A-line work has overtaken\n  remotes/origin/feat/A-render-episode               4a90276 feat(render): Isaac RTX render of one episode from its recorded state trace\n  remotes/origin/feat/A-scene-assembly               1d237ca Merge pull request #6 from Marcoskk7/docs/refresh-stale\n  remotes/origin/feat/B-judge-generation             2c8d3e4 feat(B-control): add Isaac Lab TCP IK control\n  remotes/origin/feat/B-proot-runtime                c3c6de5 feat(B): add opt-in weak-isolation PRoot runtime\n  remotes/origin/feat/e2e-preflight                  39a4a04 fix(e2e): preflight and approve prospective downstream reruns\n  remotes/origin/fix/handoff-seed-leak-trust         87adabe fix(expert): refuse agent handoff JSON that does not decode\n  remotes/origin/fix/judge-runtime-scene-composition 96d3ff2 fix(judge): bind runtime observation policy to checked scene\n  remotes/origin/fix/proot-binds-retry-approval      d817ec7 Merge remote-tracking branch 'origin/main' into fix/proot-binds-retry-approval\n  remotes/origin/main                                f15ef50 Merge pull request #56 from Marcoskk7/fix/render-per-view-clipping\n  remotes/origin/pr-42-review                        99c2711 fix(B): stage targets for driven mimic followers\n  remotes/origin/refactor/B-codex-structured-call    399025c refactor(codex): move structured Codex call to adapters; drop built-in FYP gateway\n  remotes/origin/refactor/layout                     dfcc4df refactor(agent_harness): split adapters by vendor (claude_code, codex)\n  remotes/origin/translate-view                      fae575a Merge pull request #2 from Marcoskk7/feat/b-control",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "worktree",
+        "list",
+        "--porcelain"
+      ],
+      "exit_code": 0,
+      "stdout": "worktree ${WORKSPACE_ROOT}/datafarm-lite\nHEAD 55f0e6553f3c0b9e9c9f92d6ddeedde10d64084a\nbranch refs/heads/fix/acceptance-source-and-judge-contracts\n\nworktree ${USER_HOME}/.codex/worktrees/b-scene-episode/datafarm-lite\nHEAD 1329580e16119bac69ff5587b658893cb4e65f48\nbranch refs/heads/wip/scene-harness-local\n\nworktree ${USER_HOME}/.codex/worktrees/b-task-identifiers/datafarm-lite\nHEAD adaa8c6a5130f6c4bf9f1e283eb93e795c074056\nbranch refs/heads/feat/B-task-identifiers\n\nworktree ${USER_HOME}/.codex/worktrees/pr42-mimic-chain-fix/datafarm-lite\nHEAD 895b0f36811baa88e253ad26bed0419aba2d90aa\ndetached\n\nworktree ${WORKSPACE_ROOT}/datafarm-native-integration\nHEAD d8564f7c025480bd22abe5abe8cf3a3eead91752\nbranch refs/heads/feat/native-mujoco-replay-admission\n\nworktree ${WORKSPACE_ROOT}/datafarm-render-clipping\nHEAD 8b9e0a9d5143ddfb93420537960481a422fa71af\nbranch refs/heads/fix/render-per-view-clipping",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--stat",
+        "be550e3..6991975"
+      ],
+      "exit_code": 0,
+      "stdout": ".agents/skills/robot-airbot-g2/SKILL.md            |  46 +++\n .../robot-airbot-g2/references/execution-ladder.md |  31 ++\n .../references/frames-and-mounting.md              |  35 +++\n .../robot-airbot-g2/references/gripper-and-tcp.md  |  51 +++\n .../robot-airbot-g2/references/known-failures.md   |  55 ++++\n .agents/skills/task-expert-author/SKILL.md         |   2 +-\n .gitattributes                                     |   3 +\n README.md                                          | 321 ++++++-------------\n configs/agent-instructions.json                    |   4 +-\n docs/README.md                                     |   2 +\n docs/{ => archive}/b-line-baseline.md              |   4 +-\n docs/branching.md                                  |  14 +-\n docs/ir/README.md                                  |   6 +-\n docs/ir/render-spec.md                             |   2 +-\n docs/ir/scene-layout.md                            |   2 +-\n docs/reference/b-control-interfaces.md             |   2 +\n docs/reference/e2e-runner.md                       |   4 +-\n docs/reference/episode-measurements-v1.md          | 106 +++++++\n docs/reference/judge-generation.md                 |  37 +++\n docs/reference/scene-assembly.md                   |   2 +-\n docs/reference/usd-inventory.md                    |  95 ++++++\n examples/task/block-stack/README.md                |  47 ++-\n examples/task/block-stack/stage_pipeline.py        | 112 +++++--\n .../adapters/agent_harness/codex/structured.py     |  15 +-\n src/datafarm/adapters/agent_harness/task_plan.py   |   3 +-\n src/datafarm/adapters/assets/simready.py           |  12 +-\n src/datafarm/adapters/sandbox/jobwrapper.py        |  14 +-\n src/datafarm/adapters/sandbox/proot.py             |  33 +-\n src/datafarm/adapters/sim/isaac_control.py         |  19 +-\n src/datafarm/adapters/sim/isaac_scene.py           |  48 ++-\n src/datafarm/adapters/sim/newton_measurements.py   | 342 +++++++++++++++++++++\n src/datafarm/adapters/sim/scene_measurements.py    |   4 +-\n src/datafarm/adapters/sim/scene_runtime.py         |   2 +\n src/datafarm/adapters/sim/usd_assets.py            |  25 +-\n src/datafarm/adapters/sim/usd_inventory.py         | 168 ++++++++++\n src/datafarm/entry/e2e.py                          |  47 ++-\n src/datafarm/entry/episode_gate.py                 |   4 +\n src/datafarm/entry/judge_cli.py                    |  18 +-\n src/datafarm/entry/scene_author_cli.py             |   2 +-\n src/datafarm/entry/scene_files.py                  |  20 ++\n src/datafarm/entry/scene_job.py                    |   4 +-\n src/datafarm/entry/scene_rollout.py                |  19 +-\n src/datafarm/entry/scene_rollout_factory.py        |   8 +-\n src/datafarm/entry/task_plan.py                    |  10 +-\n src/datafarm/expert/adapter.py                     |  18 +-\n src/datafarm/expert/episode.py                     |   3 +\n src/datafarm/expert/handoff.py                     |  49 ++-\n src/datafarm/expert/round.py                       |   1 +\n src/datafarm/judge/compiler.py                     | 231 ++++++++++++--\n src/datafarm/judge/contract_binding.py             |   5 +-\n src/datafarm/judge/episode_input.py                |  25 +-\n src/datafarm/judge/execution.py                    |  29 +-\n src/datafarm/judge/geometry_relations.py           |  46 +++\n src/datafarm/judge/protocol.py                     |  62 ++++\n src/datafarm/judge/provider.py                     |  29 +-\n src/datafarm/kernel/episode_measurements.py        |  84 +++++\n src/datafarm/orchestration/batch.py                |  31 +-\n src/datafarm/scene/authoring.py                    |  30 +-\n src/datafarm/scene/layout.py                       |  19 +-\n src/datafarm/simulation/isaac_robot.py             |  34 +-\n src/datafarm/training/pi05_build.py                |   6 +-\n tests/test_b_episode_recording.py                  |  10 +\n tests/test_b_fyp_gateway.py                        |  37 +++\n tests/test_b_judge_episode.py                      | 106 ++++++-\n tests/test_batch_supervisor.py                     |  60 ++++\n tests/test_block_stack_stage_pipeline.py           | 101 ++++++\n tests/test_cap_speed_mode.py                       |  32 ++\n tests/test_collision_mass_frame.py                 |  79 +++++\n tests/test_e2e_runner.py                           |  49 +++\n tests/test_episode_gate.py                         |  14 +\n tests/test_episode_measurements_v1.py              | 278 +++++++++++++++++\n tests/test_expert_harness_eval.py                  |  12 +-\n tests/test_expert_harness_isolation.py             |  37 +++\n tests/test_expert_harness_round.py                 |  16 +\n tests/test_exploratory_cohort.py                   |   9 +\n tests/test_judge_case_scene_regressions.py         |  69 +++++\n tests/test_judge_cli_host_scene.py                 |  24 ++\n tests/test_judge_composition.py                    | 132 ++++++++\n tests/test_judge_geometry_relations_v1.py          |  29 ++\n tests/test_judge_provider_prompt_schema.py         |  34 ++\n tests/test_render_episode_binding.py               |  29 ++\n tests/test_robot_binding.py                        |  60 ++++\n tests/test_robot_layer_files.py                    |  40 +++\n tests/test_robot_skills.py                         |  82 +++++\n tests/test_scene_authoring.py                      |  57 ++++\n tests/test_scene_layout.py                         |  22 ++\n tests/test_scene_load.py                           |  20 ++\n tests/test_simready_search.py                      |  10 +\n tests/test_usd_inventory.py                        | 121 ++++++++\n tools/check_isaac_robot_binding.py                 |   2 +-\n tools/render_episode.py                            |  11 +-\n tools/scene_assemble.py                            |   4 +-\n verification/e2e-block-stack-20261202/README.md    |  60 ++++\n 93 files changed, 3701 insertions(+), 447 deletions(-)",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--stat",
+        "6991975..origin/main"
+      ],
+      "exit_code": 0,
+      "stdout": ".agents/skills/pipeline-orchestrate/SKILL.md    |   2 +\n .agents/skills/render-camera-occlusion/SKILL.md |  12 ++\n docs/ir/render-spec.md                          |   3 +\n docs/reference/cap-codex-aspire.md              |  17 +++\n docs/reference/e2e-runner.md                    |  50 +++++++\n docs/reference/expert-harness.md                |  10 ++\n examples/task/block-stack/e2e.json              |  39 ++++-\n examples/task/block-stack/e2e.manual.json       |  22 ++-\n src/datafarm/adapters/render/isaac/playback.py  |   9 +-\n src/datafarm/cap/codex_provider.py              |  24 ++-\n src/datafarm/entry/e2e.py                       |  66 ++++++---\n src/datafarm/expert/handoff.py                  |  83 ++++++++---\n src/datafarm/expert/round.py                    |   4 +-\n src/datafarm/ir/render_spec.py                  |   8 +\n src/datafarm/render/plan.py                     |  15 ++\n tests/test_cap_codex_provider.py                |  18 +++\n tests/test_e2e_runner.py                        | 186 ++++++++++++++++++++++++\n tests/test_expert_harness_eval.py               |  78 +++++++++-\n tests/test_expert_harness_round.py              |   6 +-\n tests/test_render_isaac_plan.py                 |  35 +++++\n 20 files changed, 632 insertions(+), 55 deletions(-)",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--stat",
+        "origin/main...HEAD"
+      ],
+      "exit_code": 0,
+      "stdout": "docs/ir/render-spec.md                             |  10 +\n docs/reference/native-mujoco-production.md         |  89 +++\n .../adapters/agent_harness/scene_execution.py      |   2 +-\n src/datafarm/adapters/export/hdf5_frames.py        |  19 +-\n src/datafarm/adapters/sim/mujoco_runtime.py        |  63 +-\n src/datafarm/entry/mujoco_scene_check.py           |   2 +-\n src/datafarm/entry/native_scene_rollout.py         | 205 +++++++\n src/datafarm/entry/scene_job.py                    |  62 +-\n src/datafarm/expert/adapter.py                     |  60 ++\n src/datafarm/expert/rollout.py                     |  26 +-\n src/datafarm/ir/render_spec.py                     |  10 +-\n src/datafarm/judge/contract_binding.py             |  42 +-\n src/datafarm/render/plan.py                        |   4 +-\n tests/test_b_image_hdf5.py                         |  71 +++\n tests/test_b_judge_episode.py                      | 161 +++++-\n tests/test_native_mujoco_migration.py              |  28 +\n tests/test_native_mujoco_replay.py                 | 638 +++++++++++++++++++++\n tests/test_native_scene_broker.py                  | 311 ++++++++++\n tools/render_episode.py                            |  34 +-\n tools/render_native_mujoco.py                      | 308 ++++++++++\n 20 files changed, 2102 insertions(+), 43 deletions(-)",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "rev-list",
+        "--left-right",
+        "--count",
+        "main...origin/main"
+      ],
+      "exit_code": 0,
+      "stdout": "2\t39",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "rev-list",
+        "--left-right",
+        "--count",
+        "origin/main...HEAD"
+      ],
+      "exit_code": 0,
+      "stdout": "0\t3",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "api",
+        "repos/Marcoskk7/datafarm-lite/branches/main",
+        "--jq",
+        ".commit.sha"
+      ],
+      "exit_code": 0,
+      "stdout": "f15ef507bf2a23aaaee2fa51dbe546b0a283ff86",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "pr",
+        "list",
+        "--repo",
+        "Marcoskk7/datafarm-lite",
+        "--state",
+        "all",
+        "--limit",
+        "80",
+        "--json",
+        "number,title,state,isDraft,mergedAt,headRefName,baseRefName,url"
+      ],
+      "exit_code": 0,
+      "stdout": "[{\"baseRefName\":\"main\",\"headRefName\":\"feat/native-mujoco-replay-admission\",\"isDraft\":true,\"mergedAt\":null,\"number\":57,\"state\":\"OPEN\",\"title\":\"feat(mujoco): source-bound broker capture, generic replay and aligned HDF5\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/57\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/render-per-view-clipping\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T14:11:18Z\",\"number\":56,\"state\":\"MERGED\",\"title\":\"feat(render): migrate image/HDF5 WIP per-view RTX clipping\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/56\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/cap-output-contract\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T13:00:54Z\",\"number\":55,\"state\":\"MERGED\",\"title\":\"fix(cap): clarify the structured output contract\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/55\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/judge-observations\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T11:49:29Z\",\"number\":54,\"state\":\"MERGED\",\"title\":\"feat(judge): judge observations and source-bound diagnostics\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/54\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/review-pipeline-blockers\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T10:54:56Z\",\"number\":53,\"state\":\"MERGED\",\"title\":\"fix(review): unblock e2e resume, candidate experts, image exports and Isaac scene setup\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/53\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/proot-binds-retry-approval\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T11:15:46Z\",\"number\":52,\"state\":\"MERGED\",\"title\":\"fix(review): proot sandbox binds, retry approval and 12 pipeline bugs from the main audit\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/52\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/e2e-preflight\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T13:26:40Z\",\"number\":51,\"state\":\"MERGED\",\"title\":\"feat(e2e): fail fast on missing stage prerequisites\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/51\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/handoff-seed-leak-trust\",\"isDraft\":false,\"mergedAt\":\"2026-12-08T13:20:45Z\",\"number\":50,\"state\":\"MERGED\",\"title\":\"fix(expert): exempt measurement keys only in harness-written ledgers\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/50\"},{\"baseRefName\":\"main\",\"headRefName\":\"test/e2e-block-stack-run-1206\",\"isDraft\":false,\"mergedAt\":\"2026-12-07T05:42:59Z\",\"number\":49,\"state\":\"MERGED\",\"title\":\"test(e2e): record run-1206, the first block-stack run to pass the gate\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/49\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/judge-runtime-scene-composition\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T13:32:58Z\",\"number\":48,\"state\":\"MERGED\",\"title\":\"fix(judge): bind frozen runtime policy to checked SceneGraph\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/48\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/judge-runtime-scene-composition\",\"isDraft\":false,\"mergedAt\":null,\"number\":47,\"state\":\"CLOSED\",\"title\":\"fix(judge): freeze checked scene and runtime observation policy together\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/47\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/acceptance-regressions\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T07:42:33Z\",\"number\":46,\"state\":\"MERGED\",\"title\":\"fix: keep robot layer discovery compatible and verify during prepare\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/46\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/acceptance-regressions\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T07:14:54Z\",\"number\":45,\"state\":\"MERGED\",\"title\":\"fix: source-bound Judge and USD asset verification regressions\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/45\"},{\"baseRefName\":\"main\",\"headRefName\":\"docs/archive-ab-split\",\"isDraft\":false,\"mergedAt\":\"2026-12-04T17:45:31Z\",\"number\":44,\"state\":\"MERGED\",\"title\":\"docs: archive the early A/B ownership split\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/44\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/B-judge-and-quick-check\",\"isDraft\":false,\"mergedAt\":\"2026-12-04T08:09:11Z\",\"number\":43,\"state\":\"MERGED\",\"title\":\"Validate independent Judge review episodes and update the fork quickstart\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/43\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/B-stage-mimic-targets\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T08:42:09Z\",\"number\":42,\"state\":\"MERGED\",\"title\":\"fix(B): stage targets for driven mimic followers (needs B review)\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/42\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/handoff-seed-leak-pid\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T15:06:36Z\",\"number\":41,\"state\":\"MERGED\",\"title\":\"fix(expert): a pid equal to a holdout seed is not a leak\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/41\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-mujoco-scene-assembly\",\"isDraft\":false,\"mergedAt\":\"2026-12-03T10:56:14Z\",\"number\":40,\"state\":\"MERGED\",\"title\":\"feat(A): 接入原生 MuJoCo 场景装配与检查\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/40\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/B-image-hdf5\",\"isDraft\":false,\"mergedAt\":\"2026-12-03T06:55:10Z\",\"number\":39,\"state\":\"MERGED\",\"title\":\"feat(B): 导出图像与动作对齐的 HDF5\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/39\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/e2e-block-stack\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T15:18:57Z\",\"number\":38,\"state\":\"MERGED\",\"title\":\"feat(e2e): block-stack example through dev rollout on lab30\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/38\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/simready-usd-search-api\",\"isDraft\":false,\"mergedAt\":\"2026-12-02T15:02:27Z\",\"number\":37,\"state\":\"MERGED\",\"title\":\"feat(A-simready): search every publisher via the USD Search API, degrade to cache then tree\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/37\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/e2e-runner\",\"isDraft\":false,\"mergedAt\":\"2026-12-03T13:22:39Z\",\"number\":36,\"state\":\"MERGED\",\"title\":\"feat(e2e): config-driven stage runner\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/36\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/robot-assets-release\",\"isDraft\":false,\"mergedAt\":\"2026-12-02T14:37:26Z\",\"number\":35,\"state\":\"MERGED\",\"title\":\"feat(assets): pin robot assets as a verified release artifact\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/35\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-airbot-g2-skill\",\"isDraft\":false,\"mergedAt\":\"2026-12-06T15:06:31Z\",\"number\":34,\"state\":\"MERGED\",\"title\":\"feat(skills): add the AIRBOT G2 device skill index\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/34\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/e2e-shared\",\"isDraft\":false,\"mergedAt\":\"2026-12-03T13:08:29Z\",\"number\":33,\"state\":\"MERGED\",\"title\":\"feat(e2e): shared normalizer, capabilities, scene_job factory, gate\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/33\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/B-gripper-open-margin\",\"isDraft\":false,\"mergedAt\":\"2026-12-01T14:31:08Z\",\"number\":32,\"state\":\"MERGED\",\"title\":\"feat(B): coordinate TCP motion with gripper opening, closing and width\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/32\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/B-gripper-open-margin\",\"isDraft\":false,\"mergedAt\":null,\"number\":31,\"state\":\"CLOSED\",\"title\":\"feat(B): open the gripper during pre-grasp approach\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/31\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-render-episode-ref\",\"isDraft\":false,\"mergedAt\":\"2026-12-01T10:38:32Z\",\"number\":30,\"state\":\"MERGED\",\"title\":\"feat(A): render B episode-ref.json bound to setup.scene_ref, 30 fps two-camera manifest\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/30\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/b-line-cap-feedback\",\"isDraft\":false,\"mergedAt\":\"2026-11-30T14:44:32Z\",\"number\":29,\"state\":\"MERGED\",\"title\":\"feat(B): bring robot skills and wrist camera projection into main\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/29\"},{\"baseRefName\":\"fix/b-line-cap-feedback\",\"headRefName\":\"feat/B-robot-skills\",\"isDraft\":false,\"mergedAt\":\"2026-11-30T14:42:09Z\",\"number\":28,\"state\":\"MERGED\",\"title\":\"feat(B): add robot skills, gripper commands and wrist camera projection\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/28\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/b-line-cap-feedback\",\"isDraft\":false,\"mergedAt\":\"2026-11-30T14:41:56Z\",\"number\":27,\"state\":\"MERGED\",\"title\":\"fix(B): stabilize grasp transfer and bind solver substeps\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/27\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-robot-mount\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T19:02:03Z\",\"number\":26,\"state\":\"MERGED\",\"title\":\"fix(scene): mount the robot on its calibrated support face and drop clamp hardware from collision\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/26\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/A-appearance-table-per-task\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T19:01:52Z\",\"number\":25,\"state\":\"MERGED\",\"title\":\"fix(A): the appearance table belongs to the task, not the renderer\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/25\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-semantic-tags-as-identifiers\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T19:01:42Z\",\"number\":24,\"state\":\"MERGED\",\"title\":\"feat(A): accept any category identifier as semantic_tag\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/24\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/A-wrapper-mass-properties\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T18:21:23Z\",\"number\":23,\"state\":\"MERGED\",\"title\":\"fix(A): deliver mass, centre of mass and inertia to the wrapper body\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/23\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-render-playback-state\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T18:24:25Z\",\"number\":22,\"state\":\"MERGED\",\"title\":\"feat(A): render playback reads the current Episode state\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/22\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/A-scene-prim-refs\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T18:17:20Z\",\"number\":21,\"state\":\"MERGED\",\"title\":\"fix(A): encode contact body references as scene prim refs\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/21\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/A-interpreter-and-robot-layers\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T18:14:05Z\",\"number\":20,\"state\":\"MERGED\",\"title\":\"fix(A): keep the venv entry path and read the robot's own layer manifest\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/20\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/B-current-contract-tests\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T09:45:25Z\",\"number\":19,\"state\":\"MERGED\",\"title\":\"fix/B-current-contract-tests：适配最新 main 的 B 线契约回归测试\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/19\"},{\"baseRefName\":\"main\",\"headRefName\":\"refactor/B-cap-self-check\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T09:11:26Z\",\"number\":18,\"state\":\"MERGED\",\"title\":\"B-line: CaP self-check drives search; frozen Judge only scores final draft\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/18\"},{\"baseRefName\":\"main\",\"headRefName\":\"fix/B-review-alignment\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T07:54:51Z\",\"number\":17,\"state\":\"MERGED\",\"title\":\"fix(B): align expert outcome, worker policy, contact coverage and gripper blocked; add HDF5 export\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/17\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/B-episode-state-runtime\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T06:32:33Z\",\"number\":16,\"state\":\"MERGED\",\"title\":\"feat(B): unify source-bound Judge /1 state and shared PRoot execution\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/16\"},{\"baseRefName\":\"main\",\"headRefName\":\"refactor/B-episode-runtime\",\"isDraft\":false,\"mergedAt\":null,\"number\":15,\"state\":\"CLOSED\",\"title\":\"refactor(B): integrate action replay, Judge Episode and explicit PRoot execution\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/15\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-request-authoring\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T05:32:08Z\",\"number\":14,\"state\":\"MERGED\",\"title\":\"feat(A-request-authoring): request → agent 编写的 scene-layout — 一句话起草、符合性与物理闸门、OS 沙箱\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/14\"},{\"baseRefName\":\"main\",\"headRefName\":\"refactor/B-state-from-episode-ir\",\"isDraft\":false,\"mergedAt\":null,\"number\":13,\"state\":\"CLOSED\",\"title\":\"refactor(B): state-from-episode-ir — 录制器、CaP、Judge、渲染共用同一条 state_trace\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/13\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-load-scene\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T05:30:02Z\",\"number\":12,\"state\":\"MERGED\",\"title\":\"feat(A-load-scene): render playback loads the scene via the shared scene_runtime.load_scene\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/12\"},{\"baseRefName\":\"main\",\"headRefName\":\"docs/A-single-arm-cameras\",\"isDraft\":false,\"mergedAt\":\"2026-11-18T05:29:49Z\",\"number\":11,\"state\":\"MERGED\",\"title\":\"docs(ir): single-arm MVP cameras are head + left_wrist only\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/11\"},{\"baseRefName\":\"main\",\"headRefName\":\"refactor/B-scene-integration\",\"isDraft\":false,\"mergedAt\":\"2026-11-17T16:09:27Z\",\"number\":10,\"state\":\"MERGED\",\"title\":\"refactor(B): 汇总已审核运行时、任务规划与场景 Episode 分支\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/10\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-render-episode\",\"isDraft\":false,\"mergedAt\":\"2026-11-17T13:45:05Z\",\"number\":9,\"state\":\"MERGED\",\"title\":\"feat(A): Isaac RTX render of one episode from its recorded state trace\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/9\"},{\"baseRefName\":\"main\",\"headRefName\":\"docs/B-robot-docs\",\"isDraft\":false,\"mergedAt\":\"2026-11-15T14:47:51Z\",\"number\":8,\"state\":\"MERGED\",\"title\":\"docs(B): add Chinese docstrings to Robot API and translate B-line docs to English\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/8\"},{\"baseRefName\":\"main\",\"headRefName\":\"refactor/B-codex-structured-call\",\"isDraft\":false,\"mergedAt\":\"2026-11-15T14:47:28Z\",\"number\":7,\"state\":\"MERGED\",\"title\":\"refactor(codex): move structured Codex call to adapters, drop built-in FYP gateway\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/7\"},{\"baseRefName\":\"feat/A-scene-assembly\",\"headRefName\":\"docs/refresh-stale\",\"isDraft\":false,\"mergedAt\":\"2026-11-15T14:42:59Z\",\"number\":6,\"state\":\"MERGED\",\"title\":\"docs: refresh claims the A-line work has overtaken\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/6\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/A-scene-assembly\",\"isDraft\":false,\"mergedAt\":\"2026-11-15T10:39:11Z\",\"number\":5,\"state\":\"MERGED\",\"title\":\"feat(A): SimReady retrieval, scene assembly and one-command verification\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/5\"},{\"baseRefName\":\"main\",\"headRefName\":\"docs/branch-naming\",\"isDraft\":false,\"mergedAt\":\"2026-11-15T10:34:25Z\",\"number\":4,\"state\":\"MERGED\",\"title\":\"docs: define branch and MR naming (<type>/<line>-<slug>)\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/4\"},{\"baseRefName\":\"main\",\"headRefName\":\"refactor/layout\",\"isDraft\":false,\"mergedAt\":\"2026-11-14T19:26:43Z\",\"number\":3,\"state\":\"MERGED\",\"title\":\"refactor: 按高内聚低耦合重组目录结构\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/3\"},{\"baseRefName\":\"translate-view\",\"headRefName\":\"feat/b-control\",\"isDraft\":false,\"mergedAt\":\"2026-11-14T12:48:55Z\",\"number\":2,\"state\":\"MERGED\",\"title\":\"B线：Isaac Lab自动绑定与Codex/ASPIRE特权状态CaP\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/2\"},{\"baseRefName\":\"main\",\"headRefName\":\"feat/aspire-cap-repair\",\"isDraft\":false,\"mergedAt\":null,\"number\":1,\"state\":\"CLOSED\",\"title\":\"feat(cap): add ASPIRE-inspired expert repair and verified skill reuse\",\"url\":\"https://github.com/Marcoskk7/datafarm-lite/pull/1\"}]",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "pr",
+        "checks",
+        "57",
+        "--repo",
+        "Marcoskk7/datafarm-lite"
+      ],
+      "exit_code": 8,
+      "stdout": "test\tpending\t0\thttps://github.com/Marcoskk7/datafarm-lite/actions/runs/48116194163/job/147654126166\t\ntest\tpending\t0\thttps://github.com/Marcoskk7/datafarm-lite/actions/runs/48116887009/job/147656620036",
+      "stderr": ""
+    }
+  ],
+  "local_branches": [
+    {
+      "branch": "docs/B-robot-docs",
+      "tip": "18e35b18a1307d87f1d515dec882f28c7a86ec37",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t235"
+    },
+    {
+      "branch": "docs/fork-quick-check",
+      "tip": "1505d70324b1b58bf825c5bed50f24fc24b24b84",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "1\t118"
+    },
+    {
+      "branch": "feat/B-action-replay",
+      "tip": "6b4da123cffab75253b7c57f8f98b724ffbbfd5e",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "5\t216"
+    },
+    {
+      "branch": "feat/B-episode-state-runtime",
+      "tip": "d145b6726af59722cd3dcd138659fd081c3f05a7",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t188"
+    },
+    {
+      "branch": "feat/B-fyp-gateway",
+      "tip": "9d8b0550cc44e52c323256b51d27a9567232c0bf",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t216"
+    },
+    {
+      "branch": "feat/B-judge-episode-contract",
+      "tip": "a916f95251a8a44586b63512a00ab8954e933e47",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "11\t216"
+    },
+    {
+      "branch": "feat/B-judge-generation",
+      "tip": "2c8d3e4038d267403a023475c520132129141a26",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "3\t232"
+    },
+    {
+      "branch": "feat/B-judge-runtime",
+      "tip": "6009a9ca75649b19eb4c2d75e6f493a464045665",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t224"
+    },
+    {
+      "branch": "feat/B-proot-runtime",
+      "tip": "c3c6de582bca07b7f5985a3163600f76940ac5b3",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t231"
+    },
+    {
+      "branch": "feat/B-request-task-plan",
+      "tip": "daffb54693a6bb3b4cfb13d1538c00d4a0a8c584",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t230"
+    },
+    {
+      "branch": "feat/B-scene-episode",
+      "tip": "cfc570d9c21665e4fce4ffb5d002b48f4ff9f20d",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t221"
+    },
+    {
+      "branch": "feat/B-scene-harness",
+      "tip": "cba5b0b497b09a74579332b6e3e11a18026049de",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "2\t220"
+    },
+    {
+      "branch": "feat/B-scene-proot",
+      "tip": "cba90c054b9d4904ac8cdfa31530e1bcabefbafd",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "13\t216"
+    },
+    {
+      "branch": "feat/B-task-identifiers",
+      "tip": "adaa8c6a5130f6c4bf9f1e283eb93e795c074056",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t231"
+    },
+    {
+      "branch": "feat/B-tcp-ik-control",
+      "tip": "6c271bb19a57f9c49ba7b50b24a762c5d617be2a",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t225"
+    },
+    {
+      "branch": "feat/aspire-cap-repair",
+      "tip": "f937fc8d10db0453236a644816a4de256ae97adc",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t271"
+    },
+    {
+      "branch": "feat/b-control",
+      "tip": "375aa53b492c9f661289a8bd1d59b75aa2210c1c",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "2\t259"
+    },
+    {
+      "branch": "feat/judge-observations",
+      "tip": "baba79d240fe8dee8f870f2d29fe7537ea5c1177",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t15"
+    },
+    {
+      "branch": "feat/native-mujoco-replay-admission",
+      "tip": "d8564f7c025480bd22abe5abe8cf3a3eead91752",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "3\t0"
+    },
+    {
+      "branch": "fix/B-adapter-contract",
+      "tip": "ac9e7a40f30cf781d4dbb2a0567f34c8bfc9e29f",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t229"
+    },
+    {
+      "branch": "fix/B-cap-decision-schema",
+      "tip": "049dfa2778521a22cbd069e4e44ccde8938c1502",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t226"
+    },
+    {
+      "branch": "fix/B-contract-tests",
+      "tip": "8989ab7e6215750619665ea85460404184aa36f2",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "2\t187"
+    },
+    {
+      "branch": "fix/B-current-contract-tests",
+      "tip": "99e7115ad448e990647c48722273dde75df6ae41",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t181"
+    },
+    {
+      "branch": "fix/B-harness-template",
+      "tip": "0a76310b83dd57cce182e788974e249fcac52ac0",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t220"
+    },
+    {
+      "branch": "fix/B-judge-and-quick-check",
+      "tip": "1d17b6a61b82c7340efd9e637d500b120f41bcc2",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t116"
+    },
+    {
+      "branch": "fix/B-judge-review-contract",
+      "tip": "766bee5d0f415ff640bf17a0f2c3bf0fc69368a6",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "5\t232"
+    },
+    {
+      "branch": "fix/acceptance-regressions",
+      "tip": "253f9f3fc28b5224bf1fcf1b5293a898ee4ae95d",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t84"
+    },
+    {
+      "branch": "fix/acceptance-source-and-judge-contracts",
+      "tip": "55f0e6553f3c0b9e9c9f92d6ddeedde10d64084a",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "4\t232"
+    },
+    {
+      "branch": "fix/cap-output-contract",
+      "tip": "a8b604c907e8970a2b17d461d30b66006766fb92",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t13"
+    },
+    {
+      "branch": "fix/judge-observation-dataflow-v1",
+      "tip": "3d74c53822e8e682915afa60358ab8069b94abce",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "9\t36"
+    },
+    {
+      "branch": "fix/judge-runtime-scene-composition",
+      "tip": "96d3ff2c2c76a98f5d0f82a2285fcf148b37af86",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t78"
+    },
+    {
+      "branch": "fix/kernel-portable-host",
+      "tip": "e008d9f5d67e8a124d52aec96331b6f4eb63c893",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t228"
+    },
+    {
+      "branch": "fix/pr42-passive-mimic-chain",
+      "tip": "5b1d6f0efb42a306e95add492abeb255dbf8577f",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t80"
+    },
+    {
+      "branch": "fix/render-per-view-clipping",
+      "tip": "8b9e0a9d5143ddfb93420537960481a422fa71af",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t1"
+    },
+    {
+      "branch": "main",
+      "tip": "fbe14b4d1a11efc0e11e7d11e76bb43ef2cc44f8",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "2\t39"
+    },
+    {
+      "branch": "refactor/B-codex-structured-call",
+      "tip": "399025c4167a42d6d90b1b247c278e2d6c602956",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t235"
+    },
+    {
+      "branch": "refactor/B-episode-runtime",
+      "tip": "b2619257239bdc5c8b03be9c23a402ee682b2970",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "14\t216"
+    },
+    {
+      "branch": "refactor/B-runtime-integration",
+      "tip": "60056c31bd361f68a31d33f74f53e3fbb22ad390",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t222"
+    },
+    {
+      "branch": "refactor/B-scene-integration",
+      "tip": "c0811c52cfaf69304ebdf73fe76c2eb1bfa29513",
+      "tip_is_ancestor_of_cached_origin_main": true,
+      "counts_branch_vs_origin_main": "0\t217"
+    },
+    {
+      "branch": "wip/scene-harness-local",
+      "tip": "1329580e16119bac69ff5587b658893cb4e65f48",
+      "tip_is_ancestor_of_cached_origin_main": false,
+      "counts_branch_vs_origin_main": "3\t220"
+    }
+  ]
+}

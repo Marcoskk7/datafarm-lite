@@ -153,3 +153,10 @@ Explicit private EGL ICD Vulkan enumeration and standalone NVIDIA pbuffer pixels
 passed; not Isaac RTX or fullG1/G4. Strict dependency policy remains unresolved.
 [Commands, failures, hashes and independent review](../../evidence/phase3-iteration-04/graphics-egl-recovery-20261211/README.md).
 Earlier graphicsabsence statements are scoped historical searches, not globalabsence.
+
+
+## Actual Native PRoot smoke (not Isaac qualification)
+
+[Native03 receipt, retained failures, precise scope and rerun](../../evidence/phase3-iteration-04/native-proot-reproduction-20261211/README.md).
+Current main integration preserves PROOT_COMPAT and stronger dependency/source checks.
+PRoot is selected; bwrap remains historical compatibility only, never an implicit fallback.

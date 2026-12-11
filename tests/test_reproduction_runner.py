@@ -830,6 +830,9 @@ def proot_selection(monkeypatch):
     monkeypatch.setattr(scene_proot,'runtime_record',lambda v: dict(metadata))
     from datafarm.entry import reproduction as r
     monkeypatch.setattr(r,'runtime_dependency_record',lambda v: {'schema':'datafarm.reproduction-runtime-dependencies/1','sha256':'6'*64,'stdlib_files':{},'libpython':{}})
+    monkeypatch.setattr(r,'probe_proot_compat',lambda v: {'ptrace':'passed','rootfs':'dedicated-unbound-host-path-absent',
+        'mapping':'rootfs-mapping-nonroot-ok','uid':65534,'gid':65534,'exit_code':7,
+        'timed_out':True,'timeout_exit':-9,'security_boundary':False})
     return config, metadata
 
 
@@ -840,7 +843,7 @@ def test_native_cli_forwards_explicit_runtime(tmp_path,monkeypatch,proot_selecti
     monkeypatch.setattr(r,'native',lambda *a,**kw: calls.append(kw) or {'status':'PASS'})
     assert r.main(['native','--restored',str(tmp_path/'restore'),'--output',str(tmp_path/'run'),
                    '--expert-runtime',str(path)])==0
-    assert calls==[{'resume':False,'expert_runtime':config}]
+    assert calls==[{'resume':False,'expert_runtime':path}]
 
 
 def test_native_cli_missing_runtime_never_launches(tmp_path,monkeypatch):
@@ -862,10 +865,12 @@ def test_preflight_selects_one_runtime_without_fallback(tmp_path,monkeypatch,pro
     def worker(*a,**kw):
         calls.append(('worker',kw))
         if worker_fails: raise RuntimeError('selected runtime unavailable')
+        a[1].observe()
+        if 'while True' in a[0].read_text(): raise TimeoutError('bounded worker')
     monkeypatch.setattr(scene_execution,'run_expert',worker)
     report=r.preflight(r.ROOT,'native-mujoco',3,expert_runtime=config if selected else None)
     assert calls[0][1]==({'expert_runtime':config} if selected else {})
-    assert len([c for c in calls if c[0]=='worker'])==1
+    assert len([c for c in calls if c[0]=='worker'])==(2 if selected else 1)
     options=calls[1][1]
     assert options.get('runtime')==(config if selected else None)
     check=next(c for c in report['checks'] if c['check_id']=='worker.ipc')
@@ -961,7 +966,7 @@ def test_preflight_cli_forwards_runtime(tmp_path,monkeypatch,proot_selection):
     monkeypatch.setattr(r,'preflight',lambda *a,**kw: calls.append(kw) or {'status':'PASS'})
     assert r.main(['preflight','--profile','native-mujoco','--level','3','--expert-runtime',str(path),
                    '--output',str(tmp_path/'preflight.json')])==0
-    assert calls[0]['expert_runtime']==proot_selection[0]
+    assert calls[0]['expert_runtime']==path
 
 
 def test_preflight_runtime_drift_not_accepted(tmp_path,monkeypatch,proot_selection):
