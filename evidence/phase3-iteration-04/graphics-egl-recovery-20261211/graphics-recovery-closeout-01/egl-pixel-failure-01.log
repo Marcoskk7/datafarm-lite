@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/opt/data/private/datafarm-i04-resume-20261211/evidence/nvidia-egl-pixel-canary-01.py", line 4, in <module>
+    from OpenGL import EGL,GL
+  File "/opt/data/private/datafarm-i04-resume-20261211/environment/cpu-venv/lib/python3.12/site-packages/OpenGL/EGL/__init__.py", line 2, in <module>
+    from OpenGL.raw.EGL._types import *
+  File "/opt/data/private/datafarm-i04-resume-20261211/environment/cpu-venv/lib/python3.12/site-packages/OpenGL/raw/EGL/_types.py", line 87, in <module>
+    raw_eglQueryString = _p.PLATFORM.EGL.eglQueryString
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'eglQueryString'

@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "set -u; printf 'SCOPED_PERSISTENT_PACKAGE_LINKS\n'; S=/opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages; ls -ld \"$S/torch\" \"$S/torch-2.11.0.dist-info\" \"$S/newton\" \"$S/warp\" \"$S/pip\" \"$S/isaacsim\" \"$S/isaacsim_kernel-6.2.0.0.dist-info\" 2>/dev/null || true; printf 'SCOPED_ROOT_SYMLINKS\n'; find \"$S\" -maxdepth 1 -type l -printf '%f -> %l\n' | head -35; printf 'CURRENT_SITE_PACKAGES_SIZE\n'; du -sh \"$S/isaacsim\" \"$S/isaacsim\"/extscache* 2>/dev/null || true; printf 'CACHES\n'; ls -ld /opt/data/private/datafarm-stack-20261118/cache/* /opt/data/private/datafarm-hostb-recovery-20261209-2109/wheelhouse 2>/dev/null | head -20; printf 'DRIVER_EGL_DEPENDENCIES\n'; D=/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05; R=/opt/data/private/datafarm-i04-resume-20261211; LD_LIBRARY_PATH=\"$D:$R/environment/sysroot/usr/lib/x86_64-linux-gnu\" ldd \"$D/libEGL_nvidia.so.580.95.05\" | grep -E 'not found|nvidia'",
+  "exit_code": null,
+  "timed_out": true,
+  "stdout": "SCOPED_PERSISTENT_PACKAGE_LINKS\ndrwxr-xr-x 12 root root 4096 Nov 18 12:16 /opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages/isaacsim\ndrwxr-xr-x  2 root root 4096 Nov 18 11:22 /opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages/isaacsim_kernel-6.2.0.0.dist-info\ndrwxr-xr-x  5 root root 4096 Nov 18 10:55 /opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages/pip\nSCOPED_ROOT_SYMLINKS\nCURRENT_SITE_PACKAGES_SIZE\n",
+  "stderr": "",
+  "started_at": "2026-12-11T13:02:19.163215+00:00",
+  "duration_s": 45.047
+}

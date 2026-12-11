@@ -1,0 +1,9 @@
+{
+  "op": "get",
+  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\graphics-recovery-closeout-01.tar.gz",
+  "remote": "/opt/data/private/datafarm-i04-resume-20261211/evidence/graphics-recovery-closeout-01.tar.gz",
+  "bytes": 7542,
+  "sha256": "a1027cb525094cb637636161f8a54dd390cae4bec0b2a892484985a2f1a76d43",
+  "started_at": "2026-12-11T13:13:27.329712+00:00",
+  "duration_s": 0.375
+}

@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "printf 'ORIGINAL_TIMED_OUT_QUERY_PROCESS\n'; ps -eo pid,ppid,etime,args | grep -E '[d]u -sh /opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages/isaacsim|[f]ind /opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages' || true; printf 'EGL_PRIVATE_DEPENDENCIES\n'; R=/opt/data/private/datafarm-i04-resume-20261211; D=/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05; LD_LIBRARY_PATH=\"$D:$R/environment/sysroot/usr/lib/x86_64-linux-gnu\" timeout 10 ldd \"$D/libEGL_nvidia.so.580.95.05\" | grep -E 'not found|nvidia'; printf 'NATIVE_CANARY_PACKAGES\n'; \"$R/environment/cpu-venv/bin/python\" -I -c 'import importlib.metadata as m;print({n:m.version(n) for n in [\"mujoco\",\"PyOpenGL\",\"numpy\",\"pillow\"]})'",
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout": "ORIGINAL_TIMED_OUT_QUERY_PROCESS\nEGL_PRIVATE_DEPENDENCIES\n\tlibnvidia-glsi.so.580.95.05 => /opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-glsi.so.580.95.05 (0x00007f3b64d10000)\nNATIVE_CANARY_PACKAGES\n{'mujoco': '3.12.0', 'PyOpenGL': '3.1.10', 'numpy': '2.5.5', 'pillow': '12.3.0'}\n",
+  "stderr": "",
+  "started_at": "2026-12-11T13:03:48.684577+00:00",
+  "duration_s": 0.422
+}

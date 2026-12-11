@@ -261,3 +261,19 @@ findings; mktemp error guard added. Correct Makefile static checks PASS (standin
 import7/0,instructionerrors[],diff). Wrong WSL path/command and inline-quoting errors
 retained externally; no source fix or dependency install required. Neither reviewer
 nor this documentation pass repeated remote tests or claimed runtime qualification.
+
+
+## Graphics recovery evidence closeout — 2026-12-11
+
+CurrentPhase3I04; workstreamenvironment/graphics/evidence. Completed actualserver
+Vulkan/EGLprivateconfig and exactNVIDIApbuffer readback, notIsaacRTX. Commands091–112
+and rawfailures are now byte-copied with review/correction/index. Driver36files,
+585251464bytes hashedread-only; archive7542bytes. No globalpackagechange/newGPU/
+physics/LLMAPI/training. Source47c0843, local96ee524identicalsrc/tools/tests; both
+fullCI SUCCESS (2900/35/161/662.61s push;2934/36/161/709.63s PR, separatetrees).
+[Evidence](../../evidence/phase3-iteration-04/graphics-egl-recovery-20261211/README.md).
+IndependentreviewACCEPTfinitegraphics; narrativehash/scopefixes preservedoriginal.
+PRootselected,weakIPC8/8/31regressionunchanged. FullG1/G4BLOCKED, C/QNOTEXECUTED.
+Remainingpolicychoice already asked: officialtested-overrides versusstrictRawpip
+zero-conflicts; userhasnotapprovedchange. Do notrepeatlargeinstall orforgeREADY.
+No merge/tag/freeze/Phase4. NewdocumentationcommitCIreportedseparately.

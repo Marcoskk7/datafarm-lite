@@ -1,0 +1,42 @@
+{
+  "schema": "datafarm.nvidia-egl-pixel-canary/1",
+  "started_at": "2026-12-11T13:09:54.536730+00:00",
+  "scope": "Standalone EGL OpenGL pbuffer clear/readback only; not Isaac/RTX/physics/Episode",
+  "environment": {
+    "PYOPENGL_PLATFORM": "egl",
+    "__EGL_VENDOR_LIBRARY_FILENAMES": "/opt/data/private/datafarm-stack-20261118/graphics/egl_nvidia.json",
+    "VK_ICD_FILENAMES": "/opt/data/private/datafarm-i04-resume-20261211/environment/graphics-egl-icd-01/nvidia_icd.json",
+    "LD_LIBRARY_PATH": "/opt/data/private/datafarm-stack-20261118/graphics/lib:/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05:/opt/data/private/datafarm-i04-resume-20261211/environment/sysroot/usr/lib/x86_64-linux-gnu",
+    "XDG_RUNTIME_DIR": "/opt/data/private/datafarm-i04-resume-20261211/environment/graphics-egl-icd-01/xdg-runtime"
+  },
+  "source_sha256": "5c396d440afdb8f2031b46a55ec1cea179b3a50b937aea850a9ba4a3b2f96eba",
+  "python": "/opt/data/private/datafarm-i04-resume-20261211/environment/cpu-venv/bin/python",
+  "status": "PASS",
+  "device_count": 1,
+  "egl_version": [
+    1,
+    5
+  ],
+  "egl_vendor": "NVIDIA",
+  "gl_vendor": "NVIDIA Corporation",
+  "gl_renderer": "NVIDIA GeForce RTX 5090/PCIe/SSE2",
+  "gl_version": "4.6.0 NVIDIA 580.95.05",
+  "pixels": {
+    "shape": [
+      32,
+      32,
+      4
+    ],
+    "rgba_unique": [
+      [
+        255,
+        0,
+        0,
+        255
+      ]
+    ],
+    "bytes_sha256": "4ab589b8423c13f8f33994356d5b696d9b3b56d968e1939f2088c53b5149e6cf",
+    "png_sha256": "ce75997479da8e0c9f1239e8e04ff1e4758a1af985d2540f78585ed848132cde"
+  },
+  "elapsed_s": 0.6079256776720285
+}

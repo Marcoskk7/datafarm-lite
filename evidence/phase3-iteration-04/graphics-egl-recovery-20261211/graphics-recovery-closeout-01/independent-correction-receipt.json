@@ -1,0 +1,14 @@
+{
+  "schema": "datafarm.evidence-report-correction/1",
+  "created_at": "2026-12-11T13:26:33.385839+00:00",
+  "source": "separate independentgraphicsreview01",
+  "prior_report_sha256": "9f57b6d552f1455d78f2a57982c6c5ab8dc5d73da0d87ce03c0f67968fe7d042",
+  "corrected_report_sha256": "f2c11cc77b7ad159522159613d587a580097e42642e1e36386a0eea8453795d2",
+  "corrections": [
+    "rawpixelhash transcribed extra4 fixed using savedresult (rawresultunchanged)",
+    "scopedmetadata absence narrowed to NOTQUALIFIEDcurrentclosure, notcomprehensive absence"
+  ],
+  "raw_results_unchanged": true,
+  "independent_review": "ACCEPT finite graphics; originalparentreport two corrections",
+  "original_goal": "ACTIVE INCOMPLETE"
+}

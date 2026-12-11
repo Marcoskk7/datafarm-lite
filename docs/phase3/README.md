@@ -115,3 +115,11 @@ requirement. Actual server IPC and scoped regression passed with weak isolation;
 full Isaac readiness remains blocked by graphics/ICD and raw dependencies.
 [Runtime evidence and exact rerun](../../evidence/phase3-iteration-04/proot-runtime-20261211/README.md).
 Earlier failures remain historical; no security equivalence, full acceptance or freeze.
+
+
+## Latest private graphics evidence
+
+Explicit private EGL ICD Vulkan enumeration and standalone NVIDIA pbuffer pixels
+passed; not Isaac RTX or fullG1/G4. Strict dependency policy remains unresolved.
+[Commands, failures, hashes and independent review](../../evidence/phase3-iteration-04/graphics-egl-recovery-20261211/README.md).
+Earlier graphicsabsence statements are scoped historical searches, not globalabsence.

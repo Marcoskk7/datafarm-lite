@@ -25,3 +25,6 @@ evidence/phase3-iteration-04/server-resume-25262-20261211/** -diff
 
 # Exact PRoot runtime/CI receipts retain original bytes and whitespace.
 evidence/phase3-iteration-04/proot-runtime-20261211/** -diff
+
+# New graphics runtime evidence keeps original source/log/JSON bytes.
+evidence/phase3-iteration-04/graphics-egl-recovery-20261211/** -text -diff

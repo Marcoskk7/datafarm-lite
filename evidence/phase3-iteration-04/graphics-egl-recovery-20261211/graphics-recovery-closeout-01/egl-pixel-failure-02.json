@@ -1,0 +1,21 @@
+{
+  "schema": "datafarm.nvidia-egl-pixel-canary/1",
+  "started_at": "2026-12-11T13:07:27.118603+00:00",
+  "scope": "Standalone EGL OpenGL pbuffer clear/readback only; not Isaac/RTX/physics/Episode",
+  "environment": {
+    "PYOPENGL_PLATFORM": "egl",
+    "__EGL_VENDOR_LIBRARY_FILENAMES": "/opt/data/private/datafarm-stack-20261118/graphics/egl_nvidia.json",
+    "VK_ICD_FILENAMES": "/opt/data/private/datafarm-i04-resume-20261211/environment/graphics-egl-icd-01/nvidia_icd.json",
+    "LD_LIBRARY_PATH": "/opt/data/private/datafarm-stack-20261118/graphics/lib:/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05:/opt/data/private/datafarm-i04-resume-20261211/environment/sysroot/usr/lib/x86_64-linux-gnu",
+    "XDG_RUNTIME_DIR": "/opt/data/private/datafarm-i04-resume-20261211/environment/graphics-egl-icd-01/xdg-runtime"
+  },
+  "source_sha256": "9f9d88ca43e8ed53d01a82cb871b9b42dc6d78948f5a312ac52f5c93b5c10f6c",
+  "python": "/opt/data/private/datafarm-i04-resume-20261211/environment/cpu-venv/bin/python",
+  "status": "FAIL",
+  "device_count": 1,
+  "error": {
+    "type": "TypeError",
+    "message": "expected EGLDisplay instead of int"
+  },
+  "elapsed_s": 0.10014704801142216
+}

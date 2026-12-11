@@ -1,0 +1,190 @@
+{
+  "VK_ICD_FILENAMES": "/opt/data/private/datafarm-i04-resume-20261211/environment/graphics-egl-icd-01/nvidia_icd.json",
+  "LD_LIBRARY_PATH": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05:/opt/data/private/datafarm-i04-resume-20261211/environment/sysroot/usr/lib/x86_64-linux-gnu",
+  "XDG_RUNTIME_DIR": "/opt/data/private/datafarm-i04-resume-20261211/environment/graphics-egl-icd-01/xdg-runtime",
+  "system_changes": false,
+  "source_driver": "580.95.05",
+  "method": "existing exact-version private driver, explicit EGL ICD only; no fake Vulkan symbols",
+  "files": [
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libEGL.so.1.1.0",
+      "bytes": 80392,
+      "sha256": "eca5e5bd1624c19eac51c77eafa60143ab97481a6a30d8d2b893a83c9ac8c5d3"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libEGL.so.580.95.05",
+      "bytes": 31016,
+      "sha256": "b377561acdeae8b60eebea386155f622ef3023418b61db5f49c2a3782a13e0d2"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libEGL_nvidia.so.580.95.05",
+      "bytes": 1296640,
+      "sha256": "7210a8a23fad4bc81cca1337bd5f5e2fabba8e27e42770201e2444460a9510f9"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libGLX.so.0",
+      "bytes": 141776,
+      "sha256": "656303dd3a37e47e0415fe213e308eee82cba351476fd9ef2cb0736eaaf3659a"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libGLX_nvidia.so.580.95.05",
+      "bytes": 1211968,
+      "sha256": "ffcafdde84c33cd14ca52d06873fce20eed7d26e10516ec61fe025a3d9fe704e"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-allocator.so.580.95.05",
+      "bytes": 164936,
+      "sha256": "c2b26bb594973faef4f0ffbe9b389fb412692e5cfe76c3f0c5f98d2a9a783056"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-api.so.1",
+      "bytes": 716008,
+      "sha256": "71e6d4cc4bebb959537ed12970ff98543006d1001c7a0b462fafc3bd2a664aaa"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-cfg.so.580.95.05",
+      "bytes": 395352,
+      "sha256": "74cfc670b15383a1dac952ba528c3cc2e4a901d6908f0f07206c7851ebafb120"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-egl-gbm.so.1.1.2",
+      "bytes": 22840,
+      "sha256": "2ceafca33452a30771bf38abf5197039eb050a9a8ae7870a0d04cd8719616149"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-egl-wayland.so.1.1.20",
+      "bytes": 73304,
+      "sha256": "05690cff0f16f98c5278d7400c533bf5691146c8003cc2bf923fb3de45ce6f8e"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-egl-xcb.so.1.0.3",
+      "bytes": 72592,
+      "sha256": "10c2ea1dc60daf0dae276e7b24d37225bd1388d0b39e01618d4bbbeb054d925c"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-egl-xlib.so.1.0.3",
+      "bytes": 72640,
+      "sha256": "5a7057729bea986a9b53dc13590f5a2851e1c4789f37677bb3b42e85d9202e21"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-eglcore.so.580.95.05",
+      "bytes": 35068240,
+      "sha256": "d2e02f1e6b343ccb870e1a7daefa3e8259d0fae7c4c6a1b4afe7080fcbd7eee7"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-encode.so.580.95.05",
+      "bytes": 285464,
+      "sha256": "79c7e8cfca746c9a4f03ab0ee03f68927ea9d01f3a0339cbdf3b60b7570c0cc3"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-fbc.so.580.95.05",
+      "bytes": 245728,
+      "sha256": "c03231f3fa223335e8d553c3f1dbe16204734a216ed9179a96d05e984e455439"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-glcore.so.580.95.05",
+      "bytes": 37045768,
+      "sha256": "fdcab2b179398f0a46349370f4f9a096219de5219fea4c3c3e6e08b100fb6d5a"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-glsi.so.580.95.05",
+      "bytes": 603352,
+      "sha256": "9261b78c2c8573a5d521c35f4453d8e3c120d8a133e8bec0016ec1ed76166628"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-glvkspirv.so.580.95.05",
+      "bytes": 9553072,
+      "sha256": "811b8dbd51f2dedbd566c6963c3b42281313b60de443534c1a42bc97d6c06635"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-gpucomp.so.580.95.05",
+      "bytes": 72261240,
+      "sha256": "fed07509a32109353019290a4b446e5108c125589cfd479ad9f6d241af59a9c4"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-gtk2.so.580.95.05",
+      "bytes": 1416712,
+      "sha256": "ec45e9987d27691daf6839579b21443aaec677dff8bc420fd3b74809fccef508"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-gtk3.so.580.95.05",
+      "bytes": 1421352,
+      "sha256": "a36620834c4a5ce2c767258c6d48897f7e75c86c312b33714316366e93a787da"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-ml.so.580.95.05",
+      "bytes": 2283608,
+      "sha256": "9933cfe943ca96d9b3c352221154dd0afd5ed5406fcb9a3d15935ff4f2c380a9"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-ngx.so.580.95.05",
+      "bytes": 4590720,
+      "sha256": "fa05405eb6066e4885ff00ed0aa7e0c55485e9a542f9622fd251f1074502fc51"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-nvvm.so.580.95.05",
+      "bytes": 78109032,
+      "sha256": "1f6ae66227c1efcab6e9bd8f207da9730b502217a95ce78c04e181f2e4b17353"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-nvvm70.so.4",
+      "bytes": 24829456,
+      "sha256": "64e62bd2f763c575418bb7d660e8715c57d49ef66640a2385896324238896acd"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-opencl.so.580.95.05",
+      "bytes": 89858384,
+      "sha256": "98d0a39f707bf8b616964ed833af605258fef58e652e85cd25994076f8c236b3"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-opticalflow.so.580.95.05",
+      "bytes": 71872,
+      "sha256": "99af4cec34cccd5bfd51f39530166de73395495eb0325e1a4a735eba1d35c7f8"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-pkcs11-openssl3.so.580.95.05",
+      "bytes": 14336,
+      "sha256": "720c3f2b9887232d6906e31c227caed7d8b289f6a085f8d154de558165dd4cbd"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-pkcs11.so.580.95.05",
+      "bytes": 14328,
+      "sha256": "924e649f7933ca7320ae4bc66ea1ce2d57960dbdb5f4c2875ba892430e72bebf"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-present.so.580.95.05",
+      "bytes": 66486112,
+      "sha256": "15ba9211b39562a6465231c617b735b52f6c92b67fe3fba9a0b47f8823ca3881"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-ptxjitcompiler.so.580.95.05",
+      "bytes": 39422584,
+      "sha256": "9de90cfee1491365d6e60dd5365d65cc2a8441f2e21e354ca64db9cd79717265"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-rtcore.so.580.95.05",
+      "bytes": 105513888,
+      "sha256": "dc1852c8858917694df19fa18e5eeb45f5b5f2fdb4f07d8ba351469c1f8491c8"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-sandboxutils.so.580.95.05",
+      "bytes": 79528,
+      "sha256": "1b1f9f56a358df908b64d41561414158b066c5ecc621cfc442f9935c87132416"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-tls.so.580.95.05",
+      "bytes": 18632,
+      "sha256": "2b5f4b1254e181e366a4fb74035929ca466e5ddcb93c753d48a282327679b24c"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-vksc-core.so.580.95.05",
+      "bytes": 11764344,
+      "sha256": "55859480d17c8b227edc11c22723fc6edbe31874e1e8307570fea278ea8d3e0e"
+    },
+    {
+      "path": "/opt/data/private/datafarm-stack-20261118/driver-extract/NVIDIA-Linux-x86_64-580.95.05/libnvidia-wayland-client.so.580.95.05",
+      "bytes": 14248,
+      "sha256": "670342c62dd4ab45df88d2c940d0d4ef25203b1d286c326b2fa321d04b3ce1f0"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "op": "exec",
+  "command": "set -eu; R=/opt/data/private/datafarm-i04-resume-20261211; V=/opt/data/private/datafarm-stack-20261118/venv; printf 'EXISTING_PRIVATE_VENV\n'; cat \"$V/pyvenv.cfg\"; readlink -f \"$V/bin/python\"; printf 'SCOPED_RAW_METADATA_NO_IMPORT\n'; \"$R/environment/cpu-venv/bin/python\" -I -c 'import pathlib,email,json;root=pathlib.Path(\"/opt/data/private/datafarm-stack-20261118/venv/lib/python3.12/site-packages\");names={\"torch\",\"isaacsim\",\"isaacsim-core\",\"isaacsim-kernel\",\"isaaclab\",\"isaaclab-newton\",\"newton\",\"warp-lang\",\"numpy\",\"fsspec\",\"urllib3\"};out=[];norm=lambda s:s.lower().replace(\"_\",\"-\");[(out.append({\"name\":m.get(\"Name\"),\"version\":m.get(\"Version\"),\"metadata\":str(p),\"requirements\":[v for v in m.get_all(\"Requires-Dist\",[]) if any(k in v.lower() for k in [\"torch\",\"fsspec\",\"urllib3\",\"numpy\",\"warp\",\"newton\",\"isaac\"])]})) for p in sorted(root.glob(\"*.dist-info/METADATA\")) for m in [email.message_from_bytes(p.read_bytes())] if norm(m.get(\"Name\",\"\")) in names];print(json.dumps(out,indent=2))'; printf 'SOURCE_VERSION_FILE\n'; cat \"$R/environment/isaaclab-source/VERSION\"; printf 'ROOT_VENV_CONFIG\n'; find /root -maxdepth 3 -name pyvenv.cfg -print 2>/dev/null | head -20",
+  "exit_code": 1,
+  "timed_out": false,
+  "stdout": "EXISTING_PRIVATE_VENV\nhome = /opt/data/private/datafarm-e2e-20261115/python/cpython-3.12-linux-x86_64-gnu/bin\ninclude-system-site-packages = false\nversion = 3.12.16\nexecutable = /opt/data/private/datafarm-e2e-20261115/python/cpython-3.12.16-linux-x86_64-gnu/bin/python3.12\ncommand = /opt/data/private/datafarm-e2e-20261115/python/cpython-3.12-linux-x86_64-gnu/bin/python3.12 -m venv /opt/data/private/datafarm-stack-20261118/venv\n",
+  "stderr": "",
+  "started_at": "2026-12-11T12:59:33.134350+00:00",
+  "duration_s": 0.078
+}

@@ -1,0 +1,9 @@
+{
+  "op": "put",
+  "local": "E:\\Zdragon\\CodeLLM-Driven animation\\datafarm-runtime-20261209\\phase3-native-research\\iteration-04-camera-quality\\server-resume-25262-20261211\\nvidia-egl-pixel-canary-01.py",
+  "remote": "/opt/data/private/datafarm-i04-resume-20261211/evidence/nvidia-egl-pixel-canary-01.py",
+  "bytes": 4261,
+  "local_sha256": "9f9d88ca43e8ed53d01a82cb871b9b42dc6d78948f5a312ac52f5c93b5c10f6c",
+  "started_at": "2026-12-11T13:05:41.926848+00:00",
+  "duration_s": 0.125
+}

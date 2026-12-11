@@ -569,3 +569,28 @@ Test/lint/instruction checks succeeded; different trees, no summed denominator,
 skips not PASS. This supersedes pending statements for **b692490 only**; the new
 documentation commit needs its own CI. Original full logs are in the runtime evidence
 folder above. Node action deprecation is nonblocking; no unrelated workflow upgrade.
+
+
+## Private graphics recovery and current CI — 2026-12-11
+
+New actual server evidence supersedes the earlier limited graphics-absence claim:
+exact580.95.05 files exist under persistent private storage. ExplicitGLXICD fails;
+with the same full driver/library path, functional driver-selection change to EGL
+ICD makes Vulkan enumerate RTX5090,exit0 (diagnostic verbosity/output also differ).
+Saved private config repeat PASS. StandaloneNVIDIAEGL1.5/GL4.6pbuffer renders/reads
+exact32×32RGBAred pixels,exit0; separate review decodes every pixel and hashes.
+**This is not IsaacRTX, Vulkan-rendered pixels, raytracing or physical execution.**
+Original loader/type failures and report-before-corrections retained. Scoped old
+runtime metadata/interpreter checks mean currentIsaacclosure NOT QUALIFIED, not
+comprehensivepackageabsence. Optionalsymbolmessages are not provedrootcause.
+
+Tested server47c0843; local96ee524src/tools/tests identical. Both96ee524 fullCI
+SUCCESS: push48784274678=2900passed/35skipped/161subtests/662.61s;
+PR48784282266=2934passed/36skipped/161subtests/709.63s. Different trees, skips notPASS,
+no added denominator. This documentation commit has separate pendingCI.
+
+PRootremains selectedweakruntime, not bwrap-only. CurrentVulkan/EGLprivatepathPASS;
+fullG1/G4stillBLOCKED by unwaivedstrictRawDependencyConflict and unqualifiedcurrent
+Isaacruntime. C1–C6/Q1–Q8/Episode/RGB/IDs/quality/HDF5NOTEXECUTED. No globalpackages,
+newGPUallocation/physicalcapture/API/training. No liveownedcanary, SSHclosed.
+No merge/tag/freeze/Phase4. [New raw evidence/review/rerun](../../../evidence/phase3-iteration-04/graphics-egl-recovery-20261211/README.md).
