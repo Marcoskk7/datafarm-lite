@@ -100,21 +100,11 @@ resolution and inventory, not blind cp312 pin reuse. A changed post-repair insta
 hash or source path requires a new target, **not** adoption of an old marker or a
 fake repeat receipt; preserve old environments and failed attempts unchanged.
 
-Early Native04 and installer-only rechecks remain distinct historical evidence; they
-are not relabeled as the final run. The final source pin is
-`b7e5d3d37467ee36a551a5c3282157df18548d21`: Core/Native installed into two new E-drive
-WSL targets with explicit cp312 locks and repeated with `reused: true`; Native05 used
-that new Native interpreter, restored 340-file resource closure and clean pinned source.
-The real Scene Check/Broker/strong-bwrap/Frozen-Judge/State-Playback/HDF5 chain and a
-separate source-bound readback passed. Exact receipts are in
-`environment-evidence/{core,native}-final-clean-install.json`,
-`native-smoke-05/run.json` and `evidence/review-final-native05.json` under the private
-Phase2 evidence root. Installation configuration pins use explicit CRLF Git bytes;
-execution modules use the LF detached worktree, as independently reconciled.
-This is **not** a tested new-server, fresh-OS or offsite-copy deployment. Judge remains
-private/protected; resource licenses/redistribution remain UNKNOWN. Phase2 acceptance
-and non-READY Isaac/historical limits are stated only in the
-[final report](10-acceptance-report.md).
+Historical execution results are summarized in [the phase summary](README.md),
+with immutable reports and recovery commands. Do not promote a historical source pin
+or prior installation to current-source acceptance. Source/config line endings and
+interpreter identity must match their actual bound hashes. Private/protected Judge
+and UNKNOWN asset licenses remain outside public distribution.
 
 ## Scope and records
 
@@ -129,7 +119,8 @@ No new model request, no task capability benchmark, no hidden-seed experiment oc
 The portable prepared index is derived; original index and mapping are retained. Frozen SceneGraph,
 Task IR, original Judge, Episode and source asset bytes remain unchanged. Native converted packages
 are independently hash-verified. A changed fresh SceneGraph aborts, rather than mutating the Judge.
-Unknown seed/source pins/weak runtime are rejected by the existing production entry.
+Unknown seed/source pins are rejected. The default strong runtime and explicitly
+acknowledged PROOT_COMPAT runtime are audited separately; neither is an implicit fallback.
 
 Level 0–3 preflight reports prerequisites only; Level 4 requires a completed smoke plus independent
 raw readback. A bwrap namespace probe is not Worker IPC; the L3 guest executes the real repository
@@ -211,4 +202,5 @@ A mismatch or unknown prior run fails closed. The bwrap failures stay present as
 non-required diagnostics only for this explicitly selected compatibility profile.
 Readback never accepts a PRoot Episode as a strong-isolation Episode. Fresh-prepare
 identity, NFS atomic publication, hardware EGL and RTX are separate qualifications.
-See [actual Host B evidence and limitations](host-b-proot-20261210/README.md).
+See [the phase summary and fixed Host B reports](README.md) for historical evidence
+and limits. No new Host B run is implied by these commands.

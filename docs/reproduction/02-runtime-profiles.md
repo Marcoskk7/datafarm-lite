@@ -52,4 +52,9 @@ They are not global all-platform locks or proofs of physical/visual task quality
 wheel hashes are separately retained in installation evidence. The generated datasets remain
 **simulation-synthetic, not real-ready**.
 
-See [installation](03-installation.md) for local evidence, repeat-safe installation and known blockers.
+See [installation](03-installation.md) for repeat-safe installation and [the phase
+summary](README.md) for historical evidence and known limits. Explicit PROOT_COMPAT
+selection uses `reproduction.py preflight --expert-runtime` as documented in
+[deployment/preflight](04-deployment-and-preflight.md); it is never automatic fallback
+or a strong-isolation claim. L2 default bwrap failure is not the selected PRoot
+qualification verdict; keep both evidence scopes separate.

@@ -91,35 +91,17 @@ scope, interrupted recovery and no-overwrite publication. On Windows without
 symlink privileges that specific branch uses a declared test double; WSL uses
 actual links. Neither tests nor successful tar restore certify a real Native
 Production Smoke, HDF5 semantics, camera visibility, Isaac or cross-server
-reproduction. The main Phase 2 report must bind the actual selected-resource
+reproduction. The independent reproduction receipt must bind the actual selected-resource
 manifest, restore logs and independently run restored-resource production evidence.
 All delivered datasets remain simulation-synthetic, not real-ready data.
 
-## Actual Phase 2 drill
 
-The final selected Native closure contains **340 files / 73,090,835 bytes**. Its canonical manifest
-SHA-256 is `bb10870458c382cc23c71b87dc9aa1144af9b9feca7c3b39ef86af130c7be64b`.
-Private archive `native-resources-v4.backup.tar` has SHA-256
-`59637714244817c19f615435ce564fb0f831210376c1d03661d0ff497a40b80c`.
-It was actually restored to the new `restored-native-02` E-drive directory and fully hash-checked.
-A preceding 339-file archive was also tested with `restore --fail-after 5`: exit2, no completed
-final destination; same-input `--resume` then passed. Both original attempts and logs remain.
-The corrected 340-file selection includes the successful Expert snapshot omitted by the earlier
-selection; the resulting native-smoke-01 failure is preserved, not overwritten.
+## Preservation scope
 
-Native03 executed the full production smoke under an outer host namespace that masked the original
-local-debug, IsaacLab asset directory, native-integration and original Native smoke directory.
-It passed using restored resources; the inner repository strong-bwrap Expert isolation remained
-unchanged. The outer read-only host mount is a migration experiment, not a replacement Expert sandbox.
-Independent readback also ran with those historical roots masked. This establishes **local WSL
-new-directory migration**, not cross-server reproduction or offsite redundancy.
-
-Selected original asset/IR/Judge files retain their hashes. The original frozen Judge snapshot has
-one historical WIP source-file difference versus its nominal Git commit; exact retained bytes are
-backed up separately. A missing original SceneGraph in the long historical Episode chain remains
-BLOCKED. The short Native TCP-smoke closure is complete; it does not repair that historical chain.
-
-Before decommissioning a machine, securely copy the archive, its manifest, source snapshots, run
-ledger and final evidence to independent persistent storage with verified hashes and suitable ACLs.
-No such offsite transfer was performed in this Phase 2 validation. Asset licenses marked UNKNOWN
-and private Judge material are not approved for public distribution; no private archive goes into Git.
+The verified Native resource identity and historical recovery drill are in the
+[phase summary](README.md). Preserve unsuccessful staging and original attempts in
+the experiment archive. A short TCP-smoke resource closure does not repair a missing
+historical SceneGraph or run-1206 configuration. Before retiring a host, securely copy
+the private archive, manifest, source snapshots, run ledger and final evidence to
+independent persistent storage and verify hashes/ACLs. Git's fixed-commit report
+archive preserves committed reports only, not uncommitted assets or private datasets.
