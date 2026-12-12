@@ -303,3 +303,22 @@ unique root cause or simulator acceptance. A fixed CPU geometry fixture verifies
 byte/hash identity across the optimization and measures copy/validation costs;
 CPU timing is not a prediction of GPU throughput. Real recapture, full camera
 matrix and independent HDF5 readback remain required.
+
+### FFmpeg 7 software regression repair
+
+The private server software run on `70a6493` finished with 3456 passed,
+2 failed, 21 skipped and 161 subtests (1150 s). Standing rules, instruction
+audit, import contracts and diff checks each returned zero. The two failures
+were real media-clock regressions: planned cloned frames after `tpad` shared
+PTS and were dropped by CFR; the passthrough carrier MP4 retained 220 packets
+but only 219 decoded frames. Independent FFmpeg 7 reproduction confirmed both.
+
+The repair assigns an index-based clock after the already-planned padding and
+uses explicit CFR for the assembled carrier. It adds no compensating frames,
+changes no source range, and retains exact-count assertions. A separate patched
+server run with FFmpeg 7.0.2 / existing ffprobe 4.4.2 passed all 81 focused tests
+in 311.21 s, including decoded terminal-frame checks and the former failures.
+This is software/media evidence, not Isaac physical or RGB acceptance. The
+original failed full run is preserved; full validation on the final commit is
+still required. Raw logs and dependency hashes remain in the external run
+archive (`software-validation100`, `software-validation105`).

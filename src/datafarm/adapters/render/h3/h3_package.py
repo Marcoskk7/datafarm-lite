@@ -462,9 +462,11 @@ def build_chunk_jobs(out: Path, task: str, ep_id: str, contract: dict, canvas: P
         cid = f"{task}-{ep_id}-c{c['index']:02d}"
         clip = out / "inputs" / f"{cid}-white.mp4"
         pad = max(0, c["start"] + c["frames"] - total)
-        vf = f"trim=start_frame={c['start']}:end_frame={min(total, c['start'] + c['frames'])},setpts=PTS-STARTPTS"
+        vf = f"trim=start_frame={c['start']}:end_frame={min(total, c['start'] + c['frames'])}"
         if pad:
             vf += f",tpad=stop_mode=clone:stop={pad}"
+        # FFmpeg 7 can give tpad clones identical PTS; clock every frame after padding.
+        vf += ",setpts=N/(24*TB)"
         ffmpeg("-i", str(canvas), "-vf", vf, "-fps_mode", "cfr", "-an", "-r", "24", "-c:v", "libx264", "-preset", "fast",
                "-crf", "10", "-pix_fmt", "yuv420p", str(clip))
         if probe(clip).frames != c["frames"]:

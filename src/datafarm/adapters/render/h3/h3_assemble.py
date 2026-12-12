@@ -118,9 +118,10 @@ def assemble(pkg_dir: Path) -> dict:
     carrier_clip = pkg_dir / f"carrier-t3-{fps}fps.mp4"
     fr = pkg["frame_range"]
     if not carrier_clip.exists():
+        # Explicit CFR retains the terminal frame duration in FFmpeg 7 MP4 output.
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", pkg["carrier"], "-vf",
              f"trim=start_frame={fr[0]}:end_frame={fr[1]},setpts=PTS-STARTPTS,scale=1280:1080", "-fps_mode",
-             "passthrough", "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "12", "-pix_fmt", "yuv420p",
+             "cfr", "-r", str(fps), "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "12", "-pix_fmt", "yuv420p",
              str(carrier_clip)])
     n_final, n_car = nframes(final), nframes(carrier_clip)
     if n_final != pkg["frames"] or n_car != pkg["frames"]:
