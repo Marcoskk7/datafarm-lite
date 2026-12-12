@@ -27,8 +27,10 @@ root pyproject and uv.lock, not a component-only editable install.
 See [backend compatibility](../../reproduction/08-backend-compatibility.md) and
 [official Sim installation](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_python.html).
 Official Lab overrides may differ from raw Sim dependency pins. Current strict
-readiness requires a completed, conflict-free pip check; no approved waiver exists.
-Do not edit dist-info or treat resolver overrides as an automatic PASS.
+readiness requires a completed, conflict-free pip check by default. Only an explicit,
+source-bound named policy can select the opt-in exception path described below;
+resolver overrides alone do not authorize it. Raw pip check remains FAIL in that
+path. Do not edit dist-info or treat resolver overrides as an automatic PASS.
 
 ## Portable read-only audit
 
@@ -69,10 +71,14 @@ Only observed generated directories can be explicitly listed with repeated
 
 ## Readiness and current status
 
-The qualification runner requires `verify`, PASS, the exact release/commit pin and
-all required checks PASS, with unique check names and the audit's schema. The
-handoff must retain the raw `pip-check-00` and `pip-freeze-00` outputs and their
-hashes, sizes, zero exit codes and exact audited interpreter argv;
+By default the qualification runner requires `verify`, PASS, the exact
+release/commit pin and all required checks PASS, with unique check names and the
+audit's schema. With an explicitly authorized named policy, it instead requires
+`PASS_WITH_APPROVED_DEPENDENCY_EXCEPTIONS`, raw `pip_check` FAIL and its original
+exit 1, plus passing exception assessment and actual dependency imports. All
+other checks must still PASS. Both paths retain the raw `pip-check-00` and
+`pip-freeze-00` outputs, hashes, sizes and exact audited interpreter argv;
+freeze must have exit 0 and strict-mode pip check must have exit 0;
 `environment-lock.txt` must match the raw freeze output. A pin-only PASS JSON is
 rejected. Retain the complete raw evidence on the audited execution host: the live
 runner checks that host, lexical interpreter path and venv prefix before importing
