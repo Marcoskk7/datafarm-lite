@@ -165,6 +165,8 @@ def validate_current_plan(work, spec, records, descriptor, planned, *, spec_sha2
 
 
 def check(args, spec, store, prepared, records, planned):
+    if spec["robot"].get("joint_state"):
+        raise ValueError("mujoco_native does not support non-empty robot.joint_state; use native config initial_joint_positions")
     work = Path(args.work)
     (work / 'check.json').unlink(missing_ok=True)
     if args.mujoco_config is None:

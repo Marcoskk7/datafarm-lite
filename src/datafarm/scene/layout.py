@@ -368,17 +368,45 @@ def model_tcp(descriptor: Mapping[str, Any], link: str) -> dict[str, Any]:
     raise IRError(f"robot model has no TCP candidate on {link!r}")
 
 
+def robot_joint_state(robot: Mapping[str, Any], descriptor: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate explicit initial positions against author limits; never expand mimic joints."""
+    if "joint_state" not in robot:
+        return {}
+    declared = robot["joint_state"]
+    check(isinstance(declared, Mapping), "robot.joint_state must be an object")
+    joints = {j["name"]: j for j in descriptor["joints"] if j["type"] != "fixed"}
+    for name, value in declared.items():
+        label = f"robot.joint_state[{name!r}]"
+        check(isinstance(name, str) and name in joints, f"{label}: unknown robot joint")
+        try:
+            finite = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        except OverflowError:
+            finite = False
+        check(finite, f"{label} must be a finite non-bool number")
+        limits = joints[name]["limits"]["position"]
+        # Continuous joints have no author position bounds in robot-descriptor/2.
+        if limits is not None:
+            check(limits[0] <= value <= limits[1], f"{label}={value} outside author position limits {limits}")
+    return dict(declared)
+
+
 def build_scene_graph(*, spec: Mapping[str, Any], nodes: Sequence[Mapping[str, Any]],
                       records: Mapping[str, Mapping[str, Any]], record_refs: Mapping[str, Mapping[str, str]],
                       descriptor: Mapping[str, Any], asset_bundle: Mapping[str, str], ledger: Mapping[str, str],
                       runtime_profile: Mapping[str, str], reach: Mapping[str, Any], settle: Mapping[str, Any],
                       penetration: Mapping[str, Any], backend=None) -> dict[str, Any]:
     robot = spec["robot"]
+    native_backend = backend is not None and backend.get("physics") == "mujoco_native"
+    if native_backend and robot.get("joint_state"):
+        raise IRError("mujoco_native does not support non-empty robot.joint_state; use native config initial_joint_positions")
+    initial_robot_joints = robot_joint_state(robot, descriptor)
     reach_summary = {"checked": reach["checked"], "ok": reach["ok"], "notes": reach["notes"]}
     tcp = model_tcp(descriptor, robot["tcp_link"])
     base_pose = robot_base_pose(spec, nodes, records)
     robot_node = {"node_id": robot["node_id"], "asset_id": robot["asset_id"], "semantic_tag": "robot",
                   "pose": dict(base_pose)}
+    if "joint_state" in robot and not native_backend:
+        robot_node["joint_state"] = initial_robot_joints
     document = {
         "schema": scene_graph.SCHEMA,
         "scene_id": spec["scene_id"],

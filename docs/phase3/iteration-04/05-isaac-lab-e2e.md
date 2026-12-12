@@ -254,3 +254,26 @@ source readback passed for two frames. The same diagnostic still ended with
 not final C1/C2/C6 or G4 acceptance. The actual image contains pronounced noise
 and dark areas; visual usefulness is not established by the integrity check.
 Independent current-source recapture and the full camera matrix remain required.
+
+
+## Explicit robot initialization integrity
+
+For Isaac, an optional `robot.joint_state` in the scene layout is validated against exact
+moving-joint names and authored position limits, then retained in the checked
+SceneGraph. The Isaac check applies it after reset and records actual joint
+readback separately from declared intent. Episode initialization uses the same
+source-bound URDF descriptor and restores the complete downstream mimic chain,
+including passive followers. Conflicting explicit followers and illegal derived
+values are rejected, not clipped; undeclared joints retain their existing state.
+Native MuJoCo retains its existing `initial_joint_positions` configuration; a
+non-empty layout-level robot joint declaration is explicitly unsupported and
+rejected rather than certified against a different initial state.
+An absent declaration preserves the robot package defaults. This initialization
+contract does not relax measured joint limits or certify grasp following.
+
+The clean-source short online diagnostic still failed at the first physics step
+with master and left mimic lower-limit excursions; it had no explicit robot
+initial-state declaration. The initialization fixes therefore do not establish
+that they caused or resolved that failure. A legal interior initial-state
+comparison requires a new scene check and matching Episode source; historical
+checked scenes and failed episodes remain unchanged.
