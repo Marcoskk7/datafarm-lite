@@ -1,7 +1,10 @@
 # Backend interfaces and compatibility boundaries
 
-This maintains the Phase 2 interface comparison, not a certificate that both backends
-produce equivalent physics or that all image paths pass. Historical source pins and
+This maintains the historical Phase 2 interface comparison, not a certificate that both
+backends produce equivalent physics or that all image paths pass. Camera/export
+restrictions below describe the original Phase 2 source, not the current I04 exporter.
+For the current arbitrary-camera selection and explicit synchronization contract, see
+the [Phase 3 I04 Camera Contract](../phase3/iteration-04/02-camera-contract.md). Historical source pins and
 bounded dynamic results are in [the phase summary](README.md); detailed reports are
 recoverable from its fixed main commit. No task/physics experiment ran in this cleanup.
 
@@ -19,14 +22,14 @@ recoverable from its fixed main commit. No task/physics experiment ran in this c
 | Episode | `measured-scene-episode/1`；完整 N actions/N+1 states；source/ref/provenance；录制时 judge/replay 均 unverified | runtime/source/scene 不能借用 native pin | 同理；不能把旧 Episode 改为新 source 或 backfill verdict | `expert/episode.py` |
 | Camera | explicit view/variant/camera IDs；OpenCV optical world extrinsics；source-step frame mapping | RTX 或 NewtonWarp renderer，camera 在 env_0；write/forward/render 不走物理；RTX时域预热 | native EGL；restore/mj_forward 无物理推进；支持 physical/virtual source-bound views | `ir/render_spec.py`、`adapters/render/isaac/playback.py`、`tools/render_native_mujoco.py` |
 | Judge | `judge-episode/1`；frozen task-contract observation/source binding；只可使用 available evidence | 完整几何/solver-substep测量需额外来源绑定的 `episode_measurements`，不能由末快照猜出 | 历史当前读回 Episode 不含 `episode_measurements`；不等于没有穿透/瞬时接触 | `judge/episode_input.py`、`judge/contract_binding.py`、`kernel/episode_measurements.py` |
-| HDF5 | `/1` 原始 state/action；`/2` 加 RGB；float64状态/时间/位姿、int64步/interval、uint8 RGB；JSON保持原文 | 当前 image export **要求 head + left_wrist 两流同步**（非任意相机） | 任意相机每路选一个 variant，可不同显式采样 grid | `adapters/export/hdf5_episode.py`、`hdf5_frames.py:21–92` |
+| HDF5 | `/1` 原始 state/action；`/2` 加 RGB；float64状态/时间/位姿、int64步/interval、uint8 RGB；JSON保持原文 | 历史 Phase 2 / 原源码 image export **要求 head + left_wrist 两流同步**（非任意相机）；不是当前 I04 限制 | 任意相机每路选一个 variant，可不同显式采样 grid | `adapters/export/hdf5_episode.py`、`hdf5_frames.py:21–92` |
 
 相机存储 interval `[frame[k].step, frame[k+1].step]` 对应两帧间动作，不是每帧只有一个动作；末帧无后续 interval。两后端图像导出均要求 **120 Hz** Episode control clock，state-only export 允许有效正 clock。TCP位置 m、姿态单位 quaternion_xyzw、revolute rad、prismatic m，不以 joint 序号跨后端对应。
 
 ## 必须声明的语义缺口
 
 1. **周期末 contact 完整 ≠ solver 子步完整**；共同 IR 不承诺 force/normal，缺失不是零。`episode_measurements/1` 为可选、需 source-bound/complete 的扩展。不能承诺任意后端/历史 Episode 都有该能力。
-2. **Isaac 图像 HDF5 与 Native 相机覆盖不对称**：原 run-1206 历史 head/third-person 渲染不能推断可按当前 Isaac exporter 直接导出；当前 exporter 明确要求 head/left_wrist。历史源码/原配置应分别复现。本阶段只揭示差异，不修改 exporter 或历史证据。
+2. **历史 Phase 2 的 Isaac 图像 HDF5 与 Native 相机覆盖不对称**：原 run-1206 的 head/third-person 渲染不能推断通过其原源码的 Isaac exporter；该历史 exporter 要求 head/left_wrist。保留原运行的导出失败，不以当前源码追认。当前 I04 exporter 支持显式任意 `camera_ids`，仅对显式 `sync_group` 检查同步，仍要求来源绑定、完整采样与每路唯一 variant；见 [I04 Camera Contract](../phase3/iteration-04/02-camera-contract.md)。历史源码/原配置应分别复现；本次只澄清范围，不修改 exporter 或历史证据。
 3. **State Playback ≠ Action Replay**，几何投影 ≠ occlusion，timing/shape 一致 ≠ 图像质量/任务可见性。
 4. static AST 检查证明文件/端口存在、语法有效和已记录 hash，不证明函数语义、安装、隔离或物理结果全部正确。矩阵的语义结论来自源码人工逐项核对，不来自 AST 自认证。
 5. Episode `source_sha256` 仅记录实际生产来源。本读回工具保留其值，不以当前 checkout hash 自动替换、不判定旧 freeze 在当前代码仍可运行。
@@ -45,5 +48,8 @@ missing store and does not create it, alter source data or run the simulator/Jud
 Output is JSON to stdout; failures exit 2. Save a new external receipt for each check.
 A static AST/import or fixture pass cannot certify dynamic behavior.
 
-The main exporter/reader must be checked at its actual source pin. Phase 3 camera
-and terminal-frame extensions on PR #60 are not assumed present or accepted here.
+The exporter/reader must be checked at its actual source pin. The historical Phase 2
+comparison does not retroactively include Phase 3 camera or terminal-frame extensions.
+Current I04 software contracts and scoped Native evidence are documented separately
+in the [Phase 3 summary](../phase3/README.md); they do not certify real Isaac capture
+or upgrade the original run-1206 result.
