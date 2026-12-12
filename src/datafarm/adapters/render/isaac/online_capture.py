@@ -1,7 +1,11 @@
 """Same-host IsaacLab camera capture; no physics/state replay or admission claims.
 
 Imports are CPU safe. Isaac/torch imports occur only when creating live cameras.
-The v3.0.0 Camera API uses ``instance_segmentation`` (the old fast name raises).
+The pinned v3.0.0 Camera API uses XYZW for both ``set_world_poses`` and
+``quat_w_ros`` (unlike v2.x WXYZ), and ``instance_segmentation`` for IDs.
+See ``OFFICIAL_COMMIT``: camera/camera.py:498-542 and camera_data.py:217-228
+under source/isaaclab/isaaclab/sensors. ROS specifies optical axes, not a
+quaternion component reorder.
 """
 from __future__ import annotations
 
@@ -263,6 +267,7 @@ class IsaacOnlineCapture:
                     cam.update(0., force_recompute=True)
                 world = measured_camera_world(view, self.graph, state, self.descriptor)
                 pose = plan.matrix_pose(world)
+                # IsaacLab 3.0 accepts XYZW here; do not apply the v2.x WXYZ reorder.
                 cam.set_world_poses(torch.tensor([pose["position_m"]], device=self.sim.device),
                                     torch.tensor([pose["quaternion_xyzw"]], device=self.sim.device), convention="ros")
             for _ in range(self.passes):
@@ -292,8 +297,9 @@ class IsaacOnlineCapture:
         rgb = _array(raw)[0]
         if rgb.shape != (k["height"], k["width"], 3) or rgb.dtype != np.uint8:
             raise ValueError("renderer RGB is not raw uint8 HxWx3")
-        position, quaternion = _array(camera.data.pos_w)[0], _array(camera.data.quat_w_ros)[0]
-        actual = plan.pose_matrix({"position_m": position.tolist(), "quaternion_xyzw": quaternion.tolist()})
+        # The pinned Lab3 ProxyArray exposes XYZW, including its .torch view.
+        position, quaternion_xyzw = _array(camera.data.pos_w)[0], _array(camera.data.quat_w_ros)[0]
+        actual = plan.pose_matrix({"position_m": position.tolist(), "quaternion_xyzw": quaternion_xyzw.tolist()})
         target = measured_camera_world(view, self.graph, state, self.descriptor)
         if not np.allclose(actual, target, rtol=0, atol=1e-3):
             raise ValueError("camera pose readback differs from measured mount")
