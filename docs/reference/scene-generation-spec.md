@@ -54,6 +54,7 @@ flowchart TD
 | 检查 | 失败示例 |
 |---|---|
 | request 每个物体对应一个节点（`count: N` 时为 `<id>.0..N-1`），没有多余节点 | `missing layout node for request object 'object.block'` |
+| Each mapped node's `semantic_tag` equals the request object's `category` | `node 'object.cube': semantic_tag 'cube' does not match request category 'nvidia_cube'` |
 | 每个节点至少有规则表要求数量的 `reach_targets`（task_object ≥ 1），否则可达性会被空过 | `needs at least 1 reach targets on this node, found 0` |
 | 节点引用的资产在 `assets[]` 里声明，且 `role` 与 request 一致 | `asset 'object.block_a' has role 'background', request says 'task_object'` |
 | 节点的 `on` 等于 request 的 `constraints.support` | `support 'floor' does not match request support 'object.table'` |

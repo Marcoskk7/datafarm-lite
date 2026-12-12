@@ -29,6 +29,21 @@ class ConformanceTests(unittest.TestCase):
         self.assertEqual({n["node_id"] for n in LAYOUT["nodes"]},
                          {obj.object_id for obj in REQUEST.scene.objects})
 
+    def test_semantic_tag_must_match_request_category(self):
+        objects = [obj.model_copy(update={"object_id": "object.cube", "category": "nvidia_cube"})
+                   if obj.object_id == "object.plate" else obj for obj in REQUEST.scene.objects]
+        request = REQUEST.model_copy(update={"scene": REQUEST.scene.model_copy(update={"objects": objects})})
+        layout = deepcopy(LAYOUT)
+        cube = node(layout, "object.plate")
+        cube.update(node_id="object.cube", semantic_tag="cube")
+        for target in layout["reach_targets"]:
+            if target["node"] == "object.plate":
+                target["node"] = "object.cube"
+        report = check_conformance(request, layout, RULES)
+        self.assertFalse(report.ok)
+        self.assertEqual(report.problems, ["node 'object.cube': semantic_tag 'cube' "
+                                           "does not match request category 'nvidia_cube'"])
+
     def test_missing_receptacle_node_is_reported(self):
         layout = deepcopy(LAYOUT)
         layout["nodes"] = [n for n in layout["nodes"] if n["node_id"] != "object.cabinet"]

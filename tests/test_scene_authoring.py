@@ -34,7 +34,7 @@ GOOD = {
          "on": "floor"},
         {"node_id": "object.plate", "asset_id": "object.plate_a", "semantic_tag": "plate", "xy_m": [0.2, 0.25],
          "on": "object.table", "randomization": {"position_jitter_m": 0.02}},
-        {"node_id": "object.cabinet", "asset_id": "object.cabinet_a", "semantic_tag": "drawer", "xy_m": [0.8, 0.0],
+        {"node_id": "object.cabinet", "asset_id": "object.cabinet_a", "semantic_tag": "drawer_cabinet", "xy_m": [0.8, 0.0],
          "yaw_deg": 90, "on": "floor", "joint_state": {"drawer_joint": 0.2}},
     ],
     "robot": {"node_id": "robot.arm", "asset_id": ROBOT_ASSET, "package_asset": "airbot_single",
@@ -522,13 +522,12 @@ def test_contact_body_labels_are_portable_scene_refs(tmp_path):
     assert store.load(stored)["penetration"]["max_depth_m"] == 0.004
 
 
-def test_asset_set_key_changes_with_robot_mount_style():
+def test_asset_set_key_ignores_removed_robot_mount_style():
     from datafarm.scene.authoring import asset_set_key
-    layout = deepcopy(GOOD)
-    tabletop = deepcopy(layout)
-    tabletop["robot"]["mount_style"] = "tabletop"
-    # scene_assemble 按 mount_style 生成不同的机器人记录，缓存键必须区分
-    assert asset_set_key(layout) != asset_set_key(tabletop)
+    spec = deepcopy(GOOD)
+    old = deepcopy(spec)
+    old["robot"]["mount_style"] = "tabletop"
+    assert asset_set_key(spec) == asset_set_key(old)
 
 
 def test_author_never_sees_holdout_seeds_in_prompt_or_workspace(tmp_path):

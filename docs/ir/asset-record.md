@@ -123,9 +123,12 @@ MassAPI（老资产是 Isaac 的 `pxr:usd:physics_*`），刚体没有时按平�
 | --- | --- |
 | `base_support_z_m` | 压在支撑面上的安装板下表面，基座坐标系 z |
 | `base_footprint_min_m` / `base_footprint_max_m` | 安装板 xy 占地矩形 `[x, y]` |
-| `base_mount` | `{"kind": "surface"}` 或 `{"kind": "edge_clamp", "axis": "+x/-x/+y/-y", "edge_plane_m", "overhang_m"}` |
-| `base_bbox_min_m` / `base_bbox_max_m` | 基座刚体全部碰撞体的实测包围盒，只作证据 |
+| `base_mount` | `{"kind": "surface"}` only; other kinds require rerunning prepare. |
+| `base_bbox_min_m` / `base_bbox_max_m` | Measured bbox of the remaining base after clamp removal; evidence only. |
 
-来源是 `configs/robot-mounts.json` 的显式标定，`prepare` 用实测包围盒复核后写入；不能让消费方用 `base_bbox_min_m` 推高度——AIRBOT 的 C 型夹在安装面以下约 10 cm，拿包围盒底面会把整机抬成悬空。
+`prepare` always removes the clamp hardware listed in `configs/robot-mounts.json`
+(`tabletop_hardware_prims`), then derives and validates the support height and footprint from the
+remaining base collision bbox. All robot records must use surface mounting, including explicit poses.
+Consumers use the prepared support calibration, never the original clamped asset bbox.
 
 抽屉必须带 `prismatic`（或 `revolute`）关节；没有关节的柜子只能当背景，不能当 receptacle。MVP 要求抽屉**预先拉开**，初值写在 SceneGraph 的 `joint_state` 里。

@@ -49,7 +49,6 @@
   "asset_id": "robot.airbot_g2_left",
   "package_asset": "airbot_single",
   "on": "floor",
-  "mount_style": "tabletop",
   "xy_m": [
    0.3,
    0.13

@@ -68,10 +68,6 @@
   "asset_id": "robot.airbot_g2_left",
   "package_asset": "airbot_single",
   "on": "object.table",
-  "mount": {
-   "edge": "+x",
-   "along_m": -0.2
-  },
   "arms": [
    "left"
   ],

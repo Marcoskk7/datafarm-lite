@@ -98,29 +98,6 @@ SPEC = {
 }
 
 
-# C-clamp base measured on the AIRBOT G2 left arm: plate underside at z=-0.0049, hardware down to -0.108,
-# clamp spine inner face at x=-0.121 (configs/robot-mounts.json airbot_single).
-CLAMP_MOUNT = {"support_face_z_m": -0.0049, "footprint_m": [[-0.13325, -0.1385], [0.05625, 0.1385]],
-               "edge_clamp": {"axis": "-x", "edge_plane_m": -0.121}}
-CLAMP_BASE = {"bbox_min_m": [-0.13325, -0.1385, -0.108], "bbox_max_m": [0.05625, 0.1385, 0.073]}
-
-
-def clamp_records() -> dict:
-    built = records()
-    built["robot.clamp"] = asset_records.robot_record(
-        asset_id="robot.clamp", descriptor=discover_urdf(URDF), urdf_ref=ref("robot.urdf", "a"),
-        usd_ref=ref("robot.usd", "b"), license="unknown", retrieved_at="2026-11-15T00:00:00Z", uri="local:clamp",
-        base_collision=CLAMP_BASE, mount=CLAMP_MOUNT)
-    return built
-
-
-CLAMP_ROBOT = {**deepcopy(SPEC["robot"]), "asset_id": "robot.clamp", "mount": {"edge": "+x", "along_m": 0.1}}
-CLAMP_ROBOT.pop("xy_m")
-CLAMP_NODES = deepcopy(SPEC["nodes"])
-CLAMP_NODES[1]["xy_m"] = [0.0, -0.25]  # clear of the mounting plate, which now reaches 56 mm in from the edge
-CLAMP_SPEC = {**deepcopy(SPEC), "robot": CLAMP_ROBOT, "nodes": CLAMP_NODES}
-
-
 class LayoutTests(unittest.TestCase):
     def setUp(self):
         self.records = records()
@@ -151,61 +128,42 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(IRError, "base_support_z_m"):
             layout.robot_base_pose(SPEC, list(self.nodes().values()), self.records)
 
-    def test_edge_clamp_puts_the_calibrated_clamp_plane_on_the_support_edge(self):
-        records = clamp_records()
-        spec = CLAMP_SPEC
-        nodes = {n["node_id"]: n for n in layout.resolve_nodes(spec, records)}
-        base = layout.robot_base_pose(spec, list(nodes.values()), records)
-        table_top = nodes["object.table"]["pose"]["position_m"][2] + 0.05
-        # clamp spine inner face (base x=-0.121) sits on the table's +x edge at 0.5 and the plate rests on top
-        self.assertAlmostEqual(base["position_m"][0], 0.5 - 0.121, places=6)
-        self.assertAlmostEqual(base["position_m"][1], 0.1, places=6)
-        self.assertAlmostEqual(base["position_m"][2], table_top + layout.SUPPORT_CLEARANCE_M + 0.0049, places=6)
-        np.testing.assert_allclose(base["quaternion_xyzw"], [0.0, 0.0, -1.0, 0.0], atol=1e-9)  # yaw -180: arm faces the table
-        footprint = layout.footprint_check(spec, layout.resolve_nodes(spec, records), records)
-        self.assertTrue(footprint["ok"], footprint["problems"])
-        self.assertEqual(footprint["edge_clamp"]["robot.arm"]["edge"], "+x")
-        self.assertAlmostEqual(footprint["edge_clamp"]["robot.arm"]["overhang_m"], 0.01225, places=6)
-
-    def test_edge_clamp_record_requires_mount_in_the_layout(self):
-        records = clamp_records()
-        flat = deepcopy(CLAMP_SPEC)
-        flat["robot"].pop("mount")
-        flat["robot"]["xy_m"] = [0.3, 0.1]
-        with self.assertRaisesRegex(IRError, "clamps to a support edge"):
-            layout.robot_base_pose(flat, layout.resolve_nodes(flat, records), records)
-
-    def test_edge_clamp_along_the_edge_must_keep_the_plate_on_the_support(self):
-        records = clamp_records()
-        spec = deepcopy(CLAMP_SPEC)
-        spec["robot"]["mount"] = {"edge": "+x", "along_m": 0.35}  # plate half-width 0.1385 > remaining 0.05
-        result = layout.footprint_check(spec, layout.resolve_nodes(spec, records), records)
-        self.assertEqual(result["problems"], ["robot.arm mounting plate does not fit the +x edge of object.table "
-                                              "(allowed overhang 0.01225 m)"])
-
     def test_surface_mount_record_rejects_a_mount_field(self):
         spec = deepcopy(SPEC)
         spec["robot"]["mount"] = {"edge": "+x", "along_m": 0.0}
-        with self.assertRaisesRegex(IRError, "mounts flat on a support"):
+        with self.assertRaisesRegex(ValueError, "robot.mount was removed"):
             layout.robot_base_pose(spec, layout.resolve_nodes(spec, self.records), self.records)
 
+    def test_robot_mount_style_is_rejected(self):
+        spec = deepcopy(SPEC)
+        spec["robot"]["mount_style"] = "tabletop"
+        with self.assertRaisesRegex(ValueError, "robot.mount_style was removed; clamp-free surface mounting is always used"):
+            layout.robot_base_pose(spec, layout.resolve_nodes(spec, self.records), self.records)
+
+    def test_non_surface_record_is_rejected_with_reprepare_instruction(self):
+        self.records["robot.toy"]["collision"]["base_mount"] = {"kind": "edge_clamp"}
+        with self.assertRaisesRegex(IRError, "must be 'surface'.*rerun prepare"):
+            layout.robot_base_pose(SPEC, layout.resolve_nodes(SPEC, self.records), self.records)
+
     def test_calibration_is_checked_against_the_measured_base_bbox(self):
-        fields = mounts.collision_fields("robot.airbot", CLAMP_MOUNT, CLAMP_BASE)
+        calibration = {"support_face_z_m": -0.0049,
+                       "footprint_m": [[-0.13325, -0.1385], [0.05625, 0.1385]]}
+        measured = {"bbox_min_m": [-0.13325, -0.1385, -0.0049], "bbox_max_m": [0.05625, 0.1385, 0.073]}
+        fields = mounts.collision_fields("robot.airbot", calibration, measured)
         self.assertEqual(fields["base_support_z_m"], -0.0049)
-        self.assertEqual(fields["base_mount"]["kind"], "edge_clamp")
-        self.assertAlmostEqual(fields["base_mount"]["overhang_m"], 0.01225, places=6)
+        self.assertEqual(fields["base_mount"], {"kind": "surface"})
         surface = mounts.collision_fields("robot.stand", {"support_face_z_m": 0.0,
                                                           "footprint_m": [[-0.5, -0.75], [0.5, 0.75]]},
                                           {"bbox_min_m": [-0.5, -0.75, 0.0], "bbox_max_m": [0.5, 0.75, 0.7]})
         self.assertEqual(surface["base_mount"], {"kind": "surface"})
-        drifted = deepcopy(CLAMP_MOUNT)
+        drifted = deepcopy(calibration)
         drifted["support_face_z_m"] = 0.2  # a stand's calibration pasted onto the clamp base
         with self.assertRaisesRegex(IRError, "support_face_z_m"):
-            mounts.collision_fields("robot.airbot", drifted, CLAMP_BASE)
-        wide = deepcopy(CLAMP_MOUNT)
+            mounts.collision_fields("robot.airbot", drifted, measured)
+        wide = deepcopy(calibration)
         wide["footprint_m"] = [[-0.2, -0.1385], [0.05625, 0.1385]]
         with self.assertRaisesRegex(IRError, "footprint_m"):
-            mounts.collision_fields("robot.airbot", wide, CLAMP_BASE)
+            mounts.collision_fields("robot.airbot", wide, measured)
 
     def test_shipped_calibration_covers_every_robot_package_asset(self):
         config = Path(__file__).resolve().parents[1] / "configs" / "robot-mounts.json"
@@ -323,15 +281,6 @@ class LayoutTests(unittest.TestCase):
         spec["nodes"][2].update(xy_m=[0.0, 0.25], yaw_deg=270, joint_state={"drawer_joint": 0.1})
         footprint = layout.footprint_check(spec, layout.resolve_nodes(spec, records), records)
         self.assertIn("object.cabinet drawer_joint at 0.1 m moves into robot.arm", footprint["problems"])
-
-    def test_edge_clamp_plus_axis_puts_the_clamp_plane_on_the_edge(self):
-        records = clamp_records()
-        robot = records["robot.clamp"]["collision"]["base_mount"]
-        robot.update(axis="+x", edge_plane_m=0.05)
-        nodes = layout.resolve_nodes(CLAMP_SPEC, records)
-        base = layout.robot_base_pose(CLAMP_SPEC, nodes, records)
-        # +x clamp face at base x=+0.05, yawed 0 against the table's +x edge: base sits 0.05 inside the edge
-        self.assertAlmostEqual(base["position_m"][0], 0.5 - 0.05, places=6)
 
     def test_joint_sweep_reports_revolute_joints_as_skipped(self):
         records = deepcopy(self.records)  # AssetRecord has no pivot for revolute joints, so no bounding check

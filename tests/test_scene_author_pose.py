@@ -9,7 +9,6 @@ from datafarm.ir.common import IRError
 from datafarm.scene import layout
 from datafarm.scene.authoring import asset_set_key, round_prompt
 from tests.test_scene_authoring import GOOD, FakePrepare, ScriptedAgent, attempts, run
-from tests.test_scene_layout import clamp_records
 
 ROOT = Path(__file__).resolve().parents[1]
 TASK = ROOT / "examples/task/block-stack"
@@ -18,7 +17,7 @@ POSE = {"frame_id": "world", "position_m": [0.35, 0.0, 0.072], "quaternion_xyzw"
 
 def prompt(tmp_path, **kwargs):
     return round_prompt(instructions="ROLE", request_text="REQUEST", round_index=1, max_rounds=2,
-                        workspace=tmp_path, simready_command="simready", previous=None, **kwargs)
+                        workspace=tmp_path, simready_command="simready", previous=None, docs_root=ROOT, **kwargs)
 
 
 def test_pose_contract_is_explicit_without_reading_other_files(tmp_path):
@@ -32,7 +31,7 @@ def test_valid_explicit_pose_is_preserved():
     spec = deepcopy(GOOD)
     spec["robot"]["base_pose"] = deepcopy(POSE)
     before = deepcopy(spec)
-    assert layout.robot_base_pose(spec, [], {}) == POSE
+    assert layout.robot_base_pose(spec, [], {spec["robot"]["asset_id"]: FakePrepare().pool["robot"]}) == POSE
     assert spec == before
 
 
@@ -77,34 +76,33 @@ def test_bad_pose_feedback_is_actionable_and_agent_repairs_next_round(tmp_path):
     assert len(agent.prompts) == 2
 
 
-def test_mount_contract_is_generic_and_explicit_in_every_prompt(tmp_path):
+def test_mount_contract_is_clamp_free_and_task_independent(tmp_path):
     text = prompt(tmp_path)
-    for term in ('on: "floor"', 'mount_style: "tabletop"', "C-clamp", "surface", "rerun prepare"):
+    for term in ("always surface-mounted without a clamp", "on + xy_m + yaw_deg", "host derives the height"):
         assert term in text
     assert "block-stack" not in text
     assert "primitives_cube_nvidia_a01" not in text
 
 
-@pytest.mark.parametrize("on,style", [("floor", None), ("floor", "tabletop"), ("object.table", "tabletop")])
+@pytest.mark.parametrize("on", ["floor", "object.table"])
 @pytest.mark.parametrize("explicit", [False, True])
-def test_floor_or_tabletop_mount_rejects_clamp_records_with_actionable_error(on, style, explicit):
+def test_non_surface_records_are_rejected_with_actionable_error(on, explicit):
     spec = deepcopy(GOOD)
     spec["robot"]["on"] = on
-    if style:
-        spec["robot"]["mount_style"] = style
     if explicit:
         spec["robot"]["base_pose"] = deepcopy(POSE)
-    records = {spec["robot"]["asset_id"]: clamp_records()["robot.clamp"]}
+    record = deepcopy(FakePrepare().pool["robot"])
+    record["collision"]["base_mount"] = {"kind": "edge_clamp"}
     with pytest.raises(IRError) as caught:
-        layout.robot_base_pose(spec, [], records)
-    for term in ("robot.arm", "C-clamp", "surface", "mount_style", "tabletop", "rerun prepare"):
+        layout.robot_base_pose(spec, [], {spec["robot"]["asset_id"]: record})
+    for term in ("robot.arm", "surface", "clamp-free", "rerun prepare"):
         assert term in str(caught.value)
 
 
 @pytest.mark.parametrize("explicit", [False, True])
-def test_floor_tabletop_mount_accepts_surface_records(explicit):
+def test_floor_mount_accepts_surface_records(explicit):
     spec = deepcopy(GOOD)
-    spec["robot"].update(on="floor", mount_style="tabletop")
+    spec["robot"]["on"] = "floor"
     if explicit:
         spec["robot"]["base_pose"] = deepcopy(POSE)
     records = FakePrepare().pool
@@ -113,74 +111,115 @@ def test_floor_tabletop_mount_accepts_surface_records(explicit):
     assert base == expected
 
 
-def test_mount_style_changes_prepare_key_but_position_edits_do_not():
+@pytest.mark.parametrize("field,value", [("mount_style", "tabletop"), ("mount", {"edge": "+x", "along_m": 0.0})])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_removed_mount_fields_are_rejected_even_with_explicit_pose(field, value, explicit):
+    spec = deepcopy(GOOD)
+    spec["robot"][field] = value
+    if explicit:
+        spec["robot"]["base_pose"] = deepcopy(POSE)
+    with pytest.raises(ValueError, match=rf"robot\.{field} was removed; clamp-free surface mounting is always used"):
+        layout.robot_base_pose(spec, [], {})
+
+
+def test_position_edits_do_not_change_prepare_key():
     spec = deepcopy(GOOD)
     key = asset_set_key(spec)
     spec["robot"].update(on="floor", xy_m=[0.0, 0.0], yaw_deg=90, base_pose=deepcopy(POSE))
     assert asset_set_key(spec) == key
-    spec["robot"]["mount_style"] = "tabletop"
-    assert asset_set_key(spec) != key
 
 
-def test_floor_mount_error_reaches_next_round_and_reprepare_removes_clamp(tmp_path):
-    surface = FakePrepare().pool["robot"]
-
-    class MountPrepare(FakePrepare):
-        def __call__(self, layout_path, prep_dir):
-            records = super().__call__(layout_path, prep_dir)
-            robot = json.loads(layout_path.read_text())["robot"]
-            record = surface if robot.get("mount_style") == "tabletop" else clamp_records()["robot.clamp"]
-            records[robot["asset_id"]] = {**deepcopy(record), "asset_id": robot["asset_id"]}
-            return records
-
-    bad = deepcopy(GOOD)
-    bad["robot"].update(on="floor", base_pose=deepcopy(POSE))
-    fixed = deepcopy(GOOD)
-    fixed["robot"]["mount_style"] = "tabletop"
-    agent = ScriptedAgent([bad, fixed])
-    prepare = MountPrepare()
-    result = run(tmp_path, agent, prepare, max_rounds=2)
-    assert result.accepted
-    first, second = attempts(tmp_path)
-    assert not first["accepted"] and second["accepted"]
-    error = first["plan"]["error"]
-    for term in ("C-clamp", "surface", "mount_style", "tabletop", "rerun prepare"):
-        assert term in error
-    assert error in agent.prompts[1]
-    assert first["prepare"]["asset_set_sha256"] != second["prepare"]["asset_set_sha256"]
-    assert len(prepare.calls) == 2
-
-
-def test_one_sentence_config_routes_only_user_level_floor_mount_guidance(tmp_path):
+def test_scene_stage_keeps_sentence_and_deployment_environment():
     config = json.loads((TASK / "e2e.json").read_text())
     assert config["variables"]["sentence"] == (
         "Stack one NVIDIA cube on top of another NVIDIA cube on the floor with the AIRBOT single-arm G2 robot.")
     scene = next(s for s in config["stages"] if s["id"] == "scene")
-    path = scene["command"][scene["command"].index("--guidance") + 1]
-    guidance = (ROOT / path.replace("{repo}/", "")).read_text()
-    assert guidance == ("# Block-stack scene requirements\n\n"
-                        "The robot must be floor-mounted, with no C-clamp visible.\n"
-                        "Both cubes must start on the floor within the robot's reach.\n")
-    assert guidance in prompt(tmp_path, guidance_text=guidance)
-
-
-def test_scene_stage_sources_the_deployment_environment():
-    config = json.loads((TASK / "e2e.json").read_text())
-    scene = next(s for s in config["stages"] if s["id"] == "scene")
     assert scene["command"][0] == "{repo}/examples/task/block-stack/with_env.sh"
-    assert "{repo}/examples/task/block-stack/scene-author.md" in scene["inputs"]
+    assert "--guidance" not in scene["command"]
+    assert scene["inputs"] == ["request.yaml"]
+    assert not (TASK / "scene-author.md").exists()
 
 
-def test_task_guidance_reaches_every_author_round(tmp_path):
-    from datafarm.scene.authoring import author_layout
-    from tests.test_scene_authoring import DESCRIPTOR, REQUEST, RULES, without_randomization
+@pytest.fixture
+def prepared_robot(tmp_path, monkeypatch):
+    """模拟 USD 操作，直接执行 prepare 并保留真实的记录校验。"""
+    from types import SimpleNamespace
 
-    guidance = "The robot must be floor-mounted, with no C-clamp visible."
-    agent = ScriptedAgent([without_randomization(), GOOD])
-    result = author_layout(request_path=REQUEST, work=tmp_path / "work", rules=RULES, instructions="ROLE",
-                           max_rounds=2, run_agent=agent, prepare_assets=FakePrepare(),
-                           load_descriptor=lambda spec, records: DESCRIPTOR, kinematic_only=True,
-                           guidance_text=guidance)
-    assert result.accepted
-    assert len(agent.prompts) == 2
-    assert all(guidance in text for text in agent.prompts)
+    from datafarm.adapters.sim import usd_assets
+    from datafarm.scene import mounts
+    from tests.test_scene_authoring import DESCRIPTOR
+    from tools import scene_assemble
+
+    package = tmp_path / "package"
+    package.mkdir()
+    usd = package / "robot.usda"
+    urdf = package / "robot.urdf"
+    usd.write_text("#usda 1.0\n")
+    urdf.write_text("<robot/>")
+    monkeypatch.setattr(scene_assemble, "robot_descriptor", lambda *a: (DESCRIPTOR, urdf))
+    monkeypatch.setattr(scene_assemble, "robot_delivery", lambda *a: {"usd": usd.name})
+    monkeypatch.setattr(scene_assemble, "verified_robot_layer_files", lambda *a: {})
+    calls = []
+    measured = {"bbox_min_m": [-0.1, -0.1, -0.02], "bbox_max_m": [0.1, 0.1, 0.08]}
+
+    def wrapper(source, target, hardware):
+        calls.append(("wrapper", source, target, hardware))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("#usda 1.0\n# clamp removed\n")
+        return {"wrapper": target.name}
+
+    def bbox(source):
+        calls.append(("bbox", source))
+        return measured
+
+    monkeypatch.setattr(usd_assets, "robot_collision_wrapper", wrapper)
+    monkeypatch.setattr(usd_assets, "fixed_base_collision_bbox", bbox)
+    spec = tmp_path / "scene-layout.json"
+    args = SimpleNamespace(spec=spec, work=tmp_path / "work", cache=tmp_path / "cache",
+                           robot_package=package, robot_retrieved_at="2026-12-12T00:00:00Z",
+                           backend="newton_mjwarp", migrate_mujoco=False)
+    return scene_assemble, mounts, args, calls, measured, usd
+
+
+@pytest.mark.parametrize("package_asset", ["airbot_single", "airbot_dual", "dualxarm"])
+def test_prepare_always_removes_clamp_and_calibrates_remaining_surface(prepared_robot, package_asset):
+    tool, mounts, args, calls, measured, usd = prepared_robot
+    args.spec.write_text(json.dumps({"assets": [], "robot": {"asset_id": "robot.arm",
+                                                           "package_asset": package_asset}}))
+    hardware = mounts.load(tool.ROBOT_MOUNTS, package_asset).get("tabletop_hardware_prims", [])
+    assert tool.prepare(args) == 0
+    _, prepared, records = tool._records(args.work)
+    collision = records["robot.arm"]["collision"]
+    assert collision["base_mount"] == {"kind": "surface"}
+    assert collision["base_support_z_m"] == measured["bbox_min_m"][2]
+    assert collision["base_footprint_min_m"] == measured["bbox_min_m"][:2]
+    assert collision["base_footprint_max_m"] == measured["bbox_max_m"][:2]
+    if hardware:
+        target = args.work / "collision" / f"{package_asset}-tabletop.usda"
+        assert calls == [("wrapper", usd, target, hardware), ("bbox", target)]
+        assert prepared["assets"]["robot.arm"]["wrapper"] == str(target.resolve())
+    else:
+        assert calls == [("bbox", usd)]
+        assert "wrapper" not in prepared["assets"]["robot.arm"]
+
+
+@pytest.mark.parametrize("marker", [{"edge_clamp": {"axis": "-x", "edge_plane_m": -0.121}},
+                                   {"hardware_collider_prims": ["Geometry/clamp"]}])
+def test_prepare_rejects_clamp_calibration_without_removal_prims(prepared_robot, monkeypatch, marker):
+    tool, mounts, args, calls, _, _ = prepared_robot
+    monkeypatch.setattr(mounts, "load", lambda *a: marker)
+    args.spec.write_text(json.dumps({"assets": [], "robot": {"asset_id": "robot.arm",
+                                                           "package_asset": "airbot_single"}}))
+    with pytest.raises(ValueError, match="clamp-free surface mounting requires explicit tabletop_hardware_prims"):
+        tool.prepare(args)
+    assert calls == []
+
+
+@pytest.mark.parametrize("field,value", [("mount_style", "tabletop"), ("mount", {"edge": "+x", "along_m": 0})])
+def test_prepare_rejects_removed_layout_fields_before_asset_io(prepared_robot, field, value):
+    tool, _, args, calls, _, _ = prepared_robot
+    args.spec.write_text(json.dumps({"assets": [], "robot": {"asset_id": "robot.arm",
+                                                           "package_asset": "airbot_single", field: value}}))
+    with pytest.raises(ValueError, match=rf"robot\.{field} was removed; clamp-free surface mounting is always used"):
+        tool.prepare(args)
+    assert calls == []

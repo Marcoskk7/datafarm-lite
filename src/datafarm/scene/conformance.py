@@ -1,7 +1,7 @@
 """请求 → 场景布局的薄符合性检查。
 
 确定性、纯 Python：不启动仿真，也不做文件 I/O（`load_role_rules` 除外）。只检查布局和 request 的对应关系：
-节点映射、资产角色、支撑面、每个节点的最少可达性目标数、机器人。物理与几何合法性交给 plan 和 check。
+节点映射、语义类别、资产角色、支撑面、每个节点的最少可达性目标数、机器人。物理与几何合法性交给 plan 和 check。
 规则取值在 `configs/scene-roles.json`（`datafarm.scene-roles/1`），本模块只解释规则。
 """
 from __future__ import annotations
@@ -96,6 +96,9 @@ def check_conformance(request: RequestDoc, layout: Mapping[str, Any], rules: Map
                                 f"'{obj.object_id}' must map to exactly one node")
                 continue
             node = matches[0]
+            if node.get("semantic_tag") != obj.category:
+                problems.append(f"node '{node_id}': semantic_tag '{node.get('semantic_tag')}' "
+                                f"does not match request category '{obj.category}'")
             asset_id = node.get("asset_id")
             asset = assets.get(asset_id)
             if asset is None:

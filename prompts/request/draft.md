@@ -28,6 +28,8 @@ more than one identical object.
 
 - `object_id`: `object.<name>` in lowercase, e.g. `object.plate`, `object.cabinet`. Unique.
 - `category`: a snake_case noun for the kind of object, e.g. `plate`, `table`, `drawer_cabinet`, `mug`.
+  Keep brand and qualifier words from the sentence: "NVIDIA cube" -> `nvidia_cube`,
+  "red block" -> `red_block`. Never generalize them away.
 - `role`, exactly one of:
   - `task_object`: the object the robot moves. At least one object has this role.
   - `receptacle`: the container the task object goes into (drawer, box, shelf, tray) and that has a

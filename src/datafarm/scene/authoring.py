@@ -97,8 +97,7 @@ def author_request_view(request_bytes: bytes) -> str:
 
 
 def asset_set_key(layout: Mapping[str, Any]) -> str:
-    """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`/`mount_style`
-    （`tools/scene_assemble.py` 按 mount_style 生成不同的包装件与安装标定）。
+    """prepare 的输入摘要：`assets[]` 中 prepare 读取的字段 + 机器人 `asset_id`/`package_asset`。
 
     布局形状不对（缺 `assets`/`robot` 或字段）时抛 `ValueError`，调用方把它当诊断。
     """
@@ -122,8 +121,7 @@ def asset_set_key(layout: Mapping[str, Any]) -> str:
         if not isinstance(robot.get(key), str):
             raise ValueError(f"layout robot.{key} must be a string")
     return sha256_json({"assets": sorted(entries, key=lambda e: e["asset_id"]),
-                        "robot": {"asset_id": robot["asset_id"], "package_asset": robot["package_asset"],
-                                  "mount_style": robot.get("mount_style")}})
+                        "robot": {"asset_id": robot["asset_id"], "package_asset": robot["package_asset"]}})
 
 
 def _read_layout(path: Path) -> tuple[bytes | None, dict[str, Any] | None, list[str]]:
@@ -270,13 +268,8 @@ def round_prompt(*, instructions: str, request_text: str, round_index: int, max_
         f"last scene that passed check). They are absent until the host has produced them.\n"
         f"The request is also at {workspace / 'request.yaml'}.\n\n"
         f"Pose contract: {scene_layout.BASE_POSE_CONTRACT}.\n"
-        f"For a surface-mounted robot prefer on + xy_m (metres) + yaw_deg (degrees); "
-        f"the host derives height from the prepared mount calibration. "
-        f"An explicit base_pose overrides on/xy_m/mount, so do not use it to bypass task mounting requirements.\n"
-        f'Mount contract: for floor mounting use on: "floor"; for a clamp-free mount use mount_style: "tabletop". '
-        f"Tabletop describes a surface mount, not a requirement to place the robot on a table. "
-        f"Prepare removes C-clamp hardware and must return collision.base_mount.kind='surface'; "
-        f"rerun prepare if the record still has an edge clamp. Use edge-clamp mounts only on support edges.\n\n"
+        f"The robot is always surface-mounted without a clamp; place it with on + xy_m + yaw_deg; "
+        f"the host derives the height.\n\n"
         f"<request>\n{request_text}</request>\n\n"
         f"{feedback}\n"
     )

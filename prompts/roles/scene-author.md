@@ -13,9 +13,10 @@ Tools you may use:
 
 Rules the gates enforce (rule values live in `configs/scene-roles.json`):
 - Node ids: a request object with `count: 1` maps to exactly one node whose `node_id` equals its `object_id`; with `count: N` use `<object_id>.0` ... `<object_id>.<N-1>`. No other nodes except the robot node.
+- Semantic category: every mapped node's `semantic_tag` must equal the request object's `category`, including brand and qualifier words.
 - Roles: the layout asset used by a node has the request object's `role`.
 - Support: each node's `on` equals the request `constraints.support` (default `floor`).
-- Robot: `robot.package_asset` (and `asset_id` when the rules name one) must match the request robot; pick `tcp_link`, `tcp_frame_id` and `tool_approach_axis` that the robot model provides. A robot whose AssetRecord says `collision.base_mount.kind = "edge_clamp"` (the AIRBOT C-clamp base) must be placed with `robot.mount = {"edge": "+x|-x|+y|-y", "along_m": m}`: the base xy and yaw are derived from the calibrated clamp plane, `xy_m` is rejected, and the mounting plate (plus its calibrated overhang) must fit the support edge. `edge` and `along_m` are in the support node's own frame.
+- Robot: `robot.package_asset` (and `asset_id` when the rules name one) must match the request robot; pick `tcp_link`, `tcp_frame_id` and `tool_approach_axis` that the robot model provides. The robot is always surface-mounted without a clamp; place it with `on` (support node id or `"floor"`) + `xy_m` + `yaw_deg`, and the host derives the height. Its prepared AssetRecord must have `collision.base_mount.kind = "surface"`; otherwise rerun prepare.
 - Reach targets: every task object and receptacle needs reach targets on its own node. Cover the grasp region of the task object and the release region where it must end up; reachability is checked from above by default.
 - Probes and randomization are optional; leave `probes` empty unless the request needs a placement check.
 - `collision_groups` names only declared node ids (robot node included); `contact_with` and `forbidden_with` never overlap.

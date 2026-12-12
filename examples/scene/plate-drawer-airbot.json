@@ -10,7 +10,7 @@
   "nodes": [
     {"node_id": "object.table", "asset_id": "object.table_stainless", "semantic_tag": "table",
      "xy_m": [0.0, 0.0], "yaw_deg": 0, "on": "floor"},
-    {"node_id": "object.cabinet", "asset_id": "object.cabinet_drawer", "semantic_tag": "drawer",
+    {"node_id": "object.cabinet", "asset_id": "object.cabinet_drawer", "semantic_tag": "drawer_cabinet",
      "xy_m": [0.96, -0.63], "yaw_deg": 180, "on": "floor",
      "joint_state": {"joint_drawer_01_joint_01": 0.268, "joint_drawer_02_joint_00": 0.0}},
     {"node_id": "object.plate", "asset_id": "object.plate", "semantic_tag": "plate",
@@ -21,7 +21,7 @@
     "node_id": "robot.airbot",
     "asset_id": "robot.airbot_g2_left",
     "package_asset": "airbot_single",
-    "on": "object.table", "mount": {"edge": "+x", "along_m": -0.20},
+    "on": "object.table", "xy_m": [0.84, -0.20], "yaw_deg": -180,
     "arms": ["left"],
     "gripper": "g2",
     "tcp_link": "left_end_link",
