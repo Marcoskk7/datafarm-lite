@@ -259,15 +259,28 @@ class TCPMotionService:
         if p["frame_id"] != "world":
             raise ControlFault("ASSET_MISMATCH")
         runtime_speeds = self.binding.get("runtime_parameters", {}).get("joint_velocity_limits")
+        # Collect without mutating readback or changing the original fault ordering:
+        # an earlier joint's speed fault still precedes the first position fault.
+        # At that position fault, emit every violation so master cannot hide followers.
+        position_violations = []
         for name in self.binding["joint_names"]:
             i = self.binding["joint_index"][name]
             limits = self.binding["effective_position_limits"][name]
             slop = self.profile.measured_joint_position_slop
             measured_position = value["q"][i]
             if limits is not None and not limits[0] - slop <= measured_position <= limits[1] + slop:
-                self.host.emit(dict(kind="measured_joint_position_limit", control_step=self.host.control_step,
-                                    joint=name, measured=measured_position, lower_limit=limits[0],
-                                    upper_limit=limits[1], measured_slop=slop))
+                position_violations.append(dict(
+                    kind="measured_joint_position_limit", control_step=self.host.control_step,
+                    joint=name, measured=measured_position, lower_limit=limits[0],
+                    upper_limit=limits[1], measured_slop=slop))
+        for name in self.binding["joint_names"]:
+            i = self.binding["joint_index"][name]
+            limits = self.binding["effective_position_limits"][name]
+            slop = self.profile.measured_joint_position_slop
+            measured_position = value["q"][i]
+            if limits is not None and not limits[0] - slop <= measured_position <= limits[1] + slop:
+                for violation in position_violations:
+                    self.host.emit(violation)
                 raise ControlFault("JOINT_LIMIT")
             maximum = speeds.get(name)
             if maximum is None and runtime_speeds is not None:
