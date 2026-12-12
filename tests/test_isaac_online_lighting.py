@@ -55,12 +55,14 @@ def test_empty_light_set_contract_is_backend_specific(engine):
         capture.validate_capture_spec(spec, graph)
 
 
-def stub_isaac(monkeypatch):
+def stub_isaac(monkeypatch, *, expected_renderer_settings=None):
     """Expose only exact public light/camera APIs; all output is CPU contract data."""
     calls = []
     class RendererCfg:
         def __init__(self, **kwargs):
-            assert kwargs == {"colorize_instance_segmentation": False, "semantic_filter": "datafarm_entity:*"}
+            assert kwargs == {"colorize_instance_segmentation": False, "semantic_filter": "datafarm_entity:*",
+                              **(expected_renderer_settings or {})}
+            self.settings = kwargs
         def supported_output_types(self):
             return {"rgb": None, "instance_segmentation": None}
     class Pinhole:
@@ -223,3 +225,90 @@ def test_shared_spawner_rejects_unknown_light_before_partial_stage_writes(monkey
     with pytest.raises(ValueError, match="undeclared lights"):
         spawn_lights(spec, ["light.baseline", "light.missing"])
     assert calls == []
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_explicit_rtx_partition_setting_forwarded_without_source_mutation(monkeypatch, enabled):
+    graph, spec = rtx_spec(second=True)
+    settings = {"enable_scene_partitioning": enabled}
+    before = deepcopy((graph, spec, settings))
+    calls = stub_isaac(monkeypatch, expected_renderer_settings=settings)
+    cameras = capture.create_cameras(None, spec, graph, renderer_settings=settings)
+    assert len(cameras) == 2
+    assert all(c["renderer_cfg"].settings["enable_scene_partitioning"] is enabled for c in cameras.values())
+    assert (graph, spec, settings) == before
+
+
+@pytest.mark.parametrize("settings", [{}, {"enable_scene_partitioning": 0},
+    {"enable_scene_partitioning": "false"}, {"other": False},
+    {"enable_scene_partitioning": False, "semantic_filter": "*:*"}])
+def test_invalid_partition_settings_rejected_before_isaac_api(monkeypatch, settings):
+    graph, spec = rtx_spec()
+    calls = stub_isaac(monkeypatch)
+    with pytest.raises(ValueError, match="renderer_settings"):
+        capture.create_cameras(None, spec, graph, renderer_settings=settings)
+    assert calls == []
+
+
+def test_newton_does_not_silently_accept_rtx_partition_settings(monkeypatch):
+    graph, spec = graph_spec()
+    calls = stub_isaac(monkeypatch)
+    with pytest.raises(ValueError, match="require Isaac RTX"):
+        capture.create_cameras(None, spec, graph, renderer_settings={"enable_scene_partitioning": False})
+    assert calls == []
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_renderer_config_reads_each_camera_without_mutating_request(enabled):
+    requested = {"enable_scene_partitioning": enabled}
+    cameras = {name: SimpleNamespace(cfg=SimpleNamespace(renderer_cfg=SimpleNamespace(
+        enable_scene_partitioning=enabled))) for name in ("top", "side")}
+    observed = capture.camera_renderer_settings(cameras, requested)
+    assert set(observed) == {"top", "side"}
+    assert all(v["settings"] == requested and v["status"] == "available" for v in observed.values())
+    requested["enable_scene_partitioning"] = not enabled
+    assert observed["top"]["settings"]["enable_scene_partitioning"] is enabled
+    with pytest.raises(ValueError, match="readback differs"):
+        capture.camera_renderer_settings(cameras, requested)
+
+
+@pytest.mark.parametrize("value", [None, 0, 1, "false", True])
+def test_explicit_renderer_override_rejects_missing_nonboolean_or_mismatch(value):
+    camera = SimpleNamespace(cfg=SimpleNamespace(renderer_cfg=SimpleNamespace(enable_scene_partitioning=value)))
+    with pytest.raises(ValueError, match="readback differs"):
+        capture.camera_renderer_settings({"top": camera}, {"enable_scene_partitioning": False})
+
+
+def test_default_legacy_camera_is_unknown_not_fabricated_effective_default():
+    assert capture.camera_renderer_settings({"top": SimpleNamespace()}, {})["top"]["status"] == "unknown"
+    camera = SimpleNamespace(cfg=SimpleNamespace(renderer_cfg=SimpleNamespace(enable_scene_partitioning=False)))
+    result = capture.camera_renderer_settings({"top": camera}, {})
+    assert result["top"]["settings"] == {"enable_scene_partitioning": False}
+
+
+@pytest.mark.parametrize("actual", [True, None])
+def test_capture_constructor_rejects_unverified_override_before_writing(tmp_path, actual):
+    from datafarm.kernel.store import ArtifactStore
+    graph, spec = rtx_spec()
+    camera = SimpleNamespace(cfg=SimpleNamespace(renderer_cfg=SimpleNamespace(enable_scene_partitioning=actual)))
+    with pytest.raises(ValueError, match="readback differs"):
+        capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=None,
+            graph=graph, scene_ref=spec["scene_graph"], spec=spec, cameras={"top": camera},
+            output=tmp_path / "media", renderer_settings={"enable_scene_partitioning": False})
+    assert not (tmp_path / "media").exists()
+
+
+def test_capture_seal_rejects_config_change_before_render_or_artifact(tmp_path):
+    from datafarm.kernel.store import ArtifactStore
+    graph, spec = rtx_spec()
+    renderer = SimpleNamespace(enable_scene_partitioning=False)
+    camera = SimpleNamespace(cfg=SimpleNamespace(renderer_cfg=renderer))
+    online = capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=None,
+        graph=graph, scene_ref=spec["scene_graph"], spec=spec, cameras={"top": camera},
+        output=tmp_path / "media")
+    renderer.enable_scene_partitioning = True
+    episode = {"setup": {"scene_ref": spec["scene_graph"]}, "termination": {"trace_complete": True}}
+    with pytest.raises(ValueError, match="changed during capture"):
+        online.finish(episode_ref={}, episode=episode, engine={})
+    assert not online.closed
+    assert list((tmp_path / "media").iterdir()) == []

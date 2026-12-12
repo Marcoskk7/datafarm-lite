@@ -172,9 +172,44 @@ def validate_capture_spec(spec, graph):
             raise ValueError("capture resolution must be bounded integer pixels")
 
 
-def create_cameras(sim, spec, graph):
+def validate_renderer_settings(spec, settings=None):
+    """Explicit runtime settings, not camera-role inference or a backend fallback."""
+    if settings is None:
+        return {}
+    if (not isinstance(settings, dict) or set(settings) != {"enable_scene_partitioning"}
+            or type(settings["enable_scene_partitioning"]) is not bool):
+        raise ValueError("renderer_settings requires boolean enable_scene_partitioning")
+    if spec["engine"] != render_spec.ENGINE:
+        raise ValueError("scene partitioning settings require Isaac RTX")
+    return deepcopy(settings)
+
+
+def camera_renderer_settings(cameras, requested):
+    """Read Camera.cfg only; configuration evidence is not GPU-effect evidence.
+
+    Legacy/default cameras lacking this API stay explicitly unknown. An explicit
+    override requires a readable matching config on every camera, fail-closed.
+    """
+    result = {}
+    for view_id, camera in cameras.items():
+        cfg = getattr(camera, "cfg", None)
+        renderer = getattr(cfg, "renderer_cfg", None)
+        value = getattr(renderer, "enable_scene_partitioning", None)
+        known = type(value) is bool
+        if requested and (not known or value != requested["enable_scene_partitioning"]):
+            raise ValueError(f"renderer config readback differs from requested settings: {view_id}")
+        result[view_id] = {
+            "status": "available" if known else "unknown",
+            "method": "Camera.cfg.renderer_cfg_not_GPU_effect_verification",
+            "settings": {"enable_scene_partitioning": value} if known else {},
+        }
+    return result
+
+
+def create_cameras(sim, spec, graph, *, renderer_settings=None):
     """Call before sim.reset; no unsupported fast-name or implicit backend swap."""
     validate_capture_spec(spec, graph)
+    settings = validate_renderer_settings(spec, renderer_settings)
     import isaaclab.sim as sim_utils
     from isaaclab.sensors import Camera, CameraCfg
     from isaaclab.sim.spawners.sensors.sensors_cfg import OpenCvPinholeDistortionCfg
@@ -189,7 +224,7 @@ def create_cameras(sim, spec, graph):
     cameras = {}
     for view in spec["views"]:
         k = plan.view_intrinsics(spec, graph, view["view_id"])
-        renderer = RendererCfg(colorize_instance_segmentation=False, semantic_filter="datafarm_entity:*")
+        renderer = RendererCfg(colorize_instance_segmentation=False, semantic_filter="datafarm_entity:*", **settings)
         supported = {str(kind) for kind in renderer.supported_output_types()}
         data_types = ["rgb"] + ([SEGMENTATION] if SEGMENTATION in supported else [])
         spawn = sim_utils.PinholeCameraCfg.from_intrinsic_matrix(
@@ -213,12 +248,14 @@ class IsaacOnlineCapture:
     Terminal off-stride RGB is a sidecar, NOT a fictitious CFR video frame.
     """
     def __init__(self, *, store, sim, graph, scene_ref, spec, cameras, output,
-                 descriptor=None, max_frames=10000, max_bytes=1073741824, passes=1):
+                 descriptor=None, max_frames=10000, max_bytes=1073741824, passes=1, renderer_settings=None):
         validate_capture_spec(spec, graph)
         if set(cameras) != {v["view_id"] for v in spec["views"]}:
             raise ValueError("live camera set differs from RenderSpec")
         if any(type(v) is not int or v <= 0 for v in (max_frames, max_bytes, passes)):
             raise ValueError("positive explicit capture budgets required")
+        self.renderer_settings = validate_renderer_settings(spec, renderer_settings)
+        self.renderer_config_readback = camera_renderer_settings(cameras, self.renderer_settings)
         self.store, self.sim, self.graph = store, sim, deepcopy(graph)
         self.scene_ref, self.spec, self.cameras = deepcopy(scene_ref), deepcopy(spec), cameras
         self.output, self.descriptor = Path(output), descriptor
@@ -354,6 +391,9 @@ class IsaacOnlineCapture:
             raise ValueError("captured scene differs from Episode")
         if not episode["termination"]["trace_complete"]:
             raise ValueError("partial Episode requires independent recovery; cannot seal complete capture")
+        final_renderer_config = camera_renderer_settings(self.cameras, self.renderer_settings)
+        if final_renderer_config != self.renderer_config_readback:
+            raise ValueError("renderer config changed during capture")
         self.on_state(episode["state_trace"][-1], terminal=True)
         self.spec["episode"] = deepcopy(episode_ref)
         spec_ref = self.store.put_json("ir.render-spec", self.spec).to_dict()
@@ -402,7 +442,9 @@ class IsaacOnlineCapture:
         capture = {"schema": SCHEMA, "task_id": episode["setup"]["task_id"], "episode_ref": episode_ref,
                    "scene_ref": self.scene_ref, "cameras": capture_cameras, "mode": MODE,
                    "segmentation_scope": "internal_quality_sidecar_not_training_modality", "errors": self.errors, "raw_scope": "unmodified_renderer_rgb_and_native_integer_IDs",
-                   "capture_code_sha256": sha256_file(__file__)}
+                   "capture_code_sha256": sha256_file(__file__),
+                   "renderer_settings": deepcopy(self.renderer_settings),
+                   "renderer_config_readback": deepcopy(final_renderer_config)}
         capture_ref = self.store.put_json("observation-capture", capture).to_dict()
         manifest = plan.manifest(spec_ref=spec_ref, spec=self.spec, engine=engine, streams=streams, frames=frame_maps,
             playback={"status": "unverified", "max_position_error_m": 0., "max_joint_error": 0., "tolerance_m": 0.,

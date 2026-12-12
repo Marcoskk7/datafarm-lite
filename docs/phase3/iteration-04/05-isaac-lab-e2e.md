@@ -227,3 +227,30 @@ import failures are rejected; installed metadata is never rewritten.
 CPU regression tests are not GPU qualification. A server diagnostic passed
 the binder and recorded one applied action, but terminated with JOINT_LIMIT
 and lacked reliable RGB/Instance-ID visibility. This is not G4 acceptance.
+
+## Explicit RTX scene partitioning
+
+Qualification requests may declare `renderer_settings` with exactly one boolean:
+
+```json
+{"renderer_settings": {"enable_scene_partitioning": false}}
+```
+
+This is an explicit official `IsaacRtxRendererCfg` option applied before camera
+initialization, not a fallback or a camera-name rule. Omission preserves the
+installed renderer default. It is rejected for Newton Warp and cannot override
+semantic filtering, physics, motion or quality thresholds. The request hash and
+capture metadata preserve the declaration. Each camera configuration is read back
+from `Camera.cfg.renderer_cfg` at construction and sealing; explicit overrides
+with missing or mismatched readback are rejected. Configuration changes during
+capture are rejected before sealing. `renderer_config_readback` distinguishes
+known settings from unavailable legacy/default readback. This is configuration
+object evidence, not proof of GPU rendering effects.
+
+A single-variable server diagnostic disabled partitioning and obtained native
+IDs mapped to the actual block, robot and table prim paths; raw PNG and HDF5
+source readback passed for two frames. The same diagnostic still ended with
+`JOINT_LIMIT` after one action. This is evidence for the partition interaction,
+not final C1/C2/C6 or G4 acceptance. The actual image contains pronounced noise
+and dark areas; visual usefulness is not established by the integrity check.
+Independent current-source recapture and the full camera matrix remain required.

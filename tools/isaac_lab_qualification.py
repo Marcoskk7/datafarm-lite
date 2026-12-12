@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from datafarm.adapters.render.isaac.online_capture import (  # noqa: E402
-    IsaacOnlineCapture, OFFICIAL_COMMIT, create_cameras, validate_capture_spec,
+    IsaacOnlineCapture, OFFICIAL_COMMIT, create_cameras, validate_capture_spec, validate_renderer_settings,
 )
 from datafarm.kernel.artifacts import ArtifactRef  # noqa: E402
 from datafarm.kernel.io import atomic_write_json, sha256_file, sha256_json, utc_now  # noqa: E402
@@ -42,7 +42,7 @@ REQUIRED = {"schema", "store", "prepared", "scene_ref", "task_ref", "expert", "c
             "attempt_id", "seed", "camera_case", "quality_case", "interaction_entity_id",
             "strategy_provenance", "quality_spec_ref"}
 OPTIONAL = {"task_contract_ref", "expert_runtime", "launcher_args", "derived_negative",
-            "export", "measurement_capture", "export_segment", "expert_class"}
+            "export", "measurement_capture", "export_segment", "expert_class", "renderer_settings"}
 
 
 def read_json(path):
@@ -180,6 +180,7 @@ def resolve_inputs(config):
     if spec["scene_graph"] != config["scene_ref"]:
         raise ValueError("RenderSpec scene source differs")
     validate_capture_spec(spec, graph)
+    validate_renderer_settings(spec, config.get("renderer_settings"))
     quality_spec = store.load(ArtifactRef.from_dict(config["quality_spec_ref"]))
     if quality_spec.get("task_ref") != config["task_ref"]:
         raise ValueError("quality spec task source differs")
@@ -713,7 +714,7 @@ def live_run(config, ready, output, *, rtx_process=None):
                 asset_cfg.spawn.semantic_tags = list(asset_cfg.spawn.semantic_tags or []) + [
                     ("datafarm_entity", node["node_id"])]
             scene = InteractiveScene(scene_cfg)
-            cameras = create_cameras(sim, spec, graph)
+            cameras = create_cameras(sim, spec, graph, renderer_settings=config.get("renderer_settings"))
 
             def reset():
                 sim.reset()
@@ -724,7 +725,8 @@ def live_run(config, ready, output, *, rtx_process=None):
             reset()
             api = IsaacRobotAPI(entity(scene, robot_node["node_id"]), descriptor)
             capture = IsaacOnlineCapture(store=store, sim=sim, graph=graph, scene_ref=config["scene_ref"],
-                spec=spec, cameras=cameras, output=output / "raw-video", descriptor=descriptor, **config["capture_budget"])
+                spec=spec, cameras=cameras, output=output / "raw-video", descriptor=descriptor,
+                renderer_settings=config.get("renderer_settings"), **config["capture_budget"])
             expert_ref = store.put_bytes("expert.source", Path(config["expert"]).read_bytes(), media_type="text/x-python").to_dict()
             resources = {"store": store, "task_ref": config["task_ref"], "scene_ref": config["scene_ref"],
                 "prepared": prepared, "asset_roots": scene_runtime.asset_roots(prepared), "api": api,
