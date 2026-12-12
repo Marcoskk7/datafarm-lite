@@ -29,7 +29,7 @@ recoverable from its fixed main commit. No task/physics experiment ran in this c
 ## 必须声明的语义缺口
 
 1. **周期末 contact 完整 ≠ solver 子步完整**；共同 IR 不承诺 force/normal，缺失不是零。`episode_measurements/1` 为可选、需 source-bound/complete 的扩展。不能承诺任意后端/历史 Episode 都有该能力。
-2. **历史 Phase 2 的 Isaac 图像 HDF5 与 Native 相机覆盖不对称**：原 run-1206 的 head/third-person 渲染不能推断通过其原源码的 Isaac exporter；该历史 exporter 要求 head/left_wrist。保留原运行的导出失败，不以当前源码追认。当前 I04 exporter 支持显式任意 `camera_ids`，仅对显式 `sync_group` 检查同步，仍要求来源绑定、完整采样与每路唯一 variant；见 [I04 Camera Contract](../phase3/iteration-04/02-camera-contract.md)。历史源码/原配置应分别复现；本次只澄清范围，不修改 exporter 或历史证据。
+2. **历史 Phase 2 的 Isaac 图像 HDF5 与 Native 相机覆盖不对称**：原 run-1206 的 head/third-person 渲染不能推断通过其原源码的 Isaac exporter；该历史 exporter 要求 head/left_wrist。历史结果以对应 attempt/source 的原始 receipt 为准，不能仅凭旧接口限制推断 run-1206 导出失败，也不以当前源码追认。当前 I04 exporter 支持显式任意 `camera_ids`，仅对显式 `sync_group` 检查同步，仍要求来源绑定、完整采样与每路唯一 variant；见 [I04 Camera Contract](../phase3/iteration-04/02-camera-contract.md)。历史源码/原配置应分别复现；本次只澄清范围，不修改 exporter 或历史证据。
 3. **State Playback ≠ Action Replay**，几何投影 ≠ occlusion，timing/shape 一致 ≠ 图像质量/任务可见性。
 4. static AST 检查证明文件/端口存在、语法有效和已记录 hash，不证明函数语义、安装、隔离或物理结果全部正确。矩阵的语义结论来自源码人工逐项核对，不来自 AST 自认证。
 5. Episode `source_sha256` 仅记录实际生产来源。本读回工具保留其值，不以当前 checkout hash 自动替换、不判定旧 freeze 在当前代码仍可运行。
@@ -52,4 +52,4 @@ The exporter/reader must be checked at its actual source pin. The historical Pha
 comparison does not retroactively include Phase 3 camera or terminal-frame extensions.
 Current I04 software contracts and scoped Native evidence are documented separately
 in the [Phase 3 summary](../phase3/README.md); they do not certify real Isaac capture
-or upgrade the original run-1206 result.
+or reclassify the original run-1206 result without its matching receipts.
