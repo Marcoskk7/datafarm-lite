@@ -376,12 +376,14 @@ class Stages:
         finally:self.save()
 
 
-def native_deployment_config(work, task, contract, bundle, anchor, *, expert_runtime=None, runtime_dependencies=None):
+def native_deployment_config(work, task, contract, bundle, anchor, *, expert_runtime=None, runtime_dependencies=None, retained_scene=None):
     """The existing Phase-2 smoke deployment, not a task/Robot API policy."""
     result = {'work':str(work),'layout':str(work/'layout.json'),'native_config':str(work/'run-config.json'),
         'scene_check_by_seed':{'101':str(work/'check.json')},'task_ref':task,'task_contract_ref':contract,
         'family':'family.native_smoke','expert_budget':{'timeout_s':60,'max_calls':10},
         'judge_freeze':{'directory':str(bundle),'sha256':anchor}}
+    if retained_scene is not None:
+        result['retained_scene'] = retained_scene
     if expert_runtime is not None:
         from datafarm.adapters.sandbox.scene_proot import validate_runtime
         result['expert_runtime'] = validate_runtime(expert_runtime)
@@ -427,6 +429,18 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
         mappings.append({'asset':asset,'package':entry.get('package'),'source_root':entry.get('source_root'),'wrapper':entry['wrapper']})
     if read(work/'prepared.json')!=expected or read(run/'deployment-locators.json')!={'original_manifest':inputs['resource_manifest'],'mappings':mappings,'frozen_ir_rewritten':False}:
         raise ValueError('deployment locator mapping differs')
+    retained_binding = None
+    if inputs.get('scene_mode') == 'retained_checked_scene':
+        from datafarm.entry.reproduction_retained_scene import verify_receipt
+        retained_binding = read(run/'deployment-config.json').get('retained_scene')
+        receipt = verify_receipt(retained_binding, work=work, layout=work/'layout.json', checked=work/'check.json')
+        if (receipt['resource_manifest'] != inputs['resource_manifest']
+                or receipt['restored_root'] != str(Path(inputs['restored_root']).resolve())
+                or receipt['scene_ref'] != setup['scene_ref'] or receipt['runtime_ref'] != setup['runtime_ref']
+                or receipt['validator_sha256'] != inputs['retained_validator_sha256']):
+            raise ValueError('retained deployment authority differs')
+    elif inputs.get('scene_mode') is not None:
+        raise ValueError('unknown reproduction scene mode')
     binding, runtime_config, runtime_metadata, dependencies = runtime_inputs(inputs)
     mode = 'proot' if runtime_config is not None else 'bwrap'
     if runtime_config is None and setup.get('execution_runtime') is not None:
@@ -434,7 +448,7 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
     if runtime_config is not None and setup.get('execution_runtime') != episode_runtime(runtime_metadata, dependencies):
         raise ValueError('Episode expert runtime hash/mode differs')
     config=read(run/'deployment-config.json')
-    if config!=native_deployment_config(work,setup['task_ref'],setup['task_contract_ref'],bundle,anchor,expert_runtime=runtime_config,runtime_dependencies=dependencies):
+    if config!=native_deployment_config(work,setup['task_ref'],setup['task_contract_ref'],bundle,anchor,expert_runtime=runtime_config,runtime_dependencies=dependencies,retained_scene=retained_binding):
         raise ValueError('production deployment configuration differs')
     adapter=read(run/'adapter.json'); trusted=adapter['rollout']['trusted_scene']
     configuration=sha256_file(run/'deployment-config.json')
@@ -470,7 +484,7 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
     return {'expert_sha256':digest,'runtime_binding':'PASS','configuration_sha256':configuration,'locator_mapping':'PASS',
             'expert_isolation':mode,'security_boundary':False if mode == 'proot' else None}
 
-def native(restored,output,*,resume=False,expert_runtime=None):
+def native(restored,output,*,resume=False,expert_runtime=None,retained_checked_scene=False):
     if Path(output).exists() and not resume:raise ValueError('fresh output required; explicit --resume for owned run')
     binding, runtime, runtime_metadata, dependencies = runtime_selection(expert_runtime)
     restored=Path(restored).resolve();manifest,roots=restored_roots(restored)
@@ -481,6 +495,10 @@ def native(restored,output,*,resume=False,expert_runtime=None):
         'source_sha':subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip(),
         'runner_sha256':sha256_file(Path(__file__)), 'factory_sha256':sha256_file(ROOT/'src/datafarm/entry/native_scene_rollout.py'),
         'restored_root':str(restored),'environment':None,'backend':'mujoco_native','kind':'Frozen-artifact Smoke Test; approximate environment reproduction'}
+    if retained_checked_scene:
+        inputs['scene_mode'] = 'retained_checked_scene'
+        inputs['kind'] = 'Frozen-artifact Smoke Test; retained historical qualification, NOT fresh scene check'
+        inputs['retained_validator_sha256'] = sha256_file(ROOT/'src/datafarm/entry/reproduction_retained_scene.py')
     # Inventory timestamps must not invalidate legitimate resume.
     inputs['environment']=sha256_json({'python':sys.version,'packages':inventory()['packages']})
     if runtime is not None:
@@ -498,7 +516,11 @@ def native(restored,output,*,resume=False,expert_runtime=None):
     check_expert_runtime(binding)
     if not work.exists():
         shutil.copytree(run/'scene',work)
-        prepared=read(work/'prepared.json');write_new(work/'prepared.original.json',prepared)
+        prepared=read(work/'prepared.json')
+        if retained_checked_scene:
+            shutil.copyfile(work/'prepared.json', work/'prepared.original.json')
+        else:
+            write_new(work/'prepared.original.json',prepared)
         mappings=[]
         for asset,entry in prepared['assets'].items():
             if 'package' in entry:
@@ -510,8 +532,18 @@ def native(restored,output,*,resume=False,expert_runtime=None):
         atomic_write_json(work/'prepared.json',prepared)
         write_new(out/'deployment-locators.json',{'original_manifest':manifest['manifest_sha256'],'mappings':mappings,'frozen_ir_rewritten':False})
     env={**os.environ,'MUJOCO_GL':'egl','PYOPENGL_PLATFORM':'egl','PYTHONPATH':str(ROOT/'src')}
-    stages.stage('scene-plan',[sys.executable,ROOT/'tools/scene_assemble.py','plan','--work',work,'--spec',work/'layout.json'],env=env,outputs=[work/'plan.json'])
-    stages.stage('scene-check',[sys.executable,ROOT/'tools/scene_assemble.py','check','--work',work,'--spec',work/'layout.json','--backend','mujoco_native','--mujoco-config',work/'run-config.json'],env=env,outputs=[work/'check.json'])
+    retained_binding = None
+    if retained_checked_scene:
+        stages.stage('retained-scene-validate', [sys.executable, '-m',
+            'datafarm.entry.reproduction_retained_scene', '--restored', restored, '--work', work,
+            '--output', out/'retained-scene.json'], env=env, outputs=[out/'retained-scene.json'])
+        retained_binding = {'path': str(out/'retained-scene.json'),
+                            'sha256': sha256_file(out/'retained-scene.json')}
+        from datafarm.entry.reproduction_retained_scene import verify_receipt
+        verify_receipt(retained_binding, work=work, layout=work/'layout.json', checked=work/'check.json')
+    else:
+        stages.stage('scene-plan',[sys.executable,ROOT/'tools/scene_assemble.py','plan','--work',work,'--spec',work/'layout.json'],env=env,outputs=[work/'plan.json'])
+        stages.stage('scene-check',[sys.executable,ROOT/'tools/scene_assemble.py','check','--work',work,'--spec',work/'layout.json','--backend','mujoco_native','--mujoco-config',work/'run-config.json'],env=env,outputs=[work/'check.json'])
     expected=read(run/'scene/check.json')['scene_graph'];actual=read(work/'check.json')['scene_graph']
     if actual!=expected:raise ValueError('fresh check changed frozen scene identity; do not alter Task/Judge to force pass')
     # Retain distinct real author/reviewer executions only after EXACT request equality.
@@ -538,7 +570,7 @@ def native(restored,output,*,resume=False,expert_runtime=None):
     source=run/'broker-attempt-101-position/expert_snapshot.py'
     if not source.is_file():raise ValueError('retained successful Expert snapshot missing from selected closure')
     write_new(out/'expert-source.json',{'source':str(source),'sha256':sha256_file(source),'origin':'historical host-authored diagnostic, NOT CaP','new_model_calls':0})
-    config=native_deployment_config(work,task,contract,bundle,anchor,expert_runtime=runtime,runtime_dependencies=dependencies)
+    config=native_deployment_config(work,task,contract,bundle,anchor,expert_runtime=runtime,runtime_dependencies=dependencies,retained_scene=retained_binding)
     write_new(out/'deployment-config.json',config)
     from datafarm.entry.scene_job import bind_scene_adapter
     from datafarm.expert.rollout import LocalRolloutBackend,AttemptSpec,prepare_run_dir
@@ -588,8 +620,14 @@ def native(restored,output,*,resume=False,expert_runtime=None):
     stages.stage('state-playback',[sys.executable,ROOT/'tools/render_episode.py','render','--work',work,'--spec',out/'render-spec.json','--out',out/'render.json','--headless'],env=env,outputs=[out/'render.json'])
     stages.stage('hdf5-export',[sys.executable,'-m','datafarm.entry.episode_export','--store',store.root,'--episode-ref',ep,'--render-manifest',out/'render.json','--verdict',out/'judge-verdict.json','--output',out/'episode.h5','--manifest',out/'hdf5.json'],env=env,outputs=[out/'episode.h5',out/'hdf5.json'])
     check_expert_runtime(binding)
+    if retained_checked_scene:
+        stages.state['scene_qualification'] = 'retained historical evidence; no fresh scene qualification'
     stages.state['status']='awaiting_independent_verify';stages.save()
-    return {'status':'PASS','run':str(out),'expert_execution':execution,'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
+    result = {'status':'PASS','run':str(out),'expert_execution':execution,'scope':'real Native production infrastructure smoke; independent verify still required; no full task/visibility acceptance'}
+    if retained_checked_scene:
+        result.update(scene_mode='retained_checked_scene', fresh_qualification=False,
+                      scope='current execution using retained historical scene qualification; independent verify still required; no global gate acceptance')
+    return result
 
 
 def audit_source_images(store, payload, episode_ref, manifest_ref, path, *, variants=(), camera_ids=()):
@@ -736,8 +774,20 @@ def audit_run_integrity(run, store, payload, episode_ref):
     if state['status'] not in ('awaiting_independent_verify', 'complete'):
         raise ValueError('production run has not finished capture/export')
     required = {'scene-plan', 'scene-check', 'judge-evaluate', 'render-spec', 'state-playback', 'hdf5-export'}
+    if inputs.get('scene_mode') == 'retained_checked_scene':
+        required = (required - {'scene-plan', 'scene-check'}) | {'retained-scene-validate'}
+    elif inputs.get('scene_mode') is not None:
+        raise ValueError('unknown reproduction scene mode')
     if set(state['stages']) != required:
         raise ValueError('production stage coverage differs')
+    if inputs.get('scene_mode') == 'retained_checked_scene':
+        retained_stage = state['stages']['retained-scene-validate']
+        expected_argv = [inputs['python'], '-m', 'datafarm.entry.reproduction_retained_scene',
+                         '--restored', inputs['restored_root'], '--work', str(run/'scene'),
+                         '--output', str(run/'retained-scene.json')]
+        if (retained_stage.get('argv') != expected_argv
+                or set(retained_stage['outputs']) != {str(run/'retained-scene.json')}):
+            raise ValueError('retained validation stage execution differs')
     for name, stage in state['stages'].items():
         if stage['status'] != 'PASS' or stage['returncode'] != 0 or not stage['outputs']:
             raise ValueError('incomplete production stage: '+name)
@@ -749,6 +799,8 @@ def audit_run_integrity(run, store, payload, episode_ref):
     source = inputs['source_sha']
     paths = {'src/datafarm/entry/reproduction.py': inputs['runner_sha256'],
              'src/datafarm/entry/native_scene_rollout.py': inputs['factory_sha256']}
+    if inputs.get('scene_mode') == 'retained_checked_scene':
+        paths['src/datafarm/entry/reproduction_retained_scene.py'] = inputs['retained_validator_sha256']
     for module, digest in payload['setup']['source_sha256'].items():
         paths['src/'+module.replace('.', '/')+'.py'] = digest
     value=inputs.get('expert_runtime')
@@ -866,13 +918,14 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest='command',required=True)
     p=sub.add_parser('preflight');p.add_argument('--profile',choices=['core','native-mujoco','isaac-lab','isaac-rtx'],required=True);p.add_argument('--level',type=int,choices=range(5),default=0);p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--restored',type=Path);p.add_argument('--output-root',type=Path);p.add_argument('--run-proof',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged PRoot JSON; omitted means strong bwrap')
     p=sub.add_parser('native');p.add_argument('--restored',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged PRoot JSON with nonroot run_as when host is root')
+    p.add_argument('--retained-checked-scene', action='store_true', help='opt in to authenticated historical tabletop qualification; no fresh scene plan/check')
     p=sub.add_parser('verify');p.add_argument('--run',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     args=parser.parse_args(argv)
     try:
         if getattr(args,'expert_runtime',None) is not None and not isinstance(read(args.expert_runtime),dict):
             raise ValueError('explicit expert-runtime JSON must be an object; no implicit bwrap fallback')
         if args.command=='preflight': result=preflight(args.root,args.profile,args.level,restored=args.restored,output_root=args.output_root,run_proof=args.run_proof,expert_runtime=args.expert_runtime)
-        elif args.command=='native': result=native(args.restored,args.output,resume=args.resume,expert_runtime=args.expert_runtime)
+        elif args.command=='native': result=native(args.restored,args.output,resume=args.resume,expert_runtime=args.expert_runtime,**({'retained_checked_scene':True} if args.retained_checked_scene else {}))
         else:result=verify_native(args.run)
         if args.command!='native':write_new(args.output,result)
         print(json.dumps(result,indent=2));return 0 if result['status']=='PASS' else 2

@@ -66,6 +66,22 @@ new asset discovery, CaP generation, Holdout or Isaac acceptance.
 PRoot reports weak isolation and security_boundary=false; bwrap compatibility is
 retained for legacy runs, not certified equivalent to PRoot.
 
+## Retained historical scene compatibility
+
+When the restored archive contains the historical `tabletop` mount layout rejected
+by current scene planning, explicitly select `--retained-checked-scene` on the
+`native` command above. The default remains a fresh strict plan/check; there is no
+automatic fallback. Use a new output directory and the same separate `verify`.
+
+This mode authenticates the original resource closure, layout, plan, check,
+SceneGraph, runtime, wrappers and migrated packages, and preserves their bytes
+apart from declared host locator rebinding. Its recorded stage is
+`retained-scene-validate`, **not** fresh `scene-plan` or `scene-check`. The factory
+uses the authenticated frozen geometry; compatibility is limited to the historical
+surface-mounted tabletop probe and seed 101. Tampered or incomplete evidence fails
+closed. It does not qualify a new scene under current planning, certify physical
+quality, or satisfy whole-stage acceptance on its own.
+
 ## Export entry points
 
 - Archival: `PYTHONPATH=src python -m datafarm.entry.episode_export` with

@@ -68,6 +68,15 @@ def factory(config, *, seed):
         raise ValueError('native seed has no independently checked scene')
     store, prepared, records = load_prepared(work)
     layout_path = Path(config['layout'])
+    retained = None
+    if 'retained_scene' in config:
+        from datafarm.entry.reproduction_retained_scene import verify_receipt
+        retained = verify_receipt(config['retained_scene'], work=work, layout=layout_path,
+                                  checked=checks[str(seed)])
+        if Path(config['native_config']).resolve() != work.resolve()/'run-config.json':
+            raise ValueError('retained native settings path differs')
+        if seed != 101:
+            raise ValueError('retained reproduction is bound to seed 101')
     layout = read_json(layout_path)
     settings = read_json(Path(config['native_config']))
     packages, bundle = load_migrated(work, store, prepared)
@@ -80,13 +89,21 @@ def factory(config, *, seed):
     model = native.build_scene(graph, packages, solver=settings.get('solver'))
     host = native.NativeScene(model, graph, descriptor, settings['robot_profile'], profile)
     from datafarm.scene import layout as layout_tools
-    nodes = layout_tools.resolve_nodes(layout, records)
-    robot_node = dict(node_id=robot['node_id'], asset_id=robot['asset_id'], semantic_tag='robot',
-                      pose=layout_tools.robot_base_pose(layout, nodes, records))
+    if retained is None:
+        nodes = layout_tools.resolve_nodes(layout, records)
+        robot_node = dict(node_id=robot['node_id'], asset_id=robot['asset_id'], semantic_tag='robot',
+                          pose=layout_tools.robot_base_pose(layout, nodes, records))
+    else:
+        if retained['scene_ref'] != checked['scene_graph'] or retained['runtime_ref'] != graph['runtime_profile']:
+            raise ValueError('retained factory scene identity differs')
+        robot_node = next(node for node in graph['nodes'] if node['semantic_tag'] == 'robot')
+        nodes = [node for node in graph['nodes'] if node['semantic_tag'] != 'robot']
     expected_profile = runtime_profile(host, settings, bundle, settings['settle_steps'])
     scene_ref, runtime_ref = load_checked_scene(Path(checks[str(seed)]), store, layout_path,
-        profile=expected_profile, nodes=[robot_node, *nodes],
+        profile=expected_profile, nodes=graph['nodes'] if retained is not None else [robot_node, *nodes],
         records={name: item['record'] for name, item in prepared['assets'].items()})
+    if retained is not None:
+        verify_receipt(config['retained_scene'], work=work, layout=layout_path, checked=checks[str(seed)])
     host.records = records
     host.solver_config = deepcopy(settings.get('solver', {}))
     host.record_refs = {name: item['record'] for name, item in prepared['assets'].items()}
