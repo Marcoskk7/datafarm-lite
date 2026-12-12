@@ -197,7 +197,7 @@ event is invented. All existing timed control events retain their original clock
 
 RTX executes in one fresh child, after strict source-bound environment readiness.
 The runner binds the installed Kit USD library/pxr origins before runtime imports. On first load, the official `pxr` namespace is selected only from the authenticated Kit extension, so ambient namespace portions cannot join it. Already-loaded foreign modules are rejected, never deleted or reloaded; both Tf and Usd source paths/hashes are verified.
-foreign/mismatched origins fail. The child has a 600-second wall cap for startup,
+foreign/mismatched origins fail. Control-binding failures are retained in private host diagnostic files without changing portable Episode reason codes. The child has a 600-second wall cap for startup,
 execution, capture and export; timeout is failure, not retry or CPU fallback.
 Newton Warp uses its separate runtime path; Native MuJoCo evidence cannot qualify it.
 
@@ -214,3 +214,16 @@ review isolation.
 
 See [environment readiness](01-environment-isolation.md),
 [quality contract](04-observation-quality-gate.md), and the [stage summary](../README.md).
+
+## Lab 3 merged-wheel IK identity
+
+The official Lab 3.0.0 distribution includes the `isaaclab_newton` Python
+namespace; it need not expose a standalone distribution with that name.
+The IK binder resolves the actual module owner and version from installed
+metadata, verifies both controller source files against its distribution
+inventory, and records their SHA256 identities. Older split wheels remain
+supported. Missing, ambiguous or foreign owners, missing inventory, and real
+import failures are rejected; installed metadata is never rewritten.
+CPU regression tests are not GPU qualification. A server diagnostic passed
+the binder and recorded one applied action, but terminated with JOINT_LIMIT
+and lacked reliable RGB/Instance-ID visibility. This is not G4 acceptance.

@@ -150,6 +150,22 @@ missing reliable segmentation abstains. Projection checks only detect out-of-fra
 geometry, not occlusion. Automatic VLA crop selection remains unimplemented.
 H3/PI0.5 layout and preprocessing remain consumer-specific; no Depth training here.
 
+## Integrated-source retained reproduction
+
+On source `7b549ec5e900859554e117c538d2985e14ca09dc`, a clean server Git checkout
+executed `native --retained-checked-scene` and a separate-process `verify`, both
+exit0. The HDF5 SHA256 is
+`78cae8e3757383f1853652819fa1aefef858f83d5170679c22b5008c1394677a3`;
+Episode SHA256 is
+`22530aea83571ddccdd112efef61602389f620d7ce6a23a0b128332fce93468a`.
+The explicit PRoot runtime and frozen historical scene are authenticated; this is
+short TCP execution plus offline state playback, **not fresh scene qualification,
+online RGB, visibility admission, complete grasp or whole Phase3 acceptance**.
+Original failures are preserved. Raw receipts are in `native-reproduction82/` and
+`native82-verify.json` under the private server evidence root described below;
+the transferred archive is `native82-closeout.tar.gz`, SHA256
+`41770c1714376326b18a302f9f1e8cd963ff69c7171929560cd7e6945c7812b5`.
+
 ## Original evidence and recovery
 
 Historical reports, failures, logs and diagnostic scripts were removed from the
