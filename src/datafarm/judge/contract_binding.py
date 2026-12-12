@@ -43,7 +43,8 @@ def observation_spec(payload, public_task, binding):
     public = validate_public_task(public_task)
     if public['task_id'] != binding['task_id'] or public['task_revision'] != binding['task_revision']:
         raise ValueError('public task binding differs')
-    episode = project_episode(payload)
+    from datafarm.judge.episode_input import logical_episode_view
+    episode = logical_episode_view(project_episode(payload))
     if any(episode[k] != binding[k] for k in ('task_id', 'task_revision', 'scene_ref', 'node_ids')):
         raise ValueError('measurement exemplar binding differs')
     fields = []
@@ -63,6 +64,11 @@ def observation_spec(payload, public_task, binding):
                 fields.append(evidence_path(parts))
             elif value and all(isinstance(v, list) for v in value):
                 fields.append(evidence_path(parts))
+                flattened = [item for sample in value for item in sample]
+                if all(value) and flattened and all(isinstance(v, dict) for v in flattened):
+                    # Geometry channels contain an ordered shape list per solver
+                    # sample. Expose common shape fields without inventing indices.
+                    walk(flattened, parts)
         elif value is not None:
             fields.append(evidence_path(parts))
     # Measurement channels only; no termination labels/targets as score authority.

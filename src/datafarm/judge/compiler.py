@@ -203,6 +203,7 @@ def runtime_dependencies():
     # 正式入口 entry/judge_cli.py 与注入的 Codex 传输同样纳入：改动它们必须使冻结失效。
     return sorted(root.glob('*.py')) + [root.parent / n for n in (
         '__init__.py', 'kernel/__init__.py', 'kernel/io.py', 'kernel/file_lock.py',
+        'kernel/episode_measurements.py', 'kernel/measurement_geometry_codec.py',
         'cap/__init__.py', 'cap/io.py', 'adapters/__init__.py', 'adapters/agent_harness/__init__.py',
         'adapters/agent_harness/codex/__init__.py', 'adapters/agent_harness/codex/structured.py',
         'adapters/agent_harness/codex/fyp_gateway.py', 'entry/codex_gateway.py',

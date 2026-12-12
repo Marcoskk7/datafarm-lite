@@ -48,6 +48,10 @@ def resource_limits(memory_mb, timeout_s):
 
 def execute(payload):
     resource_limits(payload['memory_mb'], payload['timeout_s'])
+    episode = payload['episode']
+    if 'episode_measurements' in episode:
+        from datafarm.kernel.measurement_geometry_codec import consume_geometry
+        consume_geometry(episode['episode_measurements'])
     tree = audit_source(payload['source'])
     allowed = {name: getattr(builtins, name) for name in SAFE_BUILTINS}
     def import_math(name, *args, **kwargs):
@@ -57,7 +61,7 @@ def execute(payload):
     allowed['__import__'] = import_math
     scope = {'__builtins__': allowed, 'math': math, 'result': result}
     exec(compile(tree, '<generated-judge>', 'exec'), scope)
-    return scope['evaluate'](payload['episode'], payload['contract'], payload['scene'])
+    return scope['evaluate'](episode, payload['contract'], payload['scene'])
 
 
 if __name__ == '__main__':

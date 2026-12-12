@@ -13,6 +13,20 @@ def evidence_path(parts):
     return json.dumps(parts, separators=(",", ":"))
 
 
+def logical_episode_view(value):
+    """Decode source-checked compact geometry for legacy Judge evidence paths.
+
+    Transport hashes remain those of the compact envelope. This is an execution
+    view only, never a replacement stored Episode or rewritten source digest.
+    """
+    measurement = value.get("episode_measurements") if isinstance(value, dict) else None
+    from datafarm.kernel.episode_measurements import has_geometry_codec
+    if isinstance(measurement, dict) and has_geometry_codec(measurement):
+        from datafarm.kernel.measurement_geometry_codec import logical_geometry_view
+        return {**value, "episode_measurements": logical_geometry_view(measurement)}
+    return value
+
+
 def path_exists(value, encoded):
     try:
         parts = json.loads(encoded)
@@ -20,6 +34,8 @@ def path_exists(value, encoded):
         return False
     if not isinstance(parts, list) or not parts or not all(isinstance(v, str) and v for v in parts):
         return False
+    if parts[0] == "episode_measurements":
+        value = logical_episode_view(value)
     def visit(obj, segments):
         if not segments:
             return obj is not None
@@ -143,11 +159,12 @@ def validate_input(value, contract):
     # An interrupted execution is classified by the host, never scored as failure.
     # Its existing measurements and source must still be valid; absent tail data is
     # not synthesized to make a completed Episode.
+    logical_value = logical_episode_view(value) if status == "completed" else value
     for condition in contract["conditions"] if status == "completed" else []:
         for field in condition["evidence_fields"]:
             if field not in contract["observations"]["available_fields"]:
                 raise ValueError("undeclared measurement evidence")
-            if not path_exists(value, field):
+            if not path_exists(logical_value, field):
                 raise ValueError("required full-trajectory evidence unavailable")
     canonical_json_bytes(value)
     return deepcopy(value)

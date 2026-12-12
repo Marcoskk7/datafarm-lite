@@ -14,10 +14,17 @@ def trace_digest(value):
     return sha256_json({k: value[k] for k in ("state_trace", "actions", "contacts", "events", "termination")})
 
 
-def bind_measurements(episode, capture):
-    value = {**deepcopy(capture), "trace_sha256": trace_digest(episode), "profile": PROFILE, "source_episode_sha256": episode_digest(episode),
+def bind_measurements(episode, capture, *, compact_geometry=False):
+    if type(compact_geometry) is not bool:
+        raise ValueError("explicit compact geometry option required")
+    # Detach the compact representation, not a redundant full geometry copy.
+    # Binding is included in the codec's expanded seal below.
+    value = {**(capture if compact_geometry else deepcopy(capture)), "trace_sha256": trace_digest(episode), "profile": PROFILE, "source_episode_sha256": episode_digest(episode),
              "source_binding": {k: deepcopy(episode["setup"][k]) for k in
                                 ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}}
+    if compact_geometry:
+        from datafarm.kernel.measurement_geometry_codec import compress_geometry
+        value = compress_geometry(value)
     _validate_measurements(value, episode)
     return value
 
@@ -38,6 +45,21 @@ def _validate_measurements(value, episode):
     if value.get("source_binding") != expected:
         raise ValueError("measurement source binding differs")
     validate_sample_clock(value, len(episode["actions"]), episode["setup"]["control_dt_s"])
+
+
+def has_geometry_codec(value):
+    """Find reserved codec markers, including stripped-header references."""
+    if isinstance(value, dict):
+        if any(k in value for k in ("geometry_encoding", "geometry_catalog", "geometry_codec", "$geometry_ref")):
+            return True
+        return any(has_geometry_codec(v) for v in value.values() if isinstance(v, (dict, list)))
+    if isinstance(value, list):
+        if all(type(v) not in (dict, list) for v in value):
+            return False
+        if all(type(row) is list and all(type(v) not in (dict, list) for v in row) for row in value):
+            return False
+        return any(has_geometry_codec(v) for v in value if isinstance(v, (dict, list)))
+    return False
 
 
 def validate_sample_clock(value, action_count, dt):
@@ -85,4 +107,7 @@ def validate_sample_clock(value, action_count, dt):
         for i,sample in enumerate(samples):
             if sample.get("hard_substep_row")!=i or any(sample.get(k)!=rows[i].get(k) for k in ("control_step","substep_index","time_s")):
                 raise ValueError("geometry row index binding differs")
+    if has_geometry_codec(value):
+        from datafarm.kernel.measurement_geometry_codec import validate_geometry_encoding
+        validate_geometry_encoding(value)
     canonical_json_bytes(value)

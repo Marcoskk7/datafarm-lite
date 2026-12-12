@@ -243,6 +243,8 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
             importlib.import_module("datafarm.adapters.sim.newton_measurements").__file__)
         setup["source_sha256"]["datafarm.kernel.episode_measurements"] = sha256_file(
             importlib.import_module("datafarm.kernel.episode_measurements").__file__)
+        setup["source_sha256"]["datafarm.kernel.measurement_geometry_codec"] = sha256_file(
+            importlib.import_module("datafarm.kernel.measurement_geometry_codec").__file__)
         recorder.setup["source_sha256"] = deepcopy(setup["source_sha256"])
     from datafarm.kernel.schema import canonical_json_bytes as encode_setup
     if len(encode_setup(setup)) > max_bytes:
@@ -310,7 +312,7 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
             media_type="application/vnd.datafarm.raw-measurements+json").to_dict()
     if measurement_capture is not None:
         from datafarm.kernel.episode_measurements import bind_measurements
-        result["episode_measurements"] = bind_measurements(result, measurement_capture.export(result))
+        result["episode_measurements"] = bind_measurements(result, measurement_capture.export(result), compact_geometry=True)
         if len(canonical_json_bytes(result)) > max_bytes + 65536:
             # Preserve the newly measured evidence even when it cannot be admitted
             # as a budget-compliant Episode; do not drop raw failure measurements.

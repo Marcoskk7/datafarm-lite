@@ -92,6 +92,23 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
     try:
         check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
         audit_source(source)
+        # Enforce the complete transport cap before logical geometry expansion.
+        max_input, default_memory = worker_limits()
+        memory_mb = default_memory if memory_mb is None else memory_mb
+        payload = canonical(dict(source=source, episode=episode, contract=contract, scene=scene,
+                                 timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input))
+        if len(payload) > max_input:
+            # Preserve the already recorded execution classification when a
+            # requested diagnostic cannot fit transport; never evaluate it.
+            terminal = episode.get('termination', {})
+            status = terminal.get('status')
+            if episode.get('schema_version') == 'judge-episode/1' and status in ('error', 'timeout', 'failed', 'aborted'):
+                execution_error = (dict(error_result('aborted'), outcome='aborted') if status == 'aborted'
+                                   else error_result('EXECUTION_' + status.upper()))
+                detail = terminal.get('reason_code')
+                if status != 'aborted' and isinstance(detail, str) and detail:
+                    execution_error['reason_code'] = 'EXECUTION_' + status.upper() + ':' + detail[:120]
+            check(False, f'Episode exceeds {max_input // 2**20} MiB worker input limit')
         finite_tree(episode)
         validate_episode(episode, contract)
         reason = episode['termination']['status']
@@ -106,11 +123,6 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
             if not diagnose_execution:
                 return value
             execution_error = value
-        max_input, default_memory = worker_limits()
-        memory_mb = default_memory if memory_mb is None else memory_mb
-        payload = canonical(dict(source=source, episode=episode, contract=contract, scene=scene,
-                                 timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input))
-        check(len(payload) <= max_input, f'Episode exceeds {max_input // 2**20} MiB worker input limit')
         check(type(timeout_s) in (int, float) and 0 < timeout_s <= 60, 'Invalid worker timeout')
         check(type(memory_mb) is int and 64 <= memory_mb <= 8192, 'Invalid worker memory limit')
         proc = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('worker.py'))],

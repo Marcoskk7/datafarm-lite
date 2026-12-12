@@ -104,3 +104,51 @@ compiled pose diagnostics, not a certificate of original mesh fidelity,
 collision safety, force support, or task success. The optional check defaults
 to disabled; enabling it is a distinct capture configuration and needs new
 Episodes, never backfilled historical samples.
+
+## Lossless geometry transport (implementation under qualification)
+
+New Isaac captures opt into `geometry_encoding=json-geometry-subtrees/1` inside
+the existing `episode-measurements/1`. Exact repeated geometry JSON subtrees are
+stored once in an inline SHA-256 catalog. Every solver row, ordered shape, unique
+world vertex array, contact, joint, COM, availability flag and sampled transform
+is retained. This does not infer local vertices, recompute floating-point geometry,
+round coordinates, change physics, or remove geometry to meet the budget.
+
+The codec seals the exact expanded canonical JSON hash and byte count, checks
+reference scope and catalog integrity before allocation, and rejects unknown
+encodings and missing/corrupt references. Old inline measurements are unchanged;
+`bind_measurements` defaults to the legacy format. The Isaac recorder explicitly
+opts in and pins the codec source. Existing Episode and Judge transport caps
+still apply to the complete compact payload, including all catalog bytes.
+
+Judge projection hashes and transports compact evidence. The complete worker
+transport budget is checked before host logical expansion. Stripped codec headers
+with unresolved references are rejected, rather than treated as inline legacy.
+Trusted evidence-path discovery and the bounded worker decode an execution-only
+legacy view, so generated
+Judges retain their original geometry field paths. Unrelated state paths do not
+expand geometry. The trusted worker consumes its freshly parsed, exclusively
+owned input in place after validation, retaining independent copies per catalog
+reference and reusing unique inline arrays. Public expansion remains detached.
+Decoding does not rewrite the
+stored Episode or its source hash. A new source-pinned freeze is required for the
+new worker; an old frozen worker is not silently upgraded.
+
+Software roundtrip tests are not a real Isaac qualification. The original
+oversized failed run remains failed and preserved. Actual full-record size,
+compression cost, worker memory and a newly captured end-to-end Episode must be
+verified before reporting this repair as qualified.
+
+Qualification evidence remains split: a preserved 108-substep failed Isaac
+record roundtripped exactly after interning (254,047,501-byte complete compact
+Episode versus 520,177,316 bytes original). A separate whole-byte consume
+comparison returned zero, with all 108 rows retained. These offline checks do
+not turn that failed execution into successful data production. Early bounded
+readback probes hit the unchanged 60-second CPU cap and remain FAIL, even where
+a summary file was written before process finalization. Latest worker performance
+and a complete newly captured Isaac Episode are still pending qualification.
+
+Independent software review found and fixed stripped-all-header acceptance and
+pre-budget logical expansion. Transport-budget rejection now retains the recorded
+error/timeout/failed/aborted classification regardless of diagnostic mode, reports
+the unavailable diagnostic separately, and never evaluates an over-cap input.
