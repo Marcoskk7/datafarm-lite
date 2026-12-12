@@ -109,6 +109,17 @@ def test_invalid_timeout(timeout, tmp_path):
         )
 
 
+@pytest.mark.parametrize("key", ["fyp_placeholder", "fypv_placeholder"])
+def test_accepts_fyp_and_relay_credential_prefixes(key, tmp_path):
+    FypGateway(base_url="https://test.invalid/v1", api_key=key, model="test-model", budget_root=tmp_path)
+
+
+@pytest.mark.parametrize("key", ["sk-placeholder", "fypx_placeholder", "fyp_ placeholder", ""])
+def test_rejects_other_credentials(key, tmp_path):
+    with pytest.raises(ValueError, match="credential"):
+        FypGateway(base_url="https://test.invalid/v1", api_key=key, model="test-model", budget_root=tmp_path)
+
+
 def test_allowance_changes_identity(tmp_path):
     kw = dict(
         base_url="https://test.invalid/v1",

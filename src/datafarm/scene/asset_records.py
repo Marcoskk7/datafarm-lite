@@ -134,7 +134,7 @@ def robot_record(*, asset_id: str, descriptor: Mapping[str, Any], urdf_ref: Arti
 
     `base_collision` 是基座刚体碰撞体在基座坐标系的包围盒（`fixed_base_collision_bbox`），只作实测证据；
     摆位用 `mount` 的显式标定（`configs/robot-mounts.json`，经 `scene.mounts.collision_fields` 复核）：
-    支撑面高度、占地矩形、是否靠 C 型夹夹住支撑边。
+    支撑面高度、占地矩形、无夹具表面安装。
     """
     joints = []
     for joint in descriptor["joints"]:

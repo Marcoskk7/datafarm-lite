@@ -564,3 +564,108 @@ episode ref), any rate across seeds (one accept seed), and the dev label is the
 operator-approved MVP auto label, not an operator review. Output is synthetic simulation
 data, not real-ready data. The branch head `69b1d34` adds a merge of `origin/main` after
 `be550e3`; `run-1206` ran `be550e3`.
+
+## One-sentence pose and clamp-free mount fix: CPU verified, lab30 pending (2026-12-07)
+
+Branch `fix/scene-author-pose`. The code fix below is CPU verified; the lab30
+one-sentence run is pending and will be recorded in its own section.
+
+### Generic code fix
+
+- The round prompt and scene-layout contract explicitly require `robot.base_pose`
+  with exactly `frame_id: world`, `position_m` (three finite numbers in metres)
+  and `quaternion_xyzw` (a unit quaternion in `[x, y, z, w]` order).
+  The host rejects unknown/missing or invalid fields with the offending field
+  and the complete expected contract. It never renames aliases. A two-round CPU
+  regression verifies that the plan error reaches the next prompt and that the
+  failed layout is kept unchanged for the agent to repair.
+- The generic prompt explains that `mount_style: tabletop` means a clamp-free
+  surface mount, including `on: floor`, not necessarily a table. Floor/tabletop
+  mounts must have a prepared `collision.base_mount.kind: surface`, even with an
+  explicit pose; otherwise the host asks for `mount_style: tabletop` and a new
+  prepare. Changing the style now invalidates the prepare key, so a corrected
+  round cannot reuse a clamped record. Existing keys for layouts without a style
+  and reuse after position-only edits are preserved.
+- Optional CLI `--guidance` supplies task-scoped text to every round, saved in
+  each prompt. The example scene stage sources `with_env.sh` and declares the
+  guidance file as an input. There are no block-stack asset IDs or coordinates
+  in generic code. A surface record is a CPU contract check, not visual proof
+  that every clamp prim is absent; simulator and render inspection remain pending.
+
+### Hinting scope
+
+The sentence is now:
+
+> Stack one NVIDIA cube on top of another NVIDIA cube on the floor with the AIRBOT single-arm G2 robot.
+
+Compared with the original “stack the cube on the other cube”, it supplies the
+cube family, robot variant and floor context. This is a **lightly guided** test,
+not an unhinted/zero-shot asset-selection test. `scene-author.md` adds only that
+the robot must be floor-mounted with no C-clamp visible, and that both cubes
+start on the floor within reach. Neither input supplies object IDs, asset IDs,
+robot xy/yaw, cube coordinates or a manual layout. Asset discovery and placement
+remain the agent's job; correct NVIDIA selection, reachability, stability and
+visual compliance are not established by the CPU results or the manual baseline.
+
+### Local evidence
+
+| Check | Observed result |
+| --- | --- |
+| Test-first baseline (`01ba381` layout/authoring modules loaded in memory, without changing the worktree) | 22 failed, 3 passed, 3 deselected in the pose/mount regressions |
+| Final CPU suite | 163 passed, 1 skipped, 19 subtests passed (13.67 s); skip: no local PRoot executable |
+| `make lint audit` | Exit 0; 11 standing rules, zero violations; 7 import contracts kept, 0 broken; instruction audit `errors: []` |
+| lab30 one-sentence path / independent acceptance | Pending; no new GPU, render, HDF5 or gate evidence from this session |
+
+CPU tests used the repository venv with `CUDA_VISIBLE_DEVICES=` and
+`PYTHONPATH=src:tests`, covering `test_scene_author_pose.py`,
+`test_scene_authoring.py`, `test_scene_layout.py`, `test_scene_conformance.py`,
+`test_scene_authoring_sandbox.py`, `test_scene_files.py`, `test_scene_load.py`,
+`test_scene_rollout_factory.py`, `test_request_drafting.py`,
+`test_request_schema.py` and `test_request_to_task.py`.
+The protected e2e runner source, tests and reference doc were not edited.
+These are software/fixture results, not physical or visual acceptance.
+
+### Orchestrator handoff: exact configuration surface
+
+Copy `examples/task/block-stack/e2e.json` into a fresh deployment config. Set a
+fresh top-level `run_id` and `work`, and bind `source_pin` to the actual landed
+source (`branch: fix/scene-author-pose`, `repo_commit: <actual commit>`), not the
+example's old branch or the manual baseline. Preserve prior run roots and IDs.
+The complete `variables` list is:
+
+| Variable | Required binding |
+| --- | --- |
+| `repo` | Fresh lab30 checkout/archive of that source |
+| `cpu_python` | Server CPU venv with this checkout's DataFarm dependencies |
+| `isaac_python` | Qualified Isaac Lab interpreter (prepare and physics/render) |
+| `env_script` | Server Isaac environment script |
+| `cache` | Server SimReady cache/index usable for agent discovery and prepare |
+| `robot_package` | Qualified server robot package |
+| `scene_agent_config` | Fresh run's `scene-author.json` |
+| `sentence` | The natural-language sentence quoted above, without added hints |
+| `hf_endpoint` | Server-reachable Hugging Face endpoint |
+| `codex_provider_config` | Fresh `WORK/codex-provider.json` |
+| `request_llm_config` | Fresh run's `request-llm.json` |
+
+Private configs needed: `request-llm.json` (model, current server endpoint,
+credential variable name; `configs/llm.template.json` shape),
+`scene-author.json` (`configs/scene-author.template.json` shape: backend/model/CLI,
+price table, sandbox runtime, credential passthrough names, physics check settings,
+wall/cost limits), and `codex-provider.json` (server executable/model/current
+gateway and fresh provider budgets). Task-plan and judge-build read the last file
+specifically at `WORK/codex-provider.json`, regardless of a variable pointing
+elsewhere; their generated per-stage provider roots are below the fresh work root.
+
+Retain repository inputs `scene-author.md`, `facts.json`, `motion.json`,
+`budgets.json`, `control-profile.json` and `appearance.v1.json` unchanged in that
+source. Use the deployment's `with_env.sh` inputs (`ISAAC_ENV`, `FYP_ENV`,
+`TAILSCALE_ENV`, `FYP_PROXY_URL`, plus the configs' credential variable names),
+server-local executables/current gateway and existing model authorization; do not
+revive the obsolete Mac relays. The full model-backed runner needs
+`--approve-model` under that authorization. Do not replace request/scene stages
+with the manual baseline or reuse its accepted report.
+
+The hand-written expert and MVP `auto_label.py` remain validation shortcuts.
+Keep every failure and require an actual independent acceptance verdict and
+visual clamp/reach/stability inspection on lab30. Any resulting data is synthetic
+simulation data, not real-ready data or formal dataset delivery.

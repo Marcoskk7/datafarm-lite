@@ -195,3 +195,16 @@ def test_placement_cli(tmp_path):
     assert json.loads(r.stdout)['mode'] == 'broad_table' and json.loads(out.read_text())['episode_count'] == 60
     r = subprocess.run(tool, capture_output=True, text=True, env=ENV)
     assert r.returncode == 2 and 'exists' in r.stderr
+
+
+def test_example_scene_inputs_use_only_surface_placement_fields():
+    paths = [ROOT / 'examples/scene/plate-drawer-airbot.json',
+             *sorted((ROOT / 'examples/task/block-stack').glob('scene-layout*.json'))]
+    for path in paths:
+        robot = json.loads(path.read_text())['robot']
+        assert 'mount_style' not in robot, path
+        assert 'mount' not in robot, path
+    robot = json.loads(paths[0].read_text())['robot']
+    assert robot['on'] == 'object.table'
+    assert robot['xy_m'] == [0.84, -0.20]
+    assert robot['yaw_deg'] == -180

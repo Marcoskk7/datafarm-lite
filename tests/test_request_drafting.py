@@ -24,6 +24,12 @@ SENTENCE = "Put the plate with a raised rim into the open drawer in the kitchen,
 SECRET = "test-key-do-not-log-0123456789"
 
 
+def test_prompt_keeps_brand_and_qualifier_words_in_object_categories():
+    for term in ("Keep brand and qualifier words from the sentence", '\"NVIDIA cube\" -> `nvidia_cube`',
+                 '\"red block\" -> `red_block`', "Never generalize them away"):
+        assert term in INSTRUCTIONS
+
+
 def mvp_draft():
     """What the extraction prompt asks for: task and scene only."""
     return {"task": EXAMPLE["task"], "scene": json.loads(json.dumps(EXAMPLE["scene"]))}
