@@ -107,4 +107,4 @@ flowchart TD
    新建只追加的 `scene-author-known-failures` skill，登记到 `configs/agent-instructions.json` 的 `scene-author` 角色下。
 2. **固定接入 e2e**：场景 stage 与具体 task 目录解耦，`refs/scene.json` 作为唯一接口；
    已接受的场景可以直接挂到其他 run 上复用。
-3. 待 agent 路径稳定产出后，删除 `examples/task/block-stack/manual_scene_stage.py` 与 `e2e.manual.json`。
+3. 已完成（2026-12-12）：agent 路径在 lab30 上从一句话跑到 `refs`，`manual_scene_stage.py` 与 `e2e.manual.json` 已删除。
