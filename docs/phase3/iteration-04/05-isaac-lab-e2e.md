@@ -287,3 +287,19 @@ not rebind or repair inputs implicitly. A scene change requires a new immutable
 task revision and corresponding quality-spec reference, plus an explicitly
 updated RenderSpec scene reference. Original tasks and failed attempts remain
 preserved. CPU preflight tests do not establish physical or RGB qualification.
+
+## Measurement sealing cost
+
+The v1 measurement schema and source-bound rejection rules remain unchanged.
+Binding validates one complete portable envelope without creating a discarded
+second copy; the public `validate_measurements()` still returns a detached copy,
+and public clock validation still checks portable JSON. Capture inputs and raw
+geometry are never borrowed, trimmed or omitted to reduce sealing time.
+
+A real server diagnostic recorded 136 solver substeps and measured export alone
+at 107 seconds before a 600-second outer timeout; no sealed Episode or HDF5 was
+produced. This identifies substantial evidence-processing cost, not a proven
+unique root cause or simulator acceptance. A fixed CPU geometry fixture verifies
+byte/hash identity across the optimization and measures copy/validation costs;
+CPU timing is not a prediction of GPU throughput. Real recapture, full camera
+matrix and independent HDF5 readback remain required.

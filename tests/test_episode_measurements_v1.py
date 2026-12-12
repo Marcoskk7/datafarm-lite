@@ -283,3 +283,132 @@ def test_independent_compiled_pose_rejects_multiworld(monkeypatch):
     array=S(numpy=lambda:np.zeros((2,1)))
     with pytest.raises(ValueError,match='single-world'):
         verify_compiled_pose(S(mj_model=S(nq=1),mjw_data=S(qpos=array)),{'shapes':[]})
+
+
+
+def test_bind_measurements_detaches_capture_and_source_binding():
+    ep = episode(); c = capture()
+    original_ep, original_capture = deepcopy(ep), deepcopy(c)
+    m = bind_measurements(ep, c)
+    assert ep == original_ep and c == original_capture
+    m["hard_substeps"][0]["contacts"]["rows"].append({"force": 1})
+    m["units"]["length"] = "mm"
+    m["source_binding"]["asset_refs"].clear()
+    assert ep == original_ep and c == original_capture
+    m = bind_measurements(ep, c)
+    original_binding = deepcopy(m["source_binding"])
+    c["hard_substeps"][1]["joints"]["joint"] = [1]
+    ep["setup"]["asset_refs"].clear()
+    assert m["source_binding"] == original_binding
+    assert m["hard_substeps"][1]["joints"] == {}
+    assert "episode_measurements" not in ep
+
+
+def test_validate_measurements_returns_detached_public_result():
+    ep = episode(); m = bind_measurements(ep, capture())
+    original_ep, original_measurements = deepcopy(ep), deepcopy(m)
+    result = validate_measurements(m, ep)
+    assert result == m and result is not m
+    assert ep == original_ep and m == original_measurements
+    assert result["source_binding"]["asset_refs"] is not m["source_binding"]["asset_refs"]
+    assert result["source_binding"]["asset_refs"] is not ep["setup"]["asset_refs"]
+    result["source_binding"]["asset_refs"].clear()
+    result["hard_substeps"][0]["contacts"]["rows"].append({"force": 1})
+    assert ep == original_ep and m == original_measurements
+    m["hard_substeps"][1]["joints"]["joint"] = [1]
+    assert result["hard_substeps"][1]["joints"] == {}
+
+
+def test_bind_measurements_validates_one_canonical_envelope_without_discarded_copy(monkeypatch):
+    import datafarm.kernel.episode_measurements as measurements
+    ep = episode(); c = capture()
+    canonical_calls, copy_calls = [], []
+    canonical = measurements.canonical_json_bytes
+    copy = measurements.deepcopy
+    def checked(value):
+        canonical_calls.append(value)
+        return canonical(value)
+    def copied(value):
+        copy_calls.append(value)
+        return copy(value)
+    monkeypatch.setattr(measurements, "canonical_json_bytes", checked)
+    monkeypatch.setattr(measurements, "deepcopy", copied)
+    m = bind_measurements(ep, c)
+    assert len(canonical_calls) == 1 and canonical_calls[0] is m
+    assert copy_calls[0] is c
+    assert len(copy_calls) == 1 + len(m["source_binding"])
+    assert not any(value is m for value in copy_calls)
+    canonical_calls.clear(); copy_calls.clear()
+    result = validate_measurements(m, ep)
+    assert len(canonical_calls) == 1 and canonical_calls[0] is m
+    assert len(copy_calls) == 1 and copy_calls[0] is m
+    assert result == m and result is not m
+
+
+def test_measurement_bytes_and_hash_unchanged():
+    from datafarm.kernel.io import canonical_json_bytes, sha256_json
+    from datafarm.kernel.episode_measurements import PROFILE, episode_digest, trace_digest
+    ep = episode(); c = capture()
+    expected = {**deepcopy(c), "trace_sha256": trace_digest(ep), "profile": PROFILE,
+                "source_episode_sha256": episode_digest(ep),
+                "source_binding": {k: deepcopy(ep["setup"][k]) for k in
+                                   ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}}
+    m = bind_measurements(ep, c)
+    assert canonical_json_bytes(m) == canonical_json_bytes(expected)
+    assert sha256_json(m) == "ce97fc062d7f83ed470a9839e791e6ea74978431bef64e4d0a5688c847baa295"
+    assert canonical_json_bytes(validate_measurements(m, ep)) == canonical_json_bytes(expected)
+
+
+@pytest.mark.parametrize("entry", ["bind", "validate", "clock"])
+@pytest.mark.parametrize("extra, message", [
+    ({"extra": float("nan")}, "non-finite float"),
+    ({"extra": {"secret": "redacted"}}, "forbidden secret field"),
+    ({"extra": "C:/private/data"}, "absolute filesystem path"),
+    ({"extra": {1: "non-string"}}, "non-string object key"),
+    ({"extra": {"path": "relative"}}, "filesystem locator field"),
+    ({"extra": "https://example.com/?mutable=1"}, "credentialed or mutable URL"),
+])
+def test_portable_rejection_preserved_for_all_public_entries(entry, extra, message):
+    from datafarm.kernel.episode_measurements import validate_sample_clock
+    from datafarm.kernel.schema import SchemaError
+    ep = episode(); c = capture()
+    value = c if entry != "validate" else bind_measurements(ep, c)
+    value.update(extra)
+    original_ep, original_value = deepcopy(ep), deepcopy(value)
+    with pytest.raises(SchemaError, match=message):
+        if entry == "bind": bind_measurements(ep, value)
+        elif entry == "validate": validate_measurements(value, ep)
+        else: validate_sample_clock(value, len(ep["actions"]), ep["setup"]["control_dt_s"])
+    # NaN is not equal to itself; compare the unchanged serialized inputs instead.
+    import json
+    assert json.dumps(value) == json.dumps(original_value)
+    assert ep == original_ep
+
+
+@pytest.mark.parametrize("field, message", [
+    ("profile", "measurement Episode digest differs"),
+    ("source_episode_sha256", "measurement Episode digest differs"),
+    ("trace_sha256", "measurement trace digest differs"),
+    ("source_binding", "measurement source binding differs"),
+])
+def test_public_validation_preserves_binding_rejection_order_and_input(field, message):
+    ep = episode(); m = bind_measurements(ep, capture())
+    m[field] = "wrong"
+    m["units"]["length"] = "mm"
+    m["extra"] = {"secret": "redacted"}
+    original_ep, original_measurements = deepcopy(ep), deepcopy(m)
+    with pytest.raises(ValueError, match=message): validate_measurements(m, ep)
+    assert ep == original_ep and m == original_measurements
+
+
+def test_clock_rejection_precedes_portable_validation():
+    from datafarm.kernel.episode_measurements import validate_sample_clock
+    ep = episode(); m = bind_measurements(ep, capture())
+    m["hard_substeps"][1]["time_s"] = 1
+    m["extra"] = {"secret": "redacted"}
+    original = deepcopy(m)
+    for check in (lambda: validate_measurements(m, ep),
+                  lambda: validate_sample_clock(m, len(ep["actions"]), ep["setup"]["control_dt_s"])):
+        with pytest.raises(ValueError, match="substep time differs"): check()
+    with pytest.raises(ValueError, match="substep time differs"): bind_measurements(ep, m)
+    assert m == original

@@ -18,11 +18,17 @@ def bind_measurements(episode, capture):
     value = {**deepcopy(capture), "trace_sha256": trace_digest(episode), "profile": PROFILE, "source_episode_sha256": episode_digest(episode),
              "source_binding": {k: deepcopy(episode["setup"][k]) for k in
                                 ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}}
-    validate_measurements(value, episode)
+    _validate_measurements(value, episode)
     return value
 
 
 def validate_measurements(value, episode):
+    _validate_measurements(value, episode)
+    return deepcopy(value)
+
+
+def _validate_measurements(value, episode):
+    """Validate without copying an already detached bound envelope."""
     if value.get("profile") != PROFILE or value.get("source_episode_sha256") != episode_digest(episode):
         raise ValueError("measurement Episode digest differs")
     if value.get("trace_sha256") != trace_digest(episode):
@@ -32,8 +38,6 @@ def validate_measurements(value, episode):
     if value.get("source_binding") != expected:
         raise ValueError("measurement source binding differs")
     validate_sample_clock(value, len(episode["actions"]), episode["setup"]["control_dt_s"])
-    canonical_json_bytes(value)
-    return deepcopy(value)
 
 
 def validate_sample_clock(value, action_count, dt):
