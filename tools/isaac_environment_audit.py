@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Read-only Iteration04 inventory/isolation audit; never install or launch Isaac.
 
-Python 3.10+ and standard library only. Each child has a finite timeout, an argv
+Python 3.10+; inventory uses the standard library only. Version verification uses
+a lazy PEP440 parser (packaging, or pip vendored fallback). Each child has a finite timeout, an argv
 list (never a shell), isolated Python startup, and credential-redacted evidence.
 An isolation PASS is not an Isaac startup, RTX, episode, or dataset PASS.
 """
@@ -443,15 +444,38 @@ def isolation_checks(data, root, ambient, source_roots=()):
 def exact_version_checks(data):
     versions = {}
     for d in data["distributions"]:
-        key = d["name"].lower().replace("_", "-")
+        key = re.sub(r"[-_.]+", "-", d["name"]).lower()
         versions.setdefault(key, []).append(d["version"])
     checks = [{"check": "python_3_12", "status": "PASS" if data["version"].split(".")[:2] == ["3", "12"] else "FAIL",
                "actual": data["version"], "required": ">=3.12,<3.13"}]
     for name, expected in (("torch", "2.11.0"), ("torchvision", "0.26.0"), ("newton", "1.6.1"),
-                           ("warp-lang", "1.17.0"), ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0")):
+                           ("warp-lang", "1.17.0"), ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0"),
+                           ("isaacsim-kernel", "6.2.0.0")):
         actual = versions.get(name, [])
         checks.append({"check": f"version_{name}", "status": "PASS" if len(actual) == 1
                        and actual[0].split("+")[0] == expected else "FAIL", "actual": actual, "required": expected})
+    # The official root is package=false: pip check does not enforce workspace
+    # overrides/security floors. Keep these separate from raw pip evidence, and
+    # never downgrade them to satisfy the older Sim dependency pins.
+    try:
+        from packaging.version import InvalidVersion, Version
+    except ImportError:
+        try:
+            from pip._vendor.packaging.version import InvalidVersion, Version
+        except ImportError:
+            InvalidVersion = Version = None
+    for name, floor in (("fsspec", "2026.6.0"), ("urllib3", "2.8.0")):
+        actual = versions.get(name, [])
+        ok = False
+        reason = "requires one installed distribution and a PEP440 version parser"
+        if Version is not None and len(actual) == 1:
+            try:
+                ok = Version(actual[0]) >= Version(floor)
+                reason = "fixed Lab workspace minimum; not a substitute for pip check"
+            except (InvalidVersion, TypeError):
+                reason = "invalid installed version"
+        checks.append({"check": f"version_{name}_floor", "status": "PASS" if ok else "FAIL",
+                       "actual": actual, "required": f">={floor}", "detail": reason})
     return checks
 
 

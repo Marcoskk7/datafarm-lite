@@ -115,3 +115,54 @@ Current execution selection is explicit PRoot via the existing `expert_runtime`
 contract: weak isolation, no readonly/network/PID or hidden-Judge secrecy guarantee.
 See [PRoot deployment](../../reference/proot-runtime.md) and
 [the stage summary and recoverable historical evidence](../README.md).
+
+
+## Official override installation: resolution is not qualification
+
+NVIDIA's [Lab 3.0 installation guide](https://docs.nvidia.com/isaaclab/3.0/isaac-lab/installation)
+explicitly acknowledges Sim 6.2 dependency conflicts and recommends the
+[tagged override file](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0/tools/wheel_builder/uv-overrides.txt).
+Use a **new** isolated environment, never the Native MuJoCo environment:
+
+```bash
+export ISAAC_VENV=/absolute/path/to/new-isaaclab3-venv
+export OVERRIDES=/absolute/path/to/downloaded-official-uv-overrides.txt
+uv venv --python 3.12 --seed "$ISAAC_VENV"
+# Runtime metadata/plan audit first; --seed above installs pip only.
+# This dry-run does not install the Isaac runtime; small sdist metadata may be needed.
+uv pip install --python "$ISAAC_VENV/bin/python" --dry-run \
+  'isaaclab[isaacsim]==3.0.0' --overrides "$OVERRIDES" \
+  --extra-index-url https://pypi.nvidia.com --torch-backend cu130 \
+  --index-strategy unsafe-best-match
+# After explicit approval of large downloads, repeat without --dry-run.
+```
+
+The published aggregate `isaaclab==3.0.0` and the fixed source checkout's
+component distribution `isaaclab==28.0.0` are different packaging routes. Record
+which was installed; an aggregate wheel does not by itself prove the fixed
+source commit required by the Phase 3 qualification runner. Do not mix the two
+in one environment or synthesize metadata to satisfy the checker.
+
+`--overrides` changes resolver requirements, **not** original wheel
+`Requires-Dist`. The official core still declares `fsspec==2026.2.0`, and kernel
+still declares `urllib3==2.7.0`. Selecting Lab's newer versions can resolve with
+uv while original `python -I -B -m pip check` reports conflicts. Run and retain
+both results. Official installation guidance is not a waiver of the current
+zero-conflict qualification requirement. Torch's original fsspec requirement is
+`>=0.8.5`; do not mistake the Lab workspace comment/override for Torch metadata.
+
+Environment verification additionally requires unique canonical distribution
+identities for the exact kernel version and for `fsspec>=2026.6.0` and
+`urllib3>=2.8.0`. Missing, duplicate or invalid versions fail closed. These checks
+cannot override a nonzero original pip check. Existing reports missing these
+checks need a fresh audit; never backfill historical PASS reports.
+
+Before removing `--dry-run`, inventory package sizes, cache/unpacked capacity,
+GPU and driver on the actual deployment host and obtain the required download
+approval. Then verify, separately: resolver result, original pip check, actual
+imports and native library origins, Sim startup, physical state changes, RGB,
+Instance Segmentation, and source-bound DataFarm export/readback. If dependency
+qualification fails, retain diagnostics but do not declare the environment or
+Phase 3 passed. MuJoCo and Isaac workers use separate explicit interpreters;
+shared Robot API, Episode/ArtifactStore schemas and export interfaces cross the
+process boundary without importing both physics stacks into the orchestrator.

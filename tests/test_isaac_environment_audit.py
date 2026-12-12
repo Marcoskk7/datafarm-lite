@@ -177,7 +177,8 @@ def test_cpu_torch_does_not_pass_actual_gpu(tmp_path):
 def test_exact_versions_allow_local_cuda_suffix_not_old_torch(tmp_path):
     _, data = inventory(tmp_path)
     for name, version in (("torchvision", "0.26.0+cu130"), ("newton", "1.6.1"),
-                          ("warp-lang", "1.17.0"), ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0")):
+                          ("warp-lang", "1.17.0"), ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0"),
+                          ("isaacsim-kernel", "6.2.0.0"), ("fsspec", "2026.6.0"), ("urllib3", "2.8.0")):
         data["distributions"].append({"name": name, "version": version, "location": "/unused"})
     assert all(c["status"] == "PASS" for c in audit.exact_version_checks(data))
     data["distributions"][0]["version"] = "2.5.1"
@@ -286,7 +287,8 @@ def test_verify_success_scope_remains_separate_from_startup(tmp_path, monkeypatc
     root, data = inventory(tmp_path)
     root.mkdir(); (root / "pyvenv.cfg").write_text("include-system-site-packages = false\n")
     for name, version in (("torchvision", "0.26.0"), ("newton", "1.6.1"),
-                          ("warp-lang", "1.17.0"), ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0")):
+                          ("warp-lang", "1.17.0"), ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0"),
+                          ("isaacsim-kernel", "6.2.0.0"), ("fsspec", "2026.6.0"), ("urllib3", "2.8.0")):
         data["distributions"].append({"name": name, "version": version, "location": data["distributions"][0]["location"]})
     data["torch"] = {"status": "PASS", "file": str(root / "lib/python3.12/site-packages/torch/__init__.py"),
                      "version": "2.11.0+cu130", "cuda_available": True, "compiled_cuda": "13.0", "devices": [
@@ -458,7 +460,8 @@ def test_archive_report_emits_single_runner_compatible_pin(tmp_path, monkeypatch
     venv, data = inventory(tmp_path); venv.mkdir()
     (venv / "pyvenv.cfg").write_text("include-system-site-packages = false\n")
     for name, version in (("torchvision", "0.26.0"), ("newton", "1.6.1"), ("warp-lang", "1.17.0"),
-                          ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0")):
+                          ("isaacsim", "6.2.0.0"), ("isaacsim-app", "6.2.0.0"),
+                          ("isaacsim-kernel", "6.2.0.0"), ("fsspec", "2026.6.0"), ("urllib3", "2.8.0")):
         data["distributions"].append({"name": name, "version": version, "location": data["distributions"][0]["location"]})
     data["torch"] = {"status": "PASS", "file": str(venv / "lib/torch/__init__.py"), "version": "2.11.0+cu130",
                      "cuda_available": True, "compiled_cuda": "13.0", "devices": [
@@ -595,3 +598,91 @@ def test_editable_fix_does_not_change_true_pip_failure(tmp_path):
     assert check_map(audit.isolation_checks(data, root, {}, [source]))["effective_sys_path"] == "PASS"
     # The fixture does not create a passing environment report or waive pip_check.
     assert "pip_check" not in check_map(audit.isolation_checks(data, root, {}, [source]))
+
+
+@pytest.mark.parametrize("name,floor,version,expected", [
+    ("fsspec", "2026.6.0", "2026.2.0", "FAIL"),
+    ("fsspec", "2026.6.0", "2026.6.0", "PASS"),
+    ("fsspec", "2026.6.0", "2027.1.0", "PASS"),
+    ("fsspec", "2026.6.0", "2026.6.0rc1", "FAIL"),
+    ("fsspec", "2026.6.0", "2026.6.0+vendor", "PASS"),
+    ("urllib3", "2.8.0", "2.7.0", "FAIL"),
+    ("urllib3", "2.8.0", "2.8.0", "PASS"),
+    ("urllib3", "2.8.0", "2.10.0", "PASS"),
+    ("urllib3", "2.8.0", "2.8.0.dev1", "FAIL"),
+    ("urllib3", "2.8.0", "invalid-version", "FAIL"),
+])
+def test_workspace_floors_use_pep440_not_exact_lock(tmp_path, name, floor, version, expected):
+    _, data = inventory(tmp_path)
+    data["distributions"].append({"name": name, "version": version, "location": "/unused"})
+    check = next(c for c in audit.exact_version_checks(data) if c["check"] == f"version_{name}_floor")
+    assert check["required"] == ">=" + floor
+    assert check["status"] == expected
+
+
+@pytest.mark.parametrize("name,version,check", [
+    ("fsspec", "2026.6.0", "version_fsspec_floor"),
+    ("urllib3", "2.8.0", "version_urllib3_floor"),
+    ("isaacsim-kernel", "6.2.0.0", "version_isaacsim-kernel"),
+])
+@pytest.mark.parametrize("count", [0, 2])
+def test_workspace_packages_missing_or_duplicate_fail(tmp_path, name, version, check, count):
+    _, data = inventory(tmp_path)
+    data["distributions"] += [{"name": name, "version": version, "location": "/unused"} for _ in range(count)]
+    assert check_map(audit.exact_version_checks(data))[check] == "FAIL"
+
+
+def test_kernel_version_and_normalized_name(tmp_path):
+    _, data = inventory(tmp_path)
+    data["distributions"].append({"name": "IsaacSim_Kernel", "version": "6.1.0.0", "location": "/unused"})
+    assert check_map(audit.exact_version_checks(data))["version_isaacsim-kernel"] == "FAIL"
+    data["distributions"][-1]["version"] = "6.2.0.0"
+    assert check_map(audit.exact_version_checks(data))["version_isaacsim-kernel"] == "PASS"
+
+
+def test_floors_fail_closed_without_version_parser(tmp_path, monkeypatch):
+    import builtins
+    original = builtins.__import__
+    def no_parser(name, *args, **kwargs):
+        if name in ("packaging.version", "pip._vendor.packaging.version"):
+            raise ImportError("version parser unavailable")
+        return original(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", no_parser)
+    _, data = inventory(tmp_path)
+    data["distributions"] += [{"name": n, "version": v, "location": "/unused"}
+                              for n, v in (("fsspec", "2026.6.0"), ("urllib3", "2.8.0"))]
+    checks = check_map(audit.exact_version_checks(data))
+    assert checks["version_fsspec_floor"] == checks["version_urllib3_floor"] == "FAIL"
+
+
+@pytest.mark.parametrize("alias", ["IsaacSim.Kernel", "isaacsim__kernel", "IsaacSim-_.Kernel"])
+@pytest.mark.parametrize("version", ["6.2.0.0", "6.1.0.0"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_kernel_canonical_aliases_cannot_bypass_uniqueness(tmp_path, alias, version, reverse):
+    _, data = inventory(tmp_path)
+    pair = [{"name": "isaacsim-kernel", "version": "6.2.0.0", "location": "/unused"},
+            {"name": alias, "version": version, "location": "/unused"}]
+    data["distributions"] += pair[::-1] if reverse else pair
+    assert check_map(audit.exact_version_checks(data))["version_isaacsim-kernel"] == "FAIL"
+
+
+@pytest.mark.parametrize("alias", ["IsaacSim.Kernel", "isaacsim__kernel", "IsaacSim-_.Kernel"])
+def test_single_kernel_canonical_alias_matches(tmp_path, alias):
+    _, data = inventory(tmp_path)
+    data["distributions"].append({"name": alias, "version": "6.2.0.0", "location": "/unused"})
+    assert check_map(audit.exact_version_checks(data))["version_isaacsim-kernel"] == "PASS"
+
+
+def test_floor_version_parser_pip_vendor_fallback(tmp_path, monkeypatch):
+    import builtins
+    original = builtins.__import__
+    def vendor_only(name, *args, **kwargs):
+        if name == "packaging.version":
+            raise ImportError("external packaging unavailable")
+        return original(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", vendor_only)
+    _, data = inventory(tmp_path)
+    data["distributions"] += [{"name": n, "version": v, "location": "/unused"}
+                              for n, v in (("fsspec", "2026.6.0"), ("urllib3", "2.8.0"))]
+    checks = check_map(audit.exact_version_checks(data))
+    assert checks["version_fsspec_floor"] == checks["version_urllib3_floor"] == "PASS"

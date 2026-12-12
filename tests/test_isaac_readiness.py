@@ -20,7 +20,8 @@ REQUIRED_CHECKS = (
     "user_site_disabled", "ambient_python_paths_clear", "ambient_active_prefix", "effective_sys_path",
     "distribution_locations", "customization_origins", "torch_runtime_version", "torch_origin",
     "actual_cuda_kernel", "python_3_12", "version_torch", "version_torchvision", "version_newton",
-    "version_warp-lang", "version_isaacsim", "version_isaacsim-app", "pip_check", "lock_capture",
+    "version_warp-lang", "version_isaacsim", "version_isaacsim-app", "version_isaacsim-kernel",
+    "version_fsspec_floor", "version_urllib3_floor", "pip_check", "lock_capture",
     "lab_cuda13_driver_floor", "lab_source_pin",
 )
 
@@ -125,3 +126,20 @@ def test_runtime_must_match_audited_identity_before_torch_import(tmp_path, monke
     monkeypatch.setitem(sys.modules, "torch", None)
     with pytest.raises(ValueError, match="audited execution"):
         runner.runtime_provenance({}, ready)
+
+
+@pytest.mark.parametrize("check", ["version_fsspec_floor", "version_urllib3_floor", "version_isaacsim-kernel"])
+def test_raw_pip_success_does_not_override_failed_workspace_check(tmp_path, check):
+    report, path = ready_fixture(tmp_path)
+    next(c for c in report["checks"] if c["check"] == check)["status"] = "FAIL"
+    assert report["commands"][0]["returncode"] == 0
+    with pytest.raises(ValueError):
+        runner.readiness(save(report, path))
+
+
+def test_workspace_floor_passes_do_not_override_raw_pip_failure(tmp_path):
+    report, path = ready_fixture(tmp_path)
+    assert all(c["status"] == "PASS" for c in report["checks"])
+    report["commands"][0].update(status="FAILED", returncode=1)
+    with pytest.raises(ValueError, match="raw dependency command did not pass"):
+        runner.readiness(save(report, path))

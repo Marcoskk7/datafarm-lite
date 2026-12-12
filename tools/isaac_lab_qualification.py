@@ -205,7 +205,8 @@ def readiness(path):
         "user_site_disabled", "ambient_python_paths_clear", "ambient_active_prefix", "effective_sys_path",
         "distribution_locations", "customization_origins", "torch_runtime_version", "torch_origin",
         "actual_cuda_kernel", "python_3_12", "version_torch", "version_torchvision", "version_newton",
-        "version_warp-lang", "version_isaacsim", "version_isaacsim-app", "pip_check", "lock_capture",
+        "version_warp-lang", "version_isaacsim", "version_isaacsim-app", "version_isaacsim-kernel",
+        "version_fsspec_floor", "version_urllib3_floor", "pip_check", "lock_capture",
         "lab_cuda13_driver_floor", "lab_source_pin",
     }
     if pins[0].get("method") != "official-codeload-full-tree/1":
