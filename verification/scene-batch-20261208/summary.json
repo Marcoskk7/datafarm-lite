@@ -1,0 +1,120 @@
+{
+ "schema": "datafarm.scene-batch/1",
+ "jobs": 10,
+ "gpu_slots": 4,
+ "wall_s": 4861.2,
+ "accepted": 6,
+ "total": 10,
+ "runs": [
+  {
+   "index": 1,
+   "sentence": "Create a scene with five blocks on a table.",
+   "work": "s01",
+   "request": "ok",
+   "scene": "exit 0",
+   "accepted": true,
+   "rounds": 1,
+   "stop_reason": "accepted",
+   "wall_s": 1130.1
+  },
+  {
+   "index": 2,
+   "sentence": "Create a scene with five NVIDIA cubes on a table.",
+   "work": "s02",
+   "request": "ok",
+   "scene": "exit 0",
+   "accepted": true,
+   "rounds": 2,
+   "stop_reason": "accepted",
+   "wall_s": 582.2
+  },
+  {
+   "index": 3,
+   "sentence": "Put the red block on the blue block on the table.",
+   "work": "s03",
+   "request": "ok",
+   "scene": "exit 0",
+   "accepted": true,
+   "rounds": 2,
+   "stop_reason": "accepted",
+   "wall_s": 1143.2
+  },
+  {
+   "index": 4,
+   "sentence": "Put the red block into the bowl on the table.",
+   "work": "s04",
+   "request": "request_draft exit 2",
+   "scene": null,
+   "accepted": false,
+   "rounds": null,
+   "stop_reason": null,
+   "wall_s": 25.9
+  },
+  {
+   "index": 5,
+   "sentence": "Place a plate on the table and put the small cube on the plate.",
+   "work": "s05",
+   "request": "request_draft exit 2",
+   "scene": null,
+   "accepted": false,
+   "rounds": null,
+   "stop_reason": null,
+   "wall_s": 27.4
+  },
+  {
+   "index": 6,
+   "sentence": "Put three blocks into the tray on the table.",
+   "work": "s06",
+   "request": "ok",
+   "scene": "exit 1",
+   "accepted": false,
+   "rounds": 5,
+   "stop_reason": "max_rounds",
+   "wall_s": 2635.0
+  },
+  {
+   "index": 7,
+   "sentence": "Pick up the cube from the floor and put it on the table.",
+   "work": "s07",
+   "request": "ok",
+   "scene": "exit 0",
+   "accepted": true,
+   "rounds": 2,
+   "stop_reason": "accepted",
+   "wall_s": 4861.2
+  },
+  {
+   "index": 8,
+   "sentence": "Stack the red block on the NVIDIA cube on the table.",
+   "work": "s08",
+   "request": "ok",
+   "scene": "exit 1",
+   "accepted": false,
+   "rounds": 5,
+   "stop_reason": "max_rounds",
+   "wall_s": 942.8
+  },
+  {
+   "index": 9,
+   "sentence": "Move the blue box from the left side of the table to the right side.",
+   "work": "s09",
+   "request": "ok",
+   "scene": "exit 0",
+   "accepted": true,
+   "rounds": 2,
+   "stop_reason": "accepted",
+   "wall_s": 513.2
+  },
+  {
+   "index": 10,
+   "sentence": "Put the cube onto the big plate on the table, next to a bowl.",
+   "work": "s10",
+   "request": "ok",
+   "scene": "exit 0",
+   "accepted": true,
+   "rounds": 2,
+   "stop_reason": "accepted",
+   "wall_s": 759.1
+  }
+ ]
+}

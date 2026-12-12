@@ -97,7 +97,6 @@ def main(argv=None) -> int:
         "stop_reason": "manual layout accepted by the host prepare/plan/check gate",
         "rounds": 0,
         "max_rounds": 0,
-        "kinematic_only": False,
         "attempts_log": None,
         "agent_call_ids": [],
         "accepted_layout": {"path": "scene-layout.json", "sha256": sha256_file(layout),

@@ -9,6 +9,7 @@ import pytest
 from datafarm.scene.authoring import (ATTEMPTS_FILE, LAYOUT_FILE, REPORT_FILE, REPORT_SCHEMA, AgentTurn,
                                       CheckResult, PrepareError, author_layout, check_diagnostics)
 from datafarm.scene.conformance import load_role_rules
+from datafarm.scene.visual import VisualError, VisualResult
 from datafarm.simulation.robot_binding import discover_urdf
 from tests.test_scene_layout import URDF, records as toy_records
 
@@ -110,12 +111,28 @@ def _passing_check(layout_path, prep_dir):
     return passing_check()
 
 
-def run(tmp_path, agent, prepare=None, max_rounds=3, docs_root=None, run_check=_passing_check,
-        kinematic_only=False):
+class ScriptedVisual:
+    """Writes one fake PNG per round and returns the scripted verdict (an exception instance is raised)."""
+
+    def __init__(self, script=None):
+        self.script = list(script or [])
+        self.calls = []
+
+    def __call__(self, layout_path: Path, prep_dir: Path, out_dir: Path) -> VisualResult:
+        self.calls.append((layout_path, prep_dir, out_dir))
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "top.png").write_bytes(b"png")
+        verdict = self.script[len(self.calls) - 1] if len(self.calls) <= len(self.script) else VisualResult(True, ())
+        if isinstance(verdict, Exception):
+            raise verdict
+        return verdict
+
+
+def run(tmp_path, agent, prepare=None, max_rounds=3, run_check=_passing_check, run_visual=None):
     return author_layout(request_path=REQUEST, work=tmp_path / "work", rules=RULES, instructions="ROLE TEXT",
                          max_rounds=max_rounds, run_agent=agent, prepare_assets=prepare or FakePrepare(),
-                         load_descriptor=lambda layout, records: DESCRIPTOR, docs_root=docs_root,
-                         run_check=run_check, kinematic_only=kinematic_only)
+                         load_descriptor=lambda layout, records: DESCRIPTOR, run_check=run_check,
+                         run_visual=run_visual or ScriptedVisual())
 
 
 def attempts(tmp_path):
@@ -123,29 +140,20 @@ def attempts(tmp_path):
     return [json.loads(line) for line in lines]
 
 
-def without_randomization():
+def without_plate_target():
     layout = deepcopy(GOOD)
-    del layout["nodes"][1]["randomization"]
+    layout["reach_targets"] = [t for t in layout["reach_targets"] if t["node"] != "object.plate"]
     return layout
 
 
-def test_round_prompt_names_the_sandboxed_repository_snapshot(tmp_path):
-    snapshot = tmp_path / "work" / "sandbox" / "repo"
+def test_round_prompt_names_the_repository_root(tmp_path):
     agent = ScriptedAgent([GOOD])
-    run(tmp_path, agent, docs_root=snapshot)
-    line = ("The repository itself is not present; the repository files you may read are a read-only snapshot at "
-            f"{snapshot}; the IR documents are under it.")
-    assert line in agent.prompts[0]
-
-    plain = tmp_path / "plain"
-    plain_agent = ScriptedAgent([GOOD])
-    run(plain, plain_agent)  # sandbox opted out: the repo root is readable, so no snapshot line
-    assert "repository itself is not present" not in plain_agent.prompts[0]
-    assert "read-only snapshot" not in plain_agent.prompts[0]
+    run(tmp_path, agent)
+    assert f"Repository root (the IR documents are under it): {ROOT}" in agent.prompts[0]
 
 
 def test_conformance_failure_feeds_round_two_and_fixed_layout_is_accepted(tmp_path):
-    agent = ScriptedAgent([without_randomization(), GOOD])
+    agent = ScriptedAgent([without_plate_target(), GOOD])
     prepare = FakePrepare()
     result = run(tmp_path, agent, prepare)
 
@@ -154,14 +162,14 @@ def test_conformance_failure_feeds_round_two_and_fixed_layout_is_accepted(tmp_pa
     assert [r["round"] for r in rows] == [1, 2]
     assert [r["accepted"] for r in rows] == [False, True]
     first = rows[0]
-    assert first["conformance"]["complete"] and not first["conformance"]["ok"]
+    assert not first["conformance"]["ok"]
     assert first["plan"]["ok"]  # geometry was fine; only the request contract failed
-    problem = "node 'object.plate' (task_object): missing randomization (position_jitter_m / yaw_range_deg)"
+    problem = "node 'object.plate' (task_object): needs at least 1 reach targets on this node, found 0"
     assert f"conformance: {problem}" in first["diagnostics"]
     assert problem in agent.prompts[1] and problem not in agent.prompts[0]
     assert "first round" in agent.prompts[0]
     assert rows[1]["diagnostics"] == []
-    assert rows[1]["conformance"] == {"ok": True, "complete": True, "problems": [], "skipped": []}
+    assert rows[1]["conformance"] == {"ok": True, "problems": []}
     assert [r["agent"]["call_ids"] for r in rows] == [["call-r1"], ["call-r2"]]
 
     # Same asset set in both rounds: prepared once and reused.
@@ -171,7 +179,7 @@ def test_conformance_failure_feeds_round_two_and_fixed_layout_is_accepted(tmp_pa
 
     work = tmp_path / "work"
     kept = [json.loads((work / r["layout"]["kept"]).read_text()) for r in rows]
-    assert kept == [without_randomization(), GOOD]
+    assert kept == [without_plate_target(), GOOD]
     assert rows[0]["layout"]["sha256"] != rows[1]["layout"]["sha256"]
     assert json.loads(result.layout_path.read_text()) == GOOD
 
@@ -268,7 +276,6 @@ def test_prepare_failure_is_a_diagnostic_and_a_new_asset_set_is_prepared_again(t
     assert result.accepted
     rows = attempts(tmp_path)
     assert not rows[0]["prepare"]["ok"] and "plate_missing" in rows[0]["prepare"]["error"]
-    assert rows[0]["conformance"]["complete"] is False  # no records: joint checks skipped, never accepted
     assert "plan not run: no asset records for this layout" in rows[0]["diagnostics"]
     assert len(prepare.calls) == 2
     assert rows[0]["prepare"]["asset_set_sha256"] != rows[1]["prepare"]["asset_set_sha256"]
@@ -285,29 +292,26 @@ def test_rerun_resumes_after_accept_without_new_sessions_and_refuses_other_reque
     with pytest.raises(ValueError, match="different request"):
         author_layout(request_path=other, work=tmp_path / "work", rules=RULES, instructions="", max_rounds=2,
                       run_agent=again, prepare_assets=FakePrepare(), load_descriptor=lambda *_: DESCRIPTOR,
-                      run_check=passing_check())
+                      run_check=passing_check(), run_visual=ScriptedVisual())
 
 
 def test_entry_session_runs_agent_backend_and_logs_one_call_per_round(tmp_path):
     from datafarm.adapters.agent_harness.backends import make_agent_backend
     from datafarm.adapters.agent_harness.call_log import read_calls
     from datafarm.entry.scene_author_cli import AgentSessions
-    from datafarm.entry.scene_author_sandbox import AuthoringSandbox, sandbox_config
 
     plan = tmp_path / "fake-plan.json"
     plan.write_text(json.dumps({"sessions": [[{"op": "write", "path": LAYOUT_FILE,
-                                               "text": json.dumps(without_randomization())}],
+                                               "text": json.dumps(without_plate_target())}],
                                              [{"op": "write", "path": LAYOUT_FILE, "text": json.dumps(GOOD)}]],
                                 "cost_per_session": 0.01}))
     backend = make_agent_backend({"backend": "fake", "model": "fake-model", "plan": str(plan),
                                   "python": sys.executable}, {})
     home = tmp_path / "home"
     home.mkdir()
-    # This test covers the session/call-ledger wiring, not isolation: opt out explicitly.
-    sandbox = AuthoringSandbox(sandbox_config({"mode": "none"}), repo=ROOT, work=tmp_path / "work")
     sessions = AgentSessions(backend=backend, config={"wall_s_per_round": 60}, work=tmp_path / "work",
                              call_log=tmp_path / "work" / "agent-calls.jsonl", run_id="t",
-                             env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, sandbox=sandbox)
+                             env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
     result = run(tmp_path, sessions)
 
     assert result.accepted
@@ -415,21 +419,6 @@ def test_check_failure_diagnostics_are_one_per_problem_and_reach_the_next_prompt
         assert line in agent.prompts[1]
 
 
-def test_kinematic_only_accepts_without_check_and_records_it(tmp_path):
-    result = run(tmp_path, ScriptedAgent([GOOD]), kinematic_only=True, run_check=None)
-    assert result.accepted
-    row = attempts(tmp_path)[0]
-    assert row["check"] == {"ran": False, "ok": False, "mode": "kinematic-only", "exit_code": None,
-                            "summary": None, "diagnostics": [], "path": None, "error": None}
-    report = result.report
-    assert report["kinematic_only"] is True
-    assert report["final"]["check"]["mode"] == "kinematic-only"
-    assert any("check" in line and "not run" in line for line in report["not_verified"])
-    assert report["next_step"].startswith("kinematic-only")
-    with pytest.raises(ValueError, match="kinematic-only"):
-        run(tmp_path, ScriptedAgent([]))
-
-
 def test_missing_check_interpreter_refuses_before_any_agent_session(tmp_path, capsys):
     from datafarm.entry import scene_author_cli
     work = tmp_path / "work"
@@ -437,7 +426,7 @@ def test_missing_check_interpreter_refuses_before_any_agent_session(tmp_path, ca
     plan.write_text(json.dumps({"sessions": [], "cost_per_session": 0.01}))
     config = tmp_path / "agent.json"
     config.write_text(json.dumps({"schema": "datafarm.scene-author/1",
-                                  "sandbox": {"mode": "none"},
+                                  "visual": {"llm": {"model": "m", "base_url": "http://127.0.0.1:8899/v1"}},
                                   "agent": {"backend": "fake", "model": "fake-model", "plan": str(plan),
                                             "python": sys.executable}}))
     code = scene_author_cli.main(["--request", str(REQUEST), "--work", str(work), "--cache", str(tmp_path),
@@ -588,3 +577,70 @@ def test_check_env_script_keeps_the_selected_interpreter(tmp_path, monkeypatch):
     assert "shift" not in script
     out = real_run(["bash", "-c", script, "/dev/null", "echo", "kept"], capture_output=True, text=True)
     assert out.stdout.strip() == "kept"
+
+
+def test_visual_rejection_feeds_issues_and_snapshots_to_the_next_round(tmp_path):
+    issue = "object.plate floats about 5 cm above object.table; lower it onto the table top"
+    visual = ScriptedVisual([VisualResult(False, (issue,)), VisualResult(True, ())])
+    agent = ScriptedAgent([GOOD, GOOD])
+    result = run(tmp_path, agent, run_visual=visual)
+
+    assert result.accepted
+    rows = attempts(tmp_path)
+    assert [r["accepted"] for r in rows] == [False, True]
+    assert rows[0]["check"]["ok"] and rows[0]["visual"]["ran"] and not rows[0]["visual"]["ok"]
+    assert f"visual: {issue}" in rows[0]["diagnostics"]
+    assert issue in agent.prompts[1] and "views/*.png" in agent.prompts[0]
+    work = tmp_path / "work"
+    assert visual.calls[0][2] == work / "attempts" / "001" / "views"
+    assert (work / "attempts" / "001" / "views" / "top.png").is_file()
+    assert (work / "workspace" / "host" / "views" / "top.png").is_file()
+    assert result.report["accepted_layout"]["views"] == "attempts/002/views"
+    assert any(line.startswith("visual:") for line in result.report["verified"])
+
+
+def test_visual_runs_only_after_check_passes_and_its_errors_block_acceptance(tmp_path):
+    visual = ScriptedVisual()
+    failing = run(tmp_path / "a", ScriptedAgent([GOOD]), max_rounds=1, run_visual=visual,
+                  run_check=check_runner(tmp_path / "a", check_document(stable=False), exit_code=1))
+    assert not failing.accepted and visual.calls == []
+    row = attempts(tmp_path / "a")[0]
+    assert row["visual"]["error"] == "not run: check did not pass"
+
+    broken = ScriptedVisual([VisualError("tools/scene_snapshot.py exit 1 without views.json")])
+    result = run(tmp_path / "b", ScriptedAgent([GOOD]), max_rounds=1, run_visual=broken)
+    assert not result.accepted
+    row = attempts(tmp_path / "b")[0]
+    assert not row["visual"]["ran"] and "visual could not run: tools/scene_snapshot.py exit 1" in row["diagnostics"][0]
+
+
+def test_gpu_slot_limits_concurrent_holders(tmp_path, monkeypatch):
+    import threading
+    from datafarm.entry.scene_author_cli import gpu_slot
+    monkeypatch.setenv("DATAFARM_GPU_SLOTS_DIR", str(tmp_path / "slots"))
+    monkeypatch.setenv("DATAFARM_GPU_SLOTS", "2")
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def hold():
+        with gpu_slot():
+            with lock:
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            import time
+            time.sleep(0.3)
+            with lock:
+                active[0] -= 1
+
+    threads = [threading.Thread(target=hold) for _ in range(5)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert peak[0] == 2
+
+
+def test_gpu_slot_is_a_no_op_without_configuration(monkeypatch):
+    from datafarm.entry.scene_author_cli import gpu_slot
+    monkeypatch.delenv("DATAFARM_GPU_SLOTS_DIR", raising=False)
+    with gpu_slot() as slot:
+        assert slot is None

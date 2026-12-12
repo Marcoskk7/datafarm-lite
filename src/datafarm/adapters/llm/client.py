@@ -87,8 +87,9 @@ class OpenAIStructuredLLM:
         self._client = openai.OpenAI(api_key=key, base_url=self.config["base_url"],
                                      timeout=self.config["timeout_s"], max_retries=0)
 
-    def _body(self, messages: Sequence[Mapping[str, str]], schema: Mapping[str, Any],
+    def _body(self, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any],
               schema_name: str) -> dict[str, Any]:
+        # `content` 可以是字符串，也可以是 OpenAI 的 content part 列表（`text` / `image_url`），原样转发。
         messages = [{"role": m["role"], "content": m["content"]} for m in messages]
         if self.config["response_format"] == "json_schema":
             response_format = {"type": "json_schema",
@@ -99,7 +100,7 @@ class OpenAIStructuredLLM:
                                 + json.dumps(schema, ensure_ascii=False)})
         return {"model": self.model, "messages": messages, "response_format": response_format}
 
-    def complete_json(self, *, messages: Sequence[Mapping[str, str]], schema: Mapping[str, Any],
+    def complete_json(self, *, messages: Sequence[Mapping[str, Any]], schema: Mapping[str, Any],
                       schema_name: str) -> StructuredResult:
         body = self._body(messages, schema, schema_name)
         started_at, start = utc_now(), time.monotonic()

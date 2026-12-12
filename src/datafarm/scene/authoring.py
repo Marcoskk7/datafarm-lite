@@ -1,13 +1,12 @@
-"""由 coding agent 编写 `scene-layout.json`，主机用确定性闸门逐轮判定（1b）。
+"""由 coding agent 编写 `scene-layout.json`，主机用确定性闸门逐轮判定（见 docs/reference/scene-generation-spec.md）。
 
 每一轮：拼 prompt（角色指令 + request + 上一轮诊断）→ 运行 agent → 读 `workspace/scene-layout.json`
-→ 资产集合变化时由主机 prepare → 符合性检查 + `run_plan` → 追加一条 attempt 记录。接受与否只由
-主机判定：符合性 `ok` 且 `complete`（prepare 之后才有 AssetRecord）、`plan.ok`、`check.ok`。agent 的自述不参与。
+→ 资产集合变化时由主机 prepare → 薄符合性检查 + `run_plan` → 物理 check → 视觉闸门 → 追加一条 attempt 记录。
+接受与否只由主机判定：符合性 `ok`、`plan.ok`、`check.ok`、`visual.ok`。agent 的自述不参与。
 
-本模块是纯业务逻辑：agent 会话、资产 prepare、机器人描述符、物理 check 都由调用方注入
-（`entry/scene_author_cli.py` 把它们接到 agent harness、`tools/scene_assemble.py prepare` 和
-`tools/scene_assemble.py check` 上）。接受条件是符合性 `ok` 且 `complete`、`plan.ok`、`check.ok`；
-没有配置 check 解释器时只有显式 `--kinematic-only` 才接受，且记录在 attempts 与报告里。
+本模块是纯业务逻辑：agent 会话、资产 prepare、机器人描述符、物理 check、视觉闸门都由调用方注入
+（`entry/scene_author_cli.py` 把它们接到 agent harness、`tools/scene_assemble.py prepare/check`、
+`tools/scene_snapshot.py` 和多模态模型上）。
 """
 from __future__ import annotations
 
@@ -21,12 +20,14 @@ from typing import Any
 
 import yaml
 
+from datafarm.instructions import repository_root
 from datafarm.ir.common import IRError
 from datafarm.kernel.io import append_jsonl, atomic_write_bytes, atomic_write_json, sha256_bytes, sha256_json, utc_now
 from datafarm.request.schema import load_request
 from datafarm.scene import layout as scene_layout
 from datafarm.scene import planning
 from datafarm.scene.conformance import check_conformance
+from datafarm.scene.visual import VisualError, VisualResult
 
 REPORT_SCHEMA = "datafarm.scene-authoring-report/1"
 ATTEMPT_SCHEMA = "datafarm.scene-authoring-attempt/1"
@@ -37,11 +38,8 @@ ATTEMPTS_FILE = "attempts.jsonl"
 SIMREADY_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 HOST_DIR = "host"
 HOST_FILES = ("asset-records.json", "plan.json", "last-attempt.json")
-NOT_VERIFIED = (
-    "check (Isaac Lab settle, penetration and placement probes) was not run: run "
-    "tools/scene_assemble.py check on a GPU host before using this layout",
-    "reachability is kinematic only: no collision-aware planning and no grasp feasibility",
-)
+VIEWS_DIR = "views"
+NOT_VERIFIED = ("reachability is kinematic only: no collision-aware planning and no grasp feasibility",)
 
 
 class PrepareError(RuntimeError):
@@ -86,6 +84,7 @@ RunAgent = Callable[[int, str, Path], AgentTurn]
 PrepareAssets = Callable[[Path, Path], Mapping[str, Mapping[str, Any]]]
 LoadDescriptor = Callable[[Mapping[str, Any], Mapping[str, Mapping[str, Any]]], Mapping[str, Any]]
 RunCheck = Callable[[Path, Path], CheckResult]
+RunVisual = Callable[[Path, Path, Path], VisualResult]
 
 
 def author_request_view(request_bytes: bytes) -> str:
@@ -248,11 +247,8 @@ def check_diagnostics(document: Mapping[str, Any]) -> list[str]:
 
 def round_prompt(*, instructions: str, request_text: str, round_index: int, max_rounds: int,
                  workspace: Path, simready_command: str, previous: Mapping[str, Any] | None,
-                 docs_root: Path | None = None) -> str:
-    """一轮的完整 prompt。上一轮的诊断原样逐行附上；第一轮没有诊断。
-
-    `docs_root` 非空时（agent 在 OS 沙箱里跑）点名仓库文件的只读快照：仓库本体在 guest 里不存在。
-    """
+                 docs_root: Path) -> str:
+    """一轮的完整 prompt。上一轮的诊断原样逐行附上；第一轮没有诊断。`docs_root` 是 IR 文档所在的仓库根。"""
     if previous is None:
         feedback = "This is the first round: there are no host diagnostics yet."
     else:
@@ -260,9 +256,7 @@ def round_prompt(*, instructions: str, request_text: str, round_index: int, max_
         feedback = (f"Round {previous['round']} was NOT accepted. Host diagnostics, one per line:\n"
                     + "\n".join(f"- {line}" for line in lines)
                     + f"\nYour previous file is still at {LAYOUT_FILE}; edit it to fix every line above.")
-    docs = "" if docs_root is None else (
-        f"The repository itself is not present; the repository files you may read are a read-only snapshot at "
-        f"{docs_root}; the IR documents are under it.\n")
+    docs = f"Repository root (the IR documents are under it): {docs_root}\n"
     return (
         f"{instructions}\n\n"
         f"--- SCENE AUTHORING ROUND {round_index} of {max_rounds} ---\n"
@@ -272,7 +266,8 @@ def round_prompt(*, instructions: str, request_text: str, round_index: int, max_
         f"Search and probe SimReady assets with: {simready_command} search ... / probe ...\n"
         f"Host-written files you may read (never edit): {HOST_DIR}/asset-records.json (AssetRecords of the "
         f"last prepared asset set), {HOST_DIR}/plan.json (last plan: resolved poses, footprint, reachability), "
-        f"{HOST_DIR}/last-attempt.json (last host verdict). They are absent until the host has produced them.\n"
+        f"{HOST_DIR}/last-attempt.json (last host verdict), {HOST_DIR}/{VIEWS_DIR}/*.png (rendered snapshots of the "
+        f"last scene that passed check). They are absent until the host has produced them.\n"
         f"The request is also at {workspace / 'request.yaml'}.\n\n"
         f"<request>\n{request_text}</request>\n\n"
         f"{feedback}\n"
@@ -286,10 +281,14 @@ def _load_attempts(path: Path) -> list[dict[str, Any]]:
 
 
 def _write_host_files(host: Path, *, records: Mapping[str, Any] | None, plan: Mapping[str, Any] | None,
-                      attempt: Mapping[str, Any]) -> None:
+                      attempt: Mapping[str, Any], views: Path | None) -> None:
     host.mkdir(parents=True, exist_ok=True)
     for name in HOST_FILES:
         (host / name).unlink(missing_ok=True)
+    if (host / VIEWS_DIR).exists():
+        shutil.rmtree(host / VIEWS_DIR)
+    if views is not None and views.is_dir():
+        shutil.copytree(views, host / VIEWS_DIR)
     if records is not None:
         atomic_write_json(host / "asset-records.json", dict(records))
     if plan is not None:
@@ -299,8 +298,8 @@ def _write_host_files(host: Path, *, records: Mapping[str, Any] | None, plan: Ma
 
 def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[str, Any], instructions: str,
                   max_rounds: int, run_agent: RunAgent, prepare_assets: PrepareAssets,
-                  load_descriptor: LoadDescriptor, run_check: RunCheck | None = None,
-                  kinematic_only: bool = False, simready_command: str = "python tools/simready.py",
+                  load_descriptor: LoadDescriptor, run_check: RunCheck, run_visual: RunVisual,
+                  simready_command: str = "python tools/simready.py",
                   docs_root: Path | None = None) -> AuthoringResult:
     """跑到接受或 `max_rounds` 轮为止；已有 `attempts.jsonl` 时从下一轮续跑，已接受则直接返回。
 
@@ -308,14 +307,14 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
     为布局的资产集合产出 AssetRecord（按 asset_id，含机器人），失败抛 `PrepareError`；
     `load_descriptor(layout, records)` 返回机器人描述符（robot-descriptor/2）；
     `run_check(layout_path, prep_dir)` 跑 Isaac Lab 物理闸门（`tools/scene_assemble.py check`），失败抛
-    `CheckError`。接受条件是符合性 `ok` 且 `complete`、plan `ok`、check `ok`；只有显式
-    `kinematic_only=True` 时才接受没有 check 的布局（记录在 attempts 与报告里，绝不静默）。
-    `docs_root` 是 agent 可读的仓库快照路径（沙箱里才有）；`None` 表示仓库根就是可读的。
+    `CheckError`；`run_visual(layout_path, prep_dir, out_dir)` 在 check 通过后出图并评审（图写进 `out_dir`），
+    失败抛 `VisualError`。接受条件是符合性 `ok`、plan `ok`、check `ok`、visual `ok`。
+    `docs_root` 是 IR 文档所在的仓库根（缺省为本仓库）。
     """
     if max_rounds < 1:
         raise ValueError("max_rounds must be >= 1")
-    if not kinematic_only and run_check is None:
-        raise ValueError("run_check is required unless kinematic_only=True")
+    if docs_root is None:
+        docs_root = repository_root()
     request_path = Path(request_path)
     work = Path(work)
     request_bytes = request_path.read_bytes()
@@ -336,9 +335,6 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
     stop_reason = "max_rounds"
 
     if attempts and attempts[-1]["accepted"]:
-        if not kinematic_only and (attempts[-1].get("check") or {}).get("mode") == "kinematic-only":
-            raise ValueError(f"{attempts_path} was accepted under --kinematic-only; rerun with --kinematic-only "
-                             f"or use a new --work to require the physics gate")
         stop_reason = "accepted"
     else:
         for round_index in range(len(attempts) + 1, max_rounds + 1):
@@ -348,7 +344,7 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
                 instructions=instructions, simready_command=simready_command, docs_root=docs_root,
                 previous=attempts[-1] if attempts else None, prepared=prepared, run_agent=run_agent,
                 prepare_assets=prepare_assets, load_descriptor=load_descriptor, run_check=run_check,
-                kinematic_only=kinematic_only)
+                run_visual=run_visual)
             attempt["request_sha256"] = request_sha256
             append_jsonl(attempts_path, attempt)
             attempts.append(attempt)
@@ -366,7 +362,7 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
         shutil.copyfile(work / attempts[-1]["layout"]["kept"], layout_path)
     report = _report(request_path=request_path, request_bytes=request_bytes, request_id=request.request_id,
                      work=work, attempts=attempts, max_rounds=max_rounds, stop_reason=stop_reason,
-                     layout_path=layout_path, kinematic_only=kinematic_only)
+                     layout_path=layout_path)
     report_path = work / REPORT_FILE
     atomic_write_json(report_path, report)
     return AuthoringResult(accepted=accepted, layout_path=layout_path, report_path=report_path, report=report)
@@ -374,11 +370,10 @@ def author_layout(*, request_path: str | Path, work: str | Path, rules: Mapping[
 
 def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text: str, work: Path,
                workspace: Path, rules: Mapping[str, Any], instructions: str, simready_command: str,
-               docs_root: Path | None, previous: Mapping[str, Any] | None,
+               docs_root: Path, previous: Mapping[str, Any] | None,
                prepared: dict[str, Mapping[str, Mapping[str, Any]]],
                run_agent: RunAgent, prepare_assets: PrepareAssets, load_descriptor: LoadDescriptor,
-               run_check: RunCheck | None, kinematic_only: bool
-               ) -> tuple[dict[str, Any], str | None]:
+               run_check: RunCheck, run_visual: RunVisual) -> tuple[dict[str, Any], str | None]:
     attempt_dir = work / "attempts" / f"{round_index:03d}"
     attempt_dir.mkdir(parents=True, exist_ok=True)
     prompt = round_prompt(instructions=instructions, request_text=request_text, round_index=round_index,
@@ -430,17 +425,13 @@ def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text:
     conformance = None
     if layout is not None:
         try:
-            report = check_conformance(request, layout, records, rules)
+            report = check_conformance(request, layout, rules)
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
-            conformance = {"ok": False, "complete": False, "error": f"{type(exc).__name__}: {exc}",
-                           "problems": [], "skipped": []}
+            conformance = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "problems": []}
             diagnostics.append(f"conformance could not read the layout: {conformance['error']}")
         else:
-            conformance = {"ok": report.ok, "complete": report.complete, "problems": list(report.problems),
-                           "skipped": list(report.skipped)}
+            conformance = {"ok": report.ok, "problems": list(report.problems)}
             diagnostics.extend(f"conformance: {line}" for line in report.problems)
-            if records is None:
-                diagnostics.extend(f"conformance skipped: {line}" for line in report.skipped)
     plan_info: dict[str, Any] = {"ran": False, "ok": False, "diagnostics": [], "error": None}
     plan = None
     if layout is not None and records is not None:
@@ -460,13 +451,11 @@ def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text:
     elif layout is not None:
         diagnostics.append("plan not run: no asset records for this layout")
 
-    check_info: dict[str, Any] = {"ran": False, "ok": False, "mode": "check", "exit_code": None,
+    check_info: dict[str, Any] = {"ran": False, "ok": False, "exit_code": None,
                                   "summary": None, "diagnostics": [], "path": None, "error": None}
-    if kinematic_only:
-        check_info["mode"] = "kinematic-only"
-    elif layout is None or records is None or not plan_info["ok"]:
+    if layout is None or records is None or not plan_info["ok"]:
         check_info["error"] = "not run: no passing plan for this layout"
-    elif run_check is not None:
+    else:
         check_info["ran"] = True
         try:
             result = run_check(attempt_dir / LAYOUT_FILE, work / prepare_info["dir"])
@@ -483,33 +472,52 @@ def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text:
                     check_info["path"] = str(result.path)
             diagnostics.extend(result.diagnostics)
 
-    accepted = bool(conformance and conformance["ok"] and conformance["complete"] and plan_info["ok"]
-                    and (kinematic_only or (check_info["ran"] and check_info["ok"])))
+    visual_info, views = _run_visual(run_visual, check_info, attempt_dir, work, prepare_info, diagnostics)
+    accepted = bool(conformance and conformance["ok"] and plan_info["ok"] and check_info["ran"] and check_info["ok"]
+                    and visual_info["ran"] and visual_info["ok"])
     attempt = {
         "schema": ATTEMPT_SCHEMA, "round": round_index, "started_at": started_at,
         "agent_ended_at": agent_ended_at, "ended_at": utc_now(),
         "prompt_sha256": sha256_bytes(prompt.encode("utf-8")),
         "agent": {"status": turn.status, "call_ids": list(turn.call_ids), "fatal": turn.fatal},
         "layout": layout_info, "prepare": prepare_info, "conformance": conformance, "plan": plan_info,
-        "check": check_info, "diagnostics": diagnostics, "accepted": accepted,
+        "check": check_info, "visual": visual_info, "diagnostics": diagnostics, "accepted": accepted,
     }
-    _write_host_files(workspace / HOST_DIR, records=records, plan=plan, attempt=attempt)
+    _write_host_files(workspace / HOST_DIR, records=records, plan=plan, attempt=attempt, views=views)
     return attempt, turn.fatal
+
+
+def _run_visual(run_visual: RunVisual, check_info: Mapping[str, Any], attempt_dir: Path, work: Path,
+                prepare_info: Mapping[str, Any], diagnostics: list[str]) -> tuple[dict[str, Any], Path | None]:
+    """check 通过才出图评审；图留在 `attempts/<n>/views/`。拒绝时每条 issue 是一行 `visual: ...` 诊断。"""
+    info: dict[str, Any] = {"ran": False, "ok": False, "issues": [], "model": None, "response_id": None,
+                            "views": None, "error": None}
+    if not (check_info["ran"] and check_info["ok"]):
+        info["error"] = "not run: check did not pass"
+        return info, None
+    out_dir = attempt_dir / VIEWS_DIR
+    info["views"] = out_dir.relative_to(work).as_posix()
+    try:
+        result = run_visual(attempt_dir / LAYOUT_FILE, work / prepare_info["dir"], out_dir)
+    except VisualError as exc:
+        info["error"] = str(exc)
+        diagnostics.append(f"visual could not run: {exc}")
+        return info, out_dir if out_dir.is_dir() else None
+    info.update(ran=True, ok=result.ok, issues=list(result.issues), model=result.model,
+                response_id=result.response_id)
+    if not result.ok:
+        diagnostics.extend(f"visual: {issue}" for issue in result.issues)
+    return info, out_dir
 
 
 def _report(*, request_path: Path, request_bytes: bytes, request_id: str, work: Path,
             attempts: list[dict[str, Any]], max_rounds: int, stop_reason: str,
-            layout_path: Path | None, kinematic_only: bool) -> dict[str, Any]:
+            layout_path: Path | None) -> dict[str, Any]:
     last = attempts[-1] if attempts else None
     accepted = bool(last and last["accepted"])
-    check = (last or {}).get("check") or {}
-    checked = bool(check.get("ran") and check.get("ok"))
-    not_verified = [NOT_VERIFIED[1]]
-    verified = ["request conformance with AssetRecords (complete)", "plan: footprint and kinematic reachability"]
-    if checked:
-        verified.append("check: settle stability, penetration, placement probes (Isaac Lab)")
-    else:
-        not_verified.insert(0, NOT_VERIFIED[0])
+    verified = ["request conformance", "plan: footprint and kinematic reachability",
+                "check: settle stability, penetration, placement probes (Isaac Lab)",
+                "visual: fixed-view snapshots reviewed by a multimodal model"]
     report: dict[str, Any] = {
         "schema": REPORT_SCHEMA,
         "request": {"path": str(request_path), "sha256": sha256_bytes(request_bytes), "request_id": request_id},
@@ -517,15 +525,14 @@ def _report(*, request_path: Path, request_bytes: bytes, request_id: str, work: 
         "stop_reason": stop_reason,
         "rounds": len(attempts),
         "max_rounds": max_rounds,
-        "kinematic_only": kinematic_only,
         "attempts_log": ATTEMPTS_FILE,
         "agent_call_ids": [cid for a in attempts for cid in a["agent"]["call_ids"]],
         "accepted_layout": None,
-        "final": None if last is None else {key: last[key] for key in
+        "final": None if last is None else {key: last.get(key) for key in
                                              ("round", "layout", "prepare", "conformance", "plan", "check",
-                                              "diagnostics")},
+                                              "visual", "diagnostics")},
         "verified": verified if accepted else [],
-        "not_verified": not_verified if accepted else [],
+        "not_verified": list(NOT_VERIFIED) if accepted else [],
         "next_step": None,
     }
     if accepted and layout_path is not None:
@@ -533,12 +540,8 @@ def _report(*, request_path: Path, request_bytes: bytes, request_id: str, work: 
         report["accepted_layout"] = {"path": layout_path.relative_to(work).as_posix(),
                                      "sha256": last["layout"]["sha256"], "round": last["round"],
                                      "prepared_dir": prep_dir,
-                                     "check_evidence": last["check"]["path"]}
-        if kinematic_only:
-            report["next_step"] = (f"kinematic-only: on a GPU host run python tools/scene_assemble.py check "
-                                   f"--spec {layout_path} --work {work / prep_dir} --headless")
-        else:
-            report["next_step"] = None
+                                     "check_evidence": last["check"]["path"],
+                                     "views": (last.get("visual") or {}).get("views")}
     else:
         report["next_step"] = "not accepted: inspect the final diagnostics and attempts, then rerun with more rounds"
     return report
