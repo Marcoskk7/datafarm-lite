@@ -77,7 +77,7 @@ try:
 except Exception as e: r["hardware_error"] = str(e)
 for d in md.distributions():
     r["distributions"].append({"name": d.metadata.get("Name", ""), "version": d.version,
-                               "location": str(d.locate_file(""))})
+                               "location": str(d.locate_file("")), "requires_dist": d.requires or []})
 r["distributions"].sort(key=lambda d: (d["name"].lower(), d["location"]))
 for s in r["site_packages"]:
     for p in sorted(Path(s).glob("*.pth")):
@@ -683,6 +683,147 @@ def write_json(path, value):
         json.dump(value, f, indent=2, ensure_ascii=False); f.write("\n")
 
 
+# Explicitly selected official metadata exceptions; never a blanket pip waiver.
+DEPENDENCY_EXCEPTION_SCHEMA = "datafarm.isaac-dependency-exception-policy/1"
+OFFICIAL_DEPENDENCY_EXCEPTIONS = {
+    ("isaacsim-kernel", "6.2.0.0", "numpy==2.3.1"),
+    ("isaacsim-kernel", "6.2.0.0", "urllib3==2.7.0"),
+    ("isaacsim-core", "6.2.0.0", "fsspec==2026.2.0"),
+    ("isaacsim-core", "6.2.0.0", "newton-usd-schemas==0.5.0"),
+    ("isaacsim-core", "6.2.0.0", "packaging<=26.0,>=23.2"),
+}
+DEPENDENCY_IMPORT_PROBE = "import numpy, numba, urllib3, fsspec, packaging; print('dependency imports completed')"
+
+
+def retained_output(record):
+    """Read bounded, complete, hash/size-bound raw output; never trust a status."""
+    if (not isinstance(record, dict) or record.get("truncated") is not False
+            or not isinstance(record.get("path"), str)
+            or not isinstance(record.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])
+            or type(record.get("captured_bytes")) is not int
+            or not 0 <= record["captured_bytes"] <= MAX_OUTPUT):
+        raise ValueError("dependency evidence malformed or truncated")
+    path = Path(record["path"])
+    if not path.is_file() or path.stat().st_size != record["captured_bytes"]:
+        raise ValueError("dependency evidence size changed or missing")
+    raw = path.read_bytes()
+    if digest(raw) != record["sha256"]:
+        raise ValueError("dependency evidence hash changed")
+    return raw.decode("utf-8", errors="strict")
+
+
+def load_dependency_exception_policy(path):
+    """Bounded policy with user provenance and exact installed version bindings.
+
+    Provenance is a retained user decision, not an independent review attestation.
+    The authorized host must review it; this function cannot authenticate a chat.
+    """
+    if Path(path).stat().st_size > 16384:
+        raise ValueError("dependency exception policy exceeds 16 KiB")
+    raw = Path(path).read_bytes()
+    if len(raw) > 16384:
+        raise ValueError("dependency exception policy exceeds 16 KiB")
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate dependency policy key")
+            result[key] = value
+        return result
+    policy = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique)
+    if (not isinstance(policy, dict) or set(policy) != {"schema", "authorization", "exceptions"}
+            or policy["schema"] != DEPENDENCY_EXCEPTION_SCHEMA):
+        raise ValueError("explicit dependency exception policy schema required")
+    authorization = policy["authorization"]
+    if (not isinstance(authorization, dict) or set(authorization) != {"source", "quote", "scope"}
+            or any(not isinstance(v, str) or not v.strip() or len(v) > 2048
+                   for v in authorization.values())):
+        raise ValueError("dependency policy requires bounded user provenance")
+    entries = policy["exceptions"]
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 5:
+        raise ValueError("dependency policy requires 1..5 named exceptions")
+    from packaging.version import Version
+    seen = set()
+    for entry in entries:
+        if (not isinstance(entry, dict)
+                or set(entry) != {"owner", "owner_version", "requirement", "installed_version"}
+                or any(not isinstance(v, str) or not v or len(v) > 128 for v in entry.values())):
+            raise ValueError("malformed dependency exception binding")
+        key = (entry["owner"], entry["owner_version"], entry["requirement"])
+        if key not in OFFICIAL_DEPENDENCY_EXCEPTIONS or key in seen:
+            raise ValueError("unlisted or duplicate official dependency exception")
+        Version(entry["installed_version"])
+        seen.add(key)
+    return policy, {"path": str(Path(path).resolve()), "sha256": digest(raw), "byte_count": len(raw)}
+
+
+def assess_dependency_exceptions(policy_path, command, data):
+    """Recompute every pip failure against policy AND original Requires-Dist.
+
+    No malformed line, missing dependency, extra failure, new owner/version,
+    actual import failure or changed raw evidence is admitted.
+    """
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    policy, binding = load_dependency_exception_policy(policy_path)
+    if (not isinstance(data, dict) or not isinstance(command, dict)
+            or command.get("status") != "FAILED" or type(command.get("returncode")) is not int
+            or command["returncode"] != 1 or command.get("label") != "pip-check-00"
+            or command.get("argv") != [data.get("executable"), "-I", "-B", "-m", "pip", "check"]):
+        raise ValueError("exceptions require original failed pip check in audited interpreter")
+    stdout = retained_output(command.get("stdout"))
+    if retained_output(command.get("stderr")).strip():
+        raise ValueError("unexpected pip stderr is not waived")
+    rows = data.get("distributions")
+    if not isinstance(rows, list) or not rows or len(rows) > 10000:
+        raise ValueError("original distribution metadata required")
+    def distribution(name):
+        matches = [d for d in rows if isinstance(d, dict) and isinstance(d.get("name"), str)
+                   and canonicalize_name(d["name"]) == name]
+        if len(matches) != 1:
+            raise ValueError("missing or duplicate dependency metadata")
+        return matches[0]
+    approved = []
+    lines = stdout.splitlines()
+    if not 1 <= len(lines) <= 5:
+        raise ValueError("unexpected pip failure count")
+    for line in lines:
+        match = re.fullmatch(r"([A-Za-z0-9_.-]+) ([^ ]+) has requirement (.+), but you have ([A-Za-z0-9_.-]+) ([^ ]+)\.", line)
+        if not match:
+            raise ValueError("unrecognized pip failure is not waived")
+        owner, version, requirement, dependency, installed = match.groups()
+        req = Requirement(requirement)
+        if req.extras or req.marker or req.url:
+            raise ValueError("conditional dependency exception not supported")
+        canonical_req = canonicalize_name(req.name) + str(req.specifier)
+        candidate = {"owner": canonicalize_name(owner), "owner_version": version,
+                     "requirement": canonical_req, "installed_version": installed}
+        if candidate not in policy["exceptions"] or candidate in approved:
+            raise ValueError("unlisted, changed or duplicate pip failure")
+        owner_metadata = distribution(candidate["owner"])
+        dependency_metadata = distribution(canonicalize_name(req.name))
+        if (canonicalize_name(dependency) != canonicalize_name(req.name)
+                or owner_metadata.get("version") != version
+                or dependency_metadata.get("version") != installed):
+            raise ValueError("pip failure differs from installed metadata")
+        requirements = owner_metadata.get("requires_dist")
+        if (not isinstance(requirements, list) or len(requirements) > 1000
+                or any(not isinstance(r, str) or len(r) > 4096 for r in requirements)):
+            raise ValueError("original Requires-Dist metadata missing")
+        matches = [r for r in map(Requirement, requirements)
+                   if canonicalize_name(r.name) == canonicalize_name(req.name)]
+        if len(matches) != 1 or matches[0] != req or req.specifier.contains(installed):
+            raise ValueError("original requirement not an exact conflicting binding")
+        approved.append(candidate)
+    if len(approved) != len(policy["exceptions"]) or any(entry not in approved for entry in policy["exceptions"]):
+        raise ValueError("dependency policy contains unobserved or stale exceptions")
+    return {"check": "approved_dependency_exceptions", "status": "PASS", "policy": binding,
+            "raw_pip_check": "FAIL", "command_label": "pip-check-00",
+            "stdout_sha256": command["stdout"]["sha256"], "stderr_sha256": command["stderr"]["sha256"],
+            "exceptions": approved, "scope": "named original metadata conflicts only; no import/runtime waiver"}
+
+
 def build_report(args):
     out = Path(args.output).absolute()
     # One directory per attempt; never overwrite a partial/superseded attempt.
@@ -770,6 +911,17 @@ def build_report(args):
         pip = next(c for c in recorder.commands if c["label"] == "pip-check-00")
         report["checks"].append({"check": "pip_check", "status": "PASS" if pip["status"] == "OK" and not pip["stdout"]["truncated"] else "FAIL",
                                  "command_label": pip["label"]})
+        exception_path = getattr(args, "dependency_exception_policy", None)
+        if exception_path:
+            try:
+                assessment = assess_dependency_exceptions(exception_path, pip, record["data"])
+            except (ValueError, OSError, ImportError) as exc:
+                assessment = {"check": "approved_dependency_exceptions", "status": "FAIL", "reason": redact(str(exc))}
+            report["checks"].append(assessment)
+            imports = recorder.run("dependency-imports-00", [str(targets[0]), "-I", "-B", "-c", DEPENDENCY_IMPORT_PROBE])
+            report["checks"].append({"check": "actual_dependency_imports", "status": "PASS" if imports["status"] == "OK"
+                and not imports["stdout"]["truncated"] and not imports["stderr"]["truncated"] else "FAIL",
+                "command_label": "dependency-imports-00"})
         freeze = next(c for c in recorder.commands if c["label"] == "pip-freeze-00")
         report["checks"].append({"check": "lock_capture", "status": "PASS" if freeze["status"] == "OK"
                                  and not freeze["stdout"]["truncated"] else "FAIL", "command_label": freeze["label"]})
@@ -790,12 +942,14 @@ def build_report(args):
         if not args.lab_source:
             report["checks"].append({"check": "lab_source_pin", "status": "NOT EXECUTED",
                                      "detail": "--lab-source required to distinguish source release from component versions"})
-        if any(c["status"] == "FAIL" for c in report["checks"]):
+        exception_admitted = any(c["check"] == "approved_dependency_exceptions" and c["status"] == "PASS" for c in report["checks"])
+        effective_checks = [c for c in report["checks"] if not (exception_admitted and c["check"] == "pip_check")]
+        if any(c["status"] == "FAIL" for c in effective_checks):
             report["status"] = "FAIL"; exitcode = 2
-        elif any(c["status"] != "PASS" for c in report["checks"]):
+        elif any(c["status"] != "PASS" for c in effective_checks):
             report["status"] = "INCOMPLETE"; exitcode = 3
         else:
-            report["status"] = "PASS"; exitcode = 0
+            report["status"] = "PASS_WITH_APPROVED_DEPENDENCY_EXCEPTIONS" if exception_admitted else "PASS"; exitcode = 0
         report["status_scope"] = "isolation/version/Torch checks only; standalone Isaac/RTX/E2E remain NOT EXECUTED"
     else:
         report["status"] = "INVENTORY RECORDED"; exitcode = 0
@@ -831,6 +985,7 @@ def parser():
     p.add_argument("--lab-archive-receipt", help="existing download JSON with exact url/sha256/bytes and acquisition times")
     p.add_argument("--lab-generated-root", action="append", default=[],
                    help="explicit relative runtime directory excluded from source tree; cannot overlap official entries")
+    p.add_argument("--dependency-exception-policy", help="explicit bounded user-authorized named official metadata policy; strict by default")
     p.add_argument("--metadata-manifest", action="append", default=[], help="explicit official snapshot manifest, hash-bound only")
     return p
 
@@ -843,6 +998,8 @@ def main(argv=None):
         p.error("--lab-generated-root is valid only for archive source binding")
     if args.mode == "verify" and (not args.expected_venv or not args.python or len(args.python) != 1):
         p.error("verify requires --expected-venv and exactly one explicit --python")
+    if args.dependency_exception_policy and args.mode != "verify":
+        p.error("dependency exceptions require verify mode")
     try:
         report, code = build_report(args)
     except (ValueError, OSError) as e:

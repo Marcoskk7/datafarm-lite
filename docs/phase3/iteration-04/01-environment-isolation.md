@@ -147,14 +147,14 @@ in one environment or synthesize metadata to satisfy the checker.
 `Requires-Dist`. The official core still declares `fsspec==2026.2.0`, and kernel
 still declares `urllib3==2.7.0`. Selecting Lab's newer versions can resolve with
 uv while original `python -I -B -m pip check` reports conflicts. Run and retain
-both results. Official installation guidance is not a waiver of the current
-zero-conflict qualification requirement. Torch's original fsspec requirement is
+both results. Official installation guidance alone is not a waiver of the strict default
+zero-conflict qualification requirement. An explicit named policy is described below. Torch's original fsspec requirement is
 `>=0.8.5`; do not mistake the Lab workspace comment/override for Torch metadata.
 
 Environment verification additionally requires unique canonical distribution
 identities for the exact kernel version and for `fsspec>=2026.6.0` and
 `urllib3>=2.8.0`. Missing, duplicate or invalid versions fail closed. These checks
-cannot override a nonzero original pip check. Existing reports missing these
+cannot by themselves override a nonzero original pip check. Existing reports missing these
 checks need a fresh audit; never backfill historical PASS reports.
 
 Before removing `--dry-run`, inventory package sizes, cache/unpacked capacity,
@@ -166,3 +166,62 @@ qualification fails, retain diagnostics but do not declare the environment or
 Phase 3 passed. MuJoCo and Isaac workers use separate explicit interpreters;
 shared Robot API, Episode/ArtifactStore schemas and export interfaces cross the
 process boundary without importing both physics stacks into the orchestrator.
+
+
+## Explicit named official dependency exceptions (opt-in)
+
+Strict remains the default. After an explicit user decision, supply a separate,
+new policy JSON to **both** `isaac_environment_audit.py verify` and
+`isaac_lab_qualification.py --execute` using `--dependency-exception-policy`.
+Do not rewrite historical evidence or package metadata. The policy records
+`schema: datafarm.isaac-dependency-exception-policy/1`, `authorization` with
+bounded nonempty `source`, exact user `quote`, and `scope`, plus 1–5 `exceptions`.
+Each entry requires exact `owner`, `owner_version`, `requirement`, and
+`installed_version`. User provenance must be reviewed by the authorized host;
+a JSON quotation is not authentication or an independent reviewer certificate.
+
+The only permitted owner/version/requirement identities are:
+
+| Owner | Version | Original requirement |
+|---|---|---|
+| isaacsim-kernel | 6.2.0.0 | numpy==2.3.1 |
+| isaacsim-kernel | 6.2.0.0 | urllib3==2.7.0 |
+| isaacsim-core | 6.2.0.0 | fsspec==2026.2.0 |
+| isaacsim-core | 6.2.0.0 | newton-usd-schemas==0.5.0 |
+| isaacsim-core | 6.2.0.0 | packaging<=26.0,>=23.2 |
+
+Select only the observed authorized conflicts and bind each actual installed
+version. There is no blanket waiver, wildcard, version range for owners, or
+nonofficial exception. Example structure (illustrative, not authorization):
+
+```json
+{
+  "schema": "datafarm.isaac-dependency-exception-policy/1",
+  "authorization": {
+    "source": "reference to the actual user decision",
+    "quote": "exact user words",
+    "scope": "named official metadata conflicts in this environment/run"
+  },
+  "exceptions": [{
+    "owner": "isaacsim-kernel", "owner_version": "6.2.0.0",
+    "requirement": "urllib3==2.7.0", "installed_version": "2.8.0"
+  }]
+}
+```
+
+Run a **fresh** audit with the existing interpreter/source options plus this
+policy. Raw `pip_check` stays **FAIL**, including original stdout/stderr and
+exit 1. Separate `approved_dependency_exceptions` assessment can PASS only if
+all raw lines match the selected list and audited original Requires-Dist and
+installed metadata. Qualification re-reads hashes/sizes, recomputes assessment,
+and verifies the original interpreter JSON; changed policy, missing dependencies,
+unlisted/new failures, malformed output or duplicates are rejected.
+
+A separate bounded child imports numpy, numba, urllib3, fsspec and packaging.
+Import failures/timeouts are never waived. Every other isolation, source-pin,
+version-floor and CUDA gate must still PASS. Overall admission is explicitly
+`PASS_WITH_APPROVED_DEPENDENCY_EXCEPTIONS`, **not** raw dependency PASS. The
+qualification parent passes the same policy to the RTX worker, which rechecks it.
+Neither admission nor imports authorize license acceptance or prove Sim startup,
+physics, RGB, Instance Segmentation, HDF5 alignment or research utility. Those
+remain separate actual-runtime gates; no EULA or startup bypass is provided.

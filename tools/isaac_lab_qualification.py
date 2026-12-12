@@ -185,14 +185,16 @@ def resolve_inputs(config):
     return config, store, prepared, resolved, spec
 
 
-def readiness(path):
+def readiness(path, dependency_exception_policy=None):
     """Require the complete audit and retained raw dependency evidence.
 
     JSON integrity is not an independent execution attestation. The authorized
     host must still produce/review the audit; this rejects incomplete handoffs.
     """
     report = read_json(path)
-    if not isinstance(report, dict) or report.get("status") != "PASS" or report.get("mode") != "verify":
+    exception_mode = dependency_exception_policy is not None
+    expected_status = "PASS_WITH_APPROVED_DEPENDENCY_EXCEPTIONS" if exception_mode else "PASS"
+    if not isinstance(report, dict) or report.get("status") != expected_status or report.get("mode") != "verify":
         raise ValueError("server-ready file must be the passing environment verification report")
     checks = report.get("checks", [])
     if not isinstance(checks, list) or not checks or any(not isinstance(c, dict) for c in checks):
@@ -211,11 +213,13 @@ def readiness(path):
     }
     if pins[0].get("method") != "official-codeload-full-tree/1":
         required.add("lab_source_clean")
+    if exception_mode:
+        required.update({"approved_dependency_exceptions", "actual_dependency_imports"})
     names = [c.get("check") for c in checks]
     if (report.get("schema") != "datafarm.isaac-environment-audit/1"
             or any(not isinstance(n, str) or not n for n in names)
             or len(set(names)) != len(names) or required - set(names)
-            or any(c.get("status") != "PASS" for c in checks)):
+            or any(c.get("status") != ("FAIL" if exception_mode and c.get("check") == "pip_check" else "PASS") for c in checks)):
         raise ValueError("server environment checks incomplete or invalid")
     interpreters = report.get("interpreters")
     if (not isinstance(interpreters, list) or not interpreters or not isinstance(interpreters[0], dict)
@@ -236,8 +240,9 @@ def readiness(path):
         if len(matches) != 1 or declaration.get("command_label") != label:
             raise ValueError("raw dependency command binding missing or ambiguous")
         command = matches[0]
-        if (command.get("status") != "OK" or type(command.get("returncode")) is not int
-                or command["returncode"] != 0
+        waived = exception_mode and check == "pip_check"
+        if (command.get("status") != ("FAILED" if waived else "OK") or type(command.get("returncode")) is not int
+                or command["returncode"] != (1 if waived else 0)
                 or command.get("argv") != [data["executable"], "-I", "-B", "-m", "pip", *arguments]):
             raise ValueError("raw dependency command did not pass in audited interpreter")
         stdout = command.get("stdout")
@@ -255,7 +260,44 @@ def readiness(path):
                     raise ValueError("environment lock differs from raw pip freeze")
         except OSError as exc:
             raise ValueError("raw dependency output unavailable") from exc
-    return {"path": str(Path(path).resolve()), "sha256": sha256_file(path),
+    exception_binding = {}
+    if exception_mode:
+        # Import only when explicitly selected; legacy strict readiness is unchanged.
+        import importlib.util
+        audit_path = Path(__file__).with_name("isaac_environment_audit.py")
+        audit_spec = importlib.util.spec_from_file_location("datafarm_dependency_audit", audit_path)
+        audit = importlib.util.module_from_spec(audit_spec)
+        audit_spec.loader.exec_module(audit)
+        assess_dependency_exceptions, retained_output, DEPENDENCY_IMPORT_PROBE = (
+            audit.assess_dependency_exceptions, audit.retained_output, audit.DEPENDENCY_IMPORT_PROBE)
+        # Shared implementation is loaded from the sibling source, not ambient imports.
+        python_commands = [c for c in commands if c.get("label") == "python-00"]
+        if (len(python_commands) != 1 or python_commands[0].get("status") != "OK"
+                or type(python_commands[0].get("returncode")) is not int
+                or python_commands[0]["returncode"] != 0
+                or python_commands[0].get("argv") != [data["executable"], "-I", "-B", "-c", audit.PYTHON_PROBE,
+                                                     "torch", *python_commands[0].get("argv", [])[6:]]):
+            raise ValueError("original interpreter metadata command missing or invalid")
+        if json.loads(retained_output(python_commands[0].get("stdout"))) != data:
+            raise ValueError("original interpreter metadata differs from report")
+        retained_output(python_commands[0].get("stderr"))
+        pip = next(c for c in commands if c["label"] == "pip-check-00")
+        assessment = assess_dependency_exceptions(dependency_exception_policy, pip, data)
+        declared = next(c for c in checks if c["check"] == "approved_dependency_exceptions")
+        if assessment != declared:
+            raise ValueError("dependency exception assessment differs from raw sources")
+        probes = [c for c in commands if c.get("label") == "dependency-imports-00"]
+        declaration = next(c for c in checks if c["check"] == "actual_dependency_imports")
+        if (len(probes) != 1 or declaration.get("command_label") != "dependency-imports-00"
+                or probes[0].get("status") != "OK" or type(probes[0].get("returncode")) is not int
+                or probes[0]["returncode"] != 0
+                or probes[0].get("argv") != [data["executable"], "-I", "-B", "-c", DEPENDENCY_IMPORT_PROBE]):
+            raise ValueError("actual dependency import failure is not waived")
+        retained_output(probes[0].get("stdout"))
+        retained_output(probes[0].get("stderr"))
+        exception_binding = {"dependency_exception_policy": assessment["policy"], "raw_pip_check": "FAIL",
+                             "admission": "PASS_WITH_APPROVED_DEPENDENCY_EXCEPTIONS"}
+    return {**exception_binding, "path": str(Path(path).resolve()), "sha256": sha256_file(path),
             "python": data["executable"], "prefix": data["prefix"], "execution_host": report["execution_host"]}
 
 
@@ -530,6 +572,8 @@ def execute_request(config, ready, args):
     command = [sys.executable, "-I", "-B", str(Path(__file__).resolve()),
                "--execute", str(args.execute.resolve()), "--server-ready", str(args.server_ready.resolve()),
                "--output", str(args.output.resolve()), "--rtx-worker-binding", str(binding_path.resolve())]
+    if getattr(args, "dependency_exception_policy", None) is not None:
+        command += ["--dependency-exception-policy", str(args.dependency_exception_policy.resolve())]
     with (args.output / "rtx-worker.stdout.log").open("w", encoding="utf-8") as out, \
             (args.output / "rtx-worker.stderr.log").open("w", encoding="utf-8") as err:
         try:
@@ -983,9 +1027,13 @@ def main(argv=None):
     mode.add_argument("--execute", type=Path)
     mode.add_argument("--review", type=Path)
     parser.add_argument("--server-ready", type=Path)
+    parser.add_argument("--dependency-exception-policy", type=Path,
+                        help="explicit user-authorized named policy matching fresh environment audit")
     parser.add_argument("--rtx-worker-binding", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.dependency_exception_policy and not args.execute:
+        parser.error("dependency exceptions are valid only with --execute")
     if args.execute and args.server_ready is None:
         parser.error("--execute requires independent --server-ready; no execution until ready")
     if args.rtx_worker_binding is not None:
@@ -1013,7 +1061,7 @@ def main(argv=None):
         atomic_write_json(args.output / "contract-validation.json", {"status": "CPU_CONTRACT_VALIDATED",
             "config_sha256": sha256_json(config), "isaac_gpu": "NOT EXECUTED", "dynamic_qualification": "NOT EXECUTED"})
         return 0
-    ready = readiness(args.server_ready)
+    ready = readiness(args.server_ready, args.dependency_exception_policy)
     report = execute_request(config, ready, args)
     if report.get("export", {}).get("status") == "BLOCKED":
         return 2
