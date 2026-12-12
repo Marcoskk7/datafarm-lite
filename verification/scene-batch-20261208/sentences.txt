@@ -1,0 +1,12 @@
+# 1-2: user-specified
+Create a scene with five blocks on a table.
+Create a scene with five NVIDIA cubes on a table.
+# 3-10: proposed
+Put the red block on the blue block on the table.
+Put the red block into the bowl on the table.
+Place a plate on the table and put the small cube on the plate.
+Put three blocks into the tray on the table.
+Pick up the cube from the floor and put it on the table.
+Stack the red block on the NVIDIA cube on the table.
+Move the blue box from the left side of the table to the right side.
+Put the cube onto the big plate on the table, next to a bowl.

@@ -1,16 +1,20 @@
 """``tools/scene_author.py``：由 coding agent 编写 scene-layout，主机闸门逐轮判定（见 docs/reference/scene-assembly.md）。
 
-组合根：把 agent harness（`make_agent_backend` + `SessionRunner` + 调用账本）接成 `run_agent`，每轮会话
-包在 `scene_author_sandbox.AuthoringSandbox` 的 OS 沙箱里；把 `tools/scene_assemble.py prepare` 子进程接成
-`prepare_assets`，把机器人包 URDF 接成描述符，再交给 `datafarm.scene.authoring.author_layout`。
-退出码：0 接受，1 未接受，2 用法、配置错误或没有可用沙箱（未显式 `sandbox.mode = none`）。
+组合根：把 agent harness（`make_agent_backend` + `SessionRunner` + 调用账本）接成 `run_agent`（会话直接在
+`WORK/workspace/` 里运行，没有 OS 沙箱）；把 `tools/scene_assemble.py prepare` 子进程接成 `prepare_assets`，
+把机器人包 URDF 接成描述符，把 `tools/scene_snapshot.py` + 多模态模型（fyp_api 网关，OpenAI 兼容）接成视觉闸门，
+再交给 `datafarm.scene.authoring.author_layout`。
+退出码：0 接受，1 未接受，2 用法或配置错误（含缺少 check 解释器）。
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
+import time
 import shutil
 import subprocess
 import sys
@@ -23,20 +27,25 @@ from datafarm.adapters.agent_harness.backends import make_agent_backend
 from datafarm.adapters.agent_harness.call_log import AgentCallRecord, append_call, new_call_id
 from datafarm.adapters.agent_harness.session import AgentBackend, SessionRunner, SessionSpec, classify_errors
 from datafarm.adapters.assets.simready import FETCH_MANIFEST, endpoint_from_env
-from datafarm.entry.scene_author_sandbox import AuthoringSandbox, sandbox_config
+from datafarm.adapters.llm.client import OpenAIStructuredLLM
+from datafarm.adapters.llm.client import validate_config as validate_llm_config
 from datafarm.entry.scene_files import load_prepared, robot_descriptor
-from datafarm.expert.util import ConfigError, HarnessError
+from datafarm.expert.util import ConfigError
 from datafarm.instructions import build_context, repository_root
 from datafarm.kernel.io import atomic_write_json, sha256_file, sha256_text, utc_now
 from datafarm.scene.authoring import (HOST_DIR, LAYOUT_FILE, AgentTurn, CheckError, CheckResult, PrepareError,
-                                      RunCheck, author_layout, check_diagnostics, check_summary)
+                                      RunCheck, author_layout, author_request_view, check_diagnostics,
+                                      check_summary)
+from datafarm.request.ports import StructuredLLMError
 from datafarm.scene.conformance import load_role_rules
+from datafarm.scene.visual import VisualError, VisualResult, review
 
 ROLE = "scene-author"
 COMPONENT = "scene-author/session"
+VISUAL_COMPONENT = "scene-author/visual"
 CONFIG_SCHEMA = "datafarm.scene-author/1"
 CONFIG_KEYS = frozenset({"schema", "notes", "agent", "price_table", "wall_s_per_round", "max_budget_usd_per_round",
-                         "env_passthrough", "sandbox", "check"})
+                         "env_passthrough", "check", "visual"})
 CHECK_DEFAULTS: dict[str, Any] = {
     "python": None, "env_script": None, "timeout_s": 1500.0,
     "settle_s": 2.0, "probe_s": 2.0, "drift_tol": 0.005, "speed_tol": 0.01,
@@ -44,6 +53,9 @@ CHECK_DEFAULTS: dict[str, Any] = {
     "nconmax": 4096, "njmax": 8192,
 }
 CHECK_KEYS = frozenset(CHECK_DEFAULTS) | {"notes"}
+VISUAL_DEFAULTS: dict[str, Any] = {"llm": None, "width": 640, "height": 480, "warmup": 60, "timeout_s": 900.0}
+VISUAL_KEYS = frozenset(VISUAL_DEFAULTS) | {"notes"}
+VISUAL_ROLE = Path("prompts/roles/scene-visual-reviewer.md")
 CHECK_NUMERIC = ("timeout_s", "settle_s", "probe_s", "drift_tol", "speed_tol", "joint_tol_active",
                  "joint_tol_passive", "penetration_tol", "nconmax", "njmax")
 
@@ -65,6 +77,25 @@ def check_config(raw: Any) -> dict[str, Any]:
     for key in ("python", "env_script"):
         if out[key] is not None and (not isinstance(out[key], str) or not out[key]):
             raise ValueError(f"check.{key} must be a non-empty string or null")
+    return out
+
+
+def visual_config(raw: Any) -> dict[str, Any]:
+    """校验并补全 `visual` 节：`llm` 是 `adapters/llm/client.py` 的配置（指向支持图像输入的 fyp_api 网关）。"""
+    if not isinstance(raw, Mapping):
+        raise ValueError("'visual' must be an object with an 'llm' config (the visual gate is mandatory)")
+    unknown = sorted(set(raw) - VISUAL_KEYS)
+    if unknown:
+        raise ValueError(f"visual: unknown keys {unknown}")
+    out = {key: raw.get(key, default) for key, default in VISUAL_DEFAULTS.items()}
+    if not isinstance(out["llm"], Mapping):
+        raise ValueError("visual.llm must be an LLM config object (model, base_url, api_key_env, ...)")
+    validate_llm_config(out["llm"])
+    for key in ("width", "height", "warmup"):
+        if type(out[key]) is not int or out[key] <= 0:
+            raise ValueError(f"visual.{key} must be a positive integer")
+    if isinstance(out["timeout_s"], bool) or not isinstance(out["timeout_s"], (int, float)) or out["timeout_s"] <= 0:
+        raise ValueError("visual.timeout_s must be a positive number")
     return out
 
 
@@ -92,8 +123,8 @@ def load_config(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         raise ValueError(f"{path}: unknown keys {unknown}")
     if not isinstance(config.get("agent"), Mapping) or not config["agent"].get("backend"):
         raise ValueError(f"{path}: needs an 'agent' object with a backend")
-    config["sandbox"] = sandbox_config(config.get("sandbox"))
     config["check"] = check_config(config.get("check"))
+    config["visual"] = visual_config(config.get("visual"))
     prices: dict[str, Any] = {}
     if config.get("price_table"):
         prices = json.loads((path.parent / config["price_table"]).read_text(encoding="utf-8")).get("models", {})
@@ -104,7 +135,7 @@ class AgentSessions:
     """一轮一个新 agent 会话（不 resume：上一轮的诊断和主机证据都在 prompt 与工作区里）。"""
 
     def __init__(self, *, backend: AgentBackend, config: Mapping[str, Any], work: Path, call_log: Path,
-                 run_id: str, env: Mapping[str, str], sandbox: AuthoringSandbox) -> None:
+                 run_id: str, env: Mapping[str, str]) -> None:
         self.backend = backend
         self.wall_s = float(config.get("wall_s_per_round", 1800))
         self.max_budget = config.get("max_budget_usd_per_round")
@@ -112,7 +143,6 @@ class AgentSessions:
         self.call_log = call_log
         self.run_id = run_id
         self.env = dict(env)
-        self.sandbox = sandbox
 
     def __call__(self, round_index: int, prompt: str, workspace: Path) -> AgentTurn:
         backend = self.backend
@@ -126,12 +156,6 @@ class AgentSessions:
         with backend.session(spec, self.sessions):
             parser = backend.parser()
             argv, env = backend.command(spec), {**self.env, **backend.env()}
-            if self.sandbox.mode == "none":
-                isolation = self.sandbox.none_summary()
-            else:
-                argv, env, isolation = self.sandbox.prepare_round(round_index, workspace, argv, env, backend.name)
-            if argv is None:
-                return self._refused(round_index, prompt, started_at, new_id, isolation)
             info = SessionRunner().run(argv, env=env, cwd=str(workspace),
                                        stdin_text=prompt if backend.uses_stdin_prompt else None,
                                        transcript=transcript, stderr_path=stderr_path, wall_s=self.wall_s,
@@ -158,27 +182,15 @@ class AgentSessions:
             turns=parsed.turns, latency_s=round(info.wall_s, 3), error_type=error_type, run_id=self.run_id,
             attempt=round_index,
             extra={"stop_reason": info.stop_reason, "exit_code": info.exit_code, "tool_uses": parsed.tool_uses,
-                   "transcript": str(transcript), "isolation": isolation, "refused_links": refused})
+                   "transcript": str(transcript), "refused_links": refused})
         append_call(self.call_log, call)
         fatal = "agent CLI authentication failed" if auth_error else None
         return AgentTurn(status=status, call_ids=(call.call_id,), fatal=fatal)
 
-    def _refused(self, round_index: int, prompt: str, started_at: str, new_id: str | None,
-                 isolation: Mapping[str, Any]) -> AgentTurn:
-        """探针失败：不启动 agent，记一条 aborted 调用并停止循环（失败关闭）。"""
-        call = AgentCallRecord(
-            call_id=new_call_id(), component=COMPONENT, backend=self.backend.call_backend, model=self.backend.model,
-            started_at=started_at, ended_at=utc_now(), status="aborted", prompt_sha256=sha256_text(prompt),
-            session_id=new_id, error_type="isolation_probe", run_id=self.run_id, attempt=round_index,
-            extra={"isolation": dict(isolation)})
-        append_call(self.call_log, call)
-        return AgentTurn(status="aborted", call_ids=(call.call_id,),
-                         fatal=f"sandbox probe failed before the agent ran: {dict(isolation)}")
-
 
 def refuse_links(workspace: Path) -> list[str]:
-    """主机随后会读 `scene-layout.json`、写 `host/`：二者若被 agent 换成符号链接，主机就会读到/写到 guest 外的
-    主机路径（例如把 `examples/scene/` 的布局当成本轮产物）。删掉这些链接并记录，本轮按缺文件处理。"""
+    """主机随后会读 `scene-layout.json`、写 `host/`：二者若被 agent 换成符号链接，主机就会读到/写到工作区外的
+    路径（例如把 `examples/scene/` 的布局当成本轮产物）。删掉这些链接并记录，本轮按缺文件处理。"""
     removed = []
     for name in (LAYOUT_FILE, HOST_DIR):
         path = workspace / name
@@ -215,7 +227,8 @@ def check_with_tool(*, python: str, tools: Path, env_script: str | None, timeout
         check_path = prep_dir / "check.json"
         check_path.unlink(missing_ok=True)  # never read a previous round's evidence
         try:
-            completed = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s)
+            with gpu_slot():
+                completed = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s)
         except subprocess.TimeoutExpired as exc:
             raise CheckError(f"tools/scene_assemble.py check timed out after {timeout_s:g} s") from exc
         except OSError as exc:
@@ -237,6 +250,73 @@ def check_with_tool(*, python: str, tools: Path, env_script: str | None, timeout
             diagnostics = (f"check: tools/scene_assemble.py check exit {completed.returncode}",)
         return CheckResult(ran=True, ok=completed.returncode == 0, exit_code=completed.returncode,
                            summary=check_summary(document), diagnostics=diagnostics, path=check_path)
+
+    return run
+
+
+GPU_SLOTS_DIR_ENV = "DATAFARM_GPU_SLOTS_DIR"
+GPU_SLOTS_ENV = "DATAFARM_GPU_SLOTS"
+
+
+@contextlib.contextmanager
+def gpu_slot():
+    """并行批跑时限制同时占 GPU 的子进程数：`$DATAFARM_GPU_SLOTS_DIR` 下 `$DATAFARM_GPU_SLOTS` 个文件锁轮流取。
+
+    没设这两个变量时不限制（单个 scene_author 运行）。锁随进程退出自动释放。
+    """
+    directory, count = os.environ.get(GPU_SLOTS_DIR_ENV), int(os.environ.get(GPU_SLOTS_ENV, "0") or 0)
+    if not directory or count <= 0:
+        yield None
+        return
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    while True:
+        for index in range(count):
+            handle = open(Path(directory) / f"slot-{index}.lock", "w")
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                handle.close()
+                continue
+            try:
+                yield index
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+                handle.close()
+            return
+        time.sleep(2)
+
+
+def visual_with_tool(*, python: str, tools: Path, env_script: str | None, settings: Mapping[str, Any],
+                     llm: Any, instructions: str, request_text: str):
+    """视觉闸门：Isaac Lab 解释器跑 `tools/scene_snapshot.py` 出 3 张固定视角图，再由多模态模型评审。
+
+    出图失败（超时、退出码非 0、缺 `views.json`）与评审失败都抛 `VisualError`，由循环记成本轮诊断。
+    """
+    def run(layout_path: Path, prep_dir: Path, out_dir: Path) -> VisualResult:
+        argv = [python, str(tools / "scene_snapshot.py"), "--work", str(prep_dir), "--out-dir", str(out_dir),
+                "--width", str(settings["width"]), "--height", str(settings["height"]),
+                "--warmup", str(settings["warmup"]), "--headless"]
+        if env_script:
+            argv = ["bash", "-c", 'source "$0" || exit $?; exec "$@"', env_script, *argv]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            with gpu_slot():
+                completed = subprocess.run(argv, capture_output=True, text=True,
+                                           timeout=float(settings["timeout_s"]))
+        except subprocess.TimeoutExpired as exc:
+            raise VisualError(f"tools/scene_snapshot.py timed out after {settings['timeout_s']:g} s") from exc
+        except OSError as exc:
+            raise VisualError(f"could not start the snapshot interpreter {python!r}: {exc}") from exc
+        log = (completed.stdout or "") + (completed.stderr or "")
+        (out_dir / "snapshot.log").write_text(log, encoding="utf-8")
+        manifest = out_dir / "views.json"
+        if completed.returncode != 0 or not manifest.is_file():
+            raise VisualError(f"tools/scene_snapshot.py exit {completed.returncode} without views.json; "
+                              f"log tail:\n{log[-1500:]}")
+        views = json.loads(manifest.read_text(encoding="utf-8"))["views"]
+        graph = json.loads((prep_dir / "scene-graph.json").read_text(encoding="utf-8"))
+        return review(llm, instructions=instructions, request_text=request_text, graph=graph, views=views,
+                      image_dir=out_dir)
 
     return run
 
@@ -307,19 +387,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mujoco-config", type=Path, help="native robot, control, solver and initial state configuration")
     parser.add_argument("--mujoco-recipes", type=Path, help="source-bound recipe map for native asset migration")
     parser.add_argument("--check-python", default=None,
-                        help="Isaac Lab interpreter for tools/scene_assemble.py check (default $ISAAC_PYTHON, then "
-                             "the config's check.python); without it the run refuses unless --kinematic-only")
+                        help="Isaac Lab interpreter for tools/scene_assemble.py check (default the config's "
+                             "check.python, then $ISAAC_PYTHON); the run refuses without one")
     parser.add_argument("--check-timeout-s", type=float, default=None,
                         help="wall limit for the check subprocess (default the config's check.timeout_s)")
     parser.add_argument("--check-env-script", default=None,
                         help="bash script sourced before check (e.g. an Isaac Lab activation script)")
-    parser.add_argument("--kinematic-only", action="store_true",
-                        help="accept without the physics check; recorded in attempts.jsonl and the report")
     parser.add_argument("--endpoint", default=endpoint_from_env(), help="SimReady/Hugging Face endpoint for the agent")
     parser.add_argument("--call-log", type=Path, help="agent-call ledger (default WORK/agent-calls.jsonl)")
     args = parser.parse_args(argv)
-    if args.backend == "mujoco_native" and not args.kinematic_only and args.mujoco_config is None:
+    if args.backend == "mujoco_native" and args.mujoco_config is None:
         parser.error("--backend mujoco_native requires --mujoco-config for physics qualification")
+    if args.backend == "mujoco_native":
+        parser.error("--backend mujoco_native has no visual gate yet (tools/scene_snapshot.py renders Isaac scenes only)")
     try:
         config, prices = load_config(args.agent_config)
         rules = load_role_rules(args.rules)
@@ -334,37 +414,31 @@ def main(argv: list[str] | None = None) -> int:
                                         else check_cfg["python"] or os.environ.get("ISAAC_PYTHON"))
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    try:
-        sandbox = AuthoringSandbox(config["sandbox"], repo=repository_root(), work=work, cache=args.cache,
-                                   robot_package=args.robot_package)
-    except ConfigError as exc:  # 缺 sandbox 适配器包：点名缺的包，退出 2（不是 ImportError）
-        print(f"scene_author: {type(exc).__name__}: {exc}", file=sys.stderr)
-        return 2
-    except HarnessError as exc:  # 含 IsolationUnavailable：失败关闭
-        print(f"scene_author: {type(exc).__name__}: {exc}. Install a sandbox backend (bwrap or proot; "
-              f"set sandbox.proot or DATAFARM_PROOT_BIN) or opt out explicitly with \"sandbox\": "
-              f"{{\"mode\": \"none\"}} in the agent config.", file=sys.stderr)
-        return 2
     if check_timeout_s <= 0:
         print("scene_author: --check-timeout-s must be positive", file=sys.stderr)
         return 2
     if check_env_script and not Path(check_env_script).is_file():
         print(f"scene_author: check env script {check_env_script!r} does not exist", file=sys.stderr)
         return 2
-    if not args.kinematic_only:
-        resolved = resolve_check_interpreter(check_python)
-        if resolved is None:
-            print("scene_author: no check interpreter (--check-python, $ISAAC_PYTHON or the config's check.python); "
-                  "the physics gate is mandatory - install Isaac Lab, point at its Python, or pass --kinematic-only "
-                  "to accept without physics verification (recorded, never silent)", file=sys.stderr)
-            return 2
-        check_python = resolved
+    resolved = resolve_check_interpreter(check_python)
+    if resolved is None:
+        print("scene_author: no check interpreter (--check-python, the config's check.python or $ISAAC_PYTHON); "
+              "the physics gate is mandatory - install Isaac Lab and point at its Python", file=sys.stderr)
+        return 2
+    check_python = resolved
     context = build_context(ROLE)
     atomic_write_json(work / "agent-instructions.json", context["receipt"])
-    sessions = AgentSessions(backend=backend, config=config, work=work,
-                             call_log=args.call_log or work / "agent-calls.jsonl", run_id=work.name,
-                             env=agent_env(list(config.get("env_passthrough") or []), args.endpoint),
-                             sandbox=sandbox)
+    call_log = args.call_log or work / "agent-calls.jsonl"
+    visual_cfg = config["visual"]
+    try:
+        visual_llm = OpenAIStructuredLLM(visual_cfg["llm"], call_log=call_log, component=VISUAL_COMPONENT,
+                                         run_id=work.name)
+    except StructuredLLMError as exc:  # 缺凭据环境变量：在启动任何 agent 会话之前失败
+        print(f"scene_author: visual gate unavailable: {exc}", file=sys.stderr)
+        return 2
+    visual_instructions = (repository_root() / VISUAL_ROLE).read_text(encoding="utf-8")
+    sessions = AgentSessions(backend=backend, config=config, work=work, call_log=call_log, run_id=work.name,
+                             env=agent_env(list(config.get("env_passthrough") or []), args.endpoint))
     result = author_layout(
         request_path=args.request, work=work, rules=rules, instructions=context["messages"][0]["content"],
         max_rounds=args.max_rounds, run_agent=sessions,
@@ -372,19 +446,16 @@ def main(argv: list[str] | None = None) -> int:
                                          robot_package=args.robot_package, endpoint=args.endpoint,
                                          backend=args.backend, mujoco_recipes=args.mujoco_recipes),
         load_descriptor=descriptor_from_package(args.robot_package),
-        run_check=None if args.kinematic_only else check_with_tool(
+        run_check=check_with_tool(
             python=check_python, tools=repository_root() / "tools", env_script=check_env_script,
             timeout_s=check_timeout_s, tolerances=check_cfg, backend=args.backend, mujoco_config=args.mujoco_config),
-        kinematic_only=args.kinematic_only,
-        simready_command=f"{sandbox.simready_command} --endpoint {args.endpoint}",
-        # 沙箱里仓库本体不可见：agent 只能读 WORK/sandbox/repo 下的快照，prompt 里点名它。
-        docs_root=None if sandbox.mode == "none" else sandbox.snapshot)
+        run_visual=visual_with_tool(
+            python=check_python, tools=repository_root() / "tools", env_script=check_env_script,
+            settings=visual_cfg, llm=visual_llm, instructions=visual_instructions,
+            request_text=author_request_view(args.request.read_bytes())),
+        simready_command=f"{sys.executable} {repository_root() / 'tools' / 'simready.py'} --endpoint {args.endpoint}")
     print(json.dumps({"accepted": result.accepted, "report": str(result.report_path),
                       "layout": None if result.layout_path is None else str(result.layout_path),
                       "rounds": result.report["rounds"], "stop_reason": result.report["stop_reason"],
                       "next_step": result.report["next_step"]}, indent=1, ensure_ascii=False))
-    if sandbox.refusal is not None:  # 可见性探针发现泄漏：本轮没启动 agent，工具失败关闭
-        print("scene_author: isolation probe failed; the agent was not started: "
-              f"{json.dumps(sandbox.refusal, ensure_ascii=False)}", file=sys.stderr)
-        return 2
     return 0 if result.accepted else 1

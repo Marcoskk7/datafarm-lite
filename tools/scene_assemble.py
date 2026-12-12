@@ -39,8 +39,9 @@ def load_json(path: Path) -> dict:
 
 def prepare(args) -> int:
     from datafarm.adapters.sim import usd_assets
-    from datafarm.scene import asset_records, mounts
+    from datafarm.scene import asset_records, layout, mounts
     spec = load_json(args.spec)
+    layout.validate_robot_mount(spec['robot'])
     work = Path(args.work)
     store = ArtifactStore(work / 'store')
     wrappers_dir = work / 'collision'
@@ -87,24 +88,15 @@ def prepare(args) -> int:
     urdf_ref = store.put_bytes('robot.urdf', urdf.read_bytes(), media_type='application/urdf+xml')
     usd_ref = store.put_bytes('robot.usd', usd.read_bytes(), media_type=USDA_MEDIA)
     mount = mounts.load(ROBOT_MOUNTS, robot['package_asset'])
-    mount_style = robot.get('mount_style')
-    if mount_style not in (None, 'tabletop'):
-        raise ValueError("robot.mount_style must be 'tabletop' when supplied")
-    if mount_style == 'tabletop':
-        hardware = mount.get('tabletop_hardware_prims', [])
-        if mount.get('edge_clamp') and not hardware:
-            raise ValueError("tabletop placement requires explicit clamp prims for this asset")
-    else:
-        hardware = mount.get('hardware_collider_prims', [])
-    suffix = '-tabletop' if mount_style == 'tabletop' else ''
-    wrapper = wrappers_dir / f"{robot['package_asset']}{suffix}.usda" if hardware else None
+    hardware = mount.get('tabletop_hardware_prims', [])
+    if (mount.get('edge_clamp') is not None or mount.get('hardware_collider_prims')) and not hardware:
+        raise ValueError("clamp-free surface mounting requires explicit tabletop_hardware_prims for this asset")
+    wrapper = wrappers_dir / f"{robot['package_asset']}-tabletop.usda" if hardware else None
     report = usd_assets.robot_collision_wrapper(usd, wrapper, hardware) if wrapper is not None else None
-    base_collision = usd_assets.fixed_base_collision_bbox(wrapper if mount_style == 'tabletop' and wrapper else usd)
-    if mount_style == 'tabletop':
-        mount = mounts.tabletop_calibration(base_collision)
+    base_collision = usd_assets.fixed_base_collision_bbox(wrapper if wrapper is not None else usd)
+    mount = mounts.tabletop_calibration(base_collision)
     print(f"{robot['asset_id']}: base collision bbox {base_collision['bbox_min_m']} {base_collision['bbox_max_m']}; "
-          f"mount {mount['edge_clamp'] if mount.get('edge_clamp') else 'surface'} "
-          f"support face z {mount['support_face_z_m']}", flush=True)
+          f"mount surface support face z {mount['support_face_z_m']}", flush=True)
     record = asset_records.robot_record(
         asset_id=robot['asset_id'], descriptor=descriptor, urdf_ref=urdf_ref, usd_ref=usd_ref, license='unknown',
         retrieved_at=args.robot_retrieved_at, uri=f"local:{package.resolve().name}/{robot['package_asset']}",

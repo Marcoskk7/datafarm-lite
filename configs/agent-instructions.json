@@ -74,7 +74,8 @@
     },
     "scene-author": {
       "skills": [
-        "robot-airbot-g2"
+        "robot-airbot-g2",
+        "scene-author-known-failures"
       ],
       "documents": [
         "docs/ir/request.md",

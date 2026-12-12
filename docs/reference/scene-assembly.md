@@ -75,8 +75,8 @@ python tools/scene_assemble.py plan  --spec ... --work WORK          # 只需 nu
 python tools/scene_assemble.py check --spec ... --work WORK --headless  # Isaac Lab 3.0 Python
 ```
 
-- `prepare`（需要 pxr + coacd）：给每个 SimReady 资产写碰撞包装层。上游碰撞网格换成 CoACD 凸包（参数见 `DEFAULT_COACD`，结果按网格内容和参数缓存），原网格上的质量移到刚体上，Newton variant 选中。铰接资产在 `anchor_body` 上加固定关节锚到世界；源资产没有 `ArticulationRootAPI` 时（实测 `cabinet_file_d04` 只有刚体和 prismatic 关节）在同一个基座刚体上补 `PhysicsArticulationRootAPI` + `NewtonArticulationRootAPI`，补过的 prim 记进碰撞预处理报告 `authored_articulation_root`。AssetRecord 的 `collision.bbox_*` 记录凸包的包围盒。机器人额外读安装标定 `configs/robot-mounts.json`（按 `package_asset` 查），用 `fixed_base_collision_bbox` 实测的基座刚体碰撞包围盒复核，再写进 Record 的 `collision.base_support_z_m` / `base_footprint_*` / `base_mount`；`base_bbox_*` 保留为实测证据。标定与包不匹配（支撑面不在实测包围盒里、占地超出、C 型夹标定却找不到支撑面以下的五金）时 `prepare` 直接失败，不写 Record。
-- `plan`：节点按支撑面顶面（有凸包包围盒时用凸包）加 `SUPPORT_CLEARANCE_M` 放置；机器人让标定的安装面贴到支撑面上：平放读 `xy_m`/`yaw_deg`，桌沿夹装读 `mount.edge`/`mount.along_m` 并推导基座 xy 与偏航（夹具竖臂内侧那条平面钉在支撑边上），见 `docs/ir/scene-layout.md`。占地检查用按偏航旋转的包围盒底面矩形：越出支撑面，或与同一支撑面上的其他东西重叠，都判失败。可达性对每个目标用多起点阻尼最小二乘 IK，作用在模型 TCP 上，自上而下接近，留关节限位余量；不做碰撞感知规划。
+- `prepare`（需要 pxr + coacd）：给每个 SimReady 资产写碰撞包装层。上游碰撞网格换成 CoACD 凸包（参数见 `DEFAULT_COACD`，结果按网格内容和参数缓存），原网格上的质量移到刚体上，Newton variant 选中。铰接资产在 `anchor_body` 上加固定关节锚到世界；源资产没有 `ArticulationRootAPI` 时（实测 `cabinet_file_d04` 只有刚体和 prismatic 关节）在同一个基座刚体上补 `PhysicsArticulationRootAPI` + `NewtonArticulationRootAPI`，补过的 prim 记进碰撞预处理报告 `authored_articulation_root`。AssetRecord 的 `collision.bbox_*` 记录凸包的包围盒。For robots, prepare reads `configs/robot-mounts.json` by `package_asset`, removes all clamp hardware, measures the remaining base with `fixed_base_collision_bbox`, and derives `collision.base_support_z_m` / `base_footprint_*` / surface `base_mount`. `base_bbox_*` remains measurement evidence. Assets with clamp hardware but no explicit removal prims fail before writing a robot Record.
+- `plan`：节点按支撑面顶面（有凸包包围盒时用凸包）加 `SUPPORT_CLEARANCE_M` 放置；The robot uses `on` + `xy_m` + `yaw_deg` with host-derived height, or a strict explicit `base_pose`; only prepared surface records are accepted (see `docs/ir/scene-layout.md`). 占地检查用按偏航旋转的包围盒底面矩形：越出支撑面，或与同一支撑面上的其他东西重叠，都判失败。可达性对每个目标用多起点阻尼最小二乘 IK，作用在模型 TCP 上，自上而下接近，留关节限位余量；不做碰撞感知规划。
 - `check`：加载场景，显式写入 `joint_state`（Isaac Lab 3.0 + Newton 下 `scene.reset()` 不会把它写回仿真；写入后读回值和目标不一致就报错），然后静置并检查穿透，再把物体放进打开的抽屉做探针，最后写出 SceneGraph。铰接家具关闭自碰撞：相邻抽屉的凸包互相外扩，会在初始时互相顶住。
 - 关节分**主动**（机器人关节，以及 `active_joints` 里列出的驱动关节）和**被动**（其余铰接关节）。主动关节漂移上限 `--joint-tol-active`（`--joint-tol` 是同一参数的别名，默认 0.02 rad：桌面上的单臂在零位被 500 N·m/rad 的位置驱动保持，实测重力下沉 0.0127 rad）；被动关节没有固定漂移上限，只要求静置后测量值仍在关节限位内、且该节点没有新增接触对（`added_contacts`），`--joint-tol-passive` 只决定什么时候报告"动了"。`check.json` 的 `settle.measured_joint_state` 是按节点、按关节名的静置后测量值，`settle.new_contacts` 是相对初始状态新增的接触对及其深度；顶层 `initial_joint_state` 是声明的意图。下游 episode 的初始状态取测量值。
 
@@ -84,7 +84,13 @@ python tools/scene_assemble.py check --spec ... --work WORK --headless  # Isaac 
 
 ### AIRBOT 无夹具桌面安装
 
-将场景 `robot` 的安装字段设为 `"on": "object.table"`、`"mount_style": "tabletop"`、`"xy_m": [-0.16, 0.07]` 和可选的 `"yaw_deg": 0`，然后重新运行 `prepare → plan → check`。桌面方式使用 `xy_m` 和偏航，桌沿方式使用 `mount.edge` 和 `mount.along_m`。
+Robots are always surface-mounted without a clamp. `prepare` removes all
+`tabletop_hardware_prims`, builds a `-tabletop` wrapper when hardware exists, and derives surface
+calibration from the remaining base. Place the robot with `"on": "object.table"` (or `"floor"`),
+`"xy_m": [-0.16, 0.07]`, and optional `"yaw_deg": 0`, then run `prepare → plan → check`.
+An explicit `base_pose` uses the strict world-frame Pose contract unchanged. Every robot record must
+have `collision.base_mount.kind = "surface"`; otherwise rerun prepare. Legacy mounting fields are
+rejected, and the entire remaining base footprint must fit within its support.
 
 `prepare` 生成一份本地 USD 包装层，在该层停用桌边夹具的视觉、螺丝和碰撞网格，再按剩余底座碰撞体计算支撑高度和占地。源资产、抓取夹爪和仿真固定基座沿用部署模型。
 
@@ -126,7 +132,7 @@ python tools/verify_a_line.py --spec examples/scene/plate-drawer-airbot.json \
 
 ## 由 agent 生成布局
 
-`tools/scene_author.py` 让 coding agent 从 `request.yaml`（`datafarm.request/1`）写出 `scene-layout.json`，主机每轮跑确定性关卡并决定是否接受。agent 只负责产出，它的自述不参与判定。循环在 `datafarm.scene.authoring.author_layout`（纯逻辑，agent 会话、prepare、机器人描述符都由调用方注入），接线在 `datafarm.entry.scene_author_cli`。
+目标与取舍见 [场景生成规格](scene-generation-spec.md)。`tools/scene_author.py` 让 coding agent 从 `request.yaml`（`datafarm.request/1`）写出 `scene-layout.json`，主机每轮跑确定性关卡并决定是否接受。agent 只负责产出，它的自述不参与判定。循环在 `datafarm.scene.authoring.author_layout`（纯逻辑，agent 会话、prepare、机器人描述符都由调用方注入），接线在 `datafarm.entry.scene_author_cli`。
 
 ```bash
 cp configs/scene-author.template.json my-agent.json   # 选后端、模型、每轮墙钟与预算
@@ -138,26 +144,21 @@ python tools/scene_author.py --request request.yaml --work WORK \
 每一轮：
 
 1. 拼 prompt：角色指令（`prompts/roles/scene-author.md` 及目录里登记的文档）+ request 原文 + 上一轮的主机诊断（逐行）。
-2. 在 `WORK/workspace/` 里起一个新的 agent 会话（不 resume），记一条 `datafarm.agent-call/1` 到 `WORK/agent-calls.jsonl`，transcript 在 `WORK/sessions/`。agent 只能用 `tools/simready.py search/probe` 并读 `workspace/host/` 下主机写的证据（`asset-records.json`、`plan.json`、`last-attempt.json`）。
+2. 在 `WORK/workspace/` 里起一个新的 agent 会话（不 resume，不在沙箱里），记一条 `datafarm.agent-call/1` 到 `WORK/agent-calls.jsonl`，transcript 在 `WORK/sessions/`。agent 用 `tools/simready.py search/probe` 选资产，读仓库里的 IR 文档和 `workspace/host/` 下主机写的证据（`asset-records.json`、`plan.json`、`last-attempt.json`）。
 3. 读 `workspace/scene-layout.json`。缺文件、不是 JSON、schema 不对都记成诊断，不中断循环。文件原样留存在 `WORK/attempts/<n>/scene-layout.json`。
 4. 资产集合（`assets[]` 中 prepare 读的字段 + 机器人）变了才由主机 prepare：缓存缺的资产先 `tools/simready.py fetch`，再跑 `tools/scene_assemble.py prepare`，产物在 `WORK/prepared/<集合摘要>/`。prepare 失败也是诊断。
-5. 跑符合性检查（`check_conformance`，有 AssetRecord 所以是完整检查）和 `run_plan`（占地 + 运动学可达）。`plan.json` 写在对应的 prepared 目录里。
+5. 跑薄符合性检查（`check_conformance`）和 `run_plan`（占地 + 运动学可达）。`plan.json` 写在对应的 prepared 目录里。
 6. plan 通过后用 Isaac Lab 解释器跑物理闸门 `tools/scene_assemble.py check --spec WORK/attempts/<n>/scene-layout.json --work WORK/prepared/<集合摘要>/ --headless`。布局是本轮留存的字节（与 `plan.json.spec_sha256` 一致），工作目录与 prepare 相同。超时（默认 1500 s）、解释器起不来、退出码不是 0/1、没有 `check.json` 都是可回给 agent 的诊断。`check.json` 与 `check.log` 留在 prepared 目录。
+6b. check 通过后跑视觉闸门：`tools/scene_snapshot.py --work WORK/prepared/<集合摘要>/ --out-dir WORK/attempts/<n>/views --headless`（同一 Isaac 解释器）渲染 3 张固定视角 PNG，再由 agent 配置 `visual.llm` 指向的多模态模型（fyp_api 网关）按 `prompts/roles/scene-visual-reviewer.md` 评审，输出 `{ok, issues}`。拒绝时每条 issue 是一行 `visual: ...` 诊断，截图同步到 `workspace/host/views/`。评审调用记进 `agent-calls.jsonl`（component `scene-author/visual`）。详见 [场景生成规格](scene-generation-spec.md)。
 7. 追加一行到只追加的 `WORK/attempts.jsonl`：轮次、布局 sha256、prepare 结果、符合性报告、plan 是否通过及诊断、`check` 块（`ran` / `ok` / `exit_code` / `summary`（漂移、穿透、探针、新接触对、测量关节值）/ `diagnostics` / `check.json` 路径）、agent 调用 id、时间戳、request sha256。
 
-接受条件：符合性 `ok` 且 `complete`，plan `ok`，并且 check `ok`。接受后布局复制到 `WORK/scene-layout.json`；到 `--max-rounds` 仍未接受就停，报告写明。报告是 `WORK/scene-authoring-report.json`（`datafarm.scene-authoring-report/1`）。同一个 `WORK` 再跑会从下一轮续跑（已接受则不再起会话）；换了 request 会被拒绝。退出码：0 接受，1 未接受，2 配置错误、没有可用沙箱、解释器缺失，或可见性探针发现泄漏（agent 未启动）。
+接受条件：符合性 `ok`，plan `ok`，check `ok`，并且 visual `ok`。接受后布局复制到 `WORK/scene-layout.json`；到 `--max-rounds` 仍未接受就停，报告写明。报告是 `WORK/scene-authoring-report.json`（`datafarm.scene-authoring-report/1`）。同一个 `WORK` 再跑会从下一轮续跑（已接受则不再起会话）；换了 request 会被拒绝。退出码：0 接受，1 未接受，2 配置错误或解释器缺失（agent 未启动）。
 
 **容差只有一个来源**：agent 配置的 `check` 节（模板见 `configs/scene-author.template.json`）。`check.python` / `check.env_script` / `check.timeout_s` 与 `settle_s`、`probe_s`、`drift_tol`、`speed_tol`、`joint_tol_active`、`joint_tol_passive`、`penetration_tol`、`nconmax`、`njmax` 全部由主机显式转成工具参数；未知键被拒绝。CLI 的 `--check-python`、`--check-env-script`、`--check-timeout-s` 覆盖配置，`--check-python` 缺省依次取 `check.python` 和 `$ISAAC_PYTHON`。`--headless` 总是传给工具。`check.env_script` 非空时命令包成 `bash -c 'source <script> && exec "$@"'`（Isaac Lab 的激活脚本）。
 
-**没有物理验证就不接受。** 配不出 check 解释器时工具在启动任何 agent 会话之前以 2 退出。唯一例外是显式 `--kinematic-only`：此时只按符合性 + plan 接受，`attempts.jsonl` 与报告都写 `check.mode: "kinematic-only"`，报告的 `not_verified` 保留 check 未跑，`next_step` 给出 GPU 主机上要跑的 check 命令。物理闸门通过时 `verified` 含 check，`next_step` 为空。可达性只是运动学 IK，不做避碰规划，也不判断抓取是否可行。
+**没有物理验证就不接受。** 配不出 check 解释器时工具在启动任何 agent 会话之前以 2 退出。可达性只是运动学 IK，不做避碰规划，也不判断抓取是否可行。
 
-**隔离。** 每一轮 agent 会话都跑在 OS 沙箱里（`datafarm.entry.scene_author_sandbox`，语义同 expert harness 的 allowlist）：guest 从空根开始，只出现系统目录、`/dev`、`/proc`、后端私有 `/tmp`；`WORK/workspace/` 与本轮私有 HOME（`WORK/sandbox/rounds/<n>/home/`）可写；角色允许的仓库文件快照（`WORK/sandbox/repo/`：两份 IR 文档、`configs/scene-roles.json`、`tools/simready.py`、`src/datafarm/kernel` 及其 import 闭包）、跑 `simready.py` 的解释器前缀、agent CLI 程序、`--cache`（SimReady 缓存）与 `--robot-package` 只读可见——角色指令让 agent 跑 `tools/simready.py search/probe` 并信 `host/asset-records.json`，所以这两处必须看得见。其余都不存在：仓库本体（`examples/`、`runs/`、`verification/`、`.git`、`prompts/`、`src/`、`tools/`、`configs/`）、`WORK` 下的 `sessions/`、`attempts/`、`prepared/`、往轮 HOME、真实 HOME 里的 agent 配置与凭据目录。缓存/机器人包只有在**不**传给构造器（因而留在 `hidden` 里）时才进遮蔽清单：绑定与“断言不存在”互斥。
-
-每轮启动 agent 之前，在同一个沙箱里跑探针（`datafarm.adapters.sandbox.run_probe`）：每个遮蔽路径都必须不可见（先试 `umount` 再读），工作区必须可写。任何泄漏或工作区不可写都失败关闭——本轮不启动 agent，工具以 2 退出，探针 JSON 落在 `WORK/sandbox/rounds/<n>/isolation-probe.json`（spec 在 `sandbox-spec.json`）。调用记录 `extra.isolation` 带同一份摘要（`mode`、`base`、`guest_root`、`ok`、`degraded`、`ro_soft`、`readonly_enforced`、`leaks`、`writable_readonly`、spec/probe 相对路径；`mode: none` 时是显式退出字符串）。
-
-默认 `sandbox.mode = bwrap`，回退 `proot`（`unshare` 会把 allowlist 退化成整个仓库可见的 denylist，所以不接受）；都不可用就失败关闭，除非在 agent 配置里写 `{"sandbox": {"mode": "none"}}` 显式退出（调用记录写 `isolation: none` 与 opt-out 说明）。**proot 没有只读 bind**：未切换用户时（`ro_soft`）只读目录实际可写，摘要如实写 `ro_soft: true` 且 `readonly_enforced: false`，只做遮蔽与可写性判定，绝不声称只读强制；bwrap 下为真实只读 bind。
-
-角色指令禁止 agent 读 `examples/scene/` 下手写的布局：那是另一个任务的产物，照抄会让它绕开从 request 推导的过程，测出来的只是复制能力。格式以 `docs/ir/scene-layout.md` 为准，它自带的片段足以说明文档形状。现在这条有沙箱兜底：仓库本体不在 guest 里，而不只是“叫它别读”。
+**不隔离。** agent 会话直接在 `WORK/workspace/` 里运行，仓库可读。“不要照抄别的任务的布局”只靠角色指令约束（`prompts/roles/scene-author.md`）。主机读 `scene-layout.json`、写 `host/` 之前会删掉 agent 换成符号链接的这两项。
 
 ## 限制
 

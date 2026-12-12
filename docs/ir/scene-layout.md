@@ -85,10 +85,9 @@
 | `asset_id` | 是 | 机器人 AssetRecord 的 id，`prepare` 用 `package_asset` 生成它 |
 | `package_asset` | 是 | 机器人包 `delivery_manifest.json` 里的资产名（如 `airbot_single`）；`plan`/`check` 用它重新解析 URDF |
 | `on` | 无 `base_pose` 时是 | 支撑节点 id 或 `"floor"` |
-| `xy_m` | 平放安装时是 | 世界系水平位置 `[x, y]`，m；桌沿夹装的机器人不写，由 `mount` 推导 |
-| `yaw_deg` | 否 | 平放安装的偏航角，度，默认 0 |
-| `mount` | 桌沿夹装时是 | `{"edge": "+x" \| "-x" \| "+y" \| "-y", "along_m": m}`：夹住支撑的哪条边、沿边位置（支撑局部系） |
-| `base_pose` | 否 | 显式基座位姿；给了就原样使用，忽略 `on`/`xy_m`/`mount` |
+| `xy_m` | Required without `base_pose` | World-frame horizontal position `[x, y]` in metres. |
+| `yaw_deg` | No | Surface-mount yaw in degrees; default 0. |
+| `base_pose` | No | Explicit world-frame pose, exactly `{"frame_id": "world", "position_m": [x, y, z], "quaternion_xyzw": [x, y, z, w]}`. Position: three finite numbers in metres; rotation: four finite numbers forming a unit quaternion in xyzw order. Unknown/missing or invalid fields are rejected with the expected contract, never renamed. Validated poses are used unchanged, overriding `on`/`xy_m`/`yaw_deg`, but not the clamp-free mount requirement. |
 | `arms` | 是 | 数组，MVP 写 `["left"]`，允许 `left`/`right` 的非空子集 |
 | `gripper` | 是 | 固定 `"g2"` |
 | `tcp_link` | 是 | 模型 TCP 所在 link；`robot-descriptor` 的 `model_semantics.tcp_candidates` 必须有该 link 的候选，否则报错 |
@@ -96,19 +95,21 @@
 | `tool_approach_axis` | 是 | 工具系里指向接近方向的轴，`x` / `y` / `z` |
 | `limit_margin_rad` | 否 | IK 关节限位余量，rad，默认 0.05 |
 
-无 `base_pose` 时，摆位读 Robot AssetRecord 里的安装标定（来源 `configs/robot-mounts.json`，`prepare` 用实测碰撞包围盒复核后写进 Record）：
+The robot is always surface-mounted without a clamp. `prepare` removes all hardware listed in
+`tabletop_hardware_prims` and derives the mount calibration from the remaining base.
+Placement reads the Robot AssetRecord; even an explicit `base_pose` requires a surface record:
 
 | 字段 | 含义 |
 | --- | --- |
-| `collision.base_support_z_m` | 压在支撑面上的那块板的下表面，基座坐标系 z |
-| `collision.base_footprint_min_m` / `_max_m` | 同一块板的 xy 占地矩形 |
-| `collision.base_mount` | `{"kind": "surface"}` 或 `{"kind": "edge_clamp", "axis", "edge_plane_m", "overhang_m"}` |
-| `collision.base_bbox_min_m` / `_max_m` | 基座刚体**全部**碰撞体的实测包围盒（含 C 型夹），只作证据 |
+| `collision.base_support_z_m` | Underside of the remaining base, in the robot base frame (metres). |
+| `collision.base_footprint_min_m` / `_max_m` | XY footprint rectangle of the remaining base. |
+| `collision.base_mount` | `{"kind": "surface"}` only; other kinds are rejected with an instruction to rerun prepare. |
+| `collision.base_bbox_min_m` / `_max_m` | Measured bbox of the remaining base after removing clamp hardware; evidence only. |
 
-高度永远是 `z = 支撑顶面 + SUPPORT_CLEARANCE_M − collision.base_support_z_m`；用碰撞包围盒底面会让带 C 型夹的基座悬空约 10 cm。
+Derived height is always `z = support top + SUPPORT_CLEARANCE_M − collision.base_support_z_m`.
+The complete base footprint must fit within its support; no mounting overhang is allowed.
 
 - `surface`：要求 `xy_m`（+可选 `yaw_deg`），板必须整块落在支撑顶面内。
-- `edge_clamp`：要求 `mount`。偏航由 `base_mount.axis`（夹具朝外的基座轴）与支撑边法向对齐决定；基座 xy 让 `edge_plane_m` 那条平面与支撑边重合——夹具竖臂在支撑外、板压在支撑顶面上。占地检查允许板越过夹持边 `overhang_m`（模型里板比竖臂内侧多伸出的那点），其余三边以及沿边方向仍必须落在支撑顶面内。支撑是 `"floor"` 时直接报错：地板没有边。
 
 Record 缺这些字段时 `plan` 报错（提示重跑 `prepare`），不会退回用碰撞包围盒底面蒙一个高度。
 
@@ -254,38 +255,27 @@ Record 缺这些字段时 `plan` 报错（提示重跑 `prepare`），不会退�
 
 ## 请求符合性
 
-`datafarm.scene.conformance.check_conformance(request, layout, records, rules)` 在 `plan` 之前做确定性检查，
-确认布局忠实实现了 [Request](request.md)。它不碰几何和物理，只比对结构；能否摆下、够到仍由 `plan`/`check` 决定。
+`datafarm.scene.conformance.check_conformance(request, layout, rules)` 在 `plan` 之前做确定性检查，
+只比对布局和 [Request](request.md) 的结构对应关系，不碰几何和物理；能否摆下、够到、站稳由 `plan`/`check` 决定
+（取舍见 [场景生成规格](../reference/scene-generation-spec.md)）。
 
 ```python
-report = check_conformance(request, layout, records, rules)  # rules = load_role_rules("configs/scene-roles.json")
+report = check_conformance(request, layout, rules)  # rules = load_role_rules("configs/scene-roles.json")
 report.ok        # 没有 problems
 report.problems  # list[str]，一行一条
-report.skipped   # 因缺 AssetRecord 而跳过的关节检查
-report.complete  # 没有 skipped
 ```
 
 - **节点映射**：`count=1` 时 `node_id == object_id`；`count>1` 时用 `<object_id>.<i>`（i 从 0 起）。
   每个请求物体恰好对应一个布局节点，布局里不允许请求之外的节点（机器人节点除外）。
+- **Semantic category**: each mapped node's `semantic_tag` must equal the request object's `category`.
 - **角色**：布局 `assets[].role` 必须等于请求 `role`。
 - **支撑**：`constraints.support`（缺省 `floor`）必须等于节点 `on`（缺省 `floor`）。
-- **关节**：请求给了 `joint` 时，AssetRecord 必须有该类型的关节；`joint_state: open` / `closed`
-  把关节位置按行程 `[lower, upper]` 从下限归一化，`open` 要求至少一个该类型关节 ≥ `open_min_fraction`，
-  `closed` 要求至少一个 ≤ `closed_max_fraction`。没有传 AssetRecord 时这些检查记为 `skipped`，
-  `complete=False`；`ok` 仍可能为真，调用方自己决定是否接受不完整报告。
+- **可达性目标数**：每个节点至少有 `roles.<role>.reach_targets_min` 个 `reach_targets`（`task_object`、`receptacle` 为 1，
+  `background` 为 0），否则可达性会被空过。
 - **机器人**：布局 `robot.package_asset`（规则表给出 `asset_id` 时也检查它）必须匹配请求 `robot`。
-- **资产来源**：请求给了 `scene.asset_sources`、布局资产又带 `simready` 时，`simready` 必须在允许列表里。
-- **角色规则**：见下表，取值在 `configs/scene-roles.json`。
 
-| 角色 | 规则 |
-| --- | --- |
-| `task_object` | 至少 1 个 `reach_targets` 指向该节点；节点必须声明 `randomization`（`position_jitter_m` 或 `yaw_range_deg`） |
-| `receptacle` | 至少 1 个 `reach_targets` 指向该节点；至少 1 个 `probes` 的 `node` 是该节点，且该 probe 的资产属于某个 `task_object` 节点 |
-| `background` | 无额外规则（`reach_targets_min: 0`） |
-
-规则表 schema 为 `datafarm.scene-roles/1`：`roles.<role>.reach_targets_min` / `require_probe` /
-`probe_asset_role` / `require_randomization`，`joint_state.open_min_fraction` / `closed_max_fraction`，
-`robots.<request robot>.package_asset`（可选 `asset_id`）。阈值都按关节行程从下限起算。
+规则表 schema 为 `datafarm.scene-roles/1`：`roles.<role>.reach_targets_min`，`robots.<request robot>.package_asset`
+（可选 `asset_id`）。`probes`、`randomization`、关节开合与 `asset_sources` 不在符合性检查之列。
 
 ## 限制
 
