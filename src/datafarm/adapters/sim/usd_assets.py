@@ -603,3 +603,62 @@ def anchor_to_world(wrapper: Path, body: str, joint_name: str = "datafarm_world_
         authored.append(prim_ref(body_path))
     stage.GetRootLayer().Save()
     return {"world_anchor_body": prim_ref(body_path), "authored_articulation_root": authored}
+
+
+def load_contact_config(path: Path | None, *, backend: str, asset_ids: Sequence[str]) -> dict[str, Any]:
+    """Explicit task-local MuJoCo-Warp contact overrides; absence preserves source values."""
+    if path is None:
+        return {}
+    raw = Path(path).read_bytes()
+    config = json.loads(raw)
+    if not isinstance(config, dict) or set(config) != {"schema", "backend", "assets"}:
+        raise ValueError("contact config requires schema, backend and assets only")
+    if config["schema"] != "datafarm.contact-config/1" or config["backend"] != backend or backend != "newton_mjwarp":
+        raise ValueError("contact config supports explicit newton_mjwarp only")
+    entries = config["assets"]
+    if not isinstance(entries, dict) or not entries or set(entries) - set(asset_ids):
+        raise ValueError("contact config needs nonempty known asset IDs")
+    for entry in entries.values():
+        if not isinstance(entry, dict) or set(entry) != {"solref", "source", "reason"}:
+            raise ValueError("contact entry requires solref, source and reason only")
+        for key in ("source", "reason"):
+            if not isinstance(entry[key], str) or not entry[key].strip():
+                raise ValueError(f"contact {key} must be nonempty")
+        values = entry["solref"]
+        if (not isinstance(values, list) or len(values) != 2
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0
+                       for v in values)):
+            raise ValueError("solref must contain positive finite time constant (seconds) and damping ratio")
+    return {"config_sha256": hashlib.sha256(raw).hexdigest(), "config_bytes": raw, "assets": entries, "backend": backend}
+
+
+def apply_contact_config(wrapper: Path, entry: Mapping[str, Any], *, config_sha256: str) -> dict[str, Any]:
+    """Author only the local wrapper before cfg-owned asset import, never the fetched layers.
+
+    This records USD authoring, NOT proof of effective solver values; runtime readback is separate.
+    """
+    _, Sdf, Usd, _, UsdPhysics, _ = _pxr()
+    from pxr import Vt
+    stage = Usd.Stage.Open(str(wrapper))
+    if stage is None:
+        raise ValueError("cannot open contact wrapper")
+    stage.SetEditTarget(stage.GetRootLayer())
+    prims = [p for p in Usd.PrimRange(stage.GetPseudoRoot(), Usd.TraverseInstanceProxies())
+             if p.HasAPI(UsdPhysics.CollisionAPI)]
+    if not prims or any(p.IsInstanceProxy() or p.IsInstance() for p in prims):
+        raise ValueError("contact wrapper needs editable collision prims")
+    changes = []
+    for prim in prims:
+        existing = prim.GetAttribute("mjc:solref")
+        if existing and existing.GetTypeName() != Sdf.ValueTypeNames.FloatArray:
+            raise ValueError("mjc:solref must use official FloatArray type")
+        before = existing.Get() if existing else None
+        changes.append({"prim": prim_ref(prim.GetPath()), "before": list(before) if before is not None else None,
+                        "after": list(entry["solref"])})
+    for prim in prims:
+        if not prim.CreateAttribute("mjc:solref", Sdf.ValueTypeNames.FloatArray).Set(Vt.FloatArray(entry["solref"])):
+            raise ValueError("could not author contact solref")
+    stage.GetRootLayer().Save()
+    return {"schema": "datafarm.contact-authoring/1", "backend": "newton_mjwarp",
+            "config_sha256": config_sha256, "source": entry["source"], "reason": entry["reason"],
+            "changes": changes, "effective_solver_verified": False}

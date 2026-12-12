@@ -195,7 +195,10 @@ def test_prepare_always_removes_clamp_and_calibrates_remaining_surface(prepared_
     assert collision["base_footprint_min_m"] == measured["bbox_min_m"][:2]
     assert collision["base_footprint_max_m"] == measured["bbox_max_m"][:2]
     if hardware:
-        target = args.work / "collision" / f"{package_asset}-tabletop.usda"
+        target = Path(prepared["assets"]["robot.arm"]["wrapper"])
+        assert target.parent.parent == (args.work / "collision").resolve()
+        assert target.parent.name.startswith("generation-")
+        assert target.name == f"{package_asset}-tabletop.usda"
         assert calls == [("wrapper", usd, target, hardware), ("bbox", target)]
         assert prepared["assets"]["robot.arm"]["wrapper"] == str(target.resolve())
     else:
