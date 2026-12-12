@@ -6,6 +6,35 @@ The bundle is a TASK ARTIFACT the agent derives for the current task (second lay
 All paths are absolute deployment paths. Bundles are read-only inputs; never copy large media,
 reference them by path (sha256 is computed by the tools).
 
+## Compatibility boundary: H3-only legacy preset
+
+`layout: "t3"` is the explicit historical **h3-legacy-t-layout-v1** adapter preset,
+not a DataFarm Camera API requirement. It declares panel slots head/left/right;
+input `real.head`, `real.left`, `real.right` explicitly map source videos to them.
+Camera IDs elsewhere are opaque exact IDs, never interpreted by substring. The
+H3 spatial/crop/reference helpers remain legacy triple-view algorithms; do not
+route arbitrary raw SceneGraph/RenderSpec/RenderManifest streams through them.
+Core RGB capture and HDF5 export do not require this layout, these names, three
+views, or these resolutions. The independent PI0.5 triple-view/224 preprocessing
+is model-specific and remains unchanged.
+
+For SAPIEN wide-FOV replay use `camera_overrides: {"camera.inspection":
+{"fov_scale": 0.65}}`. The legacy `wrist_fov_factor` scalar is accepted only with
+explicit `legacy_camera_ids`, or opt-in `legacy_camera_preset:
+"h3-legacy-t-layout-v1"` mapping **exactly** `cam_left_wrist` and `cam_right_wrist`.
+Other IDs need explicit mappings; scalar-only non-unit configs intentionally fail
+validation rather than silently selecting cameras. Unit scalar/no-op remains valid.
+The factor multiplies focal lengths, not angular FOV. Preserve replay original and
+effective K and never claim a wide replay is an untouched capture.
+
+`h3_episode_references` may declare `layout_preset: "h3-legacy-t-layout-v1"`;
+omission retains the adapter's documented legacy default. Unknown presets fail.
+H3 crop-back retains its historical fractional ffmpeg raster convention and now
+records source clip hashes, layout/version, interpolation, output size and identity
+frame mapping. It is **not** the general calibrated raw-RGB transform helper; see
+`docs/phase3/iteration-04/03-image-preprocessing.md`. No new H3 layout algorithm or
+camera IR is introduced.
+
 The render mode and any OOD axes are NOT supplied by the
 harness. `run_id` and `mode_confirmations` record the current user's in-scope instruction (verbatim quote +
 where it was given); `h3_bundle.py` copies them into the render intent and stops when they are missing.

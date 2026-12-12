@@ -6,10 +6,10 @@ H3 渲染器复制 white carrier 所展示的内容：浅色的模拟器机器�
 抖动。本工具用相同 seed 再次运行该 attempt 自己的冻结 expert 入口
 （`W/task/expert/run_seed.py SEED OUTDIR --image`），只改变相机看到的内容：
 
-  wrist_fov_factor  wrist 相机焦距 x F（位姿与主点不变），在每次渲染前应用到名称含 *wrist* 的每个 SAPIEN 相机
-                    组件，无论任务如何构建它；原始内参与
-                    实际使用的内参都会被记录。H3 渲染更宽的 wrist 视图，再由 `h3_wrist_crop.py` 按 F 裁回，
-                    因此输出保留 white 自身的 wrist 相机模型；
+  camera_overrides {camera_id: {"fov_scale": F}}：仅按完整相机 ID 匹配，焦距乘以 F，位姿与主点不变；
+                    原始/实际内参与选择来源都会记录。F 是焦距倍率，不是角度倍率。
+  wrist_fov_factor  兼容标量；非 1 时必须提供 legacy_camera_ids 或显式选择
+                    legacy_camera_preset="h3-legacy-t-layout-v1"。绝不根据名称子串推断相机用途。
   image_stride      每张采集图像对应的物理步数，适用于暴露 IMAGE_STRIDE 的脚本（用密集 white 代替
                     低帧率 white；绝不对低帧率 white 做插值）；
   colors            仅渲染的基础颜色：实体名称、"@dynamic"（每个自由刚体）、"@robot"（每个机器人
@@ -43,6 +43,7 @@ import fnmatch
 import hashlib
 import importlib.util
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -50,7 +51,55 @@ SPEC_SCHEMA = "datafarm.white-replay/1"
 REPORT_NAME = "white-replay.json"
 SHAPE_KINDS = ("recolor", "barrel", "heads", "studs", "apple", "stem", "box", "revolve_z", "handle", "hide")
 EXTRA_KINDS = ("box", "cylinder")
-SPEC_KEYS = ("schema", "wrist_fov_factor", "image_stride", "colors", "shapes", "extras", "notes")
+SPEC_KEYS = ("schema", "camera_overrides", "wrist_fov_factor", "legacy_camera_ids", "legacy_camera_preset",
+             "image_stride", "colors", "shapes", "extras", "notes")
+FOV_TRANSFORM_VERSION = "datafarm.camera-focal-scale/1"
+# This opt-in adapter preset is an exact ID mapping, not a role/name heuristic.
+LEGACY_CAMERA_PRESETS = {"h3-legacy-t-layout-v1": ("cam_left_wrist", "cam_right_wrist")}
+
+
+def _positive_scale(value, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{where} must be a finite positive number")
+    return float(value)
+
+
+def camera_fov_config(spec: dict) -> dict[str, dict]:
+    """Resolve explicit exact-ID targets, without importing a simulator or camera IR."""
+    overrides = spec.get("camera_overrides", {})
+    if not isinstance(overrides, dict):
+        raise ValueError("camera_overrides must be an object keyed by exact camera_id")
+    result = {}
+    for camera_id, options in overrides.items():
+        if not isinstance(camera_id, str) or not camera_id.strip():
+            raise ValueError("camera_overrides camera_id must be a non-empty string")
+        if not isinstance(options, dict) or set(options) != {"fov_scale"}:
+            raise ValueError(f"camera_overrides[{camera_id}] needs exactly fov_scale")
+        result[camera_id] = {"fov_scale": _positive_scale(options["fov_scale"], "fov_scale"),
+                             "selection_source": "camera_overrides"}
+    factor = _positive_scale(spec.get("wrist_fov_factor", 1.0), "wrist_fov_factor")
+    if not 0.3 <= factor <= 1.0:
+        raise ValueError("wrist_fov_factor must be in [0.3, 1.0] (1.0 = unchanged)")
+    ids = spec.get("legacy_camera_ids")
+    preset = spec.get("legacy_camera_preset")
+    if ids is not None and preset is not None:
+        raise ValueError("choose legacy_camera_ids or legacy_camera_preset, not both")
+    if ids is not None:
+        if (not isinstance(ids, list) or not ids
+                or any(not isinstance(n, str) or not n.strip() for n in ids) or len(set(ids)) != len(ids)):
+            raise ValueError("legacy_camera_ids must be a non-empty list of distinct exact camera IDs")
+    if preset is not None:
+        if not isinstance(preset, str) or preset not in LEGACY_CAMERA_PRESETS:
+            raise ValueError("unknown legacy_camera_preset; supported: h3-legacy-t-layout-v1")
+        ids = LEGACY_CAMERA_PRESETS[preset]
+    if factor != 1.0 and ids is None:
+        raise ValueError("wrist_fov_factor requires explicit legacy_camera_ids or legacy_camera_preset")
+    for camera_id in ids or ():
+        if camera_id in result:
+            raise ValueError(f"duplicate FOV target {camera_id}: legacy and camera_overrides overlap")
+        result[camera_id] = {"fov_scale": factor, "selection_source":
+                             f"legacy_camera_preset:{preset}" if preset else "legacy_camera_ids"}
+    return result
 
 
 def sha256(path) -> str:
@@ -78,9 +127,10 @@ def validate_spec(spec: dict) -> list[str]:
     for key in spec:
         if key not in SPEC_KEYS:
             problems.append(f"unknown key {key!r}")
-    f = spec.get("wrist_fov_factor", 1.0)
-    if not isinstance(f, (int, float)) or not 0.3 <= float(f) <= 1.0:
-        problems.append("wrist_fov_factor must be in [0.3, 1.0] (1.0 = unchanged)")
+    try:
+        camera_fov_config(spec)
+    except ValueError as exc:
+        problems.append(str(exc))
     stride = spec.get("image_stride")
     if stride is not None and (not isinstance(stride, int) or stride < 1):
         problems.append("image_stride must be a positive integer or null")
@@ -173,10 +223,14 @@ def load_spec(path) -> dict:
 
 
 def scale_k(K, f: float):
-    """把相机矩阵的 fx、fy 乘以 f（保持主点不变）。"""
-    K = [list(map(float, r)) for r in K]
+    """Scale fx/fy only. This optical change is not image crop/resize geometry."""
+    from datafarm.render.image_transforms import validate_intrinsics
+    K = validate_intrinsics(K)
+    f = _positive_scale(f, "fov_scale")
     K[0][0] *= f
     K[1][1] *= f
+    if not all(math.isfinite(x) for row in K for x in row):
+        raise ValueError("scaled intrinsics must be finite")
     return K
 
 
@@ -274,21 +328,37 @@ def compare_logs(attempt: Path, out: Path) -> dict:
     return {"state_log": None, "state_log_identical": False}
 
 
-def wrist_cameras_scaled(report: dict, f: float) -> bool:
-    """渲染器使用的每个 wrist 相机都有 fx, fy = f x 其原始值（且至少有一个 wrist 相机）。"""
-    cams = {n: c for n, c in (report.get("camera_intrinsics") or {}).items() if "wrist" in n}
-    if not cams:
+def _same_k(a, b) -> bool:
+    from datafarm.render.image_transforms import validate_intrinsics
+    try:
+        a, b = validate_intrinsics(a), validate_intrinsics(b)
+    except (ValueError, TypeError):
         return False
-    for c in cams.values():
-        k0, k1 = c.get("K_original"), c.get("K_used")
-        if not (k0 and k1):
+    return all(math.isclose(x, y, rel_tol=1e-6, abs_tol=1e-6)
+               for ra, rb in zip(a, b) for x, y in zip(ra, rb))
+
+
+def cameras_scaled(report: dict, targets: dict) -> bool:
+    """Every explicitly requested camera must exist and match the full expected K."""
+    cams = report.get("camera_intrinsics") or {}
+    for camera_id, options in targets.items():
+        rec = cams.get(camera_id, {})
+        try:
+            expected = scale_k(rec.get("K_original"), options["fov_scale"])
+        except (ValueError, TypeError):
             return False
-        for i in (0, 1):
-            if abs(float(k1[i][i]) - f * float(k0[i][i])) > 1e-3 * max(1.0, abs(float(k0[i][i]))):
-                return False
-        if abs(float(k1[0][2]) - float(k0[0][2])) > 1e-3 or abs(float(k1[1][2]) - float(k0[1][2])) > 1e-3:
+        if not _same_k(rec.get("K_effective", rec.get("K_used")), expected):
+            return False
+        if "K_used" in rec and not _same_k(rec["K_used"], expected):
             return False
     return True
+
+
+def wrist_cameras_scaled(report: dict, f: float, camera_ids=None) -> bool:
+    """Deprecated exact-ID wrapper; callers must supply IDs (no implicit preset)."""
+    if not camera_ids:
+        raise ValueError("wrist_cameras_scaled requires explicit camera_ids")
+    return cameras_scaled(report, {n: {"fov_scale": f} for n in camera_ids})
 
 
 def replay_ok(report: dict, spec: dict) -> bool:
@@ -297,9 +367,11 @@ def replay_ok(report: dict, spec: dict) -> bool:
     colors = spec.get("colors") or {}
     shapes = spec.get("shapes") or {}
     extras = spec.get("extras") or []
-    f = float(spec.get("wrist_fov_factor", 1.0))
+    if validate_spec(spec):
+        return False
+    targets = camera_fov_config(spec)
     return bool(report.get("state_log_identical")
-                and (f == 1.0 or wrist_cameras_scaled(report, f))
+                and cameras_scaled(report, targets)
                 and (not colors or report.get("recoloured_entities"))
                 and not report.get("recolour_leaks")
                 and (not spec.get("image_stride") or report.get("image_stride"))
@@ -671,34 +743,72 @@ def install_colors(colors: dict, shaped: dict, recoloured: dict, leaks: list | N
     return capped
 
 
-def install_wrist_fov(f: float, patched: list, cam_intrinsics: dict) -> None:
-    """在渲染器处把名称含 'wrist' 的每个相机组件的 fx、fy 乘以 f：每次渲染前，
-    仍处于原始焦距的 wrist 相机（首次渲染，或任务重置了它）会被设为 f x 原始值，主点
-    保持不变。每个相机的原始内参与实际使用内参都会被记录，因此报告能显示实际
-    渲染内容，无论任务如何构建相机。"""
+def install_camera_fov(targets: dict, patched: list, cam_intrinsics: dict) -> None:
+    """Patch exact camera IDs before each render; preserve baseline and avoid compounding.
+
+    A reset to original K is reapplied; an unexpected targeted recalibration or duplicate
+    runtime ID fails rather than silently inventing calibration provenance.
+    """
     import sapien
+    # Validate even direct programmatic callers before installing the hook.
+    config = camera_fov_config({"camera_overrides": {
+        n: {"fov_scale": c["fov_scale"]} for n, c in targets.items()}})
+    for n in config:
+        config[n]["selection_source"] = targets[n].get("selection_source", "camera_overrides")
     orig_ur = sapien.Scene.update_render
 
     def update_render(scene, *x, **kw):
+        cameras, seen = [], set()
         for e in scene.entities:
             for c in e.components:
                 if type(c).__name__ != "RenderCameraComponent":
                     continue
                 nm = getattr(c, "name", "") or e.name
-                K = [list(map(float, r)) for r in c.get_intrinsic_matrix()]
-                rec = cam_intrinsics.setdefault(nm, {"K_original": K, "width": int(c.width), "height": int(c.height),
-                                                     "applied": 0})
-                if "wrist" in nm and f != 1.0 and abs(K[0][0] - rec["K_original"][0][0]) < 1e-6:
-                    c.set_focal_lengths(rec["K_original"][0][0] * f, rec["K_original"][1][1] * f)
+                if not isinstance(nm, str) or not nm.strip() or nm in seen:
+                    raise ValueError(f"camera must have a unique non-empty exact ID: {nm!r}")
+                seen.add(nm)
+                cameras.append((nm, c))
+        for nm, c in cameras:
+            from datafarm.render.image_transforms import validate_intrinsics
+            K = validate_intrinsics(c.get_intrinsic_matrix())
+            options = config.get(nm, {"fov_scale": 1.0, "selection_source": "unchanged:not-selected"})
+            rec = cam_intrinsics.setdefault(nm, {
+                "camera_id": nm, "K_original": K, "width": int(c.width), "height": int(c.height),
+                "fov_scale": options["fov_scale"], "selection_source": options["selection_source"],
+                "transform_version": FOV_TRANSFORM_VERSION, "applied": 0})
+            expected = scale_k(rec["K_original"], options["fov_scale"])
+            if nm in config:
+                if (int(c.width), int(c.height)) != (rec["width"], rec["height"]):
+                    raise ValueError(f"targeted camera {nm} dimensions changed during replay")
+                if not _same_k(K, expected):
+                    if not _same_k(K, rec["K_original"]):
+                        raise ValueError(f"targeted camera {nm} changed calibration during replay")
+                    c.set_focal_lengths(expected[0][0], expected[1][1])
                     rec["applied"] += 1
                     if nm not in patched:
                         patched.append(nm)
-                rec["K_used"] = [list(map(float, r)) for r in c.get_intrinsic_matrix()]
+            rec["K_effective"] = validate_intrinsics(c.get_intrinsic_matrix())
+            rec["K_used"] = rec["K_effective"]  # existing report consumers
+            if nm in config and not _same_k(rec["K_effective"], expected):
+                raise ValueError(f"targeted camera {nm} failed to apply requested focal scale")
         return orig_ur(scene, *x, **kw)
     sapien.Scene.update_render = update_render
 
 
+def install_wrist_fov(f: float, patched: list, cam_intrinsics: dict, *, camera_ids=None, preset=None) -> None:
+    """Compatibility entry point: a non-unit scalar needs explicit IDs or preset."""
+    spec = {"wrist_fov_factor": f}
+    if camera_ids is not None:
+        spec["legacy_camera_ids"] = camera_ids
+    if preset is not None:
+        spec["legacy_camera_preset"] = preset
+    install_camera_fov(camera_fov_config(spec), patched, cam_intrinsics)
+
+
 def replay(attempt: Path, out: Path, spec: dict, entry: tuple | None = None) -> dict:
+    problems = validate_spec(spec)
+    if problems:
+        raise ValueError("invalid white-replay spec: " + "; ".join(problems))
     if entry:   # 显式入口，仍会对照该 attempt 记录的源检查
         script, seed, how = Path(entry[0]).resolve(), int(entry[1]), "caller --entry"
         want = _recorded_source_sha(attempt)
@@ -722,7 +832,8 @@ def replay(attempt: Path, out: Path, spec: dict, entry: tuple | None = None) -> 
         mod.IMAGE_STRIDE = int(spec["image_stride"])
     patched, cam_intrinsics, added, shaped, recoloured, leaks = [], {}, {}, {}, {}, []
     f = float(spec.get("wrist_fov_factor", 1.0))
-    install_wrist_fov(f, patched, cam_intrinsics)
+    targets = camera_fov_config(spec)
+    install_camera_fov(targets, patched, cam_intrinsics)
     if spec.get("extras"):
         install_extras(spec["extras"], added)
     if spec.get("shapes"):
@@ -731,7 +842,8 @@ def replay(attempt: Path, out: Path, spec: dict, entry: tuple | None = None) -> 
     rc = mod.main() if hasattr(mod, "main") else mod.run(seed, str(out), True)
     report = {"schema": "datafarm.white-replay-report/1", "attempt": str(attempt), "out": str(out), "seed": seed,
               "script": str(script), "script_sha256": sha256(script), "entry_record": how, "rc": rc, "spec": spec,
-              "wrist_fov_factor": f, "patched_cameras": sorted(set(patched)), "camera_intrinsics": cam_intrinsics,
+              "wrist_fov_factor": f, "camera_fov_config": targets, "patched_cameras": sorted(set(patched)),
+              "camera_intrinsics": cam_intrinsics,
               "image_stride": stride, "recoloured_entities": {k: v for k, v in recoloured.items() if not k.startswith("_")},
               "unshared_material_shapes": (recoloured.get("_unshared") or {}).get("shapes", 0),
               "recolour_leaks": sorted(set(leaks)),

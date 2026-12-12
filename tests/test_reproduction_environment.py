@@ -602,3 +602,29 @@ def test_bootstrap_online_transport_same_safe_publication(tmp_path,bootstrap_byt
     wheel=env._bootstrap_wheel(control)
     assert wheel.read_bytes()==bootstrap_bytes and wheel.stat().st_nlink==1
     assert not list(control.glob('*.partial'))
+
+
+@pytest.mark.parametrize('graphics_fails',[False,True])
+def test_explicit_proot_does_not_probe_or_require_bwrap(monkeypatch,graphics_fails):
+    from datafarm.adapters.sandbox import scene_proot
+    metadata={'mode':'proot','security_boundary':False,'acknowledge_weak_isolation':True}
+    monkeypatch.setattr(scene_proot,'runtime_record',lambda v: metadata)
+    calls=[]
+    monkeypatch.setattr(env.shutil,'which',lambda name: None if name=='bwrap' else '/usr/bin/'+name)
+    def probe(cmd,**kw):
+        assert 'bwrap' not in str(cmd[0]);calls.append(cmd)
+        return result(returncode=1 if graphics_fails and 'Renderer' in str(cmd) else 0)
+    monkeypatch.setattr(env,'_process',probe)
+    report=env.probe_environment(env.ROOT,'native-mujoco',2,expert_runtime={'mode':'proot'})
+    assert not any('bwrap' in c['name'] for c in report['checks'])
+    assert next(c for c in report['checks'] if c['name']=='expert-runtime.proot')['detail']==metadata
+    assert report['status']==('BLOCKED' if graphics_fails else 'PASS')
+
+
+def test_invalid_explicit_runtime_rejected_before_environment_commands(monkeypatch):
+    from datafarm.adapters.sandbox import scene_proot
+    def reject(value):raise ValueError('invalid selection')
+    monkeypatch.setattr(scene_proot,'runtime_record',reject)
+    monkeypatch.setattr(env,'_process',lambda *a,**kw: pytest.fail('must not execute'))
+    with pytest.raises(ValueError,match='invalid selection'):
+        env.probe_environment(env.ROOT,'native-mujoco',2,expert_runtime={'mode':'proot'})

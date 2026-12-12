@@ -76,6 +76,9 @@ def validate_episode(payload):
     if "episode_measurements" in payload:
         from datafarm.kernel.episode_measurements import validate_measurements
         validate_measurements(payload["episode_measurements"], payload)
+    if "event" in payload["termination"]:
+        from datafarm.render.terminal_capture import source_event
+        source_event(payload)
     canonical_json_bytes(payload)
     return deepcopy(payload)
 
@@ -146,6 +149,8 @@ class EpisodeRecorder:
                    "replay": {"state_playback": "unverified", "action_replay": "unverified"},
                    "termination": {"status": status, "reason_code": reason_code,
                                    "trace_complete": len(self.states) == len(self.actions)+1}, "judgement": "unverified"}
+        from datafarm.render.terminal_capture import terminal_event
+        payload["termination"]["event"] = terminal_event(payload)
         checked = validate_episode(payload)
         # Final outcome metadata has a bounded reserve; never discard raw states to fit it.
         _require(len(canonical_json_bytes(checked)) <= self.max_bytes + 65536, "episode seal reserve exhausted")

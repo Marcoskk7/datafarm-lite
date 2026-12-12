@@ -70,7 +70,7 @@ class SpeedModeTests(unittest.TestCase):
         self.assertEqual(r['reason_code'],'SPEED_LIMIT')
         self.assertEqual(r['width_m'],s.host.width)
         self.assertTrue(s.host.held and s.host.released)
-        self.assertEqual(s.host.events[-1]['component'],'gripper_width_velocity')
+        self.assertEqual([e for e in s.host.events if e['kind'] == 'measured_speed_limit'][-1]['component'], 'gripper_width_velocity')
     def test_binary_open_leaves_margin_and_explicit_width_can_reach_maximum(self):
         fixture = service()
         limits = replace(fixture.profile, max_control_steps=60, max_total_control_steps=180)
@@ -162,7 +162,7 @@ class SpeedModeTests(unittest.TestCase):
                                   "target_pose": host.observe()["tcp"], "gripper": 1})
         self.assertEqual(result["reason_code"], "SPEED_LIMIT")
         self.assertEqual(result["step_attempts"], 1)
-        self.assertEqual(host.events[-2]["component"], "gripper_width_velocity")
+        self.assertEqual([e for e in host.events if e["kind"] == "measured_speed_limit"][-1]["component"], "gripper_width_velocity")
         self.assertEqual(held, ["arm_joint", "master_joint"])
 
     def test_tcp_gripper_rejects_unsupported_or_invalid_request_without_stepping(self):

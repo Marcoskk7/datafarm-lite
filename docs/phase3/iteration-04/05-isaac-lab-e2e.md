@@ -1,0 +1,216 @@
+# Isaac Lab online qualification runner
+
+**Full-task qualification: NOT EXECUTED; environment readiness BLOCKED.**
+Startup/graphics diagnostics and CPU contracts are not full qualification. No
+training, real-ready data or general physical-task success is claimed.
+
+## Entry points
+
+- `src/datafarm/adapters/render/isaac/online_capture.py`: `create_cameras(sim, spec,
+  graph)` before reset; `IsaacOnlineCapture(...).on_state(actual_state)` after
+  recorder.initial/measured, and `.finish(episode_ref=..., episode=..., engine=...)`.
+- `tools/isaac_lab_qualification.py`: explicit JSON config, no frozen task registry.
+  `--validate FILE --output FRESH_DIR` is CPU contract validation, not execution.
+  `--execute FILE --server-ready ENVIRONMENT_VERIFICATION --output FRESH_DIR` is
+  reserved for the initialized, pinned real server. Do not run until ready.
+- Return: `{episode_ref, render_spec, render_manifest, capture_ref,
+  dataset_admission: "unverified"}`. All are content-addressed ArtifactStore refs.
+- The runner invokes the deterministic Quality evaluator in a separate Python
+  process. That does not self-certify expert/judge/visual-review independence.
+- With `export: true`, the runner calls `tools/export_quality_sample.py`, which
+  re-evaluates the saved quality receipt and enforces State-Action/RGB admission.
+  It never changes `state_playback` to bypass the archival exporter.
+
+## Explicit request contract
+
+Schema: `datafarm.isaac-lab-qualification-request/1`. Paths are host paths in the
+runner request only, not portable IR. Copy the source-bound store, prepared asset
+index, robot package/wrappers and expert to the server; resolve paths there. Do not
+reuse another task's IDs, permission, scene or old evidence as authorization.
+
+| Field | Meaning |
+|---|---|
+| `store` | Existing ArtifactStore directory with all dependency bytes |
+| `prepared` | Existing directory containing `prepared.json`, source roots/wrappers/robot package |
+| `scene_ref`, `task_ref`, `quality_spec_ref` | Exact existing ArtifactRef objects |
+| `expert` | Explicit existing manual-strategy Python file, audited and executed via existing OS-isolated expert port |
+| `expert_class` | Optional safe public Python identifier, e.g. `TaskExpert`; omitted means module-level `run(actions)`, never guessed |
+| `strategy_provenance` | `{source_ref: ArtifactRef, basis: nonempty rationale}`; expert bytes must exactly equal source ref |
+| `control_profile` | Existing versioned ControlProfile, exactly 120 Hz |
+| `expert_budget` | `{timeout_s: positive finite <=3600, max_calls: positive integer <=100000}` |
+| `settle_steps`, `max_bytes` | Explicit initialization settle count and Episode recording cap |
+| `render_spec` | File with existing RenderSpec schema/views/variants; source scene must match |
+| `capture_budget` | `{max_frames, max_bytes, passes}`; bounded positive integers |
+| `attempt_id`, `seed` | Fresh explicit logical attempt ID and nonnegative integer seed |
+| `interaction_entity_id` | Task-role node with dynamic rigid AssetRecord bbox `[0.047,0.047,0.047]` metres |
+| `camera_case`, `quality_case` | One explicit `C1..C6` and `Q1..Q8` case per configuration |
+| `task_contract_ref` | Optional source-bound independent task contract |
+| `expert_runtime` | Optional existing explicitly acknowledged PRoot config, no implicit isolation downgrade |
+| `launcher_args` | Optional exact launcher flags, default headless; actual device must be CUDA |
+| `measurement_capture` | Optional boolean, default true; existing Newton solver evidence capture |
+| `derived_negative` | Only `missing_segmentation` (Q7) or `time_corruption` (Q8) |
+| `export` | Explicit bool, default false; invoke quality-gated training-sample export |
+| `export_segment` | Optional `[start_step,end_step]`, one explicit contiguous interval which must exactly match the independent receipt |
+
+RenderSpec is a template before the Episode is sealed: its Episode reference is
+rebound only to the actual newly recorded Episode after capture. Physical cameras
+use their declared camera IDs; virtual cameras use existing `view.<view_id>` identity.
+One baseline variant per view is required. Online RTX views must declare the
+same nonempty baseline light set: it is spawned once before reset/capture and
+retained in the sealed RenderSpec. Per-view light changes and material overrides
+require separate matched recapture, not rendering altered pixels or replaying
+states under an online claim. Newton Warp retains its existing empty light-set
+and asset-appearance contract. CPU contract tests do not qualify RTX pixels.
+The offline `capture`/terminal replay policy is rejected, not silently re-labelled.
+
+A scenario request must provide a genuinely source-bound dynamic 47 mm block and
+an existing manual approach/contact/carry/release strategy as appropriate. No new
+control algorithm, model call, three-step hold, fixture or action-state teleport
+is substituted. The existing `scene_runtime.load_scene` validates AssetRecords,
+asset bundle bytes, wrappers and robot descriptor; `record_scene_episode` verifies
+TaskIR/request/runtime/URDF source binding and uses `initialize`, `SceneMeasurements`,
+`IsaacControlHost` and `EpisodeRecorder`. Initial state writes occur only inside
+existing reset/initialization. Online capture never writes joints/root/body state.
+
+## Native object-ID capture
+
+Official source is pinned to IsaacLab v3.0.0 commit
+`e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`:
+
+- [Camera implementation](https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab/isaaclab/sensors/camera/camera.py)
+- [Newton renderer config](https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab_newton/isaaclab_newton/renderers/newton_warp_renderer_cfg.py)
+- [Newton segmentation mapping](https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab_newton/isaaclab_newton/renderers/segmentation.py)
+- [RTX renderer](https://github.com/isaac-sim/IsaacLab/blob/e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4/source/isaaclab_physx/isaaclab_physx/renderers/isaac_rtx_renderer.py)
+
+The source explicitly rejects `instance_segmentation_fast`: the public Camera key
+is `instance_segmentation`. RTX translates that name to its fast annotator internally.
+Newton declares the same public output and publishes
+`camera.data.info["instance_segmentation"]["idToLabels"]`. This is inspected API
+source, NOT a successful server run. Renderer config sets
+`colorize_instance_segmentation=False`; raw `(1,H,W,1)` integer buffers are saved
+as HxW integer NPY without pixel modification. RGB is uint8 HxWx3 lossless PNG.
+RGBA/colorized/negative/float label maps are not interpreted as object IDs.
+
+Source scene spawner configs add only `("datafarm_entity", node_id)` semantic tags.
+Newton groups shapes by their nearest labelled ancestor; renderer filter is
+`datafarm_entity:*`. This is metadata, not an occlusion/geometry/physics change.
+ID-to-entity mapping resolves native prim paths using exactly the existing loader's
+`/World/envs/env_0/<prim_name(node_id)>` identities and descendant boundaries.
+All declared entity IDs must be present, including zero-visible-pixel entities;
+no unseen ID is invented. Native `BACKGROUND` is explicit background. Native
+`UNLABELLED`/ground can carry `entity_id:null` as explicit unknown ownership, not
+be guessed as the target. Unknown paths, missing mappings or unsupported output
+remain unreliable/unavailable; the quality gate must abstain rather than accept
+3D projections as visibility proof. No depth training modality is introduced.
+
+## Timing, cameras and sealed sidecars
+
+Recorder hooks receive every genuine measured control step. Sampling follows each
+view's declared fps/120 stride, starts at step zero, and always captures terminal
+step N even when off-stride. Camera poses are computed from this measured state's
+entity/link transforms and declared offsets; virtual poses remain explicit. Both
+native intrinsic and optical pose readbacks are checked. Capture calls only render
+and Camera update; it never advances physics or writes state for replay.
+
+`capture_ref` is `datafarm.observation-capture/1` as in [04](04-observation-quality-gate.md):
+`episode_ref`, `scene_ref`, `task_id`, cameras with `camera_id/view_id/variant_id`,
+`intrinsics_ref/extrinsics_ref`, and frames with `frame_index/control_step/time_s/
+state_sha256/rgb_ref/segmentation{ref,mapping_ref}`. Mapping is
+`datafarm.segmentation-mapping/1` with identical bindings, `method:
+instance_segmentation`, `reliable`, `labels[{object_id,entity_id}]`, `background_ids`
+and reason codes. Original native metadata bytes are separately stored with an
+opaque ArtifactRef (USD prim paths must not masquerade as filesystem paths in IR).
+Missing segmentation remains empty, not a zero-ID fabricated frame.
+
+**Two extrinsics refs:** Quality sidecar contains periodic + exact terminal samples;
+RenderManifest gets separately saved periodic-only extrinsics matching CFR frame
+count/index. Off-stride terminal is never appended to CFR video with a made-up
+nominal time. Manifest carries raw `rgb_frames` and common Encoder/plan.manifest
+contracts. `state_playback` remains `unverified` because no replay was performed.
+
+## Matrix and negative controls
+
+Each C/Q case has explicit source scene/config refs. Case labels are an experiment
+plan, NOT a pass verdict. Use fresh attempt directories; do not overwrite previous
+failures, raw Episode, PNG, labels or quality receipts.
+
+| Case | Real collection required | Status here |
+|---|---|---|
+| C1 | One overhead, arbitrary camera identity | NOT EXECUTED |
+| C2 | Overhead plus side | NOT EXECUTED |
+| C3 | Different raw resolutions/intrinsics | NOT EXECUTED |
+| C4 | Physical mounted camera, measured mount pose | NOT EXECUTED |
+| C5 | Explicit virtual RenderSpec view | NOT EXECUTED |
+| C6 | Legacy Head/Wrist identifiers | NOT EXECUTED |
+| Q1 | Visible target, effective genuine motion | NOT EXECUTED |
+| Q2 | Physical source-bound occluder obscures target throughout | NOT EXECUTED |
+| Q3 | Only one physical camera sees target | NOT EXECUTED |
+| Q4 | Genuine transient grasp occlusion with event context | NOT EXECUTED |
+| Q5 | Existing expert produces meaningless static/empty actions | NOT EXECUTED |
+| Q6 | Existing expert includes bounded static interval | NOT EXECUTED |
+| Q7 | Separate derived sidecar removes segmentation only | CPU contract derivation; GPU source NOT EXECUTED |
+| Q8 | Separate derived sidecar corrupts timestamps only | CPU contract derivation; GPU source NOT EXECUTED |
+
+Q2/Q3/Q4 are physical scene/interaction experiments, never image erasure, synthetic
+zero masks or pixels changed to fool a gate. They require separately prepared,
+source-bound scene revisions and matched recapture. Q7/Q8 keep original capture and
+Episode refs intact; derived negatives are explicitly labelled
+`not_simulator_evidence:true`. Quality event windows/thresholds are task-specific
+and sourced; no universal motion/grasp threshold is invented by this runner.
+
+## Evidence, export and readback
+
+Outputs: `isaac-lab-e2e.json`, reference handoff, `quality-input.json`, independent
+`quality/quality-receipt.json` + `quality-ref.json`; optional quality-gated
+`episode.h5`, exporter stdout/stderr, and `hdf5_readback` in the report. Failures
+preserve `capture-partial.json` and already content-addressed raw frames. Evidence
+records source config/code/expert hashes, source scene/model refs, seed, actual
+GPU compute probe/device, package versions, Torch/CUDA/driver, requested/applied
+actuator records and actual q/entity/contact measurements. Component package versions
+are recorded separately from source `VERSION` (which can be 3.0.0 while the isaaclab
+component metadata is 28.0.0); source version is not inferred from package metadata.
+
+Readback compares every exported numeric State-Action array with original source
+values (NaNs included as missing measurements), RGB timestamps/state hashes and
+every RGB pixel against its original raw PNG ref. Segmentation must not appear
+as a training dataset. An export rejection is BLOCKED, not an automatic downgrade
+to unqualified training output. Raw Episode archival is separate from training
+sample admission.
+
+
+## Persistence / source pins
+
+Each raw captured frame writes a separate durable journal under `raw-video/`
+BEFORE video encoding. Journals bind frame/control/time/state hash, raw PNG,
+native buffer and metadata refs. Final refs are journaled separately. Encoder
+failure/abort stops only the runner-owned unfinished encoder processes and keeps
+partial video and all raw artifacts. A nonempty capture directory is rejected;
+no overwrite or deletion of previous attempts. Sealed Episode setup also records
+runner/capture code hashes and qualification config hash/seed/case labels. The
+clockless existing `expert_execution_end` event is explicitly assigned to the
+latest measured state by the scoped recorder subclass; no grasp/contact/progress
+event is invented. All existing timed control events retain their original clocks.
+
+
+
+## Runtime boundaries
+
+RTX executes in one fresh child, after strict source-bound environment readiness.
+The runner binds the installed Kit USD library/pxr origins before runtime imports;
+foreign/mismatched origins fail. The child has a 600-second wall cap for startup,
+execution, capture and export; timeout is failure, not retry or CPU fallback.
+Newton Warp uses its separate runtime path; Native MuJoCo evidence cannot qualify it.
+
+Online `readback()` requires sealed external Episode, receipt and capture refs.
+It checks exact numeric data, selected raw PNG pixels, complete frame clocks,
+intrinsics/extrinsics, both endpoints and the final action interval. Sample attributes
+cannot select their own shortened or different source. Readback rejects virtual
+datasets and external raw storage before value reads: the HDF5 digest must cover
+the sample's own bytes, not a mutable/missing donor or its fill values. Explicit
+State-Action-only readback retains source-receipt verification but does not require
+RGB capture identity/eligibility; RGB readback keeps those checks mandatory.
+HDF5 readback is integrity verification, not task success or proof of independent
+review isolation.
+
+See [environment readiness](01-environment-isolation.md),
+[quality contract](04-observation-quality-gate.md), and the [stage summary](../README.md).

@@ -224,6 +224,12 @@ class TCPMotionService:
         for k, maximum in limits.items():
             r[k] = number(r.get(k, maximum), positive=True)
             if r[k] > maximum:
+                self.host.emit(dict(kind='command_limit_violation', control_step=self.host.control_step,
+                                    parameter=k, commanded=r[k], frozen_limit=maximum,
+                                    origin='host_request_validation', raw_request=deepcopy(value),
+                                    unit={'linear_speed_m_s':'m/s', 'angular_speed_rad_s':'rad/s',
+                                          'position_tolerance_m':'m', 'orientation_tolerance_rad':'rad',
+                                          'max_wall_time_s':'s'}[k]))
                 raise ControlFault("INVALID_ARGUMENT")
         r["max_control_steps"] = integer(r.get("max_control_steps", cfg.max_control_steps))
         r["settle_steps"] = integer(r.get("settle_steps", cfg.settle_steps))
@@ -351,6 +357,137 @@ class TCPMotionService:
                     step_attempts=0, collision_checked=False,
                     control_binding_sha256=self.backend.manifest["sha256"])
 
+    def _attempt(self, targets, state, event, *, call_id, mode, request,
+                 deadline, linear_limit, angular_limit, speeds, check, gripper_width_limit=None):
+        """One source-bound attempt; prediction is not an applied action.
+
+        Applied is None if a host step was attempted but its outcome is unknown.
+        Postchecks run before the result receipt, without discarding raw readback.
+        """
+        start_step, start_attempts = self.host.control_step, self.host.step_attempts
+        attempt_id = uuid4().hex
+        setup = getattr(getattr(self.host, "recorder", None), "setup", {})
+        setup = setup if isinstance(setup, Mapping) else {}
+        identity = dict(attempt_id=attempt_id, call_id=call_id, control_mode=mode,
+                        run_id=getattr(self.host, "run_id", None) or setup.get("run_id"),
+                        episode_id=setup.get("episode_id"), action_index=start_step,
+                        start_step=start_step, control_dt_s=self.profile.dt_s,
+                        simulation_timestamp_s=start_step*self.profile.dt_s,
+                        control_binding_sha256=self.backend.manifest["sha256"])
+        receipt = dict(schema="control-attempt-receipt/1", **identity,
+                       raw_request=deepcopy(request), raw_pre=deepcopy(state),
+                       requested_targets=deepcopy(targets),
+                       linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit,
+                       joint_velocity_limits=deepcopy(speeds),
+                       gripper_width_limit_m_s=gripper_width_limit)
+        current = prediction = None
+        applied_targets = None
+        error = None
+        stage, step_called = "attempt_input", False
+        self._attempt_after = None
+        missing = object()
+        old_deadline = getattr(self.host, "control_prediction_deadline", missing)
+        try:
+            self.host.emit(dict(kind="control_attempt_input", **receipt))
+            stage = "prediction"
+            self.host.control_prediction_deadline = (deadline if old_deadline is missing or old_deadline is None
+                                                      else min(deadline, old_deadline))
+            effective_deadline = self.host.control_prediction_deadline
+            self._check_attempt_deadline(effective_deadline)
+            governor = getattr(self.host, "govern_targets", None)
+            if governor is not None:
+                if gripper_width_limit is not None and getattr(self.host, "govern_gripper_width", False):
+                    targets, prediction = governor(targets, state, linear_limit, angular_limit, speeds,
+                                                   gripper_width_limit=gripper_width_limit)
+                else:
+                    targets, prediction = governor(targets, state, linear_limit, angular_limit, speeds)
+            stage = "pre_apply"
+            self._check_attempt_deadline(effective_deadline)
+            targets = validate_targets(self.binding, targets)
+            applied_targets = deepcopy(targets)
+            step_event = dict(event, attempt_id=attempt_id, call_id=call_id,
+                              control_attempt=deepcopy(receipt))
+            if prediction is not None:
+                step_event["control_prediction"] = deepcopy(prediction)
+            diagnostics = step_event.get("control_diagnostics")
+            if diagnostics is not None:
+                diagnostics = deepcopy(diagnostics)
+                diagnostics["target_joint_state"] = deepcopy(targets)
+                prior = self.host.begin(targets)
+                diagnostics["commanded_joint_velocity"] = {
+                    n: (v-prior[n])/self.profile.dt_s for n, v in targets.items()}
+                step_event["control_diagnostics"] = diagnostics
+            # Also guard time spent validating/reading target diagnostics.
+            self._check_attempt_deadline(effective_deadline)
+            stage = "host_step"
+            self._completed_tcp = None
+            self.host.latest_observation = None
+            step_called = True
+            current = self.host.step(targets, step_event)
+            self._attempt_after = current
+            stage = "postcheck"
+            check(current, targets)
+            return current, targets
+        except Exception as exc:
+            error = exc.code if isinstance(exc, ControlFault) else (
+                "EVENT_SINK_ERROR" if stage == "attempt_input" else "CONTROL_ERROR")
+            if current is None and step_called:
+                current = getattr(self.host, "latest_observation", None)
+                self._attempt_after = current
+            if isinstance(exc, ControlFault):
+                raise
+            raise ControlFault(error) from None
+        finally:
+            if old_deadline is missing:
+                if hasattr(self.host, "control_prediction_deadline"):
+                    del self.host.control_prediction_deadline
+            else:
+                self.host.control_prediction_deadline = old_deadline
+            applied = (None if step_called and self.host.step_outcome_unknown else
+                       True if step_called and (current is not None or self.host.control_step > start_step) else
+                       None if step_called and self.host.step_attempts > start_attempts else False)
+            try:
+                self.host.emit(dict(
+                    kind="control_attempt_result", **receipt, control_step=self.host.control_step,
+                    end_step=self.host.control_step, end_time_s=self.host.control_step*self.profile.dt_s,
+                    raw_post=deepcopy(current), applied=applied, step_called=step_called,
+                    governed_targets=applied_targets,
+                    applied_targets=applied_targets if applied is True else None,
+                    step_attempts=self.host.step_attempts-start_attempts,
+                    step_outcome_unknown=self.host.step_outcome_unknown,
+                    prediction=deepcopy(prediction), error_code=error,
+                    failure_stage=stage if error else None,
+                    state_source="owned_host_measured" if current is not None else "unavailable"))
+                # Preserve the existing TCP result event for readers of this API.
+                # Its error is now the actual postcheck error, not only TCP speed.
+                if mode != "gripper" and isinstance(current, dict):
+                    try:
+                        dp, dr = pose_error(state["tcp"], current["tcp"])
+                        linear, angular = dp/self.profile.dt_s, dr/self.profile.dt_s
+                    except (KeyError, TypeError, ValueError):
+                        linear = angular = None
+                    self.host.emit(dict(kind="control_step_result", **{**identity,
+                        "simulation_timestamp_s": self.host.control_step*self.profile.dt_s},
+                        control_step=self.host.control_step,
+                        end_time_s=self.host.control_step*self.profile.dt_s,
+                        actual_joint_state=deepcopy(current.get("q")),
+                        actual_joint_velocity=deepcopy(current.get("dq")),
+                        actual_tcp_pose=deepcopy(current.get("tcp")),
+                        actual_linear_m_s=linear, actual_angular_rad_s=angular,
+                        linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit,
+                        error_code=error or ("SPEED_LIMIT" if linear is not None and (
+                            linear > linear_limit+1e-6 or angular > angular_limit+1e-6) else None),
+                        failure_stage=stage if error else None, applied=applied, state_source="owned_host_measured"))
+            except Exception:
+                raise ControlFault("EVENT_SINK_ERROR") from None
+
+    def _check_attempt_deadline(self, deadline):
+        # Request deadline is separate from the host's run-wide cancellation.
+        if time.monotonic() >= deadline:
+            raise ControlFault("WALL_TIME_LIMIT")
+        if self.host.cancelled():
+            raise ControlFault("CANCELLED")
+
     def _vertical_reference_seed(self, completed, request, target, measured, applied):
         if (not self.profile.continue_vertical_reference or completed is None
                 or completed["end_step"] != self.host.control_step
@@ -375,6 +512,7 @@ class TCPMotionService:
 
     def _move(self, request):
         completed, self._completed_tcp = self._completed_tcp, None
+        self._attempt_after = None
         before = after = resolved = r = None
         start = self.host.control_step
         call_id, started = uuid4().hex, time.monotonic()
@@ -458,23 +596,55 @@ class TCPMotionService:
                     gripper_reference += max(-gripper_increment, min(gripper_increment, delta))
                     targets = {**applied, gripper_joint: gripper_reference}
                     event["gripper_target_width_m"] = gripper["width_m"]
-                after = self.host.step(targets, event)
-                previous = applied
-                self._state(after, r["joint_speed_limits"])
+                event['control_diagnostics'] = dict(
+                    schema='control-step-diagnostics/1', control_mode=r['mode'],
+                    action_index=self.host.control_step, call_id=call_id,
+                    episode_id=getattr(getattr(self.host, 'recorder', None), 'setup', {}).get('episode_id'),
+                    run_id=getattr(self.host, 'run_id', None),
+                    simulation_timestamp_s=self.host.control_step*self.profile.dt_s,
+                    control_dt_s=self.profile.dt_s, current_joint_state=state['q'],
+                    joint_names=state['joint_names'], target_joint_state=dict(targets),
+                    current_tcp_pose=state['tcp'], target_tcp_pose=resolved,
+                    commanded_joint_velocity={name: (applied[name]-previous[name])/self.profile.dt_s
+                                              for name in self.joint_names},
+                    actual_joint_velocity=state['dq'], commanded_acceleration=None,
+                    acceleration_limits=None, linear_limit_m_s=r['linear_speed_m_s'],
+                    angular_limit_rad_s=r['angular_speed_rad_s'], joint_velocity_limits=r['joint_speed_limits'],
+                    units={'joint_position':'rad', 'joint_velocity':'rad/s', 'tcp_position':'m',
+                           'tcp_angular_velocity':'rad/s', 'time':'s'},
+                    failure_stage='motion_control', error_code=None)
+                speeds = dict(r["joint_speed_limits"])
                 if gripper is not None:
-                    self._check_gripper_speed(gripper_joint, state, after, gripper_joint_speed, gripper["speed_m_s"])
+                    speeds[gripper_joint] = min(gripper_joint_speed, gripper["speed_m_s"]*joint_per_m)
+
+                def postcheck(current, governed):
+                    self._state(current, speeds)
+                    if gripper is not None:
+                        self._check_gripper_speed(gripper_joint, state, current,
+                                                  gripper_joint_speed, gripper["speed_m_s"])
+                    dp, dr = pose_error(state["tcp"], current["tcp"])
+                    if (dp/self.profile.dt_s > r["linear_speed_m_s"]+1e-6
+                            or dr/self.profile.dt_s > r["angular_speed_rad_s"]+1e-6):
+                        self._speed_fault("tcp_displacement", linear_speed_m_s=dp/self.profile.dt_s,
+                                          angular_speed_rad_s=dr/self.profile.dt_s,
+                                          linear_limit_m_s=r["linear_speed_m_s"],
+                                          angular_limit_rad_s=r["angular_speed_rad_s"])
+
+                after, targets = self._attempt(targets, state, event, call_id=call_id,
+                    mode=r["mode"], request=request, deadline=started+r["max_wall_time_s"],
+                    linear_limit=r["linear_speed_m_s"], angular_limit=r["angular_speed_rad_s"],
+                    speeds=speeds, check=postcheck,
+                    gripper_width_limit=gripper["speed_m_s"] if gripper is not None else None)
+                applied = {name: targets[name] for name in self.joint_names}
+                previous = applied
+                if gripper is not None:
+                    gripper_reference = targets[gripper_joint]
                     width_error = abs(after["gripper"]["width_m"] - gripper["width_m"])
                     gripper_reached = abs(gripper_reference - gripper_target_position) <= 1e-9
                     gripper_stable = gripper_stable + 1 if gripper_reached and width_error <= gripper["tolerance_m"] else 0
                     stalled = (closing_gripper and gripper_reached and width_error > gripper["tolerance_m"]
                                and self._gripper_stalled(gripper_joint, state, after, gripper["speed_m_s"], gripper_joint_speed))
                     gripper_stuck = gripper_stuck + 1 if stalled else 0
-                dp, dr = pose_error(state["tcp"], after["tcp"])
-                if (dp/self.profile.dt_s > r["linear_speed_m_s"]+1e-6
-                        or dr/self.profile.dt_s > r["angular_speed_rad_s"]+1e-6):
-                    self._speed_fault("tcp_displacement", linear_speed_m_s=dp/self.profile.dt_s,
-                                      angular_speed_rad_s=dr/self.profile.dt_s, linear_limit_m_s=r["linear_speed_m_s"],
-                                      angular_limit_rad_s=r["angular_speed_rad_s"])
                 dp, dr = pose_error(after["tcp"], resolved)
                 ref_dp, ref_dr = pose_error(reference, resolved)
                 reference_reached = ref_dp <= 1e-9 and (r["mode"] == "position" or ref_dr <= 1e-7)
@@ -501,7 +671,11 @@ class TCPMotionService:
                     reason = "GRIPPER_NONCONVERGENCE"
         except ControlFault as exc:
             reason = exc.code
-            if reason in {"INVALID_ARGUMENT", "UNKNOWN_FRAME", "CAPABILITY_UNAVAILABLE", "BUDGET_EXHAUSTED"}:
+            if reason == "CANCELLED":
+                status = "aborted"
+            elif reason == "WALL_TIME_LIMIT":
+                status = "timeout"
+            elif reason in {"INVALID_ARGUMENT", "UNKNOWN_FRAME", "CAPABILITY_UNAVAILABLE", "BUDGET_EXHAUSTED"}:
                 status = "rejected"
             elif reason in {"JOINT_LIMIT", "SPEED_LIMIT", "TRACKING_ERROR"}:
                 status = "failed"
@@ -514,8 +688,8 @@ class TCPMotionService:
         finally:
             self.total_steps += self.host.step_attempts-attempts
         # 刷新/事件写入在真实步进之后失败时保留已读到的 after，而不是伪造旧状态。
-        if after is None and self.host.latest_observation is not None:
-            after = deepcopy(self.host.latest_observation)
+        if after is None:
+            after = deepcopy(getattr(self, "_attempt_after", None) or self.host.latest_observation)
         hold = None
         if status != "completed" and (self.host.step_attempts != attempts or self.host.command_pending):
             # A blocked closure retains its gripper target while the arm holds its measured pose.
@@ -548,6 +722,7 @@ class TCPMotionService:
     def move_gripper(self, request):
         """Close to the minimum, open with a margin, or execute an explicit width request."""
         start = time.monotonic()
+        raw_request = deepcopy(request)
         if type(request) is int and request in (0, 1):
             if self.capabilities()["gripper_binary_commands"] is None:
                 raise ControlFault("CAPABILITY_UNAVAILABLE")
@@ -594,15 +769,34 @@ class TCPMotionService:
                     step = min(speed*abs(self.binding["semantics"]["gripper"]["joint_per_m"]), max_joint_speed)*cfg.dt_s
                     reference += max(-step, min(step, target[name]-reference))
                     before = self.host.step_attempts
-                    self._completed_tcp = None
+                    def postcheck(current, governed):
+                        self._state(current, {**self._joint_speeds, name: max_joint_speed})
+                        self._check_gripper_speed(name, previous, current, max_joint_speed, speed)
+
                     try:
-                        current = self.host.step({name: reference}, {"primitive": "gripper", "width_m": request["width_m"],
-                                                                    "call_id": call_id})
+                        targets = {name: reference}
+                        if getattr(self.host, "govern_targets", None) is not None:
+                            targets = {**self.host.begin(self.joint_names), **targets}
+                        speeds = {**self._joint_speeds, name: min(max_joint_speed,
+                                  speed*abs(self.binding["semantics"]["gripper"]["joint_per_m"]))}
+                        # Native prediction checks the selected arm as well as master.
+                        # Arm references are explicitly passed and recorded if governed.
+                        current, targets = self._attempt(targets, previous,
+                            {"primitive": "gripper", "width_m": request["width_m"]},
+                            call_id=call_id, mode="gripper", request=raw_request,
+                            deadline=start+cfg.max_wall_time_s,
+                            linear_limit=cfg.max_linear_speed_m_s,
+                            angular_limit=cfg.max_angular_speed_rad_s, speeds=speeds,
+                            check=postcheck, gripper_width_limit=speed)
+                        reference = targets[name]
+                        width = current["gripper"]["width_m"]
+                    except ControlFault:
+                        current = getattr(self, "_attempt_after", None)
+                        if isinstance(current, dict) and "gripper" in current:
+                            width = current["gripper"]["width_m"]
+                        raise
                     finally:
                         self.total_steps += self.host.step_attempts-before
-                    width = current["gripper"]["width_m"]
-                    self._state(current, self._joint_speeds)
-                    self._check_gripper_speed(name, previous, current, max_joint_speed, speed)
                     reached = abs(width-request["width_m"]) <= tolerance
                     reference_reached = abs(reference-target[name]) <= 1e-9
                     stable = stable+1 if reference_reached and reached else 0
@@ -622,13 +816,16 @@ class TCPMotionService:
                         status, reason = "blocked", "GRIPPER_BLOCKED"
                         break
         except ControlFault as exc:
-            status, reason = ("failed" if exc.code in ("SPEED_LIMIT", "JOINT_LIMIT") else "error"), exc.code
+            reason = exc.code
+            status = ("aborted" if reason == "CANCELLED" else "timeout" if reason == "WALL_TIME_LIMIT"
+                      else "failed" if reason in ("SPEED_LIMIT", "JOINT_LIMIT") else "error")
         except Exception:
             status, reason = "error", "GRIPPER_CONTROL_ERROR"
         finally:
             if status not in ("completed", "blocked") and self.host.step_attempts != start_attempts:
                 # 零步退出时保留原目标，避免将预紧目标覆盖为实测开度。
-                self.host.hold([name])
+                self.host.hold((*self.joint_names, name) if getattr(self.host, "govern_targets", None)
+                               is not None else [name])
             self.host.release()
         return {"schema_version": "gripper-motion-result/1", "status": status, "reason_code": reason,
                 "settled_steps": stable, "stalled_steps": stuck, "width_m": width,

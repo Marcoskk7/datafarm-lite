@@ -55,9 +55,31 @@ def good_spec():
                         'color': [0.9, 0.9, 0.88], 'emission': [0.35, 0.35, 0.35]}]}
 
 
-def test_replay_spec_accepts_every_documented_change_and_rejects_malformed_ones(tmp_path):
-    assert wr.validate_spec(good_spec()) == []
-    bad = good_spec()
+@pytest.mark.parametrize('selection', ['preset', 'camera_ids', 'per_camera'])
+def test_replay_spec_accepts_every_documented_change_and_rejects_malformed_ones(tmp_path, selection):
+    # The historical shared fixture stays unchanged: non-unit scalar alone must fail.
+    legacy = good_spec()
+    assert any('requires explicit' in problem for problem in wr.validate_spec(legacy))
+    valid = good_spec()
+    if selection == 'preset':
+        valid['legacy_camera_preset'] = 'h3-legacy-t-layout-v1'
+    elif selection == 'camera_ids':
+        valid['legacy_camera_ids'] = ['cam_left_wrist', 'cam_right_wrist']
+    else:
+        valid.pop('wrist_fov_factor')
+        valid['camera_overrides'] = {'camera.inspection': {'fov_scale': 0.65}}
+    assert wr.validate_spec(valid) == []
+    valid_path = tmp_path / 'valid-spec.json'
+    valid_path.write_text(json.dumps(valid))
+    assert wr.load_spec(valid_path) == valid
+    assert wr.main(['--check-spec', str(valid_path)]) == 0
+    if selection == 'preset':
+        assert wr.validate_spec({**valid, 'legacy_camera_preset': 'unknown'})
+    elif selection == 'camera_ids':
+        assert wr.validate_spec({**valid, 'legacy_camera_ids': ['cam_left_wrist', 'cam_left_wrist']})
+    else:
+        assert wr.validate_spec({**valid, 'camera_overrides': {'camera.inspection': {'fov_scale': 0}}})
+    bad = valid.copy()
     bad['wrist_fov_factor'] = 1.5
     bad['colors']['@robot'] = [2, 0, 0]
     bad['colors']['drum'] = {'body': [1, 0, 0]}
@@ -143,8 +165,17 @@ def cams(f_left=0.65, f_right=0.65):
             'cam_right_wrist': {'K_original': K, 'K_used': wr.scale_k(K, f_right)}}
 
 
-def test_replay_is_ok_only_when_every_requested_change_was_applied():
+@pytest.mark.parametrize('selection', ['preset', 'camera_ids', 'per_camera'])
+def test_replay_is_ok_only_when_every_requested_change_was_applied(selection):
     spec = good_spec()
+    if selection == 'preset':
+        spec['legacy_camera_preset'] = 'h3-legacy-t-layout-v1'
+    elif selection == 'camera_ids':
+        spec['legacy_camera_ids'] = ['cam_left_wrist', 'cam_right_wrist']
+    else:
+        spec.pop('wrist_fov_factor')
+        spec['camera_overrides'] = {name: {'fov_scale': 0.65}
+                                   for name in ('cam_left_wrist', 'cam_right_wrist')}
     rep = {'state_log_identical': True, 'camera_intrinsics': cams(),
            'recoloured_entities': {'link1': 3}, 'image_stride': [48, 2], 'shaped': {'apple': {}, 'proxy': {}},
            'extras_added': {'wall': 'box'}}
@@ -155,7 +186,24 @@ def test_replay_is_ok_only_when_every_requested_change_was_applied():
                        ('camera_intrinsics', {'cam_high': cams()['cam_high']}),   # no wrist camera at all
                        ('recolour_leaks', ['table'])):   # a robot colour that also reached the table
         assert not wr.replay_ok({**rep, key: value}, spec), key
-    assert wr.replay_ok({**rep, 'camera_intrinsics': {}}, {**spec, 'wrist_fov_factor': 1.0})
+    # Invalid scalar-only legacy config is rejected, even when measured K looks right.
+    assert not wr.replay_ok(rep, good_spec())
+    no_op = good_spec()
+    no_op['wrist_fov_factor'] = 1.0
+    assert wr.replay_ok({**rep, 'camera_intrinsics': {}}, no_op)
+    # Exact per-camera targeting accepts opaque non-wrist IDs and ignores misleading names.
+    arbitrary = good_spec()
+    arbitrary.pop('wrist_fov_factor')
+    arbitrary['camera_overrides'] = {'camera.inspection': {'fov_scale': 0.65}}
+    calibration = cams()['cam_left_wrist']
+    measured = {'camera.inspection': calibration, 'unselected_wrist_name': cams()['cam_high']}
+    assert wr.replay_ok({**rep, 'camera_intrinsics': measured}, arbitrary)
+    assert not wr.replay_ok({**rep, 'camera_intrinsics': {'other.inspection': calibration}}, arbitrary)
+    assert not wr.replay_ok({**rep, 'camera_intrinsics': {'camera.inspection': cams()['cam_high']}}, arbitrary)
+    # Matching focal lengths alone cannot certify a shifted principal point.
+    shifted = {**calibration, 'K_used': [row[:] for row in calibration['K_used']]}
+    shifted['K_used'][0][2] += 1
+    assert not wr.replay_ok({**rep, 'camera_intrinsics': {'camera.inspection': shifted}}, arbitrary)
 
 
 def test_recolouring_copies_a_shared_material_with_all_its_values():

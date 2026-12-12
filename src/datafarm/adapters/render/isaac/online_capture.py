@@ -1,0 +1,424 @@
+"""Same-host IsaacLab camera capture; no physics/state replay or admission claims.
+
+Imports are CPU safe. Isaac/torch imports occur only when creating live cameras.
+The v3.0.0 Camera API uses ``instance_segmentation`` (the old fast name raises).
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+from io import BytesIO
+import math
+from pathlib import Path
+from typing import Mapping
+
+import numpy as np
+
+from datafarm.adapters.sim.isaac_scene import PRIM_ROOT, prim_name
+from datafarm.ir import render_spec
+from datafarm.kernel.io import atomic_write_json, canonical_json_bytes, sha256_file, sha256_json
+from datafarm.render import plan
+from datafarm.render.terminal_capture import flush_encoder, image_bytes
+
+SCHEMA = "datafarm.observation-capture/1"
+MAPPING_SCHEMA = "datafarm.segmentation-mapping/1"
+MODE = "isaac_online_same_host_post_physics_step"
+SEGMENTATION = "instance_segmentation"
+OFFICIAL_COMMIT = "e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4"
+
+
+def _array(value):
+    value = value.torch if hasattr(value, "torch") else value
+    value = value.detach().cpu().numpy() if hasattr(value, "detach") else value
+    return np.array(value, copy=True)
+
+
+def native_labels(value, height, width):
+    """Strip ONLY camera batch/channel axes; never recolor/remap raw IDs."""
+    labels = _array(value)
+    if labels.shape == (1, height, width, 1):
+        labels = labels[0, ..., 0]
+    elif labels.shape == (1, height, width):
+        labels = labels[0]
+    elif labels.shape == (height, width, 1):
+        labels = labels[..., 0]
+    if labels.shape != (height, width) or labels.dtype.kind not in "iu" or (labels < 0).any():
+        raise ValueError("native segmentation must be a nonnegative integer HxW ID grid, not RGBA")
+    return labels
+
+
+def entity_prim_paths(graph):
+    result = {n["node_id"]: f"{PRIM_ROOT}/{prim_name(n['node_id'])}" for n in graph["nodes"]}
+    if len(set(result.values())) != len(result):
+        raise ValueError("scene entity prim paths collide")
+    return result
+
+
+def native_mapping(info, paths, labels):
+    """Resolve every native idToLabels entry, including zero-pixel entities.
+
+    Paths come from the source-bound loader, never entity-name heuristics or 3D
+    projection. Missing/incomplete mapping is unreliable, not invisible proof.
+    """
+    mapping, background, reasons = [], [], []
+    native = info.get("idToLabels") if isinstance(info, Mapping) else None
+    if not isinstance(native, Mapping):
+        return [], [], ["NATIVE_ID_TO_LABELS_UNAVAILABLE"]
+    seen = set()
+    for raw_id, raw_path in native.items():
+        try:
+            if isinstance(raw_id, bool) or not (isinstance(raw_id, (int, np.integer)) or
+                                              isinstance(raw_id, str) and raw_id.isdecimal()):
+                raise ValueError()
+            object_id = int(raw_id)
+            if object_id < 0 or object_id in seen:
+                raise ValueError()
+        except (ValueError, TypeError):
+            reasons.append("NATIVE_ID_INVALID_OR_DUPLICATE")
+            continue
+        seen.add(object_id)
+        if raw_path == "BACKGROUND":
+            background.append(object_id)
+            continue
+        if raw_path == "UNLABELLED":
+            # Native reserved unlabelled pixels have no known entity. This is
+            # explicit unknown ownership, never foreground identity or fabricated background.
+            mapping.append({"object_id": object_id, "entity_id": None})
+            continue
+        if raw_path == "/World/ground" or isinstance(raw_path, str) and raw_path.startswith("/World/ground/"):
+            mapping.append({"object_id": object_id, "entity_id": None})
+            continue
+        matches = [entity for entity, path in paths.items() if isinstance(raw_path, str)
+                   and (raw_path == path or raw_path.startswith(path + "/"))]
+        if len(matches) != 1:
+            reasons.append("NATIVE_PRIM_ID_NOT_SOURCE_BOUND")
+            continue
+        mapping.append({"object_id": object_id, "entity_id": matches[0]})
+    covered = {entry["entity_id"] for entry in mapping if entry["entity_id"] is not None}
+    if covered != set(paths):
+        reasons.append("NATIVE_ENTITY_IDS_INCOMPLETE")
+    # UNLABELLED is not silently called background or assigned an invented ID.
+    known = {entry["object_id"] for entry in mapping} | set(background)
+    if set(np.unique(labels).tolist()) - known:
+        reasons.append("VISIBLE_NATIVE_IDS_UNMAPPED")
+    return mapping, background, sorted(set(reasons))
+
+
+def measured_camera_world(view, graph, state, descriptor=None):
+    """Physical mounts follow measured entities/links; virtual poses stay explicit."""
+    if view["kind"] == "virtual":
+        return plan.pose_matrix(view["pose"])
+    camera = next(c for c in graph["cameras"] if c["camera_id"] == view["camera_id"])
+    frames = {f["frame_id"]: f for f in graph.get("frames", [])}
+
+    def frame(name, visited=()):
+        if name in visited:
+            raise ValueError("cyclic camera frame")
+        if name == "world":
+            return np.eye(4)
+        if name in state["entities"]:
+            value = state["entities"][name]
+            if value.get("availability") != "available":
+                raise ValueError("camera mount measurement unavailable")
+            return plan.pose_matrix(value)
+        if name not in frames:
+            raise ValueError("camera mount is not measured or declared")
+        declared = frames[name]
+        return frame(declared.get("parent_frame_id") or "world", (*visited, name)) @ plan.pose_matrix(declared["pose"])
+
+    if camera.get("link") is None:
+        mount = frame(camera["mount"])
+    else:
+        links = state["entities"][camera["mount"]]["links"]
+        link = camera["link"]
+        if link in links:
+            mount = plan.pose_matrix(links[link])
+        elif descriptor is not None:
+            body, offset = plan.link_mount(descriptor, link, list(links))
+            mount = plan.pose_matrix(links[body]) @ offset
+        else:
+            raise ValueError("camera link missing from actual measurements")
+    return mount @ plan.optical_offset(camera)
+
+
+def validate_capture_spec(spec, graph):
+    render_spec.validate(spec, graph)
+    if spec["engine"] not in (render_spec.ENGINE, render_spec.NEWTON_ENGINE):
+        raise ValueError("Isaac capture requires an Isaac renderer")
+    if "capture" in spec:
+        raise ValueError("offline terminal replay policy is not an online capture policy")
+    camera_paths = [prim_name(v["view_id"]) for v in spec["views"]]
+    if len(set(camera_paths)) != len(camera_paths):
+        raise ValueError("RenderSpec view IDs collide in native camera prim paths")
+    variants = spec["variants"]
+    if len(variants) != len(spec["views"]) or {v["view"] for v in variants} != {v["view_id"] for v in spec["views"]}:
+        raise ValueError("one baseline variant per view required for single live episode")
+    if any(v["material_set"] for v in variants):
+        raise ValueError("online capture retains source materials; recapture material variants separately")
+    # All cameras observe ONE advancing world. RTX requires explicit lighting;
+    # permit that shared baseline, never per-view lighting mutations.
+    if spec["engine"] == render_spec.ENGINE:
+        baseline = set(variants[0]["light_set"])
+        if len({prim_name(light_id) for light_id in baseline}) != len(baseline):
+            raise ValueError("baseline light IDs collide in native prim paths")
+        if any(set(v["light_set"]) != baseline for v in variants):
+            raise ValueError("online RTX cameras require one shared baseline light set; recapture separately")
+    for view in spec["views"]:
+        k = plan.view_intrinsics(spec, graph, view["view_id"])
+        if any(type(k[x]) is not int or not 1 <= k[x] <= 4096 for x in ("width", "height")):
+            raise ValueError("capture resolution must be bounded integer pixels")
+
+
+def create_cameras(sim, spec, graph):
+    """Call before sim.reset; no unsupported fast-name or implicit backend swap."""
+    validate_capture_spec(spec, graph)
+    import isaaclab.sim as sim_utils
+    from isaaclab.sensors import Camera, CameraCfg
+    from isaaclab.sim.spawners.sensors.sensors_cfg import OpenCvPinholeDistortionCfg
+    if spec["engine"] == render_spec.NEWTON_ENGINE:
+        from isaaclab_newton.renderers import NewtonWarpRendererCfg as RendererCfg
+    else:
+        from isaaclab_physx.renderers import IsaacRtxRendererCfg as RendererCfg
+        from datafarm.adapters.render.isaac.playback import spawn_lights
+        # Once before reset/capture, not once per view or measured control step.
+        # This changes only explicit RenderSpec lighting, never physics or motion.
+        spawn_lights(spec, spec["variants"][0]["light_set"])
+    cameras = {}
+    for view in spec["views"]:
+        k = plan.view_intrinsics(spec, graph, view["view_id"])
+        renderer = RendererCfg(colorize_instance_segmentation=False, semantic_filter="datafarm_entity:*")
+        supported = {str(kind) for kind in renderer.supported_output_types()}
+        data_types = ["rgb"] + ([SEGMENTATION] if SEGMENTATION in supported else [])
+        spawn = sim_utils.PinholeCameraCfg.from_intrinsic_matrix(
+            [k["fx"], 0., k["cx"], 0., k["fy"], k["cy"], 0., 0., 1.],
+            width=k["width"], height=k["height"],
+            clipping_range=(view.get("near_clip_m", render_spec.DEFAULT_NEAR_CLIP_M), render_spec.FAR_CLIP_M))
+        spawn.distortion = OpenCvPinholeDistortionCfg(
+            fx=k["fx"], fy=k["fy"], cx=k["cx"], cy=k["cy"],
+            image_size=(k["width"], k["height"]), apply_lens_distortion=False)
+        cameras[view["view_id"]] = Camera(CameraCfg(
+            prim_path=f"{PRIM_ROOT}/QualificationCam{prim_name(view['view_id'])}",
+            height=k["height"], width=k["width"], data_types=data_types,
+            update_period=0., renderer_cfg=renderer, spawn=spawn))
+    return cameras
+
+class IsaacOnlineCapture:
+    """Raw PNG+native-ID sidecars, driven by the existing EpisodeRecorder hooks.
+
+    ``on_state`` is called only after recorder.initial/measured has validated the
+    actual initialized/reset or post-step state. Render calls never step physics.
+    Terminal off-stride RGB is a sidecar, NOT a fictitious CFR video frame.
+    """
+    def __init__(self, *, store, sim, graph, scene_ref, spec, cameras, output,
+                 descriptor=None, max_frames=10000, max_bytes=1073741824, passes=1):
+        validate_capture_spec(spec, graph)
+        if set(cameras) != {v["view_id"] for v in spec["views"]}:
+            raise ValueError("live camera set differs from RenderSpec")
+        if any(type(v) is not int or v <= 0 for v in (max_frames, max_bytes, passes)):
+            raise ValueError("positive explicit capture budgets required")
+        self.store, self.sim, self.graph = store, sim, deepcopy(graph)
+        self.scene_ref, self.spec, self.cameras = deepcopy(scene_ref), deepcopy(spec), cameras
+        self.output, self.descriptor = Path(output), descriptor
+        if self.output.exists() and any(self.output.iterdir()):
+            raise FileExistsError("fresh capture media directory required; no overwrite of prior attempts")
+        self.output.mkdir(parents=True, exist_ok=True)
+        self.max_frames, self.max_bytes, self.passes = max_frames, max_bytes, passes
+        self.paths = entity_prim_paths(graph)
+        self.frames = {v["view_id"]: [] for v in spec["views"]}
+        self.encoders, self.intrinsics = {}, {}
+        self.bytes_written, self.last_step, self.last_state = 0, -1, None
+        self.closed = False
+        self.errors = []
+
+    def _put(self, kind, blob, media):
+        if self.bytes_written + len(blob) > self.max_bytes:
+            raise ValueError("CAPTURE_BYTE_BUDGET_EXHAUSTED")
+        ref = self.store.put_bytes(kind, blob, media_type=media).to_dict()
+        self.bytes_written += len(blob)
+        return ref
+
+    def on_state(self, state, *, terminal=False):
+        if self.closed:
+            raise ValueError("capture already sealed")
+        step = state["control_step"]
+        if type(step) is not int or step < 0 or step < self.last_step:
+            raise ValueError("capture state clock reversed")
+        if not math.isfinite(state["time_s"]) or not math.isclose(state["time_s"], step / 120, rel_tol=0, abs_tol=1e-9):
+            raise ValueError("capture timestamp differs from 120Hz measured source clock")
+        if not terminal and step != self.last_step + 1:
+            raise ValueError("capture callback must observe every measured control step")
+        if terminal and self.last_state != state:
+            raise ValueError("terminal capture differs from last actual measured state")
+        self.last_step, self.last_state = step, deepcopy(state)
+        wanted = [v for v in self.spec["views"] if (step % (120 // v["fps"]) == 0 or terminal)
+                  and not any(f["control_step"] == step for f in self.frames[v["view_id"]])]
+        if not wanted:
+            return
+        try:
+            import torch
+            # Renderer initialization may need a first render after reset.
+            for view in wanted:
+                cam = self.cameras[view["view_id"]]
+                if not cam.is_initialized:
+                    self.sim.render()
+                    cam.update(0., force_recompute=True)
+                world = measured_camera_world(view, self.graph, state, self.descriptor)
+                pose = plan.matrix_pose(world)
+                cam.set_world_poses(torch.tensor([pose["position_m"]], device=self.sim.device),
+                                    torch.tensor([pose["quaternion_xyzw"]], device=self.sim.device), convention="ros")
+            for _ in range(self.passes):
+                self.sim.render()
+            for view in wanted:
+                self._capture(view, state)
+        except Exception as exc:
+            self.errors.append({"control_step": step, "stage": "online_capture", "reason_code": type(exc).__name__})
+            atomic_write_json(self.output / f"capture-failure-{step}.json", {"errors": self.errors,
+                                                                          "not_admissible": True})
+            raise
+
+    def _capture(self, view, state):
+        view_id = view["view_id"]
+        if sum(len(f) for f in self.frames.values()) >= self.max_frames:
+            raise ValueError("CAPTURE_FRAME_BUDGET_EXHAUSTED")
+        camera = self.cameras[view_id]
+        camera.update(0., force_recompute=True)
+        k = plan.view_intrinsics(self.spec, self.graph, view_id)
+        matrix = _array(camera.data.intrinsic_matrices)[0]
+        expected = np.array([[k["fx"], 0., k["cx"]], [0., k["fy"], k["cy"]], [0., 0., 1.]])
+        if not np.allclose(matrix, expected, rtol=0, atol=1e-3):
+            raise ValueError("camera intrinsic readback differs from RenderSpec")
+        raw = camera.data.output.get("rgb")
+        if raw is None:
+            raise ValueError("RGB_UNAVAILABLE")
+        rgb = _array(raw)[0]
+        if rgb.shape != (k["height"], k["width"], 3) or rgb.dtype != np.uint8:
+            raise ValueError("renderer RGB is not raw uint8 HxWx3")
+        position, quaternion = _array(camera.data.pos_w)[0], _array(camera.data.quat_w_ros)[0]
+        actual = plan.pose_matrix({"position_m": position.tolist(), "quaternion_xyzw": quaternion.tolist()})
+        target = measured_camera_world(view, self.graph, state, self.descriptor)
+        if not np.allclose(actual, target, rtol=0, atol=1e-3):
+            raise ValueError("camera pose readback differs from measured mount")
+        blob, media, _ = image_bytes(rgb, "rgb")
+        row = {"frame_index": len(self.frames[view_id]), "control_step": state["control_step"],
+               "time_s": state["time_s"], "state_sha256": sha256_json(state),
+               "rgb_ref": self._put("render.rgb", blob, media), "T_world_camera": plan.matrix_pose(actual),
+               "native_info": None, "native_mapping": None, "segmentation": {}}
+        raw_ids = camera.data.output.get(SEGMENTATION)
+        if raw_ids is not None:
+            try:
+                labels = native_labels(raw_ids, k["height"], k["width"])
+                info = deepcopy(camera.data.info.get(SEGMENTATION))
+                mapping, background, reasons = native_mapping(info, self.paths, labels)
+                buffer = BytesIO()
+                np.save(buffer, labels, allow_pickle=False)
+                row["segmentation"]["ref"] = self._put("render.instance-labels", buffer.getvalue(), "application/x-npy")
+                row["native_mapping"] = {"labels": mapping, "background_ids": background,
+                                         "reliable": not reasons, "reason_codes": reasons}
+                # Preserve exact returned metadata as JSON; tuple/color keys cannot become reliable IDs.
+                row["native_info"] = self._put("render.native-segmentation-info", canonical_json_bytes(info or {}),
+                                               "application/vnd.datafarm.native-renderer-info+json")
+            except (ValueError, TypeError):
+                row["native_mapping"] = {"labels": [], "background_ids": [], "reliable": False,
+                                         "reason_codes": ["NATIVE_SEGMENTATION_INVALID"]}
+                raw = _array(raw_ids)
+                if raw.dtype.kind in "iufb":
+                    buffer = BytesIO()
+                    np.save(buffer, raw, allow_pickle=False)
+                    row["raw_invalid_segmentation_ref"] = self._put("render.invalid-native-buffer", buffer.getvalue(),
+                                                                   "application/x-npy")
+        else:
+            row["native_mapping"] = {"labels": [], "background_ids": [], "reliable": False,
+                                     "reason_codes": ["NATIVE_SEGMENTATION_UNAVAILABLE"]}
+        self.frames[view_id].append(row)
+        # Durable frame index BEFORE encoding; a killed Kit process cannot erase
+        # the connection between already saved raw RGB/ID bytes and their source.
+        index = next(i for i, v in enumerate(self.spec["views"]) if v["view_id"] == view_id)
+        atomic_write_json(self.output / f"frame-{index}-{row['control_step']}.json", row)
+        if state["control_step"] % (120 // view["fps"]) == 0:
+            from datafarm.adapters.render.isaac.video import Encoder
+            if view_id not in self.encoders:
+                self.encoders[view_id] = Encoder(self.output / f"stream-{len(self.encoders)}.mp4",
+                    width=k["width"], height=k["height"], fps=view["fps"], crf=self.spec["output"]["crf"])
+            self.encoders[view_id].write(rgb)
+
+    def finish(self, *, episode_ref, episode, engine):
+        """Bind sealed Episode only after capture, then common RenderManifest/video."""
+        if self.closed:
+            raise ValueError("capture already sealed")
+        if episode["setup"]["scene_ref"] != self.scene_ref:
+            raise ValueError("captured scene differs from Episode")
+        if not episode["termination"]["trace_complete"]:
+            raise ValueError("partial Episode requires independent recovery; cannot seal complete capture")
+        self.on_state(episode["state_trace"][-1], terminal=True)
+        self.spec["episode"] = deepcopy(episode_ref)
+        spec_ref = self.store.put_json("ir.render-spec", self.spec).to_dict()
+        streams, frame_maps, capture_cameras = [], {}, []
+        for view in self.spec["views"]:
+            vid = view["view_id"]
+            variant = next(v for v in self.spec["variants"] if v["view"] == vid)["variant_id"]
+            cid = plan.stream_camera_id(self.spec, vid)
+            intrinsic = plan.view_intrinsics(self.spec, self.graph, vid)
+            intrinsic_ref = self.store.put_json("camera.intrinsics", intrinsic).to_dict()
+            rows = self.frames[vid]
+            for row in rows:
+                source = episode["state_trace"][row["control_step"]]
+                if row["state_sha256"] != sha256_json(source) or row["time_s"] != source["time_s"]:
+                    raise ValueError("captured frame is not bound to sealed source state")
+            poses = [{key: row[key] for key in ("frame_index", "control_step", "time_s", "T_world_camera")} for row in rows]
+            ext_ref = self.store.put_json("camera.extrinsics", {"convention": "opencv", "frames": poses}).to_dict()
+            sidecars = []
+            for row in rows:
+                bound = deepcopy({key: row[key] for key in ("frame_index", "control_step", "time_s", "state_sha256", "rgb_ref", "segmentation")})
+                if row["segmentation"]:
+                    metadata = {"schema": MAPPING_SCHEMA, "episode_ref": episode_ref, "scene_ref": self.scene_ref,
+                        "camera_id": cid, "view_id": vid, "variant_id": variant,
+                        **{key: row[key] for key in ("frame_index", "control_step", "time_s", "state_sha256")},
+                        "method": "instance_segmentation", **row["native_mapping"], "native_info": row["native_info"]}
+                    bound["segmentation"]["mapping_ref"] = self.store.put_json("segmentation-mapping", metadata).to_dict()
+                sidecars.append(deepcopy(bound))
+            expected_steps = list(range(0, len(episode["state_trace"]), 120 // view["fps"]))
+            sidecar_steps = sorted(set(expected_steps + [episode["state_trace"][-1]["control_step"]]))
+            if [r["control_step"] for r in rows] != sidecar_steps:
+                raise ValueError("captured frames missing expected periodic/terminal source steps")
+            periodic = [r for r in rows if r["control_step"] % (120 // view["fps"]) == 0]
+            periodic_poses = [{key: row[key] for key in ("frame_index", "control_step", "time_s", "T_world_camera")}
+                              for row in periodic]
+            periodic_ext_ref = self.store.put_json("camera.extrinsics", {
+                "convention": "opencv", "frames": periodic_poses}).to_dict()
+            video = self._put("render.video", flush_encoder(self.encoders[vid]), "video/mp4")
+            streams.append({"camera_id": cid, "view_id": vid, "variant_id": variant, "video": video,
+                "intrinsics": intrinsic_ref, "extrinsics": periodic_ext_ref, "frame_count": len(periodic),
+                "rgb_frames": [r["rgb_ref"] for r in periodic],
+                **({"sync_group": view["sync_group"]} if "sync_group" in view else {})})
+            frame_maps[variant] = [{"frame_index": i, "control_step": r["control_step"], "status": "ok", "reason": ""}
+                                   for i, r in enumerate(periodic)]
+            capture_cameras.append({"camera_id": cid, "view_id": vid, "variant_id": variant,
+                "intrinsics_ref": intrinsic_ref, "extrinsics_ref": ext_ref, "frames": sidecars})
+        capture = {"schema": SCHEMA, "task_id": episode["setup"]["task_id"], "episode_ref": episode_ref,
+                   "scene_ref": self.scene_ref, "cameras": capture_cameras, "mode": MODE,
+                   "segmentation_scope": "internal_quality_sidecar_not_training_modality", "errors": self.errors, "raw_scope": "unmodified_renderer_rgb_and_native_integer_IDs",
+                   "capture_code_sha256": sha256_file(__file__)}
+        capture_ref = self.store.put_json("observation-capture", capture).to_dict()
+        manifest = plan.manifest(spec_ref=spec_ref, spec=self.spec, engine=engine, streams=streams, frames=frame_maps,
+            playback={"status": "unverified", "max_position_error_m": 0., "max_joint_error": 0., "tolerance_m": 0.,
+                      "notes": "NOT replayed; raw RGB captured on advancing Isaac host. Replay/physical/task acceptance unverified."})
+        manifest_ref = self.store.put_json("ir.render-manifest", manifest).to_dict()
+        self.closed = True
+        atomic_write_json(self.output / "capture-refs.json", {"capture_ref": capture_ref, "render_spec": spec_ref,
+                                                            "render_manifest": manifest_ref, "episode_ref": episode_ref})
+        return {"episode_ref": episode_ref, "render_spec": spec_ref, "render_manifest": manifest_ref,
+                "capture_ref": capture_ref, "dataset_admission": "unverified"}
+
+
+    def abort(self):
+        """Stop only our unfinished encoders; retain partial media/raw frame journals."""
+        failures = []
+        for view, encoder in self.encoders.items():
+            process = getattr(encoder, "process", None)
+            if process is not None and process.poll() is None:
+                try:
+                    process.kill()
+                    process.wait(timeout=10)
+                except Exception as exc:
+                    failures.append({"view_id": view, "reason_code": type(exc).__name__})
+        self.closed = True
+        return failures

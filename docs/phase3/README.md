@@ -1,0 +1,241 @@
+# Phase 3 — stage summary and maintained entry points
+
+**Stage incomplete: no final freeze/tag, no Phase 4 launch.** All datasets are
+**simulation-synthetic**, not real-ready or evidence of VLA/generalization performance.
+This index replaces task books, daily updates and repeated acceptance logs; original
+results remain recoverable from the fixed Git snapshot below.
+
+## Maintained guides
+
+- [Native minimal reproduction and Phase 2 guides](../reproduction/06-reproduction-entrypoints.md)
+- [Environment isolation/readiness](iteration-04/01-environment-isolation.md)
+- [Camera/HDF5 contract](iteration-04/02-camera-contract.md)
+- [Image capture and preprocessing](iteration-04/03-image-preprocessing.md)
+- [Observation Quality Gate](iteration-04/04-observation-quality-gate.md)
+- [Isaac online qualification](iteration-04/05-isaac-lab-e2e.md)
+- [Action-driven replay](../reference/action-replay.md), [PRoot runtime](../reference/proot-runtime.md)
+
+## Portable minimal Native/PRoot reproduction
+
+Use a complete Linux/WSL checkout, a qualified Native environment and restored
+resource closure; assets are not bundled. PRoot is explicitly selected, not a
+fallback after failure. Provision an acknowledged runtime JSON on the host.
+Production and independent `verify` must inherit the **same qualified private media/NVIDIA loader environment**.
+The host supplies `HOST_NATIVE_TOOL_PATH` (tool directories) and
+`HOST_NATIVE_LIBRARY_PATH` (the complete qualified library search path, retaining
+required existing loader paths). Do not copy another server's literal paths. Keep
+any host-qualified `__EGL_VENDOR_LIBRARY_FILENAMES` setting in both invocations.
+
+```bash
+set -euo pipefail
+export PYTHON=/absolute/path/to/qualified/native/bin/python
+export RESTORED=/absolute/path/to/restored-native-resource-closure
+export EXPERT_RUNTIME=/absolute/path/to/proot-runtime.json
+export OUT=/absolute/path/to/new-run-directory
+export PATH="${HOST_NATIVE_TOOL_PATH:?supply qualified host tool directories}:$PATH"
+export LD_LIBRARY_PATH="${HOST_NATIVE_LIBRARY_PATH:?supply complete qualified host library path}"
+export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl
+# OUT and all receipt paths must be new; never overwrite a prior failed attempt.
+test ! -e "$OUT"
+test ! -e "$OUT.ffprobe.log"
+test ! -e "$OUT.ffprobe.exit"
+test ! -e "$OUT.ffmpeg.log"
+if ffprobe -version >"$OUT.ffprobe.log" 2>&1; then
+  printf '0\n' >"$OUT.ffprobe.exit"
+else
+  rc=$?; printf '%s\n' "$rc" >"$OUT.ffprobe.exit"; exit "$rc"
+fi
+ffmpeg -version >"$OUT.ffmpeg.log" 2>&1
+"${PYTHON:?}" tools/reproduction.py preflight --profile native-mujoco --level 3 \
+  --restored "${RESTORED:?}" --expert-runtime "${EXPERT_RUNTIME:?}" \
+  --output "${OUT:?}.preflight.json"
+# A nonzero exit stops this sequence; inspect each receipt before proceeding.
+"$PYTHON" tools/reproduction.py native --restored "$RESTORED" \
+  --expert-runtime "$EXPERT_RUNTIME" --output "$OUT"
+"$PYTHON" tools/reproduction.py verify --run "$OUT" --output "$OUT.verify.json"
+```
+
+For an existing production run, recover its recorded qualified environment and run
+only `verify` with a **new receipt path**; do not repeat production to hide a verifier
+failure. `ffprobe -version` must itself return zero before continuing. Its log/exit
+and every subsequent CLI exit are separate evidence, not the exit of the last
+command. The output parent directory must already exist.
+
+This is a short fixed-scene infrastructure probe, not complete 47mm block grasp,
+new asset discovery, CaP generation, Holdout or Isaac acceptance.
+PRoot reports weak isolation and security_boundary=false; bwrap compatibility is
+retained for legacy runs, not certified equivalent to PRoot.
+
+## Export entry points
+
+- Archival: `PYTHONPATH=src python -m datafarm.entry.episode_export` with
+  `--store`, `--episode-ref`, `--output`, optional `--render-manifest`, repeated
+  `--variant`, `--verdict` and `--manifest`. The CLI has no `--camera-id` flag;
+  explicit `camera_ids` selection is the `write_episode_hdf5` Python API.
+- Online Native: `datafarm.adapters.export.hdf5_native_online.write_native_online_hdf5`;
+  source validation is separate from the archival offline `/2` terminal subgroup.
+- Qualified samples: `tools/observation_quality.py` then
+  `PYTHONPATH=src python tools/export_quality_sample.py`, with sealed Episode,
+  spec/capture refs and separate review. Archival export alone is not training admission.
+- Offline views: `tools/render_episode.py spec` then `render`, from recorded state
+  and explicit RenderSpec; not action-driven replay or online capture.
+
+## Evidence-backed scope
+
+| Area | Recorded result and limits |
+|---|---|
+| I03 contact chain | Manual 1/1 and repository CaP development 3/3 initial success in one fixed Native scene. Three CaP trajectories had identical canonical states: not independent generalization or Holdout. Soft mimic qualifications retained; speed compliance deferred, not certified. |
+| Historical Native05 smoke | Source `d100b239`; server Native05 producer exit0. Independent verify05 exit2 / FAIL: `ffprobe` could not load `libavdevice.so.58`. New verify06, on the **same unchanged Native05** with the producer's qualified private library environment, exit0 / 20 checks PASS. Three streams each contain seven periodic frames plus a distinct terminal frame; terminal pixels/time/extrinsics and the last action interval/tail mapping pass. 26 states/25 actions, short TCP motion, offline state playback. Periodic RGB is legacy decoded MP4, not original online RGB; visibility NOT ACCEPTED. |
+| Historical software at `d100b239` | Source-bound push CI [48830734696](https://github.com/Marcoskk7/datafarm-lite/actions/runs/48830734696) and PR CI [48830747633](https://github.com/Marcoskk7/datafarm-lite/actions/runs/48830747633) both SUCCESS: **each** 2990 passed / 36 skipped / 161 subtests passed. Push tested `d100b239`; PR tested merge preview `744093398e70ac51a3fcad7d6b10c1fbebf5a087` into main `b1be2eb`. Historical targeted regression 454 passed/3 skipped retains its original source scope. Skips are not passes; hosted CPU CI does not certify Isaac/GPU. |
+| G1 environment / G4 Isaac | BLOCKED. Fresh inventory: CPU venv raw pip PASS, old Isaac interpreter dangling / pip UNAVAILABLE, another private venv has no pip/Isaac/Torch. A complete qualified Isaac environment and its raw pip check are NOT EXECUTED. Private Vulkan/EGL probes are not Isaac RGB; official dependency-policy conflicts remain unresolved and unwaived. |
+| G2 cameras / G3 quality | Software verified; genuine Isaac C1/C2/C6 and Q1–Q8 full capture/readback NOT EXECUTED. |
+| Historical G5 evidence | Native05 independent readback now passes under the qualified loader environment; the original verify05 failure remains preserved. Independent guest diagnostic review passed 57 consistency checks, including actual UID/interpreter/sys.path/sysconfig and ten sampled module paths/hashes. Server L4 preflight on the original Native05 passes (25 checks PASS (24 required and one optional); four optional skips). Core doctor, context CLI, Native migration and source-bound software checks pass within their stated scope. Final documentation-only follow-up CI and G5 closeout are tracked in [Draft PR #60](https://github.com/Marcoskk7/datafarm-lite/pull/60). This is not all-module execution or a model Agent tool-loop certification. |
+
+## Current-source Native closeout
+
+On source `77d5f607c2475e6ea8ac8ea27d800d7550cc5fdb`, a **new clean server
+checkout** ran Native13 production and a separate-process `verify`: both exit0;
+all six production stages and all **20 readback checks PASS**. L4 preflight
+returned exit0 with **25 PASS / 4 optional SKIP** (24 required checks pass).
+Explicit PRoot canaries include worker IPC and the post-IPC timeout negative.
+The unchanged source's push CI [48878547245](https://github.com/Marcoskk7/datafarm-lite/actions/runs/48878547245)
+and PR merge-preview CI [48878557907](https://github.com/Marcoskk7/datafarm-lite/actions/runs/48878557907)
+both completed SUCCESS: **each** 3059 passed / 36 skipped / 161 subtests passed.
+The PR tested preview `ff30582`, not a merge into main. Skips remain skips.
+
+This is one historical fixed **two-block scene**, 26 states / 25 actions over
+0.208333 seconds, using the retained host-written TCP diagnostic expert, **not
+new CaP generation or complete grasp/lift/carry/release**. Three offline streams
+(head, left wrist, third person) each have seven periodic frames at steps
+0,4,...,24 plus a distinct terminal frame at step25. Periodic RGB is
+`legacy_decoded_mp4`; it is not original online PNG capture. Terminal pixels,
+time, extrinsics and the final action interval/tail mapping pass independently
+of the periodic-frame array. No Isaac RGB/Instance or visibility admission is
+claimed. The ledger closes as **complete_with_gaps**, with admission **skipped**;
+`verify` success is not dataset admission or whole Phase 3 completion.
+The transferred Native13 receipts do not separately certify actual guest
+`sys.path`/`sysconfig`/module origins; earlier guest diagnostics keep their
+original source scope. The producer has two persistence observations; the
+short-lived verifier completed with exit0 before a second live observation.
+
+The independent audit report and raw receipt archives are retained outside Git
+under `closeout-native-current-20261212-13` and its sibling `-review`, beneath
+the private evidence root given below. Original Native05 failures are unchanged.
+G1 and G4 remain **BLOCKED**; real Isaac G2/G3 are **NOT EXECUTED**. G5 has current
+software and scoped Native evidence, not an Isaac-stage certificate. Fixed Lab
+3.0.0 remains preferred; the unwaived Sim6.2 urllib3/fsspec dependency conflict
+and genuine environment/camera/quality/data tests still prevent final freeze.
+
+Action-driven physics replay reapplies recorded applied actuator inputs; offline
+state playback sets recorded states to render without physics replay; online RGB
+captures the advancing simulator. Their results cannot substitute for each other.
+Archival export is not training admission. Quality Gate is opt-in and source-bound;
+missing reliable segmentation abstains. Projection checks only detect out-of-frame
+geometry, not occlusion. Automatic VLA crop selection remains unimplemented.
+H3/PI0.5 layout and preprocessing remain consumer-specific; no Depth training here.
+
+## Original evidence and recovery
+
+Historical reports, failures, logs and diagnostic scripts were removed from the
+current tree, not Git history. Public immutable source:
+[d064f27 snapshot](https://github.com/Marcoskk7/datafarm-lite/tree/d064f27d13f6c5746ccbac8c0225d502278a476f).
+[Research reports](https://github.com/Marcoskk7/datafarm-lite/tree/d064f27d13f6c5746ccbac8c0225d502278a476f/docs/research)
+and [I04 raw evidence](https://github.com/Marcoskk7/datafarm-lite/tree/d064f27d13f6c5746ccbac8c0225d502278a476f/evidence/phase3-iteration-04)
+retain their original scope; no result was retroactively upgraded.
+
+```bash
+export ARCHIVE_PATH=/absolute/path/outside-checkout/new-phase3-history.tar
+git -c core.autocrlf=false archive --format=tar --output="${ARCHIVE_PATH:?}" \
+  d064f27d13f6c5746ccbac8c0225d502278a476f \
+  docs/research docs/phase3 evidence/phase3-iteration-04
+```
+
+The fixed commit recovers only files actually committed; it cannot recover private
+raw assets/Episode/HDF5/Judge payloads never committed. `core.autocrlf=false` keeps
+archived text byte-identical to Git blobs, including on Windows.
+
+Additional private native04 receipts (not part of that Git snapshot) are preserved
+at `/opt/data/private/datafarm-i04-resume-20261211/evidence/native-proot-reproduction-04`
+and `native-proot-verify-04.json`; local copies of verify/preflight are under
+`E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/merge-proot-20261211/`.
+These private locations require the original host/archive, not public download access.
+HDF5 SHA256 `0d0c28bc689baf5d36d96a8f2c097c0871fcbcae78d176362aab8f554e6c97c8`;
+Episode SHA256 `c83b6c1f6eaeb615fdd16257cdf8be8ee6bb41a8c4c7239d1eb2c3e7d7f7ebb0`.
+
+Current-source Native05 evidence is separate from the historical native04 archive:
+server run `/opt/data/private/datafarm-i04-resume-20261211/evidence/native-proot-reproduction-05`,
+receipts `native-proot-verify-05.json` (FAIL) and `native-proot-verify-06.json` (PASS)
+as siblings under `/opt/data/private/datafarm-i04-resume-20261211/evidence/`,
+not inside the production run directory. The local raw receipts and `native05-run.json` are under
+`E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/closeout-resume-20261212-02/`.
+They require the authorized host or private archive; they are **not** contained in
+the fixed historical Git snapshot and are not public download links.
+
+- Source: `d100b2393889a6f4ce91bcf736f2d9ad4f06cceb`; main ancestor:
+  `b1be2eb60dba82be6bab3536688ba42fe72381d5`.
+- Native05 HDF5 SHA256: `3d78c1d0ae628e2f500b424c9454005f47681c965f16bf201d7aab84d382a80b`.
+- Native05 Episode SHA256: `9f586a3d547acab821a1bab36d74d26feae190561b9c0728940e3ee475a15e50`.
+- Original verify05 receipt SHA256: `dce83bcc3aa57f5f3c7e8219e998bc2a62201e8433cc4523c4f98725b162a348`.
+- New verify06 receipt SHA256: `4da91c538d0ee5393daf166b4c5da28440988713c0dadd1b5982e992f419d224`.
+
+The matching HDF5/Episode hashes bind both verifications to the same data. The
+verified recovery restored the producer's full explicit media/EGL environment,
+not just one variable. It changed no source, actions, pixels or acceptance criteria;
+it neither erases exit2 nor recertifies historical runs. Current CI receipts are preserved separately under the sibling
+`closeout-resume-20261212-01/` private archive.
+
+The independent guest diagnostic used the repository shared `scene_proot.expert_command`
+launcher, with UID/GID 65534 and cwd `/work`. Its ten sampled module paths/hashes
+match the recorded stdlib manifest. `os` has a frozen origin: the visible disk
+`os.py` hash does not prove that file executed. Existing pyc/ZIP and all future
+imports are not exhaustively certified, and the trusted diagnostic is not a model
+Agent tool loop. The separate review and its 57 checks are retained as
+`native05-guest-independent-review.md` / `.json` in the current private archive.
+PRoot remains weak isolation with `security_boundary=false`.
+
+The server L4 readback (`native-proot-l4-05.json`, a sibling of the run) returned
+exit0 with 25 checks PASS (24 required and one optional) and four optional SKIP. It reused the original
+Native05 as `--run-proof`; it did not repeat production. SHA256:
+`b7a4c754d4ea7a99624502079950dc3680e683473aece6688a4d70ac578a50c0`.
+This is the selected Native infrastructure Quick Check, not Isaac qualification.
+
+## Native13 current-source evidence locations
+
+Authorized server checkout:
+`/opt/data/private/datafarm-i04-resume-20261211/native-proot-checkout-13`.
+The new run is `evidence/native-proot-reproduction-13`; independent
+`native-proot-verify-13.json` and `native-proot-l4-13.json` are siblings under
+`/opt/data/private/datafarm-i04-resume-20261211/evidence/`.
+The final ledger is `current-native-ledger13/PRUN-20261212-0625-native-current13`.
+These private paths require the authorized host/archive, not public access.
+
+Private local evidence root:
+`E:/Zdragon/CodeLLM-Driven animation/datafarm-runtime-20261209/phase3-native-research/iteration-04-camera-quality/`.
+`closeout-native-current-20261212-13/readback/` contains the public-data subset
+(no protected Judge), source calibration refs, HDF5 and receipts;
+`closeout-native-current-20261212-13/final-ledger-readback/` contains the separately
+finalized ledger. Raw assets
+and protected Judge remain in the original server run/resource archive.
+
+- Producer source: `77d5f607c2475e6ea8ac8ea27d800d7550cc5fdb`.
+- HDF5 SHA256: `c5ad1b6cc1e422554c65ac6ec7682b4fb70622ef94ee7f1257ec06cd0c22c3b6`.
+- Episode SHA256: `5639a576b3590d52834e630849feec9ce1c38f3741fe0890b560c34d12b7dc58`.
+- Independent verify SHA256: `52ebf89cf222d08aead931ccf392dad62e33a15fc7ea5005c74151a212ba7d31`.
+- Public readback archive SHA256: `f7b94dbb72ffb6a93138ca49fa8db4b1e0245356b70ca134bfd66e23fd7c3fec`.
+- Calibration/SceneGraph archive SHA256: `7a75d858f8c3619200170037c7e7bc9d3d07109b6fbc72f5862be21272140c83`.
+- Final ledger archive SHA256: `3397320eb6094c49a7a93c75b42b5b853bddc15fc1b365055d8939bc371784c2`.
+
+The initial local public subset omitted the actual sealed RenderSpec, so its
+first independent source-image audit failed for missing artifact. Receipt24
+separately restored the unchanged 1244-byte RenderSpec with SHA256
+`7785bfc48d8bf8cbd2a34e226cb5f99844545eaa070887860dffa349ba9fd899`.
+A new audit then passed all three streams. Six negative copies (one periodic
+and one terminal pixel mutation per stream) were rejected at the actual pixel
+comparison; six metadata copies were rejected for terminal/tail/step/time/pose
+changes. The original missing-dependency failure remains; it does not count as
+a valid pixel-negative test. Source capture and HDF5 were never modified.
+
+Use the verifier-only recovery command above with the existing Native13 run and
+its recorded qualified host tool/library environment. Do not rerun production
+merely to replace an incomplete or failed verification. This evidence does not
+recertify earlier runs or transfer Native physics/RGB qualification to Isaac.

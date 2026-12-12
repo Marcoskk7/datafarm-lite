@@ -5,3 +5,26 @@
 
 # Preserve byte-hashed robot package artifacts on Windows checkouts.
 robot-assets/** -text
+
+# Preserve byte-hashed experiment logs and JSON receipts across checkouts.
+evidence/phase3-iteration-04/** -text
+
+# Raw experiment payloads are byte evidence, not whitespace-normalized source diffs.
+evidence/phase3-iteration-04/logs/** -diff
+
+# Software-only regression receipts keep their original CRLF/LF bytes and hashes.
+# They are diagnostic evidence, not source text to whitespace-normalize.
+evidence/phase3-iteration-04/software-only-20261211/** -diff
+
+# Preserve synchronization regression raw diagnostic receipts without normalization.
+evidence/phase3-iteration-04/sync-software-20261211/** -diff
+
+# New-server raw receipts are exact copies (including CRLF and original whitespace).
+# Do not normalize them merely to pass source whitespace checks.
+evidence/phase3-iteration-04/server-resume-25262-20261211/** -diff
+
+# Exact PRoot runtime/CI receipts retain original bytes and whitespace.
+evidence/phase3-iteration-04/proot-runtime-20261211/** -diff
+
+# New graphics runtime evidence keeps original source/log/JSON bytes.
+evidence/phase3-iteration-04/graphics-egl-recovery-20261211/** -text -diff

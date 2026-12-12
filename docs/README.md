@@ -14,6 +14,18 @@ raw-run indexes are linked there at a fixed Git commit rather than duplicated in
 this live documentation tree. Raw data never committed still require the private
 experiment archive. This cleanup does not certify Phase 3 or VLA training.
 
+## Phase 3
+
+- [One-page stage summary, portable reproduction and historical archives](phase3/README.md).
+- [Environment readiness](phase3/iteration-04/01-environment-isolation.md),
+  [camera/HDF5 contract](phase3/iteration-04/02-camera-contract.md),
+  [image preprocessing](phase3/iteration-04/03-image-preprocessing.md).
+- [Observation Quality Gate](phase3/iteration-04/04-observation-quality-gate.md),
+  [Isaac qualification entrypoint](phase3/iteration-04/05-isaac-lab-e2e.md).
+
+I04 remains incomplete. Fixed-scene results and CPU/Native checks do not imply
+Isaac GPU acceptance, Holdout/generalization or real-world readiness.
+
 ## Reference
 
 One note per component. Each states what the code guarantees and what it does not, with its records, entry points and configuration.
