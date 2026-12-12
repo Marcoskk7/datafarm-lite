@@ -151,6 +151,19 @@ def placement_probes(runtime, spec, nodes, records, args):
     return probes
 
 
+def validate_current_plan(work, spec, records, descriptor, planned, *, spec_sha256):
+    """Compare geometry and authenticate additive preparation provenance separately.
+
+    Legacy plans have no preparation digest; modern plans must match the current
+    prepared bytes. Never ignore any other extra field or a changed geometry.
+    """
+    expected = planning.run_plan(spec, records, descriptor, spec_sha256=spec_sha256)
+    if "prepared_sha256" in planned:
+        expected["prepared_sha256"] = sha256_file(Path(work) / "prepared.json")
+    if expected != planned:
+        raise ValueError('native check requires a current plan for these asset records; rerun plan')
+
+
 def check(args, spec, store, prepared, records, planned):
     work = Path(args.work)
     (work / 'check.json').unlink(missing_ok=True)
@@ -172,8 +185,7 @@ def check(args, spec, store, prepared, records, planned):
     prepared_robot = prepared['assets'][robot['asset_id']]
     descriptor, _ = robot_descriptor(Path(prepared_robot['package']), prepared_robot['package_asset'])
     spec_sha256 = sha256_file(args.spec)
-    if planning.run_plan(spec, records, descriptor, spec_sha256=spec_sha256) != planned:
-        raise ValueError('native check requires a current plan for these asset records; rerun plan')
+    validate_current_plan(work, spec, records, descriptor, planned, spec_sha256=spec_sha256)
     packages, bundle = load_migrated(work, store, prepared)
     nodes = planned['nodes']
     robot_node = dict(node_id=robot['node_id'], asset_id=robot['asset_id'], semantic_tag='robot',
