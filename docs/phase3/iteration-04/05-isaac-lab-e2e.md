@@ -196,7 +196,7 @@ event is invented. All existing timed control events retain their original clock
 ## Runtime boundaries
 
 RTX executes in one fresh child, after strict source-bound environment readiness.
-The runner binds the installed Kit USD library/pxr origins before runtime imports;
+The runner binds the installed Kit USD library/pxr origins before runtime imports. On first load, the official `pxr` namespace is selected only from the authenticated Kit extension, so ambient namespace portions cannot join it. Already-loaded foreign modules are rejected, never deleted or reloaded; both Tf and Usd source paths/hashes are verified.
 foreign/mismatched origins fail. The child has a 600-second wall cap for startup,
 execution, capture and export; timeout is failure, not retry or CPU fallback.
 Newton Warp uses its separate runtime path; Native MuJoCo evidence cannot qualify it.

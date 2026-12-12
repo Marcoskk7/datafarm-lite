@@ -1354,3 +1354,149 @@ def test_quality_readback_independent_metadata_cannot_claim_sync(tmp_path):
         h["frames/camera.0/raw"].attrs["sync_group"] = "invented"
     with pytest.raises(ValueError, match="(?:sync|metadata)"):
         runner.readback(path, episode, **kwargs)
+
+@pytest.mark.parametrize('ambient_regular', [False, True])
+@fresh_rtx_contract
+def test_rtx_first_namespace_binding_excludes_second_site_packages(tmp_path, monkeypatch, ambient_regular):
+    layout = rtx_layout(tmp_path, monkeypatch)
+    # Both roots are PEP 420 namespaces; ordinary import would merge their paths.
+    layout.tf.write_text('VALUE = "official Tf"\n', encoding='utf-8')
+    layout.usd.write_text('VALUE = "official Usd"\n', encoding='utf-8')
+    foreign = tmp_path / 'site-packages'
+    (foreign / 'pxr' / 'Foreign').mkdir(parents=True)
+    (foreign / 'pxr' / 'Foreign' / '__init__.py').write_text('VALUE = "foreign"\n')
+    fixture_paths = [str(layout.extension), str(foreign)]
+    # Discover only the two synthetic namespaces. A fresh process can still have
+    # an unimported regular pxr installed; it wins over namespaces on full sys.path.
+    merged = runner.importlib.machinery.PathFinder.find_spec('pxr', fixture_paths)
+    assert merged.origin is None
+    assert {Path(p).resolve() for p in merged.submodule_search_locations} == {
+        (layout.extension/'pxr').resolve(), (foreign/'pxr').resolve()}
+    ambient = []
+    if ambient_regular:
+        regular = tmp_path/'ambient-installed'
+        (regular/'pxr').mkdir(parents=True)
+        init = regular/'pxr'/'__init__.py'
+        init.write_text('raise AssertionError("ambient pxr must never execute")\n', encoding='utf-8')
+        ambient = [str(regular)]
+        candidate = runner.importlib.machinery.PathFinder.find_spec('pxr', fixture_paths + ambient)
+        assert Path(candidate.origin).resolve() == init.resolve()
+        assert 'pxr' not in sys.modules  # search is not a module import
+    monkeypatch.setattr(sys, 'path', [*fixture_paths, *ambient, *sys.path])
+    selected = runner.rtx_usd_binding()
+    config, ready = {'cpu': True}, {'source': 'fixture'}
+    expected = ':'.join(selected['paths'])
+    binding = {'schema': 'datafarm.isaac-rtx-process-binding/1', 'selected': selected,
+               'parent_pid': os.getppid(), 'config_sha256': sha256_json(config),
+               'runner_sha256': runner.sha256_file(runner.__file__), 'server_ready': ready,
+               'original_ld_library_path': None, 'child_ld_library_path': expected}
+    monkeypatch.setenv('LD_LIBRARY_PATH', expected)
+    proof = runner.preload_rtx_usd(binding, config, ready)
+    namespace = sys.modules['pxr']
+    assert namespace.__file__ is None
+    assert list(namespace.__path__) == [str(layout.extension/'pxr')]
+    assert list(namespace.__spec__.submodule_search_locations) == list(namespace.__path__)
+    assert sys.modules['pxr.Tf'].VALUE == 'official Tf'
+    assert sys.modules['pxr.Usd'].VALUE == 'official Usd'
+    assert proof['actual_Usd']['sha256'] == selected['usd_source_sha256']
+    with pytest.raises(ModuleNotFoundError):
+        runner.importlib.import_module('pxr.Foreign')
+    runner.reject_foreign_usd(layout.extension)
+
+
+@pytest.mark.parametrize('kind', ['foreign_namespace', 'merged_namespace', 'foreign_child'])
+@fresh_rtx_contract
+def test_rtx_preexisting_foreign_namespace_never_repaired(tmp_path, monkeypatch, kind):
+    layout, config, ready, binding = rtx_worker_inputs(tmp_path, monkeypatch)
+    foreign = tmp_path/'site-packages'/'pxr'
+    foreign.mkdir(parents=True)
+    if kind == 'foreign_child':
+        monkeypatch.setitem(sys.modules, 'pxr', SimpleNamespace(__file__=None, __path__=[str(layout.extension/'pxr')]))
+        monkeypatch.setitem(sys.modules, 'pxr.Foreign', SimpleNamespace(__file__=str(foreign/'Foreign.py')))
+    else:
+        paths = [str(foreign)] if kind == 'foreign_namespace' else [str(layout.extension/'pxr'), str(foreign)]
+        monkeypatch.setitem(sys.modules, 'pxr', SimpleNamespace(__file__=None, __path__=paths))
+    before = {name: module for name, module in sys.modules.items() if name == 'pxr' or name.startswith('pxr.')}
+    path_before = list(sys.path)
+    monkeypatch.setattr(runner.importlib.machinery.PathFinder, 'find_spec',
+                        lambda *a, **kw: pytest.fail('foreign modules must be rejected before selection'))
+    with pytest.raises(RuntimeError, match='FOREIGN_USD_ALREADY_LOADED'):
+        runner.preload_rtx_usd(binding, config, ready)
+    assert all(sys.modules[name] is module for name, module in before.items())
+    assert sys.path == path_before
+
+
+def test_private_binder_diagnostic_preserves_exception_and_arguments(tmp_path):
+    error = ValueError('actual binder failure')
+    calls = []
+    def binder(*args, **kwargs):
+        calls.append((args, kwargs))
+        raise error
+    wrapped = runner.diagnostic_binder(binder, tmp_path)
+    with pytest.raises(ValueError) as caught:
+        wrapped('api', scene='scene')
+    assert caught.value is error and calls == [(('api',), {'scene': 'scene'})]
+    path = tmp_path/'diagnostic'/'bind-isaac-tcp-control.json'
+    record = runner.read_json(path)
+    assert record['type'] == 'ValueError' and record['message'] == str(error)
+    assert 'ValueError: actual binder failure' in record['traceback']
+    assert 'private host' in record['scope']
+    if os.name == 'posix':
+        assert path.stat().st_mode & 0o777 == 0o600
+        assert path.parent.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.parametrize('logging_failure', [False, True])
+def test_private_binder_diagnostic_does_not_overwrite_or_mask(tmp_path, logging_failure):
+    directory = tmp_path/'diagnostic'
+    if logging_failure:
+        directory.write_bytes(b'not a directory')
+    else:
+        directory.mkdir()
+        (directory/'bind-isaac-tcp-control.json').write_bytes(b'previous failure')
+    error = RuntimeError('original exception')
+    def binder():
+        raise error
+    with pytest.raises(RuntimeError) as caught:
+        runner.diagnostic_binder(binder, tmp_path)()
+    assert caught.value is error
+    if not logging_failure:
+        assert (directory/'bind-isaac-tcp-control.json').read_bytes() == b'previous failure'
+
+
+def test_private_binder_success_creates_no_diagnostic(tmp_path):
+    result = object()
+    assert runner.diagnostic_binder(lambda: result, tmp_path)() is result
+    assert not (tmp_path/'diagnostic').exists()
+
+
+@pytest.mark.parametrize('escapes', [False, True])
+def test_record_online_binder_patch_restores_and_keeps_episode_result(tmp_path, monkeypatch, escapes):
+    from datafarm.entry import scene_rollout
+    original_recorder = scene_rollout.EpisodeRecorder
+    error = ValueError('binder reason retained only privately')
+    def binder(*args, **kwargs):
+        raise error
+    monkeypatch.setattr(scene_rollout, 'bind_isaac_tcp_control', binder)
+    result = {'execution_status': 'error', 'reason_code': 'RUNTIME_BINDING_ERROR'}
+    def record(**kwargs):
+        assert scene_rollout.bind_isaac_tcp_control is not binder
+        try:
+            scene_rollout.bind_isaac_tcp_control('api')
+        except ValueError as exc:
+            assert exc is error
+            if escapes:
+                raise
+        return result
+    monkeypatch.setattr(scene_rollout, 'record_scene_episode', record)
+    config = {'attempt_id': 'attempt.cpu', 'expert': 'unused.py', 'expert_budget': {}}
+    if escapes:
+        with pytest.raises(ValueError) as caught:
+            runner.record_online({}, None, config, diagnostic_output=tmp_path)
+        assert caught.value is error
+    else:
+        assert runner.record_online({}, None, config, diagnostic_output=tmp_path) is result
+        assert set(result) == {'execution_status', 'reason_code'}
+    assert scene_rollout.bind_isaac_tcp_control is binder
+    assert scene_rollout.EpisodeRecorder is original_recorder
+    assert runner.read_json(tmp_path/'diagnostic'/'bind-isaac-tcp-control.json')['message'] == str(error)

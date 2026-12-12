@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 from copy import deepcopy
 import importlib.metadata
+import importlib.machinery
+import importlib.util
 import json
 import keyword
 import math
@@ -385,7 +387,38 @@ def manifest_engine_versions(provenance, engine_name):
             backend_key: backend_version}
 
 
-def record_online(resources, capture, config):
+def diagnostic_binder(original, output):
+    """Observe binder failures in private host logs; never change control exceptions."""
+    from functools import wraps
+
+    @wraps(original)
+    def wrapped(*args, **kwargs):
+        try:
+            return original(*args, **kwargs)
+        except Exception as exc:
+            if output is not None:
+                import traceback
+                try:
+                    diagnostic = {"type": type(exc).__name__, "message": str(exc),
+                                  "traceback": traceback.format_exc(),
+                                  "scope": "private host diagnostic; not Episode or portable evidence"}
+                    directory = Path(output) / "diagnostic"
+                    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    directory.chmod(0o700)
+                    # Exclusive: never overwrite the failure of an earlier attempt.
+                    path = directory / "bind-isaac-tcp-control.json"
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                        json.dump(diagnostic, handle, indent=2)
+                        handle.write("\n")
+                except Exception:
+                    # Logging failure must not replace the original binder exception.
+                    pass
+            raise
+    return wrapped
+
+
+def record_online(resources, capture, config, *, diagnostic_output=None):
     """Scoped recorder subclass uses actual existing initialize/control/record APIs.
 
     It does not patch host actions or states. Single-process, single-world runner;
@@ -438,7 +471,9 @@ def record_online(resources, capture, config):
                           runtime=config.get("expert_runtime"), class_name=expert_class_name(config),
                           **config["expert_budget"])
 
-    with patch.object(scene_rollout, "EpisodeRecorder", CaptureRecorder):
+    original_binder = scene_rollout.bind_isaac_tcp_control
+    with patch.object(scene_rollout, "EpisodeRecorder", CaptureRecorder), patch.object(
+            scene_rollout, "bind_isaac_tcp_control", diagnostic_binder(original_binder, diagnostic_output)):
         return scene_rollout.record_scene_episode(**resources, attempt_id=config["attempt_id"], expert=None,
                                                   expert_executor=expert_executor)
 
@@ -510,11 +545,15 @@ def rtx_usd_binding():
     if (source.parents[2] != extension or not extension.is_relative_to(root / "extscache")
             or not library.is_file() or not source.is_file() or not plugins.is_dir()):
         raise ValueError("KIT_USD_ARTIFACT_ROOT_OR_TYPE_MISMATCH")
+    usd_source = (extension / "pxr" / "Usd" / "__init__.py").resolve(strict=True)
+    if not usd_source.is_file() or usd_source.parent != extension / "pxr" / "Usd":
+        raise ValueError("KIT_USD_SOURCE_MISSING")
     reject_foreign_usd(extension)
     return {"isaacsim_version": sim_version, "isaacsim_kernel_version": kernel.version,
             "lab_source_commit": OFFICIAL_COMMIT, "lab_source_release": "3.0.0",
             "extension_root": str(extension), "tf_source": str(source),
-            "tf_source_sha256": sha256_file(source), "usd_tf_library": str(library),
+            "tf_source_sha256": sha256_file(source), "usd_source": str(usd_source),
+            "usd_source_sha256": sha256_file(usd_source), "usd_tf_library": str(library),
             "usd_tf_sha256": sha256_file(library), "paths": [str(library.parent), str(plugins)]}
 
 
@@ -532,12 +571,30 @@ def preload_rtx_usd(binding, config, ready):
     if binding.get("child_ld_library_path") != expected or os.environ.get("LD_LIBRARY_PATH") != expected:
         raise ValueError("RTX_WORKER_ENV_NOT_BOUND_AT_PROCESS_START")
     extension = Path(selected["extension_root"])
+    # Preserve preexisting modules: the guard rejects foreign USD, never repairs it.
+    reject_foreign_usd(extension)
+    if "pxr" not in sys.modules:
+        spec = importlib.machinery.PathFinder.find_spec("pxr", [str(extension)])
+        root = (extension / "pxr").resolve(strict=True)
+        if (spec is None or spec.submodule_search_locations is None
+                or [Path(p).resolve() for p in spec.submodule_search_locations] != [root]
+                or (spec.origin is not None and not Path(spec.origin).resolve().is_relative_to(root))):
+            raise RuntimeError("WRONG_KIT_PXR_PACKAGE_SPEC")
+        # Freeze the search locations: a dynamic namespace path must not rescan
+        # all sys.path entries when Tf/Usd imports another pxr child.
+        spec.submodule_search_locations = [str(root)]
+        module = importlib.util.module_from_spec(spec)
+        module.__path__ = [str(root)]
+        sys.modules["pxr"] = module  # first binding only; no deletion/reload
+        if spec.loader is not None:
+            spec.loader.exec_module(module)
     sys.path.insert(0, str(extension))
     from pxr import Usd, Tf
     actual_tf = Path(Tf.__file__).resolve(strict=True)
     actual_usd = Path(Usd.__file__).resolve(strict=True)
     if (actual_tf != Path(selected["tf_source"]) or sha256_file(actual_tf) != selected["tf_source_sha256"]
-            or not actual_usd.is_relative_to(extension / "pxr" / "Usd")):
+            or actual_usd != Path(selected["usd_source"])
+            or sha256_file(actual_usd) != selected["usd_source_sha256"]):
         raise RuntimeError("WRONG_LOADED_KIT_USD_SOURCE")
     reject_foreign_usd(extension)
     return {"process_binding": binding,
@@ -678,7 +735,7 @@ def live_run(config, ready, output, *, rtx_process=None):
                 "execution_runtime": _expert_runtime_record(config),
                 "measurement_capture": NewtonMeasurementCapture([n["node_id"] for n in graph["nodes"]])
                     if config.get("measurement_capture", True) else None}
-            outcome = record_online(resources, capture, config)
+            outcome = record_online(resources, capture, config, diagnostic_output=output)
             report["recording"] = outcome
             if not outcome.get("episode_ref"):
                 raise RuntimeError("EPISODE_RECORDING_FAILED")
