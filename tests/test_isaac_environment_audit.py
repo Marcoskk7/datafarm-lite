@@ -686,3 +686,17 @@ def test_floor_version_parser_pip_vendor_fallback(tmp_path, monkeypatch):
                               for n, v in (("fsspec", "2026.6.0"), ("urllib3", "2.8.0"))]
     checks = check_map(audit.exact_version_checks(data))
     assert checks["version_fsspec_floor"] == checks["version_urllib3_floor"] == "PASS"
+
+
+@pytest.mark.parametrize("version", ["6.2.0.0+", "6.2.0.0+invalid!", "6.2.0.0+vendor+extra", None, 6200])
+def test_kernel_invalid_full_version_is_rejected(tmp_path, version):
+    _, data = inventory(tmp_path)
+    data["distributions"].append({"name": "isaacsim-kernel", "version": version, "location": "/unused"})
+    assert check_map(audit.exact_version_checks(data))["version_isaacsim-kernel"] == "FAIL"
+
+
+@pytest.mark.parametrize("version", ["6.2.0.0", "6.2.0.0+vendor.1"])
+def test_kernel_valid_public_pin_and_local_build(tmp_path, version):
+    _, data = inventory(tmp_path)
+    data["distributions"].append({"name": "isaacsim-kernel", "version": version, "location": "/unused"})
+    assert check_map(audit.exact_version_checks(data))["version_isaacsim-kernel"] == "PASS"
