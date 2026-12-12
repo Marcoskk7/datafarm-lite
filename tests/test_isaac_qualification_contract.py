@@ -853,10 +853,12 @@ def test_resolve_inputs_binds_explicit_class_to_original_source_audit(tmp_path, 
     monkeypatch.setattr(runner, "validate_config", lambda value: value)
     monkeypatch.setattr(runner, "read_json", lambda path: {})
     monkeypatch.setattr(runner, "ArtifactStore", lambda path: SimpleNamespace(
-        load=lambda ref: {"payload": {}}, load_bytes=lambda ref: REUSED_MANUAL_SOURCE))
+        load=lambda ref: {"schema": "datafarm.task-ir", "artifact_id": "task.a_v1",
+                          "payload": {}, "evidence": [SETUP["scene_ref"]]},
+        load_bytes=lambda ref: REUSED_MANUAL_SOURCE))
     monkeypatch.setattr(scene_runtime, "asset_roots", lambda prepared: {})
     monkeypatch.setattr(scene_runtime, "load_scene", lambda *a, **kw: {"graph": {"scene_id": "scene.a"}})
-    monkeypatch.setattr(request_profile, "validate_task_payload", lambda payload: {"scene_id": "scene.a"})
+    monkeypatch.setattr(request_profile, "validate_task_payload", lambda payload: {"scene_id": "scene.a", "task_revision": "task.a_v1"})
     original = scene_execution.precheck_expert
     seen = []
     def audit(source, class_name=None):
@@ -1500,3 +1502,35 @@ def test_record_online_binder_patch_restores_and_keeps_episode_result(tmp_path, 
     assert scene_rollout.bind_isaac_tcp_control is binder
     assert scene_rollout.EpisodeRecorder is original_recorder
     assert runner.read_json(tmp_path/'diagnostic'/'bind-isaac-tcp-control.json')['message'] == str(error)
+
+
+@pytest.mark.parametrize("fault", ["schema", "revision", "missing_scene", "old_scene"])
+def test_resolve_task_binding_rejected_before_expert_or_isaac(tmp_path, monkeypatch, fault):
+    from datafarm.adapters.sim import scene_runtime
+    from datafarm.task import request_profile
+    from datafarm.adapters.agent_harness import scene_execution
+    document = {"schema": "datafarm.task-ir", "artifact_id": "task.a_v1",
+                "payload": {}, "evidence": [SETUP["scene_ref"]]}
+    if fault == "schema":
+        document["schema"] = "datafarm.other"
+    elif fault == "revision":
+        document["artifact_id"] = "task.a_v0"
+    elif fault == "missing_scene":
+        document.pop("evidence")
+    else:
+        document["evidence"] = [{**SETUP["scene_ref"], "sha256": "0" * 64}]
+    config = {"store": str(tmp_path), "prepared": str(tmp_path),
+              "scene_ref": SETUP["scene_ref"], "task_ref": SETUP["task_ref"]}
+    monkeypatch.setattr(runner, "validate_config", lambda value: value)
+    monkeypatch.setattr(runner, "read_json", lambda path: {})
+    monkeypatch.setattr(runner, "ArtifactStore", lambda path: SimpleNamespace(load=lambda ref: document))
+    monkeypatch.setattr(scene_runtime, "asset_roots", lambda prepared: {})
+    monkeypatch.setattr(scene_runtime, "load_scene", lambda *a, **kw: {"graph": {"scene_id": "scene.a"}})
+    monkeypatch.setattr(request_profile, "validate_task_payload",
+                        lambda payload: {"scene_id": "scene.a", "task_revision": "task.a_v1"})
+    def unexpected(*a, **kw):
+        pytest.fail("expert or Isaac execution must not begin with an unbound task")
+    monkeypatch.setattr(scene_execution, "precheck_expert", unexpected)
+    monkeypatch.setattr(runner, "record_online", unexpected)
+    with pytest.raises(ValueError, match="task revision or scene digest mismatch"):
+        runner.resolve_inputs(config)

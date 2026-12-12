@@ -277,3 +277,13 @@ initial-state declaration. The initialization fixes therefore do not establish
 that they caused or resolved that failure. A legal interior initial-state
 comparison requires a new scene check and matching Episode source; historical
 checked scenes and failed episodes remain unchanged.
+
+## Task revision preflight
+
+Before simulator startup, qualification checks the task IR schema, its artifact
+ID against the payload revision, and exact membership of the requested checked
+SceneGraph reference in task evidence. This mirrors the recorder guard; it does
+not rebind or repair inputs implicitly. A scene change requires a new immutable
+task revision and corresponding quality-spec reference, plus an explicitly
+updated RenderSpec scene reference. Original tasks and failed attempts remain
+preserved. CPU preflight tests do not establish physical or RGB qualification.

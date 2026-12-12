@@ -160,6 +160,10 @@ def resolve_inputs(config):
     graph = resolved["graph"]
     task_doc = store.load(ArtifactRef.from_dict(config["task_ref"]))
     task = validate_task_payload(task_doc["payload"])
+    if (task_doc.get("schema") != "datafarm.task-ir"
+            or task_doc.get("artifact_id") != task["task_revision"]
+            or config["scene_ref"] not in task_doc.get("evidence", [])):
+        raise ValueError("task revision or scene digest mismatch")
     if task["scene_id"] != graph["scene_id"]:
         raise ValueError("task scene identity differs")
     source = store.load_bytes(ArtifactRef.from_dict(config["strategy_provenance"]["source_ref"]))
