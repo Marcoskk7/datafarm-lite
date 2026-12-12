@@ -269,6 +269,14 @@ def round_prompt(*, instructions: str, request_text: str, round_index: int, max_
         f"{HOST_DIR}/last-attempt.json (last host verdict), {HOST_DIR}/{VIEWS_DIR}/*.png (rendered snapshots of the "
         f"last scene that passed check). They are absent until the host has produced them.\n"
         f"The request is also at {workspace / 'request.yaml'}.\n\n"
+        f"Pose contract: {scene_layout.BASE_POSE_CONTRACT}.\n"
+        f"For a surface-mounted robot prefer on + xy_m (metres) + yaw_deg (degrees); "
+        f"the host derives height from the prepared mount calibration. "
+        f"An explicit base_pose overrides on/xy_m/mount, so do not use it to bypass task mounting requirements.\n"
+        f'Mount contract: for floor mounting use on: "floor"; for a clamp-free mount use mount_style: "tabletop". '
+        f"Tabletop describes a surface mount, not a requirement to place the robot on a table. "
+        f"Prepare removes C-clamp hardware and must return collision.base_mount.kind='surface'; "
+        f"rerun prepare if the record still has an edge clamp. Use edge-clamp mounts only on support edges.\n\n"
         f"<request>\n{request_text}</request>\n\n"
         f"{feedback}\n"
     )

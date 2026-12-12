@@ -87,8 +87,9 @@
 | `on` | 无 `base_pose` 时是 | 支撑节点 id 或 `"floor"` |
 | `xy_m` | 平放安装时是 | 世界系水平位置 `[x, y]`，m；桌沿夹装的机器人不写，由 `mount` 推导 |
 | `yaw_deg` | 否 | 平放安装的偏航角，度，默认 0 |
+| `mount_style` | No | `"tabletop"` removes clamp hardware during prepare and uses surface-mount calibration; valid with `on: "floor"`, not a requirement to place the robot on a table. Floor/tabletop mounts require a prepared `collision.base_mount.kind` of `"surface"`; otherwise set this style and rerun prepare. |
 | `mount` | 桌沿夹装时是 | `{"edge": "+x" \| "-x" \| "+y" \| "-y", "along_m": m}`：夹住支撑的哪条边、沿边位置（支撑局部系） |
-| `base_pose` | 否 | 显式基座位姿；给了就原样使用，忽略 `on`/`xy_m`/`mount` |
+| `base_pose` | No | Explicit world-frame pose, exactly `{"frame_id": "world", "position_m": [x, y, z], "quaternion_xyzw": [x, y, z, w]}`. Position: three finite numbers in metres; rotation: four finite numbers forming a unit quaternion in xyzw order. Unknown/missing or invalid fields are rejected with the expected contract, never renamed. Validated poses are used unchanged, overriding `on`/`xy_m`/`mount`, but not the clamp-free mount requirement. |
 | `arms` | 是 | 数组，MVP 写 `["left"]`，允许 `left`/`right` 的非空子集 |
 | `gripper` | 是 | 固定 `"g2"` |
 | `tcp_link` | 是 | 模型 TCP 所在 link；`robot-descriptor` 的 `model_semantics.tcp_candidates` 必须有该 link 的候选，否则报错 |

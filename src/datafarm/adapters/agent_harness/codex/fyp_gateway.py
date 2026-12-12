@@ -164,7 +164,8 @@ class FypGateway:
                  timeout_s=180, allow_tools=False, config_binding=None):
         self.url = endpoint(base_url)
         self.proxy = proxy_endpoint(proxy_url)
-        if not isinstance(api_key, str) or not api_key.startswith('fyp_') or any(c.isspace() for c in api_key):
+        # fyp_：原 Tailscale 网关的 token；fypv_：2026-12-04 起的 VPS 中继 token。
+        if not isinstance(api_key, str) or not api_key.startswith(('fyp_', 'fypv_')) or any(c.isspace() for c in api_key):
             raise ValueError('Invalid FYP deployment credential')
         if not isinstance(model, str) or not model.strip():
             raise ValueError('An explicit Responses model is required')
