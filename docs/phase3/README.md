@@ -7,6 +7,55 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Latest verified closeout status (2026-12-13)
 
+### Current source and completed software checks
+
+The clean source `fb97df90fafb302b865272f38f4930d7bcb0e17e` passed the
+independent server software259/262 checks: **4063 passed /21 skipped /161 subtests**
+in1233.53 seconds, with separate pytest/standing/audit/import/diff exit codes all0.
+The skipped checks remain NOT EXECUTED. Software summary SHA256:
+`808894337bee1a88126e3029cf288fb4a8d8a8d2f1c1a396dfee47bdf27706d6`.
+Both [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49120937438)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49120941240)
+succeeded on this source. These are software results, not Isaac acceptance.
+
+Native266 on the same source completed producer and separate verify with exit0,
+**20/20 checks PASS**. Verify SHA256:
+`0bceb6685cf9e4a9073a2d1d2b78a4f4c28ca596be1ef08cdc1c67682756dda7`.
+This covers the retained checked scene, short TCP movement, explicit PRoot weak
+isolation and offline state playback; it does not certify grasping or online Isaac RGB.
+
+### Isaac closeout evidence remains partial
+
+Original C2-234 published a sealed Episode, RGB/native-ID capture and RenderManifest
+before its original6600-second worker timeout. The separate Quality evaluation
+completed: State-Action pass with75 useful actions, RGB pass and both overhead/side
+pass, with61 frames per view including terminal step240. Quality receipt SHA256:
+`3aa5998a82ffa7e6f149cafeb3df887a45ce507f7ab6936912de63ff712403e0`.
+The task's `LOCAL_IK_NONCONVERGENCE` failure and worker timeout remain failures;
+this quality result does not turn the original runtime into PASS. C2 HDF5 and
+independent readback are not yet complete.
+
+Original-data C1 export240 finished with exit0. HDF5 SHA256:
+`f83c43a89b71901f9d028e5e66f5717b988f93cbb4c0b6274efc967a6e0aee1b`.
+A separate lightweight structural read found241 states,240 actions,61 original
+RGB frames, increasing timestamps, terminal step240/time2.0 and the final mapped
+frame interval[236,240] covering action[239,240]. This is **not** complete external
+source/pixel verification; full independent readback remains pending. The structural
+receipt SHA256 is `5926bc31dea576af182317194961a83354effa16c77c09df2dc20e56a6c2491b`.
+
+Q3's new opaque-occluder scene passed actual Newton/MJWarp scene check265, including
+settling and penetration (maximum0.000242m). Its actual capture is not yet executed;
+nominal ray intersection does not prove visibility. Q2 full occlusion, Q4 transient
+occlusion and Q6 partial-static cases, the complete C6 chain and Isaac Judge flow
+still require evidence. G2/G3/G4 and final G5 closeout are therefore incomplete.
+
+Private evidence paths below the authorized server evidence root are
+`software259-summary.json`, `native266-verify.json`, `c2-234-quality270.json`,
+`c1-221-export240/` and `c1-240-structural272.json`. Preserve original runs and
+unknown renderer metadata. None of these results authorizes Phase3 freezing or
+Phase4 execution. The earlier entries below are historical source-scoped results,
+not current pending software checks.
+
 
 Independent server software249 on `89842901ebca57fe7bf113bc681045790f01bdd0`
 completed **3934 passed /21 skipped /161 subtests passed** in1221.93 seconds;
