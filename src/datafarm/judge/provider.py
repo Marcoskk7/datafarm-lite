@@ -157,7 +157,12 @@ def response_schema(role):
                                    origin={'type': 'string', 'enum': ['provided', 'derived']},
                                    basis=string, requirement_ids=strings))
     if role == 'judge_author':
-        return object_schema(dict(source=string, conditions={'type':'array', 'items':condition},
+        source = {'type': 'string', 'description': (
+            'Executable Python source defining evaluate(episode, task_contract, scene_metadata). '
+            'Put the complete Python program in this field, not provenance, a summary, '
+            'natural-language instructions or Markdown fences. Use the host-provided result helper; '
+            'follow the runtime contract and preserve all task thresholds.')}
+        return object_schema(dict(source=source, conditions={'type':'array', 'items':condition},
                                   thresholds={'type':'array', 'items':threshold}, required_capabilities=strings,
                                   missing_inputs=strings))
     entry = object_schema(dict(condition_id=string, faithful={'type':'boolean'}, thresholds_supported={'type':'boolean'},
@@ -175,6 +180,10 @@ def role_system(role, schema):
     """Exact role instruction shared with offline provenance revalidation."""
     check(role in ('judge_author', 'judge_reviewer'), 'Unknown judge role')
     system = AUTHOR if role == 'judge_author' else REVIEWER
+    if role == 'judge_author':
+        system += ('\nThe response field source MUST contain the complete executable Python '
+                   'program defining evaluate(episode, task_contract, scene_metadata), '
+                   'not a provenance description or prose. Do not use Markdown fences.\n')
     return system + (
         '\n--- REQUIRED RESPONSE JSON SCHEMA ---\n'
         + json.dumps(schema, ensure_ascii=False, sort_keys=True)
