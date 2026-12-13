@@ -558,3 +558,34 @@ future runs; it does not change default600, source matching, observations, hardw
 limits or quality predicates. Tests check propagation into the child binding and
 failure receipt, rejection above the ceiling, and no implicit retry. Shell and
 consumer guards must separately cover their actual stages.
+
+
+### Immutable journal recovery and large-source loading
+
+`datafarm.adapters.render.isaac.journal_recovery.recover_observation_capture`
+recovers only a standard observation-capture from original durable RGB/native-ID
+journals and an independently source-pinned sealed Episode. It checks the complete
+periodic/terminal coverage, clocks, state hashes, measured mount extrinsics and
+raw artifact bytes/native mappings. Historical RenderSpec Episode placeholders
+require an explicit original predecessor pin; a separately labelled recovery spec
+is published without changing the original. Caller-supplied pins must be grounded
+in the original run evidence, not generated from replacement journals. Hash
+consistency alone does not authenticate provenance.
+
+The output is NOT a video, RenderManifest, recapture, task verdict or original
+runtime PASS. Original capture-code, renderer metadata and unknown capture errors
+stay unknown. Independent standard Quality Gate, export and full HDF5 readback
+remain required. A fresh recovery directory never overwrites the original data.
+Large recovery budgets must be explicit; the default1GiB is not enough for the
+2.234GB C6 Episode. Full public Episode validation still returns a detached copy.
+
+ArtifactStore JSON loads above8MiB use a private disk-backed snapshot: complete
+source SHA256 is checked before parsing, and the exact snapshot bytes are parsed.
+Raw reads are64KiB; ordinary source identity/size/timestamp changes are rejected.
+Small loads and `load_bytes` retain their old behavior and validation. Temporary
+disk space approximately equal to source size is required. This is bounded raw-byte
+allocation, NOT streaming JSON parsing: the stdlib parser still holds complete
+decoded text with the parsed tree, and joining decoded chunks briefly copies text.
+Neither mechanism establishes total memory safety, protection from arbitrary
+same-identity writers or success of an actual multi-GB recovery. Preserve original
+failures and run source-bound recovery in its own serial validation process.
