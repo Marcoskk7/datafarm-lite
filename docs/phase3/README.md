@@ -7,46 +7,67 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Latest verified closeout update (2026-12-14)
 
-Source `edf1d42a1c8236d23255bf026eacbd04d28cf3a2` passed both
-[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49140074722)
-and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49140080128):
-**4112 passed /36 skipped /161 subtests**. Skips remain NOT EXECUTED;
-these software results do not certify simulator or image acceptance.
+Current software commit `a159b99ee2c3367634b49ef9066dfe4799462aa4` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49175756392)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49175760086):
+**4114 passed / 36 skipped / 161 subtests**. Skips remain NOT EXECUTED.
+The executable-Python `source` field clarification has independent source review
+and 74 targeted passing tests; it does not weaken Judge audits or task thresholds.
 
-The recovered private NVIDIA580.95.05 graphics closure passed official Sim
-RGB/native Instance Segmentation smoke289 with exit0. Independent process3580752
-read the saved320×240 RGB pixels (standard deviation35.0114) and native ID2 mapping
-to the Cube. Readback SHA256:
-`81c3eba3ae3d196e5752cf58a7ff40edead3bd3a1953346f850c60cdcb984613`.
-This is a minimum official Sim rendering test, **not Lab physics or DataFarm G4**.
-No system driver, CUDA or existing MuJoCo environment was modified.
+Under runtime source `edf1d42a1c8236d23255bf026eacbd04d28cf3a2`, C6-283 produced
+241 states, 240 actions and 122 original RGB/native-ID frames (61 per camera).
+Quality review admitted useful state-action data and both image streams; producer
+and separate full readback294 verified HDF5 pixels, state/action source bindings,
+clocks, extrinsics and final action intervals. Independent readback SHA256:
+`d1f0a9cd6052f6bbf8e5f4ec68d6109e440f636b9c55d7cff7d7e82770ab8969`.
+HDF5 SHA256:
+`30c1baf6fc5f396202a02d968e31ff0fc73ca02203dadc6f39b477d7fc28d2fb`.
+The task execution remains `timeout / LOCAL_IK_NONCONVERGENCE`; outer CLI exit2
+is preserved. Valid data flow is **not task success or full Phase3 acceptance**.
 
-Original C6-253 remains a failed image-admission attempt: its worker exited0,
-but export rejected RGB `abstain` with `SEGMENTATION_UNRELIABLE` and
-`VISIBILITY_EVIDENCE_INCOMPLETE`; no HDF5 was produced. The original122 black
-frames and failure evidence are preserved. Native255 also failed its precheck
-against the missing historical EGL path; it is not a successful reproduction.
+Current-runtime Native284 producer and independent verify passed 20/20 checks.
+Verify SHA256:
+`0f50263a28998c94008bef69b46267f1cd50cabf367c9b777799832b49c981d6`.
+This is a fixed-scene short TCP, PRoot and offline state-replay reproduction,
+not grasp success, online Isaac RGB or action-replay qualification.
 
-At the2026-12-14 03:09 Beijing check, fresh source-bound C6-283 was **still running**, not accepted. Independent
-process3582229 read all122 published raw journals: every RGB frame was nonconstant
-and every native entity mapping reliable. Another readback found the target block
-in61/61 segmentation frames per camera; raw journal clocks/poses and synchronized
-state hashes passed. These checks do **not** establish complete Episode/action/HDF5
-alignment or Quality admission. Journal readback SHA256:
-`b7a405f4d147bce9f8cd6ee3999f4f30acaaf47f61368a70b3c648a391e4fbec`.
-Full Episode publication, Quality, HDF5, independent readback, current-source Native
-reproduction, the remaining camera/quality matrix and real Judge flow are incomplete.
+Actual motion324 recorded 241 measured cycle-end states and 240 control attempts:
+TCP displacement14.093mm, requested-target error9.948mm versus original4mm
+position tolerance. Motion timed out; effective joint-limit violations were zero.
+Independent matrix composition verified the wrist mount across this diagnostic's
+241 states, **not a replacement for original C6 source-bound mount review**.
 
-Recover these results from the authorized experiment archive under
+Real FYP planning and Judge generation now execute through the original entries.
+Judge329 failed independent boundary review; Judge330 returned prose in `source`
+and failed Python syntax audit. Both failures remain. After the schema clarification,
+Judge332 froze, but its TaskIR lacked the block role required by the Isaac entry.
+A new request333 explicitly declared that role; original planning and independent
+Judge334 generation/verify/bind passed. Its freeze SHA256 is
+`0c399f3b82b5d0c5774ae3462e504f3ebdf743430442609aa955a5d815f057c1`.
+New complete Isaac recording335 under that new contract is **not yet accepted**;
+no old TaskIR, frozen bundle or Episode was mutated or rebound.
+
+Original black-frame C6-253 and all failed environment/media attempts remain.
+Official Sim smoke289 RGB/native Instance Segmentation passed, but that minimum
+rendering smoke is not Lab physics or G4. Server full-software331 failed with an
+incomplete private FFmpeg loader; its original results are retained. Per-process
+loader recovery passed11 image and68 camera tests; full-software336 remains
+pending and must not be called PASS before its terminal result is verified.
+
+Private evidence is under the authorized persistent experiment root
 `/opt/data/private/datafarm-i04-resume-20261211/evidence/`:
-`graphics-smoke289/`, `c6-terminal290.json`, `isaac-c6-run283/`,
-`c6-283-all-rgb293.json`, `c6-283-native-pixels297.json`, and
-`c6-283-journal-clock298.json`. The ongoing run must be checked before any retry;
-no valid or failed historical run may be overwritten.
+`isaac-c6-run283/`, `c6-283-readback294.json`, `native-reproduction284/`,
+`native-recovery284/verify.json`, `motion-calibration324/`, `judge-flow328/`,
+`judge-build330/`, `judge-build332/`, `judge-flow333/`,
+`judge-episode335-input/`, `isaac-judge-episode335/` and `full-software336/`.
+These require authorized host/archive access; persistence on the server does not
+prove an independent backup. Inspect original process/ledger state before any retry.
 
-**Phase3 is not frozen. Phase4 is BLOCKED awaiting the user's explicit start**, even
-if Phase3 later passes; no automatic Phase4 branch, experiment or training is authorized.
-The entries below retain their original source-scoped historical meaning.
+Remaining camera/quality matrix, new recorded Judge verdict, independent final
+readback, archive and final G1–G5 audit are incomplete. **Phase3 is not frozen.
+Phase4 is BLOCKED awaiting the user's explicit start**, even if Phase3 later passes;
+no automatic Phase4 branch, experiment or training is authorized.
+Historical entries below retain their original source-scoped meaning.
 
 ## Latest verified closeout status (2026-12-13)
 
