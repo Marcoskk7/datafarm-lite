@@ -433,6 +433,7 @@ class PrivateProgressTiming:
     """
     def __init__(self, output):
         self.handle = None
+        self.call_stats = {}
         if output is not None:
             import uuid
             try:
@@ -444,7 +445,7 @@ class PrivateProgressTiming:
             except Exception:
                 pass
 
-    def emit(self, phase, status, started=None):
+    def emit(self, phase, status, started=None, *, counters=None):
         import time
         try:
             now = time.monotonic()
@@ -453,6 +454,8 @@ class PrivateProgressTiming:
                    "pid": os.getpid(), "scope": "private_host_timing_not_acceptance"}
             if started is not None:
                 row["elapsed_s"] = now - started
+            if counters is not None:
+                row.update(counters)
             if self.handle is not None:
                 self.handle.write(json.dumps(row, separators=(",", ":")) + "\n")
                 self.handle.flush()
@@ -474,6 +477,63 @@ class PrivateProgressTiming:
             return result
         return timed
 
+    def best_effort(self, function, *args, **kwargs):
+        """Diagnostic hooks must never replace the owned operation, even on unwind."""
+        try:
+            return function(*args, **kwargs)
+        except BaseException:
+            return None
+
+    def wrap_outer(self, phase, function, *, log_limit=4):
+        """Single-process outer calls only; bounded samples plus numeric aggregates.
+
+        deepcopy re-enters its module binding recursively. Depth is per target,
+        not global. Per-call clocks add diagnostic overhead, not performance proof.
+        """
+        from functools import wraps
+        import time
+        depth = 0
+        stats = {"calls": 0, "errors": 0, "total_elapsed_s": 0.0}
+        self.call_stats[phase] = stats
+        @wraps(function)
+        def timed(*args, **kwargs):
+            nonlocal depth
+            if depth:
+                return function(*args, **kwargs)
+            depth += 1
+            stats["calls"] += 1
+            sampled = stats["calls"] <= log_limit
+            started_ns = self.best_effort(time.perf_counter_ns)
+            status = "END"
+            try:
+                if sampled and phase in ("codec.compress_geometry", "codec._prepare", "measurement._validate_measurements"):
+                    self.best_effort(self.flush_aggregates)
+                if sampled:
+                    self.best_effort(self.emit, phase, "START")
+                return function(*args, **kwargs)
+            except BaseException:
+                status = "ERROR"
+                stats["errors"] += 1
+                raise
+            finally:
+                # Restore recursion guard before running any fallible diagnostic hook.
+                depth -= 1
+                ended_ns = self.best_effort(time.perf_counter_ns)
+                if started_ns is not None and ended_ns is not None:
+                    elapsed = (ended_ns - started_ns) / 1_000_000_000
+                    stats["total_elapsed_s"] += elapsed
+                    counters = {"elapsed_s": elapsed}
+                else:
+                    counters = None
+                if sampled:
+                    self.best_effort(self.emit, phase, status, counters=counters)
+        return timed
+
+    def flush_aggregates(self):
+        for phase, stats in self.call_stats.items():
+            if stats["calls"]:
+                self.emit(phase, "AGGREGATE", counters=dict(stats))
+
     def close(self):
         try:
             if self.handle is not None:
@@ -491,7 +551,7 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
     from datafarm.entry import scene_rollout
     from datafarm.expert.episode import EpisodeRecorder
     from datafarm.adapters.agent_harness.scene_execution import run_expert
-    from datafarm.kernel import episode_measurements
+    from datafarm.kernel import episode_measurements, measurement_geometry_codec
     from contextlib import ExitStack
     timing = PrivateProgressTiming(diagnostic_output)
 
@@ -554,6 +614,16 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
                 diagnostic_binder(original_binder, diagnostic_output)))
             stack.enter_context(patch.object(episode_measurements, "bind_measurements",
                 timing.wrap("measurement.bind", episode_measurements.bind_measurements)))
+            # Private diagnostics only: actual module bindings, restored by ExitStack.
+            # At most four call pairs per target (one for hot scalar/copy helpers).
+            for module, names, prefix in (
+                    (measurement_geometry_codec, ("compress_geometry", "_summary", "_prepare", "_canonical", "deepcopy"), "codec"),
+                    (episode_measurements, ("_validate_measurements", "validate_sample_clock", "canonical_json_bytes",
+                                            "episode_digest", "trace_digest", "sha256_json"), "measurement")):
+                for name in names:
+                    limit = 1 if name in ("_canonical", "deepcopy") else 4
+                    stack.enter_context(patch.object(module, name,
+                        timing.wrap_outer(prefix + "." + name, getattr(module, name), log_limit=limit)))
             measurement = resources.get("measurement_capture")
             if measurement is not None:
                 stack.enter_context(patch.object(measurement, "export",
@@ -565,7 +635,10 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
             return timing.wrap("recording", scene_rollout.record_scene_episode)(
                 **resources, attempt_id=config["attempt_id"], expert=None, expert_executor=expert_executor)
     finally:
-        timing.close()
+        try:
+            timing.best_effort(timing.flush_aggregates)
+        finally:
+            timing.best_effort(timing.close)
 
 
 def parse_launcher_args(add_launcher_args, argv=None):
