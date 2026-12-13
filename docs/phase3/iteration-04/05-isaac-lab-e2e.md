@@ -484,4 +484,19 @@ modifications or every shared-filesystem locking implementation. Binary `put_byt
 and load/readback remain separate paths. Individual string tokens, recorder snapshots
 and loaded JSON trees still consume memory. CPU atomicity/collision/fault regressions
 are not power-loss durability, malicious-writer security or full-runtime OOM evidence.
-Episode validation also consumes canonical tokens rather than discarding a complete encoded payload. Public alidate_episode still returns a detached deep copy, and recorder document retains snapshot isolation. Source, clock, measurement and termination checks remain before encoding. This reduces another validation allocation only; it does not remove snapshot copies, final recorder budget encoding, full JSON loading or individual large string tokens. New runtime evidence remains required.
+Episode validation also consumes canonical tokens rather than discarding a complete encoded payload. Public validate_episode still returns a detached deep copy, and recorder document retains snapshot isolation. Source, clock, measurement and termination checks remain before encoding. This reduces another validation allocation only; it does not remove snapshot copies, final recorder budget encoding, full JSON loading or individual large string tokens. New runtime evidence remains required.
+
+
+### Independent source digest allocation
+
+The online HDF5 verifier compares the complete external sealed Episode and the
+caller-provided Episode using exact canonical JSON streaming SHA256 rather than
+allocating two complete JSON strings and UTF-8 buffers. JSON sorting, separators,
+Unicode, finite-value errors and source-mismatch rejection remain unchanged.
+The verifier still reloads external artifacts, independently re-evaluates the
+quality receipt and checks every selected pixel, timestamp, extrinsic and final
+action interval. This is not HDF5 self-certification or a weaker source check.
+Large string tokens, complete loaded trees and snapshot copies remain; CPU digest
+regressions are not proof that runtime memory pressure or end-to-end capture is
+resolved. A running verifier keeps its pinned source; new code needs a separate
+source-bound verification run.

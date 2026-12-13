@@ -7,23 +7,25 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Latest verified closeout status (2026-12-13)
 
-Software source `5183e090e05b09ded006735b7803e9e113ffdd1c` passed both
-[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49087473857)
-and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49087480400).
-The clean server `software-validation209` run returned **3830 passed / 21 skipped /
-161 subtests passed** in 1206.66 seconds; pytest, standing rules, instruction
-audit, import contracts and Git diff each exited zero. Skips remain unexecuted.
-The original three stale test-spy failures on `ec78de4` are preserved, not upgraded.
+Software source `2efc7b5332ba7c9565b757f990e9ed8b5c141af1` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49097099216)
+and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49097104983).
+The clean server `software-validation227` on `c3f73d2` returned **3889 passed /
+21 skipped / 161 subtests passed** in 1185.68 seconds; pytest, standing rules,
+instruction audit, import contracts and Git diff each exited zero. Full server
+validation of `2efc7b5` is separate and still running. Skips remain unexecuted.
+Earlier stale test-spy failures retain their original source and results.
 
-Native212 production and separate-process verification on `5183e09` both exited
+Native228 production and separate-process verification on `c3f73d2` both exited
 zero, with **20 readback checks PASS**. HDF5 SHA256:
-`b398f9af5a697b879d7e2939b75765b7a766b8d3ea49590091803cfa6d11bcdc`.
+`fa32bce3133939820446ad7175332e2b167c67bc2f3ef2936a34747afd65a48c`.
 This remains a historical fixed two-block, host-authored short-TCP diagnostic
 and offline Native state playback, not CaP generation, grasp success or Isaac RGB.
-Private receipts are `evidence/native-reproduction212`, `native212-verify.json`
-and `software209-summary.json` beneath the authorized server root
+Private receipts are `evidence/native-reproduction228`, `native228-verify.json`
+and `software227-summary.json` beneath the authorized server root
 `/opt/data/private/datafarm-i04-resume-20261211/`. These are private retrieval
-locators, not public links or portable installation dependencies.
+locators, not public links or portable installation dependencies. Newer source
+changes do not retroactively qualify this reproduction.
 
 The official independent Lab3 / Sim6.2 environment has source-bound qualification
 with **explicitly approved named dependency exceptions**. Raw pip check remains
@@ -46,6 +48,15 @@ sealed Episode or HDF5 exists. This is an output-budget failure, not evidence of
 bad physics, CaP failure or completed C6. Both failed runs and raw captures remain
 in the original server evidence directories. No sampling or acceptance criteria
 were reduced. New recovery runs must use fresh IDs and preserve parent lineage.
+
+Recovery C1-221 on `a962c73` is still running after full measurement binding;
+61 raw captures alone are not a sealed Episode or HDF5 PASS. Its separate
+readback223 waits for complete source-bound inputs. C6-230 on `2efc7b5` is
+queued behind both processes, with the combined frame budget raised from100
+to1000; sampling, physics, cameras and quality criteria remain unchanged.
+Its separate readback231 is also queued. Finite time/output guards are operation
+protection, not performance acceptance; repeated complete encoding and snapshot
+copies remain a resource risk. No live checkout was switched to apply later fixes.
 
 C2, the full Q1–Q8 matrix, Judge generation/input/verdict flow, and final independent
 stage review still require completion. CPU/Native success, raw pixel samples and

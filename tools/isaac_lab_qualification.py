@@ -1036,6 +1036,22 @@ def _expert_runtime_record(config):
     return runtime_record(config["expert_runtime"])
 
 
+def _stream_episode_digest(value):
+    """Exact io.sha256_json digest without whole-envelope str/bytes allocation.
+
+    Keep the original JSON encoder rules and raw exceptions; this is not source
+    validation or authorization. Single string tokens can still be large.
+    """
+    import hashlib
+    digest = hashlib.sha256()
+    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=False, allow_nan=False)
+    for token in encoder.iterencode(value):
+        for start in range(0, len(token), 65536):
+            digest.update(token[start:start + 65536].encode("utf-8"))
+    return digest.hexdigest()
+
+
 def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
              camera_ids=(), segment=None, modalities=("state_action", "rgb")):
     """Audit online training samples against sealed external sources, not HDF5 claims.
@@ -1052,7 +1068,7 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
     from datafarm.task.observation_quality import evaluate_camera_selection
 
     source = store.document(ArtifactRef.from_dict(episode_ref)).payload
-    if sha256_json(source) != sha256_json(episode):
+    if _stream_episode_digest(source) != _stream_episode_digest(episode):
         raise ValueError("HDF5 external Episode source mismatch")
     receipt = verified_receipt(store, receipt_ref, episode_ref)
     if receipt["capture_ref"] != capture_ref:
