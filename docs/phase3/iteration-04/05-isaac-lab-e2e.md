@@ -407,3 +407,31 @@ budgets remain explicit finite operational guards, not data-quality thresholds.
 Changing an outer timeout does not change expert/profile/per-action limits.
 Output budgets preserve complete observations; no truncation or legacy downgrade
 is permitted. Every changed budget or input uses a fresh run with parent lineage.
+## Same-source light diagnosis (offline only)
+
+`tools/isaac_light_diagnostic.py` loads an existing complete sealed Episode and its
+stored RenderSpec, checked SceneGraph and prepared assets. It runs separate
+baseline/candidate Kit children with identical states/cameras/materials and one
+explicit dome intensity change, 1200 to120. It retains raw PNG/native-ID buffers,
+source step/time/hash, optical readback and effective USD light/camera attributes.
+It calls state playback, not the expert or physics stepping, and never signs an
+online capture or training-admission certificate. A successful diagnostic means
+matched replay evidence exists, not that lighting quality or Phase3 passed.
+
+```bash
+"$ISAAC_PYTHON" -I -B tools/isaac_light_diagnostic.py \
+  --work "$SOURCE_WORK" --episode "$EPISODE_REF_JSON" \
+  --spec "$ORIGINAL_SPEC_REF_JSON" --server-ready "$READINESS_JSON" \
+  --renderer-settings "$ORIGINAL_RENDERER_SETTINGS_JSON" \
+  --output "$FRESH_OUTPUT" --child-timeout-s 1800 --validate
+# After validation, use --execute instead, with another fresh output directory.
+# Only an explicitly authorized named policy may be passed as
+# --dependency-exception-policy "$APPROVED_POLICY_JSON".
+```
+
+SOURCE_WORK contains prepared.json and the complete store; the Episode and
+RenderSpec files contain their source-bound ArtifactRefs. Output must be outside
+SOURCE_WORK. Renderer settings come from the original run, not guessed defaults.
+Each child executes once; errors/timeouts retain logs and do not trigger retries.
+Null runtime tone settings remain unknown. Hardware optical calibration is not
+inferred from a URDF mount or from successful simulated camera pose readback.
