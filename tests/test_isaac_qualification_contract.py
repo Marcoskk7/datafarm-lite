@@ -1534,3 +1534,62 @@ def test_resolve_task_binding_rejected_before_expert_or_isaac(tmp_path, monkeypa
     monkeypatch.setattr(runner, "record_online", unexpected)
     with pytest.raises(ValueError, match="task revision or scene digest mismatch"):
         runner.resolve_inputs(config)
+
+
+@fresh_rtx_contract
+def test_explicit_rtx_timeout_reaches_child_and_failure_receipt(tmp_path, monkeypatch):
+    rtx_layout(tmp_path, monkeypatch)
+    config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
+    args.rtx_child_timeout_s = 1200
+    calls = []
+    def run(command, **kw):
+        binding = runner.read_json(args.output / "rtx-process-binding.json")
+        assert kw["timeout"] == binding["timeout_s"] == 1200
+        assert command[command.index("--rtx-child-timeout-s") + 1] == "1200"
+        calls.append(command)
+        raise runner.subprocess.TimeoutExpired(command, kw["timeout"])
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="RTX_WORKER_TIMEOUT"):
+        runner.execute_request(config, ready, args)
+    receipt = runner.read_json(args.output / "rtx-worker-process.json")
+    assert receipt["timeout_s"] == 1200 and len(calls) == 1
+    assert receipt["method"] == "single_child_no_retry"
+
+
+@pytest.mark.parametrize("value", [None, True, 0, -1, 1201, 600.0, "1200"])
+def test_rtx_timeout_invalid_before_resolution(tmp_path, monkeypatch, value):
+    args = SimpleNamespace(rtx_child_timeout_s=value)
+    monkeypatch.setattr(runner, "resolve_inputs", lambda *a: pytest.fail("invalid budget must not resolve"))
+    with pytest.raises(ValueError, match="RTX child timeout"):
+        runner.execute_request({}, {}, args)
+
+
+def test_rtx_worker_timeout_binding_mismatch_rejected_before_preload(tmp_path, monkeypatch):
+    config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
+    args.rtx_child_timeout_s = 1200
+    args.rtx_worker_binding = tmp_path / "binding.json"
+    runner.atomic_write_json(args.rtx_worker_binding, {"timeout_s": 600})
+    monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("mismatch must not preload"))
+    with pytest.raises(ValueError, match="TIMEOUT_BINDING_MISMATCH"):
+        runner.execute_request(config, ready, args)
+
+
+@pytest.mark.parametrize("argv", [
+    ["--execute", "unused.json", "--rtx-child-timeout-s", "0"],
+    ["--execute", "unused.json", "--rtx-child-timeout-s", "1201"],
+    ["--validate", "unused.json", "--rtx-child-timeout-s", "1200"],
+])
+def test_rtx_timeout_cli_rejects_invalid_or_nonexecute(tmp_path, argv):
+    with pytest.raises(SystemExit) as exc:
+        runner.main([*argv, "--output", str(tmp_path / "new")])
+    assert exc.value.code == 2 and not (tmp_path / "new").exists()
+
+
+@pytest.mark.parametrize("bound", [True, 600.0, "600"])
+def test_rtx_worker_budget_binding_requires_integer(tmp_path, monkeypatch, bound):
+    config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
+    args.rtx_worker_binding = tmp_path / "binding.json"
+    runner.atomic_write_json(args.rtx_worker_binding, {"timeout_s": bound})
+    monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("invalid binding must not preload"))
+    with pytest.raises(ValueError, match="TIMEOUT_BINDING_MISMATCH"):
+        runner.execute_request(config, ready, args)

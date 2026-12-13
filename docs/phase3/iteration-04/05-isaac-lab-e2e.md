@@ -348,3 +348,16 @@ A missing END after a killed process identifies an unfinished interval, not its
 root cause. Flush is not a power-loss durability guarantee. Scoped wrappers rely
 on the existing single-process/single-world runner and do not support concurrent
 recordings in one process. No observation, action, budget or physics is changed.
+
+
+### Bounded RTX worker diagnostics
+
+`tools/isaac_lab_qualification.py --execute ... --rtx-child-timeout-s 1200`
+explicitly sets the isolated RTX child wall budget. Default is still600 seconds;
+accepted values are integer1–1200 seconds. The selected budget is passed to the
+child, checked against its process binding and retained in the process receipt.
+It does not change expert budgets, control steps, physics or acceptance checks.
+An outer shell timeout alone does not override this internal child budget.
+Allow bounded parent startup/teardown overhead when setting the outer timeout;
+record both limits and use a fresh run with parent lineage. Increasing a diagnostic
+budget does not reclassify previous timeouts or establish formal acceptance.

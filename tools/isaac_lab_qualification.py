@@ -768,6 +768,9 @@ def preload_rtx_usd(binding, config, ready):
 
 def execute_request(config, ready, args):
     """One RTX child only; Newton Warp keeps the existing in-process execution."""
+    timeout_s = getattr(args, "rtx_child_timeout_s", RTX_CHILD_TIMEOUT_S)
+    if type(timeout_s) is not int or not 1 <= timeout_s <= 1200:
+        raise ValueError("RTX child timeout must be an integer in [1, 1200] seconds")
     config, _, _, _, spec = resolve_inputs(config)
     worker_path = args.rtx_worker_binding
     if spec["engine"] != "isaac_rtx":
@@ -776,7 +779,11 @@ def execute_request(config, ready, args):
         return live_run(config, ready, args.output)
     if worker_path is not None:
         # A worker never starts another worker, even on a failed binding/import.
-        proof = preload_rtx_usd(read_json(worker_path), config, ready)
+        binding = read_json(worker_path)
+        bound_timeout = binding.get("timeout_s", RTX_CHILD_TIMEOUT_S)
+        if type(bound_timeout) is not int or bound_timeout != timeout_s:
+            raise ValueError("RTX_WORKER_TIMEOUT_BINDING_MISMATCH")
+        proof = preload_rtx_usd(binding, config, ready)
         return live_run(config, ready, args.output, rtx_process=proof)
     selected = rtx_usd_binding()
     env = dict(os.environ)
@@ -784,6 +791,7 @@ def execute_request(config, ready, args):
     env["LD_LIBRARY_PATH"] = ":".join(selected["paths"] + ([original] if original else []))
     binding = {"schema": "datafarm.isaac-rtx-process-binding/1", "selected": selected,
                "parent_pid": os.getpid(), "runner_sha256": sha256_file(__file__),
+               "timeout_s": timeout_s,
                "config_sha256": sha256_json(config), "server_ready": ready,
                "original_ld_library_path": original, "child_ld_library_path": env["LD_LIBRARY_PATH"],
                "scope": "child process only; not readiness or GPU qualification"}
@@ -791,7 +799,8 @@ def execute_request(config, ready, args):
     atomic_write_json(binding_path, binding)
     command = [sys.executable, "-I", "-B", str(Path(__file__).resolve()),
                "--execute", str(args.execute.resolve()), "--server-ready", str(args.server_ready.resolve()),
-               "--output", str(args.output.resolve()), "--rtx-worker-binding", str(binding_path.resolve())]
+               "--output", str(args.output.resolve()), "--rtx-worker-binding", str(binding_path.resolve()),
+               "--rtx-child-timeout-s", str(timeout_s)]
     if getattr(args, "dependency_exception_policy", None) is not None:
         command += ["--dependency-exception-policy", str(args.dependency_exception_policy.resolve())]
     with (args.output / "rtx-worker.stdout.log").open("w", encoding="utf-8") as out, \
@@ -800,9 +809,9 @@ def execute_request(config, ready, args):
             # run() kills/waits ONLY its own child on timeout; no process enumeration,
             # global kill, retry, or unbounded communicate after a timeout.
             result = subprocess.run(command, env=env, stdout=out, stderr=err,
-                                    timeout=RTX_CHILD_TIMEOUT_S)
+                                    timeout=timeout_s)
         except subprocess.TimeoutExpired as exc:
-            failure = {"status": "RTX_WORKER_TIMEOUT", "timeout_s": RTX_CHILD_TIMEOUT_S,
+            failure = {"status": "RTX_WORKER_TIMEOUT", "timeout_s": timeout_s,
                        "binding_sha256": sha256_file(binding_path), "command": command,
                        "method": "single_child_no_retry", "qualification": "NOT EXECUTED",
                        "error": str(exc)}
@@ -810,7 +819,7 @@ def execute_request(config, ready, args):
             # Preserve any real worker progress separately; never replace captured evidence.
             raise RuntimeError("RTX_WORKER_TIMEOUT: bounded child stopped; logs/progress retained, no retry") from exc
     atomic_write_json(args.output / "rtx-worker-process.json", {"returncode": result.returncode,
-        "timeout_s": RTX_CHILD_TIMEOUT_S,
+        "timeout_s": timeout_s,
         "binding_sha256": sha256_file(binding_path), "command": command, "method": "single_child_no_retry"})
     if result.returncode != 0:
         raise RuntimeError(f"RTX_WORKER_FAILED: exit {result.returncode}; preserved logs/report, no retry")
@@ -1269,9 +1278,15 @@ def main(argv=None):
     parser.add_argument("--server-ready", type=Path)
     parser.add_argument("--dependency-exception-policy", type=Path,
                         help="explicit user-authorized named policy matching fresh environment audit")
+    parser.add_argument("--rtx-child-timeout-s", type=int, default=RTX_CHILD_TIMEOUT_S,
+                        help="bounded RTX worker wall budget in seconds (1-1200; default600)")
     parser.add_argument("--rtx-worker-binding", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if not 1 <= args.rtx_child_timeout_s <= 1200:
+        parser.error("--rtx-child-timeout-s must be in [1, 1200]")
+    if args.rtx_child_timeout_s != RTX_CHILD_TIMEOUT_S and not args.execute:
+        parser.error("--rtx-child-timeout-s override requires --execute")
     if args.dependency_exception_policy and not args.execute:
         parser.error("dependency exceptions are valid only with --execute")
     if args.execute and args.server_ready is None:
