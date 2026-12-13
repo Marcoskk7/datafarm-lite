@@ -14,7 +14,11 @@ The clean server `software-validation232` on that source returned **3922 passed 
 21 skipped / 161 subtests passed** in 1224.58 seconds; pytest, standing rules,
 instruction audit, import contracts and Git diff each exited zero. Skips remain
 unexecuted. Earlier test-spy failures retain their original source and results.
-Later source edits require their own affected validation.
+Later source edits require their own affected validation. Source `4ef6b9f`
+also passed [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49103128106)
+and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49103131904).
+Its independent server full-suite run241 remains in progress; the earlier
+3922-test result is not relabelled as a run on that source.
 
 Native233 production and separate-process verification on `f48c5c8` both exited
 zero, with **20 readback checks PASS**. HDF5 SHA256:
@@ -52,13 +56,20 @@ were reduced. New recovery runs must use fresh IDs and preserve parent lineage.
 
 Recovery C1-221 on `a962c73` sealed an Episode with240 actions/241 states and
 61 raw RGB/native-ID captures. Its recorded execution is `timeout` with
-`LOCAL_IK_NONCONVERGENCE`, not task success. RenderManifest/capture references
-exist; separate quality evaluation is still running, with no HDF5 or terminal
-worker receipt yet. CPU/joint changes do not imply grasp/lift/carry/release.
-Readback223 waits for complete inputs. C6-230 on `2efc7b5` waits behind both
-processes, with the combined frame budget raised from100 to1000. C2-234 on
-`f48c5c8` and its readback235 are queued behind C6/readback231. None is a GPU
-completion certificate. No live checkout was switched to apply later fixes.
+`LOCAL_IK_NONCONVERGENCE`, not task success. Separate quality evaluation passed
+State-Action (75 useful actions) and RGB/camera.overhead. The runtime child then
+terminated with **-9 SIGKILL before HDF5**; readback223 exited96 and was
+**NOT EXECUTED**, not an alignment failure or PASS. Exact OOM PID/time correlation
+remains unverified. Only the identity-verified orphan exporter belonging to this
+run was terminated; original sealed data, captures and failure receipts remain.
+
+C6-230 on `2efc7b5` has started actual GPU execution; its combined frame budget
+was raised from100 to1000 without changing capture density, physics or quality
+criteria. C2-234 on `f48c5c8` and readback235 remain serially queued behind
+C6/readback231. Recovery240 separately exports the unchanged C1-221 sealed data
+to a new directory after those runs; it is not recapture and cannot erase the
+original terminal failure. No live checkout was switched to apply later fixes.
+None of these pending runs is a completed GPU/HDF5/readback certificate.
 
 Separate current-evaluator revalidation236 of the unchanged complete historical
 C1-168 capture returned Q1 RGB/State-Action pass, Q7 missing-segmentation RGB

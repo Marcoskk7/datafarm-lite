@@ -514,4 +514,8 @@ remain. Failure logs and sealed artifacts are preserved.
 This avoids two unnecessary cross-process overlaps, not the entire runtime memory
 footprint. Measurement collectors, Kit/GPU/native buffers and Python allocators
 can retain memory. CPU reference-lifetime/order tests are not a guarantee that a
-48GiB container can finish every Episode. The running C1 keeps its original source.
+48GiB container can finish every Episode. The original C1-221 kept its source and subsequently terminated with -9
+SIGKILL before HDF5. Its sealed Episode and separate quality PASS are preserved;
+independent readback223 was NOT EXECUTED. A new original-data export240 is queued
+to a separate directory. This does not certify the lifecycle repair on an actual
+new-runtime capture, or prove that the original SIGKILL was OOM.
