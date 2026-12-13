@@ -216,3 +216,36 @@ def test_paired_camera_noise_only_not_source_mutation():
     reports["candidate"]["frames"]["top"][0]["T_world_camera"]["position_m"][0] = 1e-4
     with pytest.raises(ValueError, match="optical readback"):
         tool.compare_frame_sources(reports)
+
+
+@pytest.mark.parametrize("mutation,accepted", [("noise", True), ("large", False),
+    ("focal", False), ("clip", False), ("order", False), ("reset", False), ("unknown", False)])
+def test_usd_transform_noise_only(mutation, accepted):
+    import numpy as np
+    camera = {"attributes": {"xformOp:translate": {"usd_type": "double3", "value": "(0.1, 0, 1)"},
+        "xformOpOrder": {"usd_type": "token[]", "value": "[xformOp:translate]"},
+        "focalLength": 24., "clippingRange": {"usd_type": "float2", "value": "(0.1, 100)"}},
+        "local_transform": np.eye(4).tolist(), "reset_xform_stack": False}
+    usd = {"lights": {"dome": {"type": "DomeLight", "attributes": {"inputs:intensity": 1200}}},
+           "cameras": {"top": camera}}
+    base = {"source_pin": {}, "renderer_settings": {}, "renderer_config_readback": {},
+            "tone_settings": {}, "usd_before": usd, "usd_after": deepcopy(usd)}
+    candidate = deepcopy(base)
+    for phase in ("usd_before", "usd_after"):
+        candidate[phase]["lights"]["dome"]["attributes"]["inputs:intensity"] = 120
+    c = candidate["usd_after"]["cameras"]["top"]
+    c["attributes"]["xformOp:translate"]["value"] = "(0.10000001, 0, 1)"
+    c["local_transform"][3][0] = 1e-8
+    if mutation == "large": c["local_transform"][3][0] = 1e-4
+    if mutation == "focal": c["attributes"]["focalLength"] = 25.
+    if mutation == "clip": c["attributes"]["clippingRange"]["value"] = "(0.2, 100)"
+    if mutation == "order": c["attributes"]["xformOpOrder"]["value"] = "[]"
+    if mutation == "reset": c["reset_xform_stack"] = True
+    if mutation == "unknown":
+        for row in (camera, c): row["attributes"]["xformOp:rotateXYZ"] = {"usd_type": "float3", "value": "(0,0,0)"}
+    reports = {"baseline": base, "candidate": candidate}
+    if accepted:
+        assert tool.compare_runtime(reports)["max_transform_matrix_abs_delta"] == 1e-8
+        assert c["attributes"]["xformOp:translate"]["value"] == "(0.10000001, 0, 1)"
+    else:
+        with pytest.raises(ValueError): tool.compare_runtime(reports)

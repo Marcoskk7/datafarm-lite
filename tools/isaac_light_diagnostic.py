@@ -143,8 +143,15 @@ def usd_snapshot(stage, cameras, spec):
         if light["light_id"] in lights:
             if lights[light["light_id"]]["attributes"].get("inputs:intensity") != light["intensity"]:
                 raise ValueError("effective USD light intensity differs")
-    return {"lights": lights, "cameras": {name: properties(cam.cfg.prim_path)
-                                           for name, cam in cameras.items()}}
+    from pxr import UsdGeom
+    camera_rows = {}
+    for name, cam in cameras.items():
+        row = properties(cam.cfg.prim_path)
+        xform = UsdGeom.Xformable(stage.GetPrimAtPath(cam.cfg.prim_path))
+        row["local_transform"] = [list(r) for r in xform.GetLocalTransformation()]
+        row["reset_xform_stack"] = xform.GetResetXformStack()
+        camera_rows[name] = row
+    return {"lights": lights, "cameras": camera_rows}
 
 
 def replay_frames(player, capture, payload, *, warmup, passes):
@@ -333,22 +340,49 @@ def execute_pair(config, ready, output, *, timeout_s):
         if reports[arm]["rtx_process"]["process_binding"] != binding:
             raise ValueError("child report binding differs")
     camera_comparison = compare_frame_sources(reports)
-    compare_runtime(reports)
+    runtime_comparison = compare_runtime(reports)
     atomic_write_json(output / "pair.json", {"schema": SCHEMA, "mode": MODE, "status": "PASS",
         "dataset_admission": "NOT APPLICABLE", "variable": "dome intensity 1200 -> 120 (not lux/EV)",
-        "camera_comparison": camera_comparison,
+        "camera_comparison": camera_comparison, "runtime_comparison": runtime_comparison,
         "reports": {arm: str(output / arm / "diagnostic.json") for arm in reports}})
 
 
 def compare_runtime(reports):
     """Reject an unmatched paired experiment, not merely a successful render call."""
     baseline, candidate = reports["baseline"], reports["candidate"]
+    maximum = 0.0
     for key in ("source_pin", "renderer_settings", "renderer_config_readback", "tone_settings"):
         if baseline[key] != candidate[key]:
             raise ValueError(f"paired {key} differs; light-only attribution unavailable")
     for phase in ("usd_before", "usd_after"):
         a, b = deepcopy(baseline[phase]), deepcopy(candidate[phase])
         changed = 0
+        if set(a["cameras"]) != set(b["cameras"]):
+            raise ValueError("USD camera identities differ")
+        for name, camera in a["cameras"].items():
+            other = b["cameras"][name]
+            attrs, other_attrs = camera.get("attributes", {}), other.get("attributes", {})
+            if set(attrs) != set(other_attrs):
+                raise ValueError("USD camera attribute identities differ")
+            transforms = [key for key in attrs if key.startswith("xformOp:")]
+            allowed = {"translate", "orient", "transform"}
+            if transforms and all(key.split(":")[1] in allowed for key in transforms):
+                import numpy as np
+                left = np.asarray(camera.get("local_transform"), dtype=float)
+                right = np.asarray(other.get("local_transform"), dtype=float)
+                if left.shape != (4, 4) or right.shape != (4, 4) or not (
+                        np.isfinite(left).all() and np.isfinite(right).all()):
+                    raise ValueError("USD camera transform readback unavailable")
+                delta = float(np.max(np.abs(left - right)))
+                maximum = max(maximum, delta)
+                if delta > 1e-6:
+                    raise ValueError("USD camera transform differs")
+                for key in transforms:
+                    if not isinstance(attrs[key], dict) or not isinstance(other_attrs[key], dict) or (
+                            attrs[key].get("usd_type") != other_attrs[key].get("usd_type")):
+                        raise ValueError("USD camera transform type differs")
+                    other_attrs[key] = deepcopy(attrs[key])
+                other["local_transform"] = deepcopy(camera["local_transform"])
         for name, light in a["lights"].items():
             other = b["lights"][name]
             if light["type"] == "DomeLight":
@@ -359,6 +393,7 @@ def compare_runtime(reports):
                 changed += 1
         if changed != 1 or a != b:
             raise ValueError("other effective USD camera/light properties differ")
+    return {"transform_matrix_atol": 1e-6, "max_transform_matrix_abs_delta": maximum}
 
 
 def main():
