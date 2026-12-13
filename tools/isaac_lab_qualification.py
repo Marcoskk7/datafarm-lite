@@ -37,6 +37,7 @@ REPORT_SCHEMA = "datafarm.isaac-lab-qualification/1"
 CAMERA_CASES = ("C1", "C2", "C3", "C4", "C5", "C6")
 QUALITY_CASES = ("Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8")
 RTX_CHILD_TIMEOUT_S = 600
+MAX_RTX_CHILD_TIMEOUT_S = 7200
 REQUIRED = {"schema", "store", "prepared", "scene_ref", "task_ref", "expert", "control_profile",
             "expert_budget", "settle_steps", "max_bytes", "render_spec", "capture_budget",
             "attempt_id", "seed", "camera_case", "quality_case", "interaction_entity_id",
@@ -779,8 +780,8 @@ def preload_rtx_usd(binding, config, ready):
 def execute_request(config, ready, args):
     """One RTX child only; Newton Warp keeps the existing in-process execution."""
     timeout_s = getattr(args, "rtx_child_timeout_s", RTX_CHILD_TIMEOUT_S)
-    if type(timeout_s) is not int or not 1 <= timeout_s <= 1200:
-        raise ValueError("RTX child timeout must be an integer in [1, 1200] seconds")
+    if type(timeout_s) is not int or not 1 <= timeout_s <= MAX_RTX_CHILD_TIMEOUT_S:
+        raise ValueError(f"RTX child timeout must be an integer in [1, {MAX_RTX_CHILD_TIMEOUT_S}] seconds")
     config, _, _, _, spec = resolve_inputs(config)
     worker_path = args.rtx_worker_binding
     if spec["engine"] != "isaac_rtx":
@@ -1289,12 +1290,12 @@ def main(argv=None):
     parser.add_argument("--dependency-exception-policy", type=Path,
                         help="explicit user-authorized named policy matching fresh environment audit")
     parser.add_argument("--rtx-child-timeout-s", type=int, default=RTX_CHILD_TIMEOUT_S,
-                        help="bounded RTX worker wall budget in seconds (1-1200; default600)")
+                        help=f"bounded RTX worker wall budget in seconds (1-{MAX_RTX_CHILD_TIMEOUT_S}; default600)")
     parser.add_argument("--rtx-worker-binding", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
-    if not 1 <= args.rtx_child_timeout_s <= 1200:
-        parser.error("--rtx-child-timeout-s must be in [1, 1200]")
+    if not 1 <= args.rtx_child_timeout_s <= MAX_RTX_CHILD_TIMEOUT_S:
+        parser.error(f"--rtx-child-timeout-s must be in [1, {MAX_RTX_CHILD_TIMEOUT_S}]")
     if args.rtx_child_timeout_s != RTX_CHILD_TIMEOUT_S and not args.execute:
         parser.error("--rtx-child-timeout-s override requires --execute")
     if args.dependency_exception_policy and not args.execute:

@@ -352,9 +352,9 @@ recordings in one process. No observation, action, budget or physics is changed.
 
 ### Bounded RTX worker diagnostics
 
-`tools/isaac_lab_qualification.py --execute ... --rtx-child-timeout-s 1200`
+`tools/isaac_lab_qualification.py --execute ... --rtx-child-timeout-s 3600`
 explicitly sets the isolated RTX child wall budget. Default is still600 seconds;
-accepted values are integer1–1200 seconds. The selected budget is passed to the
+accepted values are integer1–7200 seconds. The selected budget is passed to the
 child, checked against its process binding and retained in the process receipt.
 It does not change expert budgets, control steps, physics or acceptance checks.
 An outer shell timeout alone does not override this internal child budget.
