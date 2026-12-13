@@ -854,11 +854,15 @@ def test_resolve_inputs_binds_explicit_class_to_original_source_audit(tmp_path, 
     monkeypatch.setattr(runner, "read_json", lambda path: {})
     monkeypatch.setattr(runner, "ArtifactStore", lambda path: SimpleNamespace(
         load=lambda ref: {"schema": "datafarm.task-ir", "artifact_id": "task.a_v1",
-                          "payload": {}, "evidence": [SETUP["scene_ref"]]},
+                          "payload": {}, "evidence": [SETUP["scene_ref"]],
+                          "predecessors": [SETUP["request_ref"]]}
+            if ref.kind == "task-ir" else {
+                "schema": "datafarm.task-request/1", "request_id": "request.a",
+                "demand": "CPU provenance fixture", "original_request_ref": SETUP["original_request_ref"]},
         load_bytes=lambda ref: REUSED_MANUAL_SOURCE))
     monkeypatch.setattr(scene_runtime, "asset_roots", lambda prepared: {})
     monkeypatch.setattr(scene_runtime, "load_scene", lambda *a, **kw: {"graph": {"scene_id": "scene.a"}})
-    monkeypatch.setattr(request_profile, "validate_task_payload", lambda payload: {"scene_id": "scene.a", "task_revision": "task.a_v1"})
+    monkeypatch.setattr(request_profile, "validate_task_payload", lambda payload: {"scene_id": "scene.a", "task_revision": "task.a_v1", "request_id": "request.a"})
     original = scene_execution.precheck_expert
     seen = []
     def audit(source, class_name=None):
@@ -1593,3 +1597,85 @@ def test_rtx_worker_budget_binding_requires_integer(tmp_path, monkeypatch, bound
     monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("invalid binding must not preload"))
     with pytest.raises(ValueError, match="TIMEOUT_BINDING_MISMATCH"):
         runner.execute_request(config, ready, args)
+
+
+@pytest.mark.parametrize("fault, error", [
+    ("multiple", "one normalized request predecessor required"),
+    ("wrongkind", "one normalized request predecessor required"),
+    ("identity", "request identity differs from task"),
+    ("missingoriginal", "missing artifact"),
+    ("corruptoriginal", "artifact digest mismatch"),
+    ("missingrequest", "missing artifact"),
+    ("invalidrequest", "unsupported request schema"),
+    ("wrongoriginalkind", "original request must reference task-request-source"),
+    ("none", "one normalized request predecessor required"),
+    ("missingpredecessors", "one normalized request predecessor required"),
+    (None, None),
+])
+def test_resolve_inputs_request_provenance_before_expert_or_isaac(tmp_path, monkeypatch, fault, error):
+    from datafarm.adapters.sim import scene_runtime
+    from datafarm.adapters.agent_harness import scene_execution
+    from datafarm.kernel.store import ArtifactIntegrityError
+
+    store = ArtifactStore(tmp_path / "store")
+    original = store.put_bytes("task-request-source", b"demand: CPU provenance fixture\n", media_type="text/yaml")
+    request = {"schema": "datafarm.task-request/1", "request_id": "request.a",
+               "demand": "CPU provenance fixture", "original_request_ref": original.to_dict()}
+    if fault == "identity":
+        request["request_id"] = "request.other"
+    elif fault == "invalidrequest":
+        request["schema"] = "datafarm.task-request/unsupported"
+    elif fault == "wrongoriginalkind":
+        request["original_request_ref"]["kind"] = "expert"
+    request_ref = store.put_json("task-request", request).to_dict()
+    payload = {"profile": "request-task/1", "task_id": "task.a", "task_revision": "task.a_v1",
+               "request_id": "request.a", "demand": "CPU provenance fixture", "scene_id": "scene.a",
+               "roles": [{"role": "block", "node_id": "object.a", "frame_id": "world"}],
+               "stage_graph": {"stages": [], "sync": []}, "predicates": [],
+               "forbidden_shortcuts": [], "skill_evidence": [], "requirement_ids": [], "parameters": []}
+    document = {"schema": "datafarm.task-ir", "artifact_id": "task.a_v1", "payload": payload,
+                "evidence": [SETUP["scene_ref"], SETUP["task_ref"]], "predecessors": [request_ref]}
+    if fault == "multiple":
+        document["predecessors"].append(SETUP["task_ref"])
+    elif fault == "wrongkind":
+        document["predecessors"] = [SETUP["task_ref"]]
+    elif fault == "none":
+        document["predecessors"] = []
+    elif fault == "missingpredecessors":
+        document.pop("predecessors")
+    if fault in ("missingoriginal", "corruptoriginal"):
+        path = store._path(original.sha256, original.media_type)
+        if fault == "missingoriginal":
+            path.unlink()
+        else:
+            path.write_bytes(b"changed source")
+    elif fault == "missingrequest":
+        store._path(request_ref["sha256"], request_ref["media_type"]).unlink()
+
+    # Only scene resolution and the TaskIR envelope are synthetic; normalized
+    # request validation and source-byte integrity use the real ArtifactStore.
+    load = store.load
+    monkeypatch.setattr(store, "load", lambda ref: document if ref.kind == "task-ir" else load(ref))
+    expert_source = b"def run(actions):\n    pass\n"
+    expert = tmp_path / "expert.py"
+    expert.write_bytes(expert_source)
+    expert_ref = store.put_bytes("expert", expert_source, media_type="text/x-python")
+    config = {"store": str(store.root), "prepared": str(tmp_path), "scene_ref": SETUP["scene_ref"],
+              "task_ref": SETUP["task_ref"], "expert": str(expert),
+              "strategy_provenance": {"source_ref": expert_ref.to_dict()}}
+    monkeypatch.setattr(runner, "validate_config", lambda value: value)
+    monkeypatch.setattr(runner, "read_json", lambda path: {})
+    monkeypatch.setattr(runner, "ArtifactStore", lambda path: store)
+    monkeypatch.setattr(scene_runtime, "asset_roots", lambda prepared: {})
+    monkeypatch.setattr(scene_runtime, "load_scene", lambda *a, **kw: {"graph": {"scene_id": "scene.a"}})
+    monkeypatch.setattr(runner, "record_online", lambda *a, **kw: pytest.fail("Isaac must not start"))
+    class Audited(Exception):
+        pass
+    def audit(source, class_name=None):
+        if error:
+            pytest.fail("invalid request must not reach expert execution")
+        assert source == expert_source and class_name is None
+        raise Audited()  # Legal legacy request reaches the next CPU check.
+    monkeypatch.setattr(scene_execution, "precheck_expert", audit)
+    with pytest.raises((ValueError, ArtifactIntegrityError) if error else Audited, match=error):
+        runner.resolve_inputs(config)

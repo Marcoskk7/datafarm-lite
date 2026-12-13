@@ -1,7 +1,7 @@
 # Isaac Lab online qualification runner
 
-**Full-task qualification: NOT EXECUTED; environment readiness BLOCKED.**
-Startup/graphics diagnostics and CPU contracts are not full qualification. No
+**Full Phase 3 qualification: INCOMPLETE.**
+Environment qualification, startup/graphics diagnostics and CPU contracts are not full qualification. No
 training, real-ready data or general physical-task success is claimed.
 
 ## Entry points
@@ -361,3 +361,49 @@ An outer shell timeout alone does not override this internal child budget.
 Allow bounded parent startup/teardown overhead when setting the outer timeout;
 record both limits and use a fresh run with parent lineage. Increasing a diagnostic
 budget does not reclassify previous timeouts or establish formal acceptance.
+
+## Current-source closeout evidence (2026-12-13)
+
+On commit `fa052bde485c5a70824410e76b4f5d96095654b7`, server
+`software-validation166` completed 3718 tests with 21 skips and 161 passing
+subtests. Pytest, standing rules, instruction audit, import contracts and diff
+checks each exited zero. This is software evidence only; skips remain unexecuted.
+
+Independent Native170 production and verification exited zero for the retained
+historical checked scene, short TCP movement and offline state playback. It does
+not establish fresh grasp success, online RGB or Isaac qualification.
+
+C1-168 increased only the Episode byte budget from 350,000,000 to 700,000,000
+bytes after C1-165 retained a complete 374,921,376-byte failure payload. It sealed
+an Episode with 35 actions/36 states, captured raw RGB/native IDs, evaluated
+quality and exported HDF5. A separate read-only process compared all 10 RGB
+frames pixel-exactly, including terminal step35 and final action interval [32,35].
+The expert retained WALL_TIME_LIMIT termination and the worker returned2:
+**this is not a full C1 or Phase3 PASS**. Near-white RGB remains unresolved;
+visibility/identity checks do not certify image appearance.
+
+C1 source Episode: `fdbdd78d34f2c084bd63a3c8a6e250fe348901c98ccb5d05e2b9555e28e96866`.
+HDF5: `28dec1e0e77e057941d0baf60ec1c08160206aa255027a60d6c281bb564ea131`.
+Independent readback: `a4306698a3aacea173b61e71d167975a386df67204ba5622f751e821f79a1263`.
+Evidence is under the server's persistent experiment root
+`/opt/data/private/datafarm-i04-resume-20261211/evidence/`, in
+`isaac-c1-run168`, `software-validation166`, `native-reproduction170` and
+`c1-168-readback172.json`. Jump-host archival is not yet verified; these host
+paths are retrieval locators, not portable dependencies.
+
+Separate derived Q7/Q8 sidecars retain the original source: missing segmentation
+returns RGB abstain; timestamp corruption returns RGB fail. These are deliberate
+negative inputs, not simulator faults or complete Q1-Q8 qualification.
+
+C2-167 prepare/plan/physical scene check exited zero. C2-169 then failed on a
+generated extra TaskIR predecessor; the failed run is retained. A repaired input
+uses one normalized task-request predecessor and stores prior TaskIR lineage in
+evidence. CPU preflight now checks normalized request identity and original bytes
+before expert/Isaac startup, matching scene_rollout; no schema or acceptance rule
+is weakened. Actual C2/C6 completion and final independent review remain required.
+
+Wall-clock efficiency is recorded only for this authorized closeout. Runtime
+budgets remain explicit finite operational guards, not data-quality thresholds.
+Changing an outer timeout does not change expert/profile/per-action limits.
+Output budgets preserve complete observations; no truncation or legacy downgrade
+is permitted. Every changed budget or input uses a fresh run with parent lineage.

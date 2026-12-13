@@ -151,7 +151,7 @@ def resolve_inputs(config):
     config = validate_config(config)
     from datafarm.adapters.sim import scene_runtime
     from datafarm.simulation.tcp_control import ControlProfile
-    from datafarm.task.request_profile import validate_task_payload
+    from datafarm.task.request_profile import validate_request, validate_task_payload
     from datafarm.adapters.agent_harness.scene_execution import precheck_expert
     store = ArtifactStore(config["store"])
     prepared = read_json(Path(config["prepared"]) / "prepared.json")
@@ -166,6 +166,16 @@ def resolve_inputs(config):
         raise ValueError("task revision or scene digest mismatch")
     if task["scene_id"] != graph["scene_id"]:
         raise ValueError("task scene identity differs")
+    # Match scene_rollout's request provenance checks before expert/Isaac startup.
+    # Historical TaskIR evidence may retain other tasks, but predecessors must
+    # contain exactly the normalized request used by this task.
+    predecessors = task_doc.get("predecessors", [])
+    if len(predecessors) != 1 or predecessors[0]["kind"] != "task-request":
+        raise ValueError("one normalized request predecessor required")
+    request = validate_request(store.load(ArtifactRef.from_dict(predecessors[0])))
+    store.load_bytes(ArtifactRef.from_dict(request["original_request_ref"]))
+    if request["request_id"] != task["request_id"]:
+        raise ValueError("request identity differs from task")
     source = store.load_bytes(ArtifactRef.from_dict(config["strategy_provenance"]["source_ref"]))
     if source != Path(config["expert"]).read_bytes():
         raise ValueError("reused expert source differs from declared strategy provenance")
