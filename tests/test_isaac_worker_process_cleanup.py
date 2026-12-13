@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from test_isaac_qualification_contract import fresh_rtx_contract
+
 
 @pytest.fixture
 def worker():
@@ -75,6 +77,7 @@ def test_real_worker_and_grandchild_cleanup_leaves_unrelated_process(worker, tmp
 
 
 @pytest.mark.parametrize("error", [OSError("launch fixture"), RuntimeError("unsupported fixture")])
+@fresh_rtx_contract
 def test_parent_launch_failure_preserves_receipt_and_progress(tmp_path, monkeypatch, error):
     from test_isaac_qualification_contract import runner, rtx_layout, rtx_parent_inputs
     rtx_layout(tmp_path, monkeypatch)
