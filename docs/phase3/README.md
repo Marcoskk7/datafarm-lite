@@ -5,6 +5,49 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
+## Latest verified closeout update (2026-12-14)
+
+Source `edf1d42a1c8236d23255bf026eacbd04d28cf3a2` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49140074722)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49140080128):
+**4112 passed /36 skipped /161 subtests**. Skips remain NOT EXECUTED;
+these software results do not certify simulator or image acceptance.
+
+The recovered private NVIDIA580.95.05 graphics closure passed official Sim
+RGB/native Instance Segmentation smoke289 with exit0. Independent process3580752
+read the saved320×240 RGB pixels (standard deviation35.0114) and native ID2 mapping
+to the Cube. Readback SHA256:
+`81c3eba3ae3d196e5752cf58a7ff40edead3bd3a1953346f850c60cdcb984613`.
+This is a minimum official Sim rendering test, **not Lab physics or DataFarm G4**.
+No system driver, CUDA or existing MuJoCo environment was modified.
+
+Original C6-253 remains a failed image-admission attempt: its worker exited0,
+but export rejected RGB `abstain` with `SEGMENTATION_UNRELIABLE` and
+`VISIBILITY_EVIDENCE_INCOMPLETE`; no HDF5 was produced. The original122 black
+frames and failure evidence are preserved. Native255 also failed its precheck
+against the missing historical EGL path; it is not a successful reproduction.
+
+At the2026-12-14 03:09 Beijing check, fresh source-bound C6-283 was **still running**, not accepted. Independent
+process3582229 read all122 published raw journals: every RGB frame was nonconstant
+and every native entity mapping reliable. Another readback found the target block
+in61/61 segmentation frames per camera; raw journal clocks/poses and synchronized
+state hashes passed. These checks do **not** establish complete Episode/action/HDF5
+alignment or Quality admission. Journal readback SHA256:
+`b7a405f4d147bce9f8cd6ee3999f4f30acaaf47f61368a70b3c648a391e4fbec`.
+Full Episode publication, Quality, HDF5, independent readback, current-source Native
+reproduction, the remaining camera/quality matrix and real Judge flow are incomplete.
+
+Recover these results from the authorized experiment archive under
+`/opt/data/private/datafarm-i04-resume-20261211/evidence/`:
+`graphics-smoke289/`, `c6-terminal290.json`, `isaac-c6-run283/`,
+`c6-283-all-rgb293.json`, `c6-283-native-pixels297.json`, and
+`c6-283-journal-clock298.json`. The ongoing run must be checked before any retry;
+no valid or failed historical run may be overwritten.
+
+**Phase3 is not frozen. Phase4 is BLOCKED awaiting the user's explicit start**, even
+if Phase3 later passes; no automatic Phase4 branch, experiment or training is authorized.
+The entries below retain their original source-scoped historical meaning.
+
 ## Latest verified closeout status (2026-12-13)
 
 ### Current source and completed software checks
