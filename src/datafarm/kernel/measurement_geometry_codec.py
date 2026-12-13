@@ -372,6 +372,10 @@ def compress_geometry(envelope):
             return {k: encode(v, scoped or k in CHANNELS, blocked or (scoped and _dynamic(k)))
                     for k, v in value.items()}
         if type(value) is list:
+            # Reference selection still wins. Copy each occurrence (and matrix row)
+            # so final deepcopy cannot retain aliases from shared caller arrays.
+            if _numeric_array(value):
+                return [row.copy() for row in value] if value and type(value[0]) is list else value.copy()
             return [encode(v, scoped, blocked) for v in value]
         return value
 
@@ -387,6 +391,9 @@ def compress_geometry(envelope):
                 return value if value[REF_KEY] in keep else candidates[value[REF_KEY]][0]
             return {k: prune(v) for k, v in value.items()}
         if type(value) is list:
+            # Validated numeric arrays cannot contain references to prune.
+            if _numeric_array(value):
+                return value
             return [prune(v) for v in value]
         return value
 
