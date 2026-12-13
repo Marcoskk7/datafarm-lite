@@ -201,7 +201,9 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None,
             result = (1, 0, len(_atom(item)), False)
         else:
             raise ValueError("geometry codec requires plain JSON values")
-        if result[0] > limits["max_nodes"]:
+        # Reference-bearing wire counts are provisional during expansion;
+        # walk charges the exact logical replacement nodes below.
+        if result[0] > limits["max_nodes"] and not (expand and result[3]):
             raise ValueError("geometry codec node cap exceeded")
         if result[2] > limit and not expand:
             raise ValueError("geometry codec byte cap exceeded")
@@ -256,22 +258,24 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None,
                         cache_bytes += len(raw)
                 emit(raw)
                 return
+        if type(item) is dict and REF_KEY in item:
+            if not allow_refs or not scoped or blocked or set(item) != {REF_KEY}:
+                raise ValueError("invalid or out-of-scope geometry reference")
+            ref = item[REF_KEY]
+            if not _digest_ok(ref) or catalog is None or ref not in catalog:
+                raise ValueError("invalid or unresolved geometry reference")
+            used.add(ref)
+            if expand:
+                # Validate the reference before charging only its replacement.
+                # The wrapper remains charged in the nonexpanding wire walk.
+                if id(catalog[ref]) not in stats:
+                    inspect(catalog[ref])
+                walk(catalog[ref], depth, scoped, blocked)
+                return
         nodes += 1
         if nodes > limits["max_nodes"]:
             raise ValueError("geometry codec node cap exceeded")
         if type(item) is dict:
-            if REF_KEY in item:
-                if not allow_refs or not scoped or blocked or set(item) != {REF_KEY}:
-                    raise ValueError("invalid or out-of-scope geometry reference")
-                ref = item[REF_KEY]
-                if not _digest_ok(ref) or catalog is None or ref not in catalog:
-                    raise ValueError("invalid or unresolved geometry reference")
-                used.add(ref)
-                if expand:
-                    if id(catalog[ref]) not in stats:
-                        inspect(catalog[ref])
-                    walk(catalog[ref], depth, scoped, blocked)
-                    return
             emit(b"{")
             for index, key in enumerate(sorted(item)):
                 if index: emit(b",")

@@ -367,3 +367,77 @@ def test_numeric_array_predicate_strict_shapes():
     assert not codec._numeric_array([[0, 1], ["text"]])
     assert not codec._numeric_array(((0, 1), (2, 3)))
     assert not codec._numeric_array([[[0, 1]]])
+
+
+@pytest.mark.parametrize("node_margin", [0, -1])
+def test_expanded_references_charge_exact_logical_nodes(node_margin):
+    vertices = [[i, 0.125, -0.0] for i in range(32)]
+    original = {"source_geometry": {"arrays": [deepcopy(vertices) for _ in range(3)]}}
+    compact = codec.compress_geometry(original)
+    assert len(compact[codec.CATALOG_KEY]) == 1
+    body = {k: v for k, v in compact.items() if k not in codec.RESERVED}
+    assert all(set(ref) == {codec.REF_KEY} for ref in body["source_geometry"]["arrays"])
+    raw = canonical(original)
+    wire = canonical(compact)
+    # Root, geometry mapping, arrays list, then three matrices of 32 rows
+    # with three scalars each. Reference wrappers are absent from logical JSON.
+    logical_nodes = 3 + 3 * (1 + 32 * (1 + 3))
+    limits = codec.validate_transport_limits()
+    limits["max_nodes"] = logical_nodes + node_margin
+    if node_margin < 0:
+        with pytest.raises(ValueError, match="node cap"):
+            codec._summary(body, catalog=compact[codec.CATALOG_KEY], expand=True,
+                           allow_refs=True, limits=limits)
+        with pytest.raises(ValueError, match="node cap"):
+            codec.compress_geometry(original, limits=limits)
+    else:
+        assert codec._summary(body, catalog=compact[codec.CATALOG_KEY], expand=True,
+                              allow_refs=True, limits=limits) == (
+            hashlib.sha256(raw).hexdigest(), len(raw), set(compact[codec.CATALOG_KEY]))
+        bounded = codec.compress_geometry(original, limits=limits)
+        assert canonical(bounded) == wire
+        assert canonical(codec.expand_geometry(bounded, limits=limits)) == raw
+    assert canonical(compact) == wire
+    assert canonical(original) == raw
+
+
+@pytest.mark.parametrize("node_margin", [0, -1])
+def test_reference_wrapper_nodes_remain_charged_on_wire(node_margin):
+    entry = list(range(128))
+    key = hashlib.sha256(canonical(entry)).hexdigest()
+    body = {"source_geometry": {codec.REF_KEY: key}}
+    raw = canonical(body)
+    limits = codec.validate_transport_limits()
+    # Root dictionary, reference dictionary, digest string: three wire nodes.
+    limits["max_nodes"] = 3 + node_margin
+    if node_margin < 0:
+        with pytest.raises(ValueError, match="node cap"):
+            codec._summary(body, catalog={key: entry}, allow_refs=True, limits=limits)
+    else:
+        assert codec._summary(body, catalog={key: entry}, allow_refs=True,
+                              limits=limits) == (hashlib.sha256(raw).hexdigest(), len(raw), {key})
+
+
+@pytest.mark.parametrize("entry", [7, []])
+def test_terminal_single_node_reference_has_no_premature_cap(entry):
+    key = hashlib.sha256(canonical(entry)).hexdigest()
+    body = {"source_geometry": {codec.REF_KEY: key}}
+    raw = canonical({"source_geometry": entry})
+    limits = codec.validate_transport_limits()
+    limits["max_nodes"] = 2  # Root plus the terminal single-node replacement.
+    assert codec._summary(body, catalog={key: entry}, expand=True, allow_refs=True,
+                          limits=limits) == (hashlib.sha256(raw).hexdigest(), len(raw), {key})
+    limits["max_nodes"] = 1
+    with pytest.raises(ValueError, match="node cap"):
+        codec._summary(body, catalog={key: entry}, expand=True, allow_refs=True, limits=limits)
+
+
+def test_terminal_reference_still_validates_shape_and_resolution():
+    entry = []
+    key = hashlib.sha256(canonical(entry)).hexdigest()
+    limits = codec.validate_transport_limits()
+    limits["max_nodes"] = 2
+    for ref in ({codec.REF_KEY: key, "extra": 0}, {codec.REF_KEY: "f" * 64}):
+        with pytest.raises(ValueError, match="geometry reference"):
+            codec._summary({"source_geometry": ref}, catalog={key: entry}, expand=True,
+                           allow_refs=True, limits=limits)
