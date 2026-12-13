@@ -14,6 +14,28 @@ from datafarm.kernel.io import sha256_file, utc_now
 from datafarm.task.request_profile import validate_task_payload
 
 
+def _canonical_json_size(value):
+    """Exact canonical UTF-8 size without joining whole-envelope str/bytes.
+
+    Portable checks and JSON options match schema.canonical_json_bytes. Consume
+    the entire input even when large: invalid tails must not become budget errors.
+    Individual string tokens may still allocate; this is not a process-memory cap.
+    """
+    import json
+    from datafarm.kernel.schema import SchemaError, _validate_portable_value
+    _validate_portable_value(value)
+    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=False, allow_nan=False)
+    size = 0
+    try:
+        for token in encoder.iterencode(value):
+            for start in range(0, len(token), 65536):
+                size += len(token[start:start + 65536].encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise SchemaError(f"value is not canonical JSON: {exc}") from exc
+    return size
+
+
 class SceneActions:
     """Narrow expert port, not the host, scene, store, Judge or reset authority."""
     def __init__(self, api, measurements, host):
@@ -318,7 +340,7 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
     if measurement_capture is not None:
         from datafarm.kernel.episode_measurements import bind_measurements
         result["episode_measurements"] = bind_measurements(result, measurement_capture.export(result), compact_geometry=True)
-        if len(canonical_json_bytes(result)) > max_bytes + 65536:
+        if _canonical_json_size(result) > max_bytes + 65536:
             # Preserve the newly measured evidence even when it cannot be admitted
             # as a budget-compliant Episode; do not drop raw failure measurements.
             failure_ref = store.put_json("episode.measurement-budget-failure", result)

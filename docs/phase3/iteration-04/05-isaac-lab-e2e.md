@@ -461,3 +461,10 @@ still be large; ArtifactStore serialization and other full-envelope copies retai
 their own memory costs. Streaming may trade throughput for lower peak allocation.
 It does not establish that C1's SIGKILL is resolved; fresh source-bound runtime
 capture and independent readback are still required. Historical failures remain.
+The post-measurement seal-size check likewise counts the exact canonical UTF-8
+stream instead of allocating a complete encoded Episode only to measure its length.
+It retains the same `max_bytes + 65536` reserve and original source-bound failure
+artifact branch. Encoding consumes the full input so an invalid tail cannot be
+misclassified as an ordinary budget overflow. This is software allocation reduction,
+not an OOM or Isaac completion certificate; recorder snapshot copies and storage
+serialization remain separate costs.
