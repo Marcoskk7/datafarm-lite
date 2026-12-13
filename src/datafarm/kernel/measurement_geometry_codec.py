@@ -51,6 +51,42 @@ def _digest_ok(value):
     return type(value) is str and _SHA.fullmatch(value) is not None
 
 
+def _numeric_fragments(value, *, matrix):
+    """Exact numeric JSON in C-encoded batches of at most 4096 nodes/rows.
+
+    Caller has inspected the numeric shape; allow_nan=False remains authoritative.
+    Element bounds are not byte bounds for unusually large individual integers.
+    Wide rows alone use vector chunks; ordinary coordinate rows encode together.
+    """
+    yield b"["
+    if matrix:
+        start = 0
+        emitted = False
+        while start < len(value):
+            if emitted:
+                yield b","
+            if len(value[start]) + 1 > 4096:
+                yield from _numeric_fragments(value[start], matrix=False)
+                start += 1
+            else:
+                end, weight = start, 0
+                while end < len(value) and end - start < 4096:
+                    row_weight = 1 + len(value[end])
+                    if weight + row_weight > 4096:
+                        break
+                    weight += row_weight
+                    end += 1
+                yield _canonical(value[start:end])[1:-1]
+                start = end
+            emitted = True
+    else:
+        for start in range(0, len(value), 4096):
+            if start:
+                yield b","
+            yield _canonical(value[start:start + 4096])[1:-1]
+    yield b"]"
+
+
 def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None):
     """Bounded canonical digest, with fast JSON encoding of reference-free blocks.
 
@@ -60,6 +96,7 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
     """
     limit = MAX_INPUT_BYTES if limit is None else limit
     stats = {}
+    numeric_shapes = {}
     active = set()
 
     def inspect(item, depth=0):
@@ -90,10 +127,13 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
                 raise ValueError("geometry codec depth cap exceeded")
             # allow_nan=False rejects nonfinite values in the C JSON encoder.
             try:
-                byte_count = len(_canonical(item))
+                byte_count = (len(_canonical(item)) if count <= 4096 else
+                              sum(len(fragment) for fragment in _numeric_fragments(item, matrix=matrix)))
             except ValueError as exc:
                 raise ValueError("geometry codec requires finite JSON floats") from exc
             result = (count, height, byte_count, False)
+            if byte_count > 4 * 1024 * 1024:
+                numeric_shapes[identity] = matrix
             if byte_count > limit and not expand:
                 raise ValueError("geometry codec byte cap exceeded")
             if matrix or len(item) > 4:
@@ -157,6 +197,15 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
             count, height, byte_count, refs = info
             if depth + height > MAX_DEPTH:
                 raise ValueError("geometry codec depth cap exceeded")
+            if not refs and byte_count > 4 * 1024 * 1024 and id(item) in numeric_shapes:
+                nodes += count
+                if nodes > MAX_NODES:
+                    raise ValueError("geometry codec node cap exceeded")
+                if size + byte_count > limit:
+                    raise ValueError("geometry codec byte cap exceeded")
+                for fragment in _numeric_fragments(item, matrix=numeric_shapes[id(item)]):
+                    emit(fragment)
+                return
             if not refs and byte_count <= 4 * 1024 * 1024:
                 nodes += count
                 if nodes > MAX_NODES:
