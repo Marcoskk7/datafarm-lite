@@ -21,6 +21,67 @@ training, real-ready data or general physical-task success is claimed.
   re-evaluates the saved quality receipt and enforces State-Action/RGB admission.
   It never changes `state_playback` to bypass the archival exporter.
 
+## Judge CLI measurement transport policy
+
+In an installed DataFarm environment, run the module from the checkout (or use
+`PYTHONPATH=src` for a source-only CLI invocation). The optional
+`--measurement-transport-policy PATH` belongs **after the subcommand**. It is
+supported by `build`, `verify`, `evaluate`, `attach`, `bind-episode-contract` and
+`evaluate-recorded`. Resolve paths in the executing environment; no machine-specific
+paths or credentials are required by this interface.
+
+The following POSIX-shell example uses caller-supplied paths. `NEW` is a fresh run
+directory containing the exact source-bound build inputs; `STORE` contains their
+artifact closure. `POLICY` is an existing policy file, and `BUNDLE`/`ANCHOR` must be
+read from this build's actual frozen result before the binding/evaluation commands.
+`episode-ref.json` must come from the subsequent **new** Isaac recording, not from
+an older unbound Episode.
+
+```bash
+python -m datafarm.entry.judge_cli build \
+  --task "$NEW/task.json" --scene "$NEW/scene.json" \
+  --observations "$NEW/observations.json" --cases "$NEW/cases.json" \
+  --provider-config "$NEW/provider-config.json" --work "$NEW/judge-build" \
+  --measurement-transport-policy "$POLICY"
+
+# Continue only after checking status=frozen, ready_for_cap=true and the freeze anchor.
+python -m datafarm.entry.judge_cli bind-episode-contract \
+  --store "$STORE" --bundle "$BUNDLE" --freeze-sha256 "$ANCHOR" \
+  --task-ref "$NEW/task-ref.json" --scene-ref "$NEW/scene-ref.json" \
+  --output "$NEW/contract-ref.json" --measurement-transport-policy "$POLICY"
+
+# Put the complete contract ArtifactRef into the new qualification request's
+# task_contract_ref BEFORE recording. Then evaluate its sealed Episode independently.
+python -m datafarm.entry.judge_cli evaluate-recorded \
+  --store "$STORE" --bundle "$BUNDLE" --freeze-sha256 "$ANCHOR" \
+  --episode-ref "$NEW/episode-ref.json" --contract-ref "$NEW/contract-ref.json" \
+  --output "$NEW/judge-verdict.json" --measurement-transport-policy "$POLICY"
+```
+
+Use the same explicit policy for recording and Judge consumption of policy-bound
+measurements. Its format is `measurement-transport-limits/1` with a `limits` object
+containing all five positive integer fields: `max_input_bytes`,
+`max_expanded_bytes`, `max_nodes`, `max_depth`, and `max_catalog_entries`.
+The existing [policy loader](../../../src/datafarm/kernel/measurement_transport.py)
+and [codec validator](../../../src/datafarm/kernel/measurement_geometry_codec.py)
+remain authoritative for bounds. Invalid/unreadable policy files fail before
+command dispatch. The policy scope covers the invocation's input validation,
+construction/binding/evaluation and output writing, and restores the enclosing
+scope on exit. Omitting the flag explicitly uses the strict default `None` scope;
+an ambient caller policy is not silently inherited, and Episode metadata cannot
+authorize wider budgets.
+
+These are **measurement transport/geometry resource bounds**, not relaxed task or
+quality criteria. They do not change Judge worker IPC byte caps, worker memory or
+time limits, expert budgets, physics, sampling, or observations. Complete source
+observations, geometry, clock and coverage checks remain required; do not truncate
+measurements to fit a cap. A larger measurement policy may still be rejected by an
+independent worker limit. CLI exit zero is not necessarily a successful JudgeResult:
+inspect the saved outcome, reason and source-bound receipt. CPU scope-wiring tests
+are not real Judge generation, independent review, Isaac simulation or RGB/Instance
+Segmentation acceptance. Old Episodes without a recorded contract remain unbound;
+never backfill their setup or evidence to claim this workflow passed.
+
 ## Explicit request contract
 
 Schema: `datafarm.isaac-lab-qualification-request/1`. Paths are host paths in the

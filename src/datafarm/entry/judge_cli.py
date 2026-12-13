@@ -18,6 +18,7 @@ from datafarm.judge.protocol import build_input, file_sha, strict_json_loads
 from datafarm.judge.provider import JudgeCodexProvider
 from datafarm.entry.codex_gateway import bind_gateway
 from datafarm.kernel.io import sha256_json
+from datafarm.kernel.measurement_transport import read_policy, transport_scope
 
 
 def read_json(path):
@@ -74,67 +75,73 @@ def main(argv=None) -> int:
             child.add_argument('--contract-ref', type=Path, required=True)
             child.add_argument('--classify-execution', action='store_true',
                                help='Append a source-bound execution classification reference; preserve raw JudgeResult')
+    for child in (build, *[subs.choices[name] for name in
+                           ('evaluate', 'verify', 'attach', 'bind-episode-contract', 'evaluate-recorded')]):
+        child.add_argument('--measurement-transport-policy', type=Path,
+                           help='Explicit per-invocation measurement transport policy /1')
     args = parser.parse_args(argv)
     try:
-        if args.command in ('bind-episode-contract', 'evaluate-recorded'):
-            from datafarm.kernel.store import ArtifactStore
-            from datafarm.judge.contract_binding import bind_contract, evaluate_episode
-            store = ArtifactStore(args.store)
-            if args.output.exists():
-                raise ValueError('Use a new output path; prior receipts are immutable')
-            if args.command == 'bind-episode-contract':
-                ref = bind_contract(store, read_json(args.task_ref), read_json(args.scene_ref), args.bundle, args.freeze_sha256)
-                write_json(args.output, ref.to_dict())
+        with transport_scope(read_policy(args.measurement_transport_policy)
+                             if args.measurement_transport_policy else None):
+            if args.command in ('bind-episode-contract', 'evaluate-recorded'):
+                from datafarm.kernel.store import ArtifactStore
+                from datafarm.judge.contract_binding import bind_contract, evaluate_episode
+                store = ArtifactStore(args.store)
+                if args.output.exists():
+                    raise ValueError('Use a new output path; prior receipts are immutable')
+                if args.command == 'bind-episode-contract':
+                    ref = bind_contract(store, read_json(args.task_ref), read_json(args.scene_ref), args.bundle, args.freeze_sha256)
+                    write_json(args.output, ref.to_dict())
+                else:
+                    episode_ref = read_json(args.episode_ref)
+                    if isinstance(episode_ref, dict) and 'episode_ref' in episode_ref:
+                        episode_ref = episode_ref['episode_ref']
+                    if episode_ref is None:
+                        raise ValueError('initialization failed; no valid Episode')
+                    options = {'classification': True} if args.classify_execution else {}
+                    receipt, ref = evaluate_episode(store, episode_ref, read_json(args.contract_ref),
+                                                    args.bundle, args.freeze_sha256, **options)
+                    output = {**receipt['result'], 'receipt_ref':ref.to_dict(), 'episode_ref':episode_ref}
+                    if args.classify_execution:
+                        # Never flatten the sidecar schema/labels into judge-result/1.
+                        # A missing sidecar is an integration failure, not success.
+                        from datafarm.kernel.schema import validate_ref
+                        classification_ref = receipt['classification_ref']
+                        validate_ref(classification_ref, 'classification_ref')
+                        if classification_ref['kind'] != 'judge-execution-classification':
+                            raise ValueError('Execution classification reference kind differs')
+                        output['classification_ref'] = classification_ref
+                    write_json(args.output, output)
+                return 0
+            if args.command == 'build':
+                inputs = build_input(read_json(args.task), read_json(args.scene), read_json(args.observations),
+                                     read_json(args.cases))
+                # 连同确切输入文件存入冻结依赖，防止只绑定模型看见的摘要而丢失上游原件。
+                deps = {'input-' + k: getattr(args, k) for k in ('task', 'scene', 'observations', 'cases')}
+                if args.dependencies:
+                    deps.update(read_json(args.dependencies))
+                if args.runtime_scene:
+                    deps['input-runtime-scene'] = args.runtime_scene
+                provider = build_provider(read_json(args.provider_config))
+                result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0 if result['status'] == 'frozen' else 2
+            if args.command == 'evaluate':
+                result = evaluate_bundle(args.bundle, read_json(args.episode), args.freeze_sha256,
+                                         host_scene=read_json(args.host_scene) if args.host_scene else None)
+                write_json(args.output, result)
+                # error/aborted 也要持久化结构化结果，由 harness 区分计数，不能转换成 false。
+                return 0
+            contract = verify_bundle(args.bundle, args.freeze_sha256)
+            if args.command == 'attach':
+                if args.output.exists() or args.public_task_output.exists():
+                    raise ValueError('Use new adapter/public task paths; existing task versions are immutable')
+                raw = attach_adapter(read_json(args.adapter), args.bundle, args.freeze_sha256, args.episode_relative)
+                write_json(args.output, raw)
+                write_json(args.public_task_output, contract['public_task'])
             else:
-                episode_ref = read_json(args.episode_ref)
-                if isinstance(episode_ref, dict) and 'episode_ref' in episode_ref:
-                    episode_ref = episode_ref['episode_ref']
-                if episode_ref is None:
-                    raise ValueError('initialization failed; no valid Episode')
-                options = {'classification': True} if args.classify_execution else {}
-                receipt, ref = evaluate_episode(store, episode_ref, read_json(args.contract_ref),
-                                                args.bundle, args.freeze_sha256, **options)
-                output = {**receipt['result'], 'receipt_ref':ref.to_dict(), 'episode_ref':episode_ref}
-                if args.classify_execution:
-                    # Never flatten the sidecar schema/labels into judge-result/1.
-                    # A missing sidecar is an integration failure, not success.
-                    from datafarm.kernel.schema import validate_ref
-                    classification_ref = receipt['classification_ref']
-                    validate_ref(classification_ref, 'classification_ref')
-                    if classification_ref['kind'] != 'judge-execution-classification':
-                        raise ValueError('Execution classification reference kind differs')
-                    output['classification_ref'] = classification_ref
-                write_json(args.output, output)
+                print(json.dumps({'status': 'verified', 'task_id': contract['task_id'], 'freeze_id': contract['freeze_id']}))
             return 0
-        if args.command == 'build':
-            inputs = build_input(read_json(args.task), read_json(args.scene), read_json(args.observations),
-                                 read_json(args.cases))
-            # 连同确切输入文件存入冻结依赖，防止只绑定模型看见的摘要而丢失上游原件。
-            deps = {'input-' + k: getattr(args, k) for k in ('task', 'scene', 'observations', 'cases')}
-            if args.dependencies:
-                deps.update(read_json(args.dependencies))
-            if args.runtime_scene:
-                deps['input-runtime-scene'] = args.runtime_scene
-            provider = build_provider(read_json(args.provider_config))
-            result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
-            print(json.dumps(result, ensure_ascii=False, indent=2))
-            return 0 if result['status'] == 'frozen' else 2
-        if args.command == 'evaluate':
-            result = evaluate_bundle(args.bundle, read_json(args.episode), args.freeze_sha256,
-                                     host_scene=read_json(args.host_scene) if args.host_scene else None)
-            write_json(args.output, result)
-            # error/aborted 也要持久化结构化结果，由 harness 区分计数，不能转换成 false。
-            return 0
-        contract = verify_bundle(args.bundle, args.freeze_sha256)
-        if args.command == 'attach':
-            if args.output.exists() or args.public_task_output.exists():
-                raise ValueError('Use new adapter/public task paths; existing task versions are immutable')
-            raw = attach_adapter(read_json(args.adapter), args.bundle, args.freeze_sha256, args.episode_relative)
-            write_json(args.output, raw)
-            write_json(args.public_task_output, contract['public_task'])
-        else:
-            print(json.dumps({'status': 'verified', 'task_id': contract['task_id'], 'freeze_id': contract['freeze_id']}))
-        return 0
     except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
         parser.exit(2, f'{type(exc).__name__}: {exc}\n')
 
