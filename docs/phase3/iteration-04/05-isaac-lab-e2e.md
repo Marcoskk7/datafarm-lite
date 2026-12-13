@@ -197,7 +197,7 @@ event is invented. All existing timed control events retain their original clock
 
 RTX executes in one fresh child, after strict source-bound environment readiness.
 The runner binds the installed Kit USD library/pxr origins before runtime imports. On first load, the official `pxr` namespace is selected only from the authenticated Kit extension, so ambient namespace portions cannot join it. Already-loaded foreign modules are rejected, never deleted or reloaded; both Tf and Usd source paths/hashes are verified.
-foreign/mismatched origins fail. Control-binding failures are retained in private host diagnostic files without changing portable Episode reason codes. The child has a 600-second wall cap for startup,
+foreign/mismatched origins fail. Control-binding failures are retained in private host diagnostic files without changing portable Episode reason codes. The child defaults to a 600-second wall cap (explicit finite overrides are described below) for startup,
 execution, capture and export; timeout is failure, not retry or CPU fallback.
 Newton Warp uses its separate runtime path; Native MuJoCo evidence cannot qualify it.
 
@@ -367,7 +367,7 @@ Allow bounded parent startup/teardown overhead when setting the outer timeout;
 record both limits and use a fresh run with parent lineage. Increasing a diagnostic
 budget does not reclassify previous timeouts or establish formal acceptance.
 
-## Current-source closeout evidence (2026-12-13)
+## Historical closeout evidence on fa052bd (2026-12-13)
 
 On commit `fa052bde485c5a70824410e76b4f5d96095654b7`, server
 `software-validation166` completed 3718 tests with 21 skips and 161 passing
@@ -440,3 +440,24 @@ SOURCE_WORK. Renderer settings come from the original run, not guessed defaults.
 Each child executes once; errors/timeouts retain logs and do not trigger retries.
 Null runtime tone settings remain unknown. Hardware optical calibration is not
 inferred from a URDF mount or from successful simulated camera pose readback.
+
+## Latest finite-budget recovery boundary
+
+See the [latest stage status](../README.md#latest-verified-closeout-status-2026-12-13) for current software/Native results and preserved C1-205/C6-215 failures.
+C1-205 used the explicit trusted8GiB/500M-node transport policy; it ended with SIGKILL before sealing, not a child timeout. C6-215 exhausted100 combined-view frame slots during terminal capture. Budget all requested views and a terminal frame per view; never reduce density or omit the terminal image to fit the budget.
+Audit the actual container memory quota, not only host free RAM, before large encodings or concurrent runs. Record exact kill evidence separately from suspected memory pressure. Codec limits, Episode byte caps, total capture frames/bytes and Judge IPC budgets are independent. Wider limits alone are not qualification.
+
+### Bounded validation encoding, not an OOM certificate
+
+Measurement clock validation now consumes canonical JSON encoder tokens instead
+of allocating and discarding one complete JSON string plus UTF-8 byte array.
+Portable/schema, source/clock and geometry seals/caps remain checked. Public
+canonical byte APIs, ArtifactStore bytes and hashes are unchanged. CPU regressions
+compare token bytes with the public format and reject invalid floats, surrogates,
+keys, nonportable values and incorrect clocks/source binding.
+
+This removes only the discarded validation allocation. A single string token can
+still be large; ArtifactStore serialization and other full-envelope copies retain
+their own memory costs. Streaming may trade throughput for lower peak allocation.
+It does not establish that C1's SIGKILL is resolved; fresh source-bound runtime
+capture and independent readback are still required. Historical failures remain.

@@ -5,6 +5,52 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
+## Latest verified closeout status (2026-12-13)
+
+Software source `5183e090e05b09ded006735b7803e9e113ffdd1c` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49087473857)
+and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49087480400).
+The clean server `software-validation209` run returned **3830 passed / 21 skipped /
+161 subtests passed** in 1206.66 seconds; pytest, standing rules, instruction
+audit, import contracts and Git diff each exited zero. Skips remain unexecuted.
+The original three stale test-spy failures on `ec78de4` are preserved, not upgraded.
+
+Native212 production and separate-process verification on `5183e09` both exited
+zero, with **20 readback checks PASS**. HDF5 SHA256:
+`b398f9af5a697b879d7e2939b75765b7a766b8d3ea49590091803cfa6d11bcdc`.
+This remains a historical fixed two-block, host-authored short-TCP diagnostic
+and offline Native state playback, not CaP generation, grasp success or Isaac RGB.
+Private receipts are `evidence/native-reproduction212`, `native212-verify.json`
+and `software209-summary.json` beneath the authorized server root
+`/opt/data/private/datafarm-i04-resume-20261211/`. These are private retrieval
+locators, not public links or portable installation dependencies.
+
+The official independent Lab3 / Sim6.2 environment has source-bound qualification
+with **explicitly approved named dependency exceptions**. Raw pip check remains
+FAIL; approved-policy qualification is a separate result, not dependency PASS.
+PRoot is weak isolation, `security_boundary=false`. The older BLOCKED/unwaived
+statements below describe their historical source and audit date only.
+
+Full **G2/G3/G4 remain incomplete**. C1-205 (`ec78de4`) captured 61 raw RGB/native-ID
+sidecars, then its child exited **-9 (SIGKILL)** during full measurement canonical
+encoding, before sealing/export. Independent readback206 exited96: NOT EXECUTED,
+not a readback PASS. The container's observed cgroup-v1 memory limit was
+51,472,498,688 bytes (about47.94GiB), with a peak at the limit. Host `free` output
+is not the container quota. A same-container OOM record exists; exact PID/time
+correlation remains unverified, so SIGKILL alone is not labelled proven OOM.
+
+C6-215 (`5183e09`, freshly checked synthetic wrist optical fit) captured 100
+combined-view sidecars, then exited1 with `CAPTURE_FRAME_BUDGET_EXHAUSTED` during
+terminal capture. `max_frames` counts **all views**, not frames per camera. No
+sealed Episode or HDF5 exists. This is an output-budget failure, not evidence of
+bad physics, CaP failure or completed C6. Both failed runs and raw captures remain
+in the original server evidence directories. No sampling or acceptance criteria
+were reduced. New recovery runs must use fresh IDs and preserve parent lineage.
+
+C2, the full Q1–Q8 matrix, Judge generation/input/verdict flow, and final independent
+stage review still require completion. CPU/Native success, raw pixel samples and
+larger budgets do not certify these gates. There is no final tag or Phase4 start.
+
 ## Maintained guides
 
 - [Native minimal reproduction and Phase 2 guides](../reproduction/06-reproduction-entrypoints.md)
@@ -96,7 +142,7 @@ quality, or satisfy whole-stage acceptance on its own.
 - Offline views: `tools/render_episode.py spec` then `render`, from recorded state
   and explicit RenderSpec; not action-driven replay or online capture.
 
-## Evidence-backed scope
+## Historical evidence-backed scope
 
 | Area | Recorded result and limits |
 |---|---|
@@ -107,7 +153,7 @@ quality, or satisfy whole-stage acceptance on its own.
 | G2 cameras / G3 quality | Software verified; genuine Isaac C1/C2/C6 and Q1–Q8 full capture/readback NOT EXECUTED. |
 | Historical G5 evidence | Native05 independent readback now passes under the qualified loader environment; the original verify05 failure remains preserved. Independent guest diagnostic review passed 57 consistency checks, including actual UID/interpreter/sys.path/sysconfig and ten sampled module paths/hashes. Server L4 preflight on the original Native05 passes (25 checks PASS (24 required and one optional); four optional skips). Core doctor, context CLI, Native migration and source-bound software checks pass within their stated scope. Final documentation-only follow-up CI and G5 closeout are tracked in [Draft PR #60](https://github.com/Marcoskk7/datafarm-lite/pull/60). This is not all-module execution or a model Agent tool-loop certification. |
 
-## Current-source Native closeout
+## Historical Native13 closeout
 
 On source `77d5f607c2475e6ea8ac8ea27d800d7550cc5fdb`, a **new clean server
 checkout** ran Native13 production and a separate-process `verify`: both exit0;
@@ -213,7 +259,7 @@ the fixed historical Git snapshot and are not public download links.
 The matching HDF5/Episode hashes bind both verifications to the same data. The
 verified recovery restored the producer's full explicit media/EGL environment,
 not just one variable. It changed no source, actions, pixels or acceptance criteria;
-it neither erases exit2 nor recertifies historical runs. Current CI receipts are preserved separately under the sibling
+it neither erases exit2 nor recertifies historical runs. The corresponding historical CI receipts are preserved separately under the sibling
 `closeout-resume-20261212-01/` private archive.
 
 The independent guest diagnostic used the repository shared `scene_proot.expert_command`
@@ -231,7 +277,7 @@ Native05 as `--run-proof`; it did not repeat production. SHA256:
 `b7a4c754d4ea7a99624502079950dc3680e683473aece6688a4d70ac578a50c0`.
 This is the selected Native infrastructure Quick Check, not Isaac qualification.
 
-## Native13 current-source evidence locations
+## Native13 historical evidence locations
 
 Authorized server checkout:
 `/opt/data/private/datafarm-i04-resume-20261211/native-proot-checkout-13`.
