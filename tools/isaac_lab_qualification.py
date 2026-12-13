@@ -943,6 +943,9 @@ def live_run(config, ready, output, *, rtx_process=None):
             # Capture/source checks and the compact summary are complete. Do not
             # retain the full measured tree while independent consumers reload it.
             del episode
+            # Recording hooks have exited; sealed measurements are detached.
+            # Release only the producer capture owner, not its measurement data.
+            resources.pop("measurement_capture", None)
             # Write before Kit teardown: the launcher may terminate the Python process.
             report["status"] = "CAPTURED_UNQUALIFIED"
             atomic_write_json(output / "isaac-lab-e2e.json", report)

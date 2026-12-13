@@ -20,7 +20,8 @@ class Timing:
     def close(self): pass
 
 
-def test_actual_post_recording_branch_releases_episode_before_pipeline(tmp_path):
+@pytest.mark.parametrize("failure", [None, "capture", "summary"])
+def test_actual_post_recording_branch_releases_episode_before_pipeline(tmp_path, failure):
     tree = ast.parse(Path(runner.__file__).read_text(encoding="utf-8"))
     function = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                     and n.name == "live_run")
@@ -36,6 +37,12 @@ def test_actual_post_recording_branch_releases_episode_before_pipeline(tmp_path)
         kwonlyargs=[], kw_defaults=[], defaults=[]), body=body, decorator_list=[])
     module = ast.fix_missing_locations(ast.Module(body=[fn], type_ignores=[]))
     refs, events = [], []
+    measurement = Payload(rows=[{"vertices": [[0., -0.0, 1.]]}])
+    measurement_ref = weakref.ref(measurement)
+    rows = measurement["rows"]
+    other_resource = object()
+    resources = {"measurement_capture": measurement, "api": other_resource}
+    del measurement
 
     def load(_ref):
         payload = Payload(state_trace=[{"large": [0] * 1000}])
@@ -44,20 +51,27 @@ def test_actual_post_recording_branch_releases_episode_before_pipeline(tmp_path)
 
     def finish(**kwargs):
         assert kwargs["episode"] is refs[0]()
+        assert measurement_ref() is resources["measurement_capture"]
         events.append("capture")
+        if failure == "capture": raise RuntimeError("capture fixture failure")
         return {"episode_ref": kwargs["episode_ref"]}
 
     def summary(episode, _target):
         assert episode is refs[0]()
+        assert measurement_ref() is resources["measurement_capture"]
         events.append("summary")
+        if failure == "summary": raise RuntimeError("summary fixture failure")
         return {"states": len(episode["state_trace"])}
 
     def pipeline(*_):
         gc.collect()
         assert refs[0]() is None, "producer retained the complete Episode"
+        assert measurement_ref() is None, "producer retained measurement capture"
+        assert resources == {"api": other_resource}
+        assert rows == [{"vertices": [[0., -0.0, 1.]]}], "measurement data mutated"
         events.append("pipeline")
 
-    ns = dict(store=SimpleNamespace(load=load), ArtifactRef=SimpleNamespace(from_dict=lambda x: x),
+    ns = dict(resources=resources, store=SimpleNamespace(load=load), ArtifactRef=SimpleNamespace(from_dict=lambda x: x),
         outcome={"episode_ref": {"id": "cpu"}}, report={"provenance": {}},
         spec={"engine": "cpu"}, capture=SimpleNamespace(finish=finish),
         config={"scene_ref": {}, "task_ref": {}, "strategy_provenance": {},
@@ -66,8 +80,16 @@ def test_actual_post_recording_branch_releases_episode_before_pipeline(tmp_path)
         manifest_engine_versions=lambda *_: {}, PrivateProgressTiming=Timing,
         measured_summary=summary, finish_pipeline=pipeline, atomic_write_json=lambda *_: None)
     exec(compile(module, runner.__file__, "exec"), ns)
-    assert ns["branch"]()["state_action_summary"] == {"states": 1}
-    assert events == ["capture", "summary", "pipeline"]
+    if failure:
+        with pytest.raises(RuntimeError, match=failure + " fixture failure"):
+            ns["branch"]()
+        assert measurement_ref() is resources["measurement_capture"]
+        assert resources["api"] is other_resource
+        assert "pipeline" not in events
+        assert rows == [{"vertices": [[0., -0.0, 1.]]}]
+    else:
+        assert ns["branch"]()["state_action_summary"] == {"states": 1}
+        assert events == ["capture", "summary", "pipeline"]
 
 
 @pytest.mark.parametrize("export_code", [0, 2])

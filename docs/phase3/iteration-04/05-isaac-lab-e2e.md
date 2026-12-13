@@ -519,3 +519,12 @@ SIGKILL before HDF5. Its sealed Episode and separate quality PASS are preserved;
 independent readback223 was NOT EXECUTED. A new original-data export240 is queued
 to a separate directory. This does not certify the lifecycle repair on an actual
 new-runtime capture, or prove that the original SIGKILL was OOM.
+
+After successful recording, capture/source binding and measured summary, the
+producer also drops only its `resources["measurement_capture"]` owner reference.
+The recorder's detached sealed measurements and raw captures are unchanged;
+remaining simulator resources are retained. Capture/summary failure paths retain
+the owner and original error. CPU weak-reference regressions cover ordering,
+unchanged row values and both failure paths. This removes a known full-substep-tree
+lifetime overlap, not allocator/native-buffer retention or an OOM guarantee.
+Actual new-runtime validation remains required; running checkouts are not patched.
