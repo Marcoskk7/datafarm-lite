@@ -358,6 +358,11 @@ accepted values are integer1–7200 seconds. The selected budget is passed to th
 child, checked against its process binding and retained in the process receipt.
 It does not change expert budgets, control steps, physics or acceptance checks.
 An outer shell timeout alone does not override this internal child budget.
+Episode `max_bytes`, image `capture_budget.max_bytes`, measurement sample limits,
+and geometry codec safety caps are independent. Increasing Episode output alone
+does not increase codec input/expanded limits (currently1 GiB each) or its node
+limit. Record each budget; a transport-cap rejection is not physical or task
+failure. Never truncate measurements or strip codec metadata to evade a cap.
 Allow bounded parent startup/teardown overhead when setting the outer timeout;
 record both limits and use a fresh run with parent lineage. Increasing a diagnostic
 budget does not reclassify previous timeouts or establish formal acceptance.

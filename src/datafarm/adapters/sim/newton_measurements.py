@@ -13,6 +13,39 @@ def plain(value):
     return value.numpy().tolist() if hasattr(value, "numpy") else deepcopy(value)
 
 
+def _detached_json_clone(value, _active=None):
+    """Copy plain JSON per occurrence without deepcopy's geometry-sized memo.
+
+    Numeric rows contain only immutable scalars: shallow row copies preserve
+    types, ordering and signed zero. Shared containers are deliberately copied
+    separately at every output position. Non-JSON objects retain deepcopy
+    compatibility; cyclic plain containers are explicitly unsupported.
+    """
+    scalar_types = (str, int, float, bool, type(None))
+    numeric_types = (int, float, bool, type(None))
+    if type(value) in scalar_types:
+        return value
+    if type(value) not in (dict, list):
+        return deepcopy(value)
+    active = set() if _active is None else _active
+    identity = id(value)
+    if identity in active:
+        raise ValueError("cyclic plain JSON measurement is unsupported")
+    if type(value) is list:
+        if all(type(v) in numeric_types for v in value):
+            return value.copy()
+        if all(type(row) is list and all(type(v) in numeric_types for v in row)
+               for row in value):
+            return [row.copy() for row in value]
+    active.add(identity)
+    try:
+        if type(value) is dict:
+            return {deepcopy(k): _detached_json_clone(v, active) for k, v in value.items()}
+        return [_detached_json_clone(v, active) for v in value]
+    finally:
+        active.remove(identity)
+
+
 def rigid_affine(matrix):
     """Extract right-handed rigid pose; retain affine residual in mesh binding.
 
@@ -332,11 +365,11 @@ class NewtonMeasurementCapture:
 
     def export(self, episode):
         return {"units": {"length": "m", "angle": "rad", "time": "s"},
-                "configured_substeps": self.count, "backend_identity": deepcopy(self.backend_identity), "hard_substeps": deepcopy(self.rows),
+                "configured_substeps": self.count, "backend_identity": _detached_json_clone(self.backend_identity), "hard_substeps": _detached_json_clone(self.rows),
                 "geometry_samples": [{"control_step": r["control_step"], "substep_index": r["substep_index"],
                                       "time_s": r["time_s"], "hard_substep_row": i}
                                      for i,r in enumerate(self.rows)],
                 "geometry_sample_semantics": "index into immutable hard_substeps; no duplicated geometry payload",
-                "source_geometry": self.source_geometry or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
+                "source_geometry": _detached_json_clone(self.source_geometry) or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
                 "coverage": "complete" if self.reason is None and len(self.rows) == len(episode["actions"]) * self.count else "partial",
                 "unavailable_reason": self.reason or ("SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if len(self.rows) != len(episode["actions"]) * self.count else None), "capture_config": {"mode": "eager_scoped_post_solver", "max_samples": self.max_samples, "verify_geometry_pose": self.verify_geometry_pose}}

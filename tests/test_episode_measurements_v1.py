@@ -412,3 +412,63 @@ def test_clock_rejection_precedes_portable_validation():
         with pytest.raises(ValueError, match="substep time differs"): check()
     with pytest.raises(ValueError, match="substep time differs"): bind_measurements(ep, m)
     assert m == original
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_newton_export_detaches_every_geometry_occurrence(shared):
+    import math
+    from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
+    from datafarm.kernel.io import canonical_json_bytes
+    c = NewtonMeasurementCapture(["object.a"])
+    c.count = 2
+    vertices = [[-0.0, 1, 2.5], [True, None, 3]]
+    nested = {"ordered": [{"vertices_world_m": vertices}], "vector": [0, -0.0, 1.0]}
+    c.rows = [{"control_step": 0, "substep_index": i, "time_s": (i + 1) * .05,
+               "source_geometry": nested if shared else deepcopy(nested),
+               "backend_source_geometry": nested if shared else deepcopy(nested)}
+              for i in range(2)]
+    c.source_geometry = nested
+    c.backend_identity = {"versions": {"newton": "fixture"}}
+    before = deepcopy(c.rows)
+    result = c.export(episode())
+    assert result["hard_substeps"] == before
+    assert canonical_json_bytes(result["hard_substeps"]) == canonical_json_bytes(before)
+    assert result["coverage"] == "complete"
+    assert result["geometry_samples"] == [
+        {"control_step": 0, "substep_index": i, "time_s": (i + 1) * .05, "hard_substep_row": i}
+        for i in range(2)]
+    arrays = [r[channel]["ordered"][0]["vertices_world_m"]
+              for r in result["hard_substeps"]
+              for channel in ("source_geometry", "backend_source_geometry")]
+    arrays.append(result["source_geometry"]["ordered"][0]["vertices_world_m"])
+    assert len({id(a) for a in arrays}) == len(arrays)
+    assert len({id(a[0]) for a in arrays}) == len(arrays)
+    assert math.copysign(1, arrays[0][0][0]) == -1
+    assert type(arrays[0][0][1]) is int and type(arrays[0][0][2]) is float
+    assert type(arrays[0][1][0]) is bool and arrays[0][1][1] is None
+    arrays[0][0][1] = 99
+    result["hard_substeps"][0]["source_geometry"]["ordered"].append({"extra": []})
+    result["backend_identity"]["versions"]["newton"] = "changed"
+    assert c.rows == before and c.backend_identity["versions"]["newton"] == "fixture"
+    assert all(a[0][1] == 1 for a in arrays[1:])
+    saved = deepcopy(result)
+    for row in c.rows:
+        row["source_geometry"]["ordered"][0]["vertices_world_m"][0][0] = 8
+        row["source_geometry"]["vector"].append(9)
+    c.source_geometry["ordered"].append({"input": []})
+    assert result == saved
+
+
+def test_detached_measurement_clone_non_json_and_cycle_compatibility():
+    from collections import OrderedDict
+    from datafarm.adapters.sim.newton_measurements import _detached_json_clone
+    value = {"tuple": ([1, 2],), "mapping": OrderedDict([("x", [3])])}
+    result = _detached_json_clone(value)
+    assert result == value and type(result["tuple"]) is tuple
+    assert type(result["mapping"]) is OrderedDict
+    result["tuple"][0].append(4)
+    result["mapping"]["x"].append(5)
+    assert value == {"tuple": ([1, 2],), "mapping": OrderedDict([("x", [3])])}
+    cycle = []; cycle.append(cycle)
+    with pytest.raises(ValueError, match="cyclic plain JSON"):
+        _detached_json_clone(cycle)
