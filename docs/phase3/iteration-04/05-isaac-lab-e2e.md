@@ -322,3 +322,15 @@ This is software/media evidence, not Isaac physical or RGB acceptance. The
 original failed full run is preserved; full validation on the final commit is
 still required. Raw logs and dependency hashes remain in the external run
 archive (`software-validation100`, `software-validation105`).
+
+### Validation without a discarded measurement copy
+
+`assert_measurements_valid(value, episode)` runs the same source/trace binding,
+clock, coverage, geometry-codec integrity, cap and portable-JSON checks as
+`validate_measurements()`, returns no value and does not mutate its inputs.
+`validate_episode()` uses it where the detached measurement return was previously
+discarded. Public `validate_measurements()` and `validate_episode()` still return
+detached data; callers must not treat the assertion as a cached certificate.
+Regression tests cover malformed compact references/seals, source binding,
+clock/coverage/portability and bidirectional mutation isolation. This removes an
+unused copy, not a validation step, and does not establish Isaac runtime success.

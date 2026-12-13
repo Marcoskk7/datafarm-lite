@@ -74,8 +74,8 @@ def validate_episode(payload):
     _require(payload["frame_map"] == [], "recording entry does not render frames")
     _require(payload["replay"] == {"state_playback": "unverified", "action_replay": "unverified"}, "cannot self-certify replay")
     if "episode_measurements" in payload:
-        from datafarm.kernel.episode_measurements import validate_measurements
-        validate_measurements(payload["episode_measurements"], payload)
+        from datafarm.kernel.episode_measurements import assert_measurements_valid
+        assert_measurements_valid(payload["episode_measurements"], payload)
     if "event" in payload["termination"]:
         from datafarm.render.terminal_capture import source_event
         source_event(payload)

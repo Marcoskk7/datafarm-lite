@@ -29,8 +29,18 @@ def bind_measurements(episode, capture, *, compact_geometry=False):
     return value
 
 
-def validate_measurements(value, episode):
+def assert_measurements_valid(value, episode):
+    """Internal assertion-style check; return None without a detached copy.
+
+    Performs the same source, trace, clock, coverage, geometry codec, cap and
+    portable canonical checks as validate_measurements. Never mutates either
+    input. For callers that discard validation's result, not a public copy API.
+    """
     _validate_measurements(value, episode)
+
+
+def validate_measurements(value, episode):
+    assert_measurements_valid(value, episode)
     return deepcopy(value)
 
 
