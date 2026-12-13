@@ -51,15 +51,25 @@ Original black-frame C6-253 and all failed environment/media attempts remain.
 Official Sim smoke289 RGB/native Instance Segmentation passed, but that minimum
 rendering smoke is not Lab physics or G4. Server full-software331 failed with an
 incomplete private FFmpeg loader; its original results are retained. Per-process
-loader recovery passed11 image and68 camera tests; full-software336 remains
-pending and must not be called PASS before its terminal result is verified.
+loader recovery passed11 image and68 camera tests. Full-software336 subsequently
+finished with9 failures,4106 passes,28 skips,7 errors and161 passing subtests.
+The failing environment used FFmpeg4.4 without `-fps_mode`, lacked `curl` on PATH,
+and did not explicitly configure Native EGL. A new isolated-process recovery341
+used existing private FFmpeg7.0.2/curl7.81 and the qualified EGL library closure:
+all84 tests in the six affected files passed (301.92s, exit0). No source, assertions,
+global environment or original data changed; the full336 failure remains preserved.
+Recovery341 stdout SHA256:
+`6a9772e1cc64d37863a8dec62d2cea06a9b4d58d16bb7950dbcc77f605e9d33d`.
+Full software342 is queued behind actual335/340 terminal records and a memory guard;
+it has not yet executed. Targeted recovery is not a full-suite PASS.
 
 Private evidence is under the authorized persistent experiment root
 `/opt/data/private/datafarm-i04-resume-20261211/evidence/`:
 `isaac-c6-run283/`, `c6-283-readback294.json`, `native-reproduction284/`,
 `native-recovery284/verify.json`, `motion-calibration324/`, `judge-flow328/`,
 `judge-build330/`, `judge-build332/`, `judge-flow333/`,
-`judge-episode335-input/`, `isaac-judge-episode335/` and `full-software336/`.
+`judge-episode335-input/`, `isaac-judge-episode335/`, `full-software336/`,
+`software-environment-retest341/`, `full-software342/` and `quality-negative339/`.
 These require authorized host/archive access; persistence on the server does not
 prove an independent backup. Inspect original process/ledger state before any retry.
 
