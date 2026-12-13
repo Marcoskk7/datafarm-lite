@@ -57,10 +57,10 @@ def test_final_prepare_sees_detached_result_once_no_inline_deepcopy(monkeypatch)
     value = fixture("unique")
     original_prepare = codec._prepare
     seen = []
-    def checked(result):
+    def checked(result, *, limits=None):
         seen.append(result)
         assert set(mutable_ids(result)).isdisjoint(mutable_ids(value))
-        return original_prepare(result)
+        return original_prepare(result, limits=limits)
     def forbidden(*args, **kwargs):
         raise AssertionError("raw inline output must detach in prune, not deepcopy")
     monkeypatch.setattr(codec, "_prepare", checked)
@@ -94,9 +94,9 @@ def test_already_compact_validation_and_detachment_preserved(monkeypatch):
     value = codec.compress_geometry(fixture("repeated"))
     original = codec._prepare
     seen = []
-    def checked(v):
+    def checked(v, *, limits=None):
         seen.append(v)
-        return original(v)
+        return original(v, limits=limits)
     monkeypatch.setattr(codec, "_prepare", checked)
     result = codec.compress_geometry(value)
     assert seen == [value]

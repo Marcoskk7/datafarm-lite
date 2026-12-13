@@ -104,12 +104,12 @@ def test_nested_reference_never_hidden_as_numeric():
 
 def test_final_prepare_still_runs_after_detachment(monkeypatch):
     value = fixture("unique"); original_prepare = codec._prepare; seen = []
-    def checked(result):
+    def checked(result, *, limits=None):
         seen.append(result)
         raw = value["hard_substeps"][0]["cooked_geometry"]["vertices_world_m"]
         encoded = result["hard_substeps"][0]["cooked_geometry"]["vertices_world_m"]
         assert encoded is not raw and encoded[0] is not raw[0]
-        return original_prepare(result)
+        return original_prepare(result, limits=limits)
     monkeypatch.setattr(codec, "_prepare", checked)
     result = codec.compress_geometry(value)
     assert seen == [result]
