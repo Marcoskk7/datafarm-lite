@@ -1705,7 +1705,7 @@ def test_explicit_transport_policy_parent_child_identity(tmp_path, monkeypatch):
             {"provenance": {"rtx_process": {"process_binding": saved}}})
         calls.append(command)
         return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(runner.subprocess, "run", run)
+    monkeypatch.setattr(runner, "_run_owned_rtx_worker", run)
     with transport_scope(limits):
         runner.execute_request(config, ready, args)
     assert len(calls) == 1
