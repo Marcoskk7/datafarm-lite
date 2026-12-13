@@ -47,6 +47,25 @@ class ArtifactIntegrityError(RuntimeError):
     pass
 
 
+def _source_signature(stat):
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+class _ChunkedJSONTextStream:
+    """Bound raw reads during decoding, not the stdlib parser's text/tree."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def read(self):
+        # TextIOWrapper.read() without a size can allocate all encoded bytes.
+        # Decode in bounded pieces instead; join briefly duplicates decoded text.
+        chunks = []
+        while chunk := self.text.read(_JSON_CHUNK_CHARS):
+            chunks.append(chunk)
+        return "".join(chunks)
+
+
 class ArtifactStore:
     """不可变的内容寻址 JSON 存储。
 
@@ -197,22 +216,30 @@ class ArtifactStore:
     def load(self, reference: ArtifactRef) -> dict[str, Any]:
         path = self._path(reference.sha256, reference.media_type)
         try:
-            encoded = path.read_bytes()
+            large = path.stat().st_size > _JSON_STREAM_THRESHOLD
         except OSError as exc:
             raise ArtifactIntegrityError(f"missing artifact {reference.sha256}") from exc
-        actual = sha256_bytes(encoded)
-        if actual != reference.sha256:
-            raise ArtifactIntegrityError(
-                f"artifact digest mismatch: expected {reference.sha256}, got {actual}"
-            )
-        if reference.media_type != "application/json":
-            raise ArtifactIntegrityError(
-                f"artifact {reference.sha256} is {reference.media_type}; use load_bytes"
-            )
-        try:
-            value = json.loads(encoded)
-        except json.JSONDecodeError as exc:
-            raise ArtifactIntegrityError(f"artifact {reference.sha256} is not JSON") from exc
+        if large:
+            value = self._load_stream(path, reference)
+        else:
+            # Preserve the public small-artifact byte/hash/parser path.
+            try:
+                encoded = path.read_bytes()
+            except OSError as exc:
+                raise ArtifactIntegrityError(f"missing artifact {reference.sha256}") from exc
+            actual = sha256_bytes(encoded)
+            if actual != reference.sha256:
+                raise ArtifactIntegrityError(
+                    f"artifact digest mismatch: expected {reference.sha256}, got {actual}"
+                )
+            if reference.media_type != "application/json":
+                raise ArtifactIntegrityError(
+                    f"artifact {reference.sha256} is {reference.media_type}; use load_bytes"
+                )
+            try:
+                value = json.loads(encoded)
+            except json.JSONDecodeError as exc:
+                raise ArtifactIntegrityError(f"artifact {reference.sha256} is not JSON") from exc
         if not isinstance(value, dict):
             raise ArtifactIntegrityError(f"artifact {reference.sha256} is not an object")
         if reference.kind in {item.value for item in IRKind}:
@@ -220,6 +247,66 @@ class ArtifactStore:
         elif reference.kind == "gate-receipt":
             validate_gate_receipt(value)
         return value
+
+    def _load_stream(self, path: Path, reference: ArtifactRef):
+        try:
+            with path.open("rb") as source:
+                signature = _source_signature(os.fstat(source.fileno()))
+                path_signature = _source_signature(path.stat())
+                # Windows can report different ctime for a handle and its path.
+                # Compare each to its own baseline, but bind their identity first.
+                if signature[:-1] != path_signature[:-1]:
+                    raise ArtifactIntegrityError(
+                        f"artifact {reference.sha256} source changed during open"
+                    )
+
+                def unchanged():
+                    if (signature != _source_signature(os.fstat(source.fileno()))
+                            or path_signature != _source_signature(path.stat())):
+                        raise ArtifactIntegrityError(
+                            f"artifact {reference.sha256} source changed during load"
+                        )
+
+                # Disk-backed private snapshot: the bytes hashed are exactly
+                # the bytes parsed, even if the original is rewritten/restored.
+                # This is not isolation against arbitrary same-identity writers.
+                with tempfile.TemporaryFile(mode="w+b") as snapshot:
+                    hasher = hashlib.sha256()
+                    encoding = None
+                    while chunk := source.read(_JSON_CHUNK_CHARS):
+                        if encoding is None:
+                            encoding = json.detect_encoding(chunk)
+                        hasher.update(chunk)
+                        snapshot.write(chunk)
+                    actual = hasher.hexdigest()
+                    if actual != reference.sha256:
+                        raise ArtifactIntegrityError(
+                            f"artifact digest mismatch: expected {reference.sha256}, got {actual}"
+                        )
+                    unchanged()
+                    if reference.media_type != "application/json":
+                        raise ArtifactIntegrityError(
+                            f"artifact {reference.sha256} is {reference.media_type}; use load_bytes"
+                        )
+                    snapshot.seek(0)
+                    # json.load reads the ENTIRE decoded string, then builds the
+                    # tree. Only raw-byte allocations/copying are bounded here;
+                    # joining decoded chunks also has a transient text-copy cost.
+                    # Preserve json.loads(bytes) encoding and newline semantics.
+                    with io.TextIOWrapper(snapshot, encoding=encoding or "utf-8",
+                                          errors="surrogatepass", newline="") as text:
+                        try:
+                            return json.load(_ChunkedJSONTextStream(text))
+                        except json.JSONDecodeError as exc:
+                            raise ArtifactIntegrityError(
+                                f"artifact {reference.sha256} is not JSON"
+                            ) from exc
+                        finally:
+                            unchanged()
+        except OSError as exc:
+            raise ArtifactIntegrityError(
+                f"missing or unreadable artifact {reference.sha256} during load"
+            ) from exc
 
     def load_bytes(self, reference: ArtifactRef) -> bytes:
         path = self._path(reference.sha256, reference.media_type)
