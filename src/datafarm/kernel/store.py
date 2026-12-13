@@ -1,17 +1,46 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import io
+import os
+import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
 from datafarm.kernel.artifacts import ArtifactDocument, ArtifactRef, GateReceipt, IRKind
 from datafarm.kernel.io import atomic_write_bytes, sha256_bytes
+from datafarm.kernel.file_lock import exclusive_lock
 from datafarm.kernel.schema import (
     SchemaError,
     canonical_json_bytes,
     validate_artifact,
     validate_gate_receipt,
 )
+
+
+_JSON_STREAM_THRESHOLD = 8 * 1024 * 1024
+_JSON_CHUNK_CHARS = 65536
+
+
+def _json_chunks(value):
+    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=False, allow_nan=False)
+    try:
+        for token in encoder.iterencode(value):
+            for start in range(0, len(token), _JSON_CHUNK_CHARS):
+                yield token[start:start + _JSON_CHUNK_CHARS].encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise SchemaError(f"value is not canonical JSON: {exc}") from exc
+
+
+def _same_stream(left, right):
+    while True:
+        a, b = left.read(65536), right.read(65536)
+        if a != b:
+            return False
+        if not a:
+            return True
 
 
 class ArtifactIntegrityError(RuntimeError):
@@ -93,17 +122,77 @@ class ArtifactStore:
         return ArtifactRef(kind=kind, sha256=digest, media_type=media_type)
 
     def _put(self, kind: str, value: Mapping[str, Any]) -> ArtifactRef:
-        encoded = canonical_json_bytes(value)
-        digest = sha256_bytes(encoded)
-        destination = self._path(digest, "application/json")
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if destination.exists():
-            existing = destination.read_bytes()
-            if existing != encoded:
-                raise ArtifactIntegrityError(f"content collision at {digest}")
-        else:
-            atomic_write_bytes(destination, encoded)
-        return ArtifactRef(kind=kind, sha256=digest)
+        # Validate independently; transport encoding never replaces schema rules.
+        from datafarm.kernel.schema import _validate_portable_value
+        _validate_portable_value(value)
+        temporary = None
+        handle = None
+        buffered = bytearray()
+        hasher = hashlib.sha256()
+        try:
+            for chunk in _json_chunks(value):
+                if handle is None and len(buffered) + len(chunk) <= _JSON_STREAM_THRESHOLD:
+                    buffered.extend(chunk)
+                    continue
+                if handle is None:
+                    descriptor, temporary = tempfile.mkstemp(prefix=".json-stream-", suffix=".tmp", dir=self.root)
+                    try:
+                        handle = os.fdopen(descriptor, "wb")
+                    except BaseException:
+                        os.close(descriptor)
+                        raise
+                    handle.write(buffered)
+                    hasher.update(buffered)
+                    buffered.clear()
+                handle.write(chunk)
+                hasher.update(chunk)
+            if handle is None:
+                # Preserve the public byte API and small-artifact spy contracts.
+                buffered.clear()
+                encoded = canonical_json_bytes(value)
+                digest = sha256_bytes(encoded)
+            else:
+                handle.flush()
+                os.fsync(handle.fileno())
+                handle.close()
+                handle = None
+                digest = hasher.hexdigest()
+                encoded = None
+            destination = self._path(digest, "application/json")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            locks = self.root / ".publish-locks"
+            locks.mkdir(exist_ok=True)
+            # Persistent lock inode: never unlink while another publisher may wait.
+            with (locks / (digest + ".lock")).open("a+b") as lock:
+                if os.fstat(lock.fileno()).st_size == 0:
+                    lock.write(b"0")
+                    lock.flush()
+                with exclusive_lock(lock):
+                    if destination.exists():
+                        with destination.open("rb") as existing:
+                            if temporary is None:
+                                with io.BytesIO(encoded) as candidate:
+                                    equal = _same_stream(existing, candidate)
+                            else:
+                                with open(temporary, "rb") as candidate:
+                                    equal = _same_stream(existing, candidate)
+                        if not equal:
+                            raise ArtifactIntegrityError(f"content collision at {digest}")
+                    elif temporary is None:
+                        atomic_write_bytes(destination, encoded)
+                    else:
+                        # Cooperative publishers hold the lock. Arbitrary external
+                        # writers can bypass it; this is not a strong immutability boundary.
+                        os.replace(temporary, destination)
+            return ArtifactRef(kind=kind, sha256=digest)
+        finally:
+            if handle is not None:
+                handle.close()
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
 
     def load(self, reference: ArtifactRef) -> dict[str, Any]:
         path = self._path(reference.sha256, reference.media_type)

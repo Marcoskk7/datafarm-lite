@@ -468,3 +468,19 @@ artifact branch. Encoding consumes the full input so an invalid tail cannot be
 misclassified as an ordinary budget overflow. This is software allocation reduction,
 not an OOM or Isaac completion certificate; recorder snapshot copies and storage
 serialization remain separate costs.
+### Large JSON ArtifactStore publication
+
+JSON publication uses an8MiB bounded probe. Small artifacts retain the public
+canonical byte API; larger artifacts stream the same encoder tokens to a private
+same-filesystem temporary file, incrementally hash, flush/fsync, then atomically
+publish. Both paths share a persistent per-digest publication lock. Existing
+content is compared byte-for-byte in chunks, including length; a mismatch is
+rejected without replacing the target. No canonical format, source hash, schema,
+measurement density or transport budget changes. Temporary files are removed on
+ordinary failures; persistent lock files must not be deleted while writers may wait.
+
+The lock coordinates cooperating ArtifactStore JSON writers, not arbitrary external
+modifications or every shared-filesystem locking implementation. Binary `put_bytes`
+and load/readback remain separate paths. Individual string tokens, recorder snapshots
+and loaded JSON trees still consume memory. CPU atomicity/collision/fault regressions
+are not power-loss durability, malicious-writer security or full-runtime OOM evidence.
