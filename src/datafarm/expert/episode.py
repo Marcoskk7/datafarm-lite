@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import math
-from datafarm.ir.episode_state import UNITS, validate_state
+from datafarm.ir.episode_state import UNITS, assert_state_valid, validate_state
 
 from datafarm.kernel.artifacts import ArtifactDocument, ArtifactRef, IRKind
 from datafarm.kernel.identifiers import logical_id, storage_key
@@ -37,7 +37,8 @@ def _consume_canonical_json(value):
         raise SchemaError(f"value is not canonical JSON: {exc}") from exc
 
 
-def validate_episode(payload):
+def assert_episode_valid(payload):
+    """Assert the complete Episode contract without creating a detached copy."""
     _require(payload.get("profile") == PROFILE, "unsupported episode profile")
     setup = payload["setup"]
     from datafarm.kernel.measurement_transport import require_binding
@@ -63,7 +64,7 @@ def validate_episode(payload):
     _require(isinstance(states, list) and states, "initial measured state missing")
     _require(isinstance(actions, list), "actions must be a list")
     for i, state in enumerate(states):
-        validate_state(state, node_ids=nodes, step=i, dt=dt)
+        assert_state_valid(state, node_ids=nodes, step=i, dt=dt)
     entity_signature = {n: ([j["name"] for j in states[0]["entities"][n]["joints"]],
                             set(states[0]["entities"][n]["links"])) for n in nodes}
     for state in states:
@@ -101,6 +102,11 @@ def validate_episode(payload):
         from datafarm.render.terminal_capture import source_event
         source_event(payload)
     _consume_canonical_json(payload)
+
+
+def validate_episode(payload):
+    """Validate the complete Episode contract and return a detached copy."""
+    assert_episode_valid(payload)
     return deepcopy(payload)
 
 

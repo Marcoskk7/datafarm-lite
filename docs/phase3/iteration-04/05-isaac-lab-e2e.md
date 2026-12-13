@@ -589,3 +589,19 @@ decoded text with the parsed tree, and joining decoded chunks briefly copies tex
 Neither mechanism establishes total memory safety, protection from arbitrary
 same-identity writers or success of an actual multi-GB recovery. Preserve original
 failures and run source-bound recovery in its own serial validation process.
+
+### Assertion-only export validation
+
+`assert_state_valid` and `assert_episode_valid` execute the same complete checks
+without producing a detached copy. Public `validate_state` / `validate_episode`
+still return detached deep copies. HDF5 array extraction uses the assertion path
+and copies its small output vectors, rather than cloning the complete measurement
+package. Source hashes, measurement/geometry validation, clocks, coverage and
+terminal checks are unchanged. Regression tests cover invalid tail data and both
+directions of returned-vector mutation. The Quality evaluator file is unchanged;
+independent receipt re-evaluation is still mandatory.
+
+This removes an unused full-Episode copy, not repeated source loads or stdlib JSON
+parsing. No measured speedup or total memory-safety claim is made. Existing running
+jobs retain their pinned code; actual new-source export/readback and full regression
+remain necessary before qualifying this change for the complete Isaac pipeline.

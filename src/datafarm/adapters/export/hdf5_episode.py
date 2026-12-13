@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
-from datafarm.expert.episode import validate_episode
+from datafarm.expert.episode import assert_episode_valid
 from datafarm.kernel.artifacts import ArtifactRef
 
 EXPORT_SCHEMA = "datafarm.episode-hdf5/1"
@@ -36,7 +36,8 @@ def _robot_entity(state: Mapping[str, Any]) -> str:
 
 def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Return ``{"attrs": {...}, "datasets": {path: (rows, dtype)}}`` from a sealed Episode payload."""
-    episode = validate_episode(payload)
+    assert_episode_valid(payload)
+    episode = payload
     states, actions, setup = episode["state_trace"], episode["actions"], episode["setup"]
     robot_id = _robot_entity(states[0])
     joint_names = list(states[0]["robot"]["joint_names"])
@@ -56,8 +57,8 @@ def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
         # Lab 3.0 is natively XYZW; the recorder already stores x,y,z,qx,qy,qz,qw without swapping.
         data[base + "/pose_xyzw"] = ([s["entities"][node]["position_m"] + s["entities"][node]["quaternion_xyzw"]
                                       for s in states], "float64")
-        data[base + "/linear_velocity_m_s"] = ([s["entities"][node]["linear_velocity_m_s"] for s in states], "float64")
-        data[base + "/angular_velocity_rad_s"] = ([s["entities"][node]["angular_velocity_rad_s"] for s in states], "float64")
+        data[base + "/linear_velocity_m_s"] = ([list(s["entities"][node]["linear_velocity_m_s"]) for s in states], "float64")
+        data[base + "/angular_velocity_rad_s"] = ([list(s["entities"][node]["angular_velocity_rad_s"]) for s in states], "float64")
         names = [j["name"] for j in states[0]["entities"][node]["joints"]]
         entity_joints[node] = names
         if names:
