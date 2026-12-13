@@ -7,6 +7,42 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Latest verified closeout status (2026-12-13)
 
+
+Test-isolation source `89842901ebca57fe7bf113bc681045790f01bdd0` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49111087178)
+and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49111090659).
+It only runs the parent launch-failure probes through the existing fresh-interpreter
+contract; production foreign-USD rejection and original assertions are unchanged.
+Independent Windows review verified clean and polluted parents (each3 passed /
+4 Linux-only skips) and11 guard-negative tests. This is CPU test-isolation evidence,
+not native-library, Linux process-cleanup or actual RTX qualification.
+
+Keep the newer server failures alongside earlier green runs: software244 on
+`ff75e263275faa5fdb846607fabcec028a73d2b7` returned3 failed /3931 passed /
+21 skipped /161 subtests in1220.40s; software246 on
+`e47ccabbdc3a6129291213dce9f98d4093a5784e` returned2 failed /3932 passed /
+21 skipped /161 subtests in1225.18s. Each had pytest exit1 and four other check
+exits0. The first also contained the stale transport spy repaired in `e67e14e`;
+the remaining inherited-USD launch-fixture failures motivated `8984290`.
+Original failures are not reclassified as passing. New-source software249 is
+running separately; it is not yet a completed full-server validation.
+Private summaries beneath the server evidence root are `software244-summary.json`
+(SHA256 `d834a1366e897107a4fd41ae26fedfe3366878a65c956b721d556ccacd5b7c9c4`)
+and `software246-summary.json`
+(SHA256 `0f095144a009114313cf854430433162e7a47049d7fa0d9cc9af78e771975645`).
+
+At13:08 UTC, C6-230's original worker remained alive and its full canonical storage
+stream grew from1.929GB to2.123GB. This is observed writing progress, not a sealed
+Episode/HDF5/readback certificate. Later memory-lifetime changes were not applied
+to its running checkout. The planned Q6 motion/static/motion diagnostic has only
+CPU contract validation: its8GiB serialized budget does not establish that full
+solver-tree allocation, copying and independent reload fit the47.94GiB cgroup.
+It remains unexecuted pending resource qualification, without reducing observations
+or weakening the static classifier. Jump-host archival recovery was unavailable
+on this check; persistent server source evidence remains protected and separate
+backup is unverified.
+
+
 Software source `f48c5c83856b1258f29e36d08d50f39a0614fca2` passed both
 [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49099615665)
 and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49099621103).
