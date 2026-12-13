@@ -354,7 +354,8 @@ recordings in one process. No observation, action, budget or physics is changed.
 
 `tools/isaac_lab_qualification.py --execute ... --rtx-child-timeout-s 3600`
 explicitly sets the isolated RTX child wall budget. Default is still600 seconds;
-accepted values are integer1–7200 seconds. The selected budget is passed to the
+accepted values are integer1–21600 seconds (explicit six-hour operational ceiling;
+default600 seconds remains unchanged). The selected budget is passed to the
 child, checked against its process binding and retained in the process receipt.
 It does not change expert budgets, control steps, physics or acceptance checks.
 An outer shell timeout alone does not override this internal child budget.
@@ -546,3 +547,14 @@ descendants vanished. Children deliberately escaping the owned session, death of
 the parent itself, OS permissions and native allocator retention remain outside
 this mechanism. CPU tests use real Linux child/grandchild processes with TERM
 resistance plus an unrelated process; these tests do not qualify Isaac/GPU data.
+
+
+C6-230 retained its original6600-second child guard and timed out after publishing
+the Episode but before capture finishing, HDF5 and independent readback. Readback231
+reported96 / NOT EXECUTED. This is incomplete qualification, not proof of bad physics
+or RGB. The original failure remains; later recovery must have fresh IDs and source
+bindings. User-approved relaxed timing permits an explicit21600-second ceiling for
+future runs; it does not change default600, source matching, observations, hardware
+limits or quality predicates. Tests check propagation into the child binding and
+failure receipt, rejection above the ceiling, and no implicit retry. Shell and
+consumer guards must separately cover their actual stages.

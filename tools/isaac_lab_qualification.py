@@ -37,7 +37,8 @@ REPORT_SCHEMA = "datafarm.isaac-lab-qualification/1"
 CAMERA_CASES = ("C1", "C2", "C3", "C4", "C5", "C6")
 QUALITY_CASES = ("Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8")
 RTX_CHILD_TIMEOUT_S = 600
-MAX_RTX_CHILD_TIMEOUT_S = 7200
+# Explicit operational ceiling only; default and acceptance criteria unchanged.
+MAX_RTX_CHILD_TIMEOUT_S = 21600
 REQUIRED = {"schema", "store", "prepared", "scene_ref", "task_ref", "expert", "control_profile",
             "expert_budget", "settle_steps", "max_bytes", "render_spec", "capture_budget",
             "attempt_id", "seed", "camera_case", "quality_case", "interaction_entity_id",

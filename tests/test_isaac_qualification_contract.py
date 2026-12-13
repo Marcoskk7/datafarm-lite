@@ -1545,7 +1545,7 @@ def test_resolve_task_binding_rejected_before_expert_or_isaac(tmp_path, monkeypa
 
 
 @fresh_rtx_contract
-@pytest.mark.parametrize("timeout_s", [1200, 3600, 7200])
+@pytest.mark.parametrize("timeout_s", [1200, 3600, 7200, 21600])
 def test_explicit_rtx_timeout_reaches_child_and_failure_receipt(tmp_path, monkeypatch, timeout_s):
     rtx_layout(tmp_path, monkeypatch)
     config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
@@ -1565,7 +1565,7 @@ def test_explicit_rtx_timeout_reaches_child_and_failure_receipt(tmp_path, monkey
     assert receipt["method"] == "single_child_no_retry"
 
 
-@pytest.mark.parametrize("value", [None, True, 0, -1, 7201, 600.0, "1200"])
+@pytest.mark.parametrize("value", [None, True, 0, -1, 21601, 600.0, "1200"])
 def test_rtx_timeout_invalid_before_resolution(tmp_path, monkeypatch, value):
     args = SimpleNamespace(rtx_child_timeout_s=value)
     monkeypatch.setattr(runner, "resolve_inputs", lambda *a: pytest.fail("invalid budget must not resolve"))
@@ -1585,7 +1585,7 @@ def test_rtx_worker_timeout_binding_mismatch_rejected_before_preload(tmp_path, m
 
 @pytest.mark.parametrize("argv", [
     ["--execute", "unused.json", "--rtx-child-timeout-s", "0"],
-    ["--execute", "unused.json", "--rtx-child-timeout-s", "7201"],
+    ["--execute", "unused.json", "--rtx-child-timeout-s", "21601"],
     ["--validate", "unused.json", "--rtx-child-timeout-s", "1200"],
 ])
 def test_rtx_timeout_cli_rejects_invalid_or_nonexecute(tmp_path, argv):

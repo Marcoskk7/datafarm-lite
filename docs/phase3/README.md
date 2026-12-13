@@ -8,6 +8,27 @@ results remain recoverable from the fixed Git snapshot below.
 ## Latest verified closeout status (2026-12-13)
 
 
+Independent server software249 on `89842901ebca57fe7bf113bc681045790f01bdd0`
+completed **3934 passed /21 skipped /161 subtests passed** in1221.93 seconds;
+pytest, standing rules, instruction audit, import contracts and diff each exited0.
+Its software-only ledger was separately finalized. Summary SHA256:
+`85ffb23de75e358fceaab094e404f021831ab1e6d36c8e795296b77fb1b056c5`.
+This supersedes pending status for that exact source, not the preserved failures
+or later source changes. Documentation-only `fe20ce5` also passed both CI runs
+49113746941 and49113754462.
+
+C6-230 subsequently hit its original **6600-second child timeout**. The sealed
+Episode was independently stream-hashed as
+`87679a56fb8ce38e916ae25068f4cea9f2064f1e7cb0c0b73a4129bc3000f55a`
+(2,234,587,332 bytes);122 raw frame journals include both terminal step240 views.
+Capture finishing, quality, HDF5 and independent readback were not completed;
+readback231 returned96 / NOT EXECUTED. Receipt SHA256:
+`f6d3e48bad69b1ae5c5ff40203cac612f98563e09432c1ca9980f16a38b8094b`.
+Original timeout and pixels remain untouched. C2-234 started after this terminal
+state; neither its live execution nor saved C6 data establishes full G2/G4 PASS.
+
+
+
 Test-isolation source `89842901ebca57fe7bf113bc681045790f01bdd0` passed both
 [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49111087178)
 and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49111090659).
