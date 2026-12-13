@@ -17,8 +17,10 @@ unexecuted. Earlier test-spy failures retain their original source and results.
 Later source edits require their own affected validation. Source `4ef6b9f`
 also passed [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49103128106)
 and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49103131904).
-Its independent server full-suite run241 remains in progress; the earlier
-3922-test result is not relabelled as a run on that source.
+Its independent server full-suite run241 completed **3925 passed / 21 skipped /
+161 subtests passed** in1217.72 seconds, with all five check exits zero. Later
+measurement-owner and owned-worker cleanup changes have their own CPU checks;
+full validation of those later sources remains separate.
 
 Native233 production and separate-process verification on `f48c5c8` both exited
 zero, with **20 readback checks PASS**. HDF5 SHA256:
@@ -77,7 +79,18 @@ abstain and Q8 corrupted-time RGB fail, as expected. Q7/Q8 are labelled derived
 negative inputs, not simulator faults. The original Episode/pixels/IDs remain
 unchanged. These three checks do not complete Q1-Q8 or qualify the new C1 run.
 
-C2, the full Q1–Q8 matrix, Judge generation/input/verdict flow, and final independent
+Formal real FYP Judge flow243 on `4ef6b9f` used separate gpt-5.4 author and
+reviewer calls, froze after7 deterministic positive/negative/error controls,
+and passed separate CLI bundle verification. It evaluated the actual Native233
+26-state/25-action Episode as short-TCP success (measured displacement0.009959 m).
+The host controls are explicitly historical synthetic counterexamples; this is
+not grasp success or an Isaac-bound Judge certificate. Parent242 reviewer rejection
+over the intentional malformed-IR control interpretation remains preserved;243
+clarified that control identity without changing its contents or task thresholds.
+The private summary is `evidence/judge-flow243/summary.json`, SHA256
+`8d4c9e0286bdcb3b934e3ab550d30799bbb603f4159773c24f25b332a6086b37`.
+
+C2, the full Q1–Q8 matrix, Isaac-bound Judge flow, and final independent
 stage review still require completion. CPU/Native success, raw pixel samples and
 larger budgets do not certify these gates. There is no final tag or Phase4 start.
 
