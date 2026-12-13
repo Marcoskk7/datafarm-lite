@@ -37,6 +37,39 @@ MIN_SUBTREE_BYTES = 256
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
 
 
+_LIMIT_CONSTANTS = {
+    "max_input_bytes": "MAX_INPUT_BYTES", "max_expanded_bytes": "MAX_EXPANDED_BYTES",
+    "max_nodes": "MAX_NODES", "max_depth": "MAX_DEPTH",
+    "max_catalog_entries": "MAX_CATALOG_ENTRIES",
+}
+_LIMIT_HARD_MAX = {
+    "max_input_bytes": 16 * 1024 ** 3, "max_expanded_bytes": 16 * 1024 ** 3,
+    "max_nodes": 1_000_000_000, "max_depth": 128, "max_catalog_entries": 1_000_000,
+}
+
+
+def validate_transport_limits(limits=None):
+    """Resolve detached finite transport policy; data never authorizes its limits.
+
+    Explicit policies require every key and exact positive integer values. None
+    reads the current module constants, retaining historical default/test behavior.
+    These resource limits are not physical or dataset admission criteria.
+    """
+    if limits is None:
+        limits = {key: globals()[name] for key, name in _LIMIT_CONSTANTS.items()}
+    if type(limits) is not dict or set(limits) != set(_LIMIT_CONSTANTS):
+        raise ValueError("transport limits require exact plain mapping keys")
+    for key, upper in _LIMIT_HARD_MAX.items():
+        if type(limits[key]) is not int or not 1 <= limits[key] <= upper:
+            raise ValueError("invalid transport limit " + key)
+    return limits.copy()
+
+
+def transport_limits_digest(limits=None):
+    """Canonical SHA256 for the caller to bind separately; not codec metadata."""
+    return hashlib.sha256(_canonical(validate_transport_limits(limits))).hexdigest()
+
+
 def _atom(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
 
@@ -87,20 +120,23 @@ def _numeric_fragments(value, *, matrix):
     yield b"]"
 
 
-def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None):
+def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None, limits=None):
     """Bounded canonical digest, with fast JSON encoding of reference-free blocks.
 
     Shape validation is separate from encoding. Memoized statistics count shared
     objects once for computation but charge every occurrence to expansion limits.
     Cached encoded blocks are bounded; large envelopes are never encoded at once.
     """
-    limit = MAX_INPUT_BYTES if limit is None else limit
+    limits = validate_transport_limits(limits)
+    limit = limits["max_expanded_bytes" if expand else "max_input_bytes"] if limit is None else limit
+    if type(limit) is not int or not 1 <= limit <= limits["max_expanded_bytes" if expand else "max_input_bytes"]:
+        raise ValueError("invalid geometry summary byte limit")
     stats = {}
     numeric_shapes = {}
     active = set()
 
     def inspect(item, depth=0):
-        if depth > MAX_DEPTH:
+        if depth > limits["max_depth"]:
             raise ValueError("geometry codec depth cap exceeded")
         container = type(item) in (dict, list)
         identity = id(item)
@@ -108,7 +144,7 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
             raise ValueError("cyclic geometry JSON")
         if container and identity in stats:
             result = stats[identity]
-            if depth + result[1] > MAX_DEPTH:
+            if depth + result[1] > limits["max_depth"]:
                 raise ValueError("geometry codec depth cap exceeded")
             return result
         # Numeric vectors/matrices are atomic canonical blocks. Validate/count
@@ -121,9 +157,9 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
         if flat or matrix:
             count = 1 + len(item) if flat else 1 + len(item) + sum(len(row) for row in item)
             height = 1 if flat else 2
-            if count > MAX_NODES:
+            if count > limits["max_nodes"]:
                 raise ValueError("geometry codec node cap exceeded")
-            if depth + height > MAX_DEPTH:
+            if depth + height > limits["max_depth"]:
                 raise ValueError("geometry codec depth cap exceeded")
             # allow_nan=False rejects nonfinite values in the C JSON encoder.
             try:
@@ -165,7 +201,7 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
             result = (1, 0, len(_atom(item)), False)
         else:
             raise ValueError("geometry codec requires plain JSON values")
-        if result[0] > MAX_NODES:
+        if result[0] > limits["max_nodes"]:
             raise ValueError("geometry codec node cap exceeded")
         if result[2] > limit and not expand:
             raise ValueError("geometry codec byte cap exceeded")
@@ -188,18 +224,18 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
 
     def walk(item, depth, scoped=False, blocked=False):
         nonlocal nodes, cache_bytes
-        if depth > MAX_DEPTH:
+        if depth > limits["max_depth"]:
             raise ValueError("geometry codec depth cap exceeded")
         if type(item) in (dict, list):
             info = stats.get(id(item))
             if info is None:
                 info = inspect(item, depth)
             count, height, byte_count, refs = info
-            if depth + height > MAX_DEPTH:
+            if depth + height > limits["max_depth"]:
                 raise ValueError("geometry codec depth cap exceeded")
             if not refs and byte_count > 4 * 1024 * 1024 and id(item) in numeric_shapes:
                 nodes += count
-                if nodes > MAX_NODES:
+                if nodes > limits["max_nodes"]:
                     raise ValueError("geometry codec node cap exceeded")
                 if size + byte_count > limit:
                     raise ValueError("geometry codec byte cap exceeded")
@@ -208,7 +244,7 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
                 return
             if not refs and byte_count <= 4 * 1024 * 1024:
                 nodes += count
-                if nodes > MAX_NODES:
+                if nodes > limits["max_nodes"]:
                     raise ValueError("geometry codec node cap exceeded")
                 if size + byte_count > limit:
                     raise ValueError("geometry codec byte cap exceeded")
@@ -221,7 +257,7 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None)
                 emit(raw)
                 return
         nodes += 1
-        if nodes > MAX_NODES:
+        if nodes > limits["max_nodes"]:
             raise ValueError("geometry codec node cap exceeded")
         if type(item) is dict:
             if REF_KEY in item:
@@ -270,26 +306,28 @@ def _header(envelope):
     return True
 
 
-def _prepare(envelope):
+def _prepare(envelope, *, limits=None):
+    limits = validate_transport_limits(limits)
     compact = _header(envelope)
     if not compact:
-        _summary(envelope)
+        _summary(envelope, limits=limits)
+        _summary(envelope, expand=True, limits=limits)
         return False, envelope, None
     catalog = envelope[CATALOG_KEY]
     seal = envelope[SEAL_KEY]
-    if type(catalog) is not dict or len(catalog) > MAX_CATALOG_ENTRIES:
+    if type(catalog) is not dict or len(catalog) > limits["max_catalog_entries"]:
         raise ValueError("invalid geometry catalog or entry cap exceeded")
     if (type(seal) is not dict or set(seal) != {"expanded_sha256", "expanded_bytes"}
             or not _digest_ok(seal["expanded_sha256"])
             or type(seal["expanded_bytes"]) is not int or seal["expanded_bytes"] < 0
-            or seal["expanded_bytes"] > MAX_EXPANDED_BYTES):
+            or seal["expanded_bytes"] > limits["max_expanded_bytes"]):
         raise ValueError("invalid expanded geometry seal or byte cap exceeded")
     # Verify entries independently; neither recursive references nor pose/transform data
     # belong in the immutable catalog. Hashes use precisely canonical JSON bytes.
     for key, value in catalog.items():
         if not _digest_ok(key) or type(value) not in (dict, list):
             raise ValueError("invalid geometry catalog entry")
-        digest, _, _ = _summary(value)
+        digest, _, _ = _summary(value, limits=limits)
         if digest != key:
             raise ValueError("geometry catalog digest differs")
         if not _immutable(value):
@@ -299,9 +337,9 @@ def _prepare(envelope):
     # placement separately (catalog entries themselves are never scoped references).
     # One wire walk checks both complete byte size and reference scope. Adding
     # headers does not change the geometry scope of the original body fields.
-    _summary(envelope, catalog=catalog, allow_refs=True)
+    _summary(envelope, catalog=catalog, allow_refs=True, limits=limits)
     digest, size, used = _summary(body, catalog=catalog, expand=True,
-                                 allow_refs=True, limit=MAX_EXPANDED_BYTES)
+                                 allow_refs=True, limits=limits)
     if used != set(catalog):
         raise ValueError("unreferenced geometry catalog entry")
     if size != seal["expanded_bytes"] or digest != seal["expanded_sha256"]:
@@ -339,19 +377,20 @@ def _canonical(value):
                       ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
-def compress_geometry(envelope):
+def compress_geometry(envelope, *, limits=None):
     """Return a detached opt-in compact envelope; already compact input is verified.
 
     Exact repeated list/dict subtrees only, largest eligible parent first. No
     coordinates are derived, rounded or reordered. No catalog entry is itself
     encoded. Unique/small geometry stays inline; compression is not a budget gate.
     """
+    limits = validate_transport_limits(limits)
     if _header(envelope):
-        _prepare(envelope)
+        _prepare(envelope, limits=limits)
         return deepcopy(envelope)
     body = envelope
     # A single validated raw summary supplies both the source seal and caps.
-    digest, size, _ = _summary(body)
+    digest, size, _ = _summary(body, limits=limits)
     candidates = {}
     immutable_cache = {}
     fingerprints = {}
@@ -451,17 +490,17 @@ def compress_geometry(envelope):
     result[ENCODING_KEY] = ENCODING
     result[CATALOG_KEY] = {k: prune(candidates[k][0]) for k in sorted(keep)}
     result[SEAL_KEY] = {"expanded_sha256": digest, "expanded_bytes": size}
-    _prepare(result)
+    _prepare(result, limits=limits)
     return result
 
 
-def expand_geometry(envelope):
+def expand_geometry(envelope, *, limits=None):
     """Verify integrity/caps, then return an exact detached legacy dictionary.
 
     Every reference occurrence gets its own copy; modifying one expanded row
     cannot mutate another row or the catalog. Legacy input is detached unchanged.
     """
-    compact, body, catalog = _prepare(envelope)
+    compact, body, catalog = _prepare(envelope, limits=limits)
     if not compact:
         return deepcopy(body)
 
@@ -477,32 +516,32 @@ def expand_geometry(envelope):
     return expand(body)
 
 
-def is_compact_geometry(envelope):
+def is_compact_geometry(envelope, *, limits=None):
     """Return whether encoding is opted in, validating integrity in either case.
 
     Unknown/malformed encodings raise ValueError rather than falling back to
     legacy. This performs a bounded streaming verification, not an expansion copy.
     """
-    return _prepare(envelope)[0]
+    return _prepare(envelope, limits=limits)[0]
 
 
-def validate_geometry_encoding(envelope):
+def validate_geometry_encoding(envelope, *, limits=None):
     """Validate without allocating expanded geometry; return None.
 
     Checks plain JSON, wire/depth/node caps, digest catalog, reference scope,
     expanded canonical SHA256 and exact expanded byte count by streaming. Uses
-    MAX_EXPANDED_BYTES (1 GiB default), not the caller's compact admission policy.
+    the explicit transport policy (1 GiB expanded default), not admission policy.
     Does not mutate input, create a logical copy, or certify measurement sources.
     """
-    _prepare(envelope)
+    _prepare(envelope, limits=limits)
 
 
-def logical_geometry_view(envelope):
+def logical_geometry_view(envelope, *, limits=None):
     """Return a validated detached legacy view, excluding codec header/catalog."""
-    return expand_geometry(envelope)
+    return expand_geometry(envelope, limits=limits)
 
 
-def consume_geometry(envelope):
+def consume_geometry(envelope, *, limits=None):
     """Decode an ephemeral trusted-worker dictionary IN PLACE; return that object.
 
     This is deliberately NOT a detached public view. The caller must own the
@@ -516,7 +555,7 @@ def consume_geometry(envelope):
     decoding are not transactional: the worker must discard its ephemeral input
     and fail, never retry or evaluate a partially decoded tree.
     """
-    compact, _, catalog = _prepare(envelope)
+    compact, _, catalog = _prepare(envelope, limits=limits)
     if not compact:
         return envelope
 

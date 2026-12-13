@@ -95,7 +95,10 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         # Enforce the complete transport cap before logical geometry expansion.
         max_input, default_memory = worker_limits()
         memory_mb = default_memory if memory_mb is None else memory_mb
-        payload = canonical(dict(source=source, episode=episode, contract=contract, scene=scene,
+        from datafarm.kernel.measurement_transport import current_limits
+        transport = current_limits()
+        transport_args = {} if transport is None else {"measurement_transport_limits": transport}
+        payload = canonical(dict(**transport_args, source=source, episode=episode, contract=contract, scene=scene,
                                  timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input))
         if len(payload) > max_input:
             # Preserve the already recorded execution classification when a

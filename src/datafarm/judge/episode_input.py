@@ -3,6 +3,7 @@ from copy import deepcopy
 import json
 from datafarm.expert.episode import validate_episode as validate_measured
 from datafarm.kernel.schema import canonical_json_bytes
+from datafarm.kernel.measurement_transport import current_limits, require_binding, KEY
 
 PROFILE = "judge-episode/1"
 
@@ -19,11 +20,14 @@ def logical_episode_view(value):
     Transport hashes remain those of the compact envelope. This is an execution
     view only, never a replacement stored Episode or rewritten source digest.
     """
+    require_binding(value)
     measurement = value.get("episode_measurements") if isinstance(value, dict) else None
     from datafarm.kernel.episode_measurements import has_geometry_codec
+    if isinstance(measurement, dict):
+        require_binding(measurement.get("source_binding", {}))
     if isinstance(measurement, dict) and has_geometry_codec(measurement):
         from datafarm.kernel.measurement_geometry_codec import logical_geometry_view
-        return {**value, "episode_measurements": logical_geometry_view(measurement)}
+        return {**value, "episode_measurements": logical_geometry_view(measurement, limits=current_limits())}
     return value
 
 
@@ -60,6 +64,8 @@ def project_episode(payload):
              "termination": {k: deepcopy(payload["termination"][k]) for k in
                              ("status", "reason_code", "trace_complete")},
              "node_ids": deepcopy(setup["node_ids"])}
+    if KEY in setup:
+        value[KEY] = setup[KEY]
     if "event" in payload["termination"]:
         # validate_measured above verifies the seal before projection. Keep its
         # provenance separately, never add capture fields to Judge termination.
@@ -77,6 +83,7 @@ def project_episode(payload):
 def validate_input(value, contract):
     if value.get("schema_version") != PROFILE or contract.get("schema_version") != "task-contract/1":
         raise ValueError("current Judge Episode/contract /1 required")
+    require_binding(value)
     source_trace = value
     if "source_termination_event" in value:
         from datafarm.render.terminal_capture import source_event
@@ -88,6 +95,8 @@ def validate_input(value, contract):
         from datafarm.kernel.episode_measurements import trace_digest
         measurement = value["episode_measurements"]
         binding = measurement.get("source_binding", {})
+        if binding.get(KEY) != value.get(KEY):
+            raise ValueError("projected transport binding differs")
         from datafarm.kernel.episode_measurements import validate_sample_clock
         validate_sample_clock(measurement, len(value["actions"]), value["control_dt_s"])
         if (sha256_json(measurement) != value.get("episode_measurements_sha256") or

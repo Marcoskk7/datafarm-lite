@@ -21,6 +21,8 @@ def _require(ok, message):
 def validate_episode(payload):
     _require(payload.get("profile") == PROFILE, "unsupported episode profile")
     setup = payload["setup"]
+    from datafarm.kernel.measurement_transport import require_binding
+    require_binding(setup)
     for key in ("episode_id", "task_id", "task_revision", "attempt_id"):
         logical_id(setup[key], label=key)
     for key in ("request_ref", "task_ref", "scene_ref", "runtime_ref", "expert_ref"):

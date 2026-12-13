@@ -569,3 +569,53 @@ python -m datafarm.entry.episode_export --store RUN/store \
 
 The first command triggers renderer/GPU access and is NOT a software-only test command.
 No rendering or physical qualification is implied by passing PNG/MP4/HDF5 software fixtures.
+
+
+## Explicit measurement transport resource budgets
+
+The lossless `json-geometry-subtrees/1` codec retains its historical defaults:
+1 GiB input, 1 GiB logical expansion, 100 million nodes, depth 64 and 100,000
+catalog entries. These are finite operational guards, not physical, task or
+Observation Quality Gate thresholds. Episode `max_bytes` does not override them.
+No observation, geometry channel or sampling step is discarded to fit a guard.
+
+For an authorized large run, provide a **separate trusted caller policy**:
+
+```json
+{"schema":"measurement-transport-limits/1","limits":{
+  "max_input_bytes":8589934592,"max_expanded_bytes":8589934592,
+  "max_nodes":500000000,"max_depth":64,"max_catalog_entries":100000}}
+```
+
+This example is an explicit resource budget, not a universal recommended size.
+Audit host memory/storage first and record before/after values and run lineage.
+The hard operational ceilings are 16 GiB input/expansion, one billion nodes,
+depth 128 and one million catalog entries. All fields require positive integers;
+unknown/missing keys and booleans are rejected. Old callers retain default limits.
+
+Pass `--measurement-transport-policy POLICY.json` to
+`tools/isaac_lab_qualification.py` (validate, execute or separate review) and
+`tools/export_quality_sample.py`. The qualification parent carries the explicit
+policy to its RTX child, separate quality review and export, and binds its digest
+in Episode setup and measurement source binding. HDF5 records that same digest.
+A caller-supplied scope must match both bindings; a document's own metadata never
+raises its limits. Re-reading an explicit-policy Episode without the trusted policy,
+or with a different one, fails closed. Codec headers/seals are unchanged.
+
+Independent Python readback uses the original externally approved policy:
+
+```python
+from datafarm.kernel.measurement_transport import read_policy, transport_scope
+with transport_scope(read_policy(policy_path)):
+    # Call the existing source-bound readback with original Episode/capture/receipt refs.
+    report = qualification.readback(hdf5_path, episode, store=store,
+        episode_ref=episode_ref, receipt_ref=receipt_ref, capture_ref=capture_ref)
+```
+
+Never obtain readback authorization solely from the HDF5 or Episode being checked.
+A trusted run manifest must preserve policy identity; removing all policy metadata
+cannot be identified as a new-format downgrade from the file alone. Legacy default
+validation still applies its finite limits, including to fully expanded inline data.
+Judge IPC input/memory/time budgets remain separate and unchanged; increasing codec
+budgets alone does not establish that a large Judge execution will fit. Installation,
+CPU fixtures and increased limits are not real Isaac RGB/data-production acceptance.

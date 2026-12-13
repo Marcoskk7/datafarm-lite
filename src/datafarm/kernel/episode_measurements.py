@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datafarm.kernel.io import sha256_json
 from datafarm.kernel.schema import canonical_json_bytes
+from datafarm.kernel.measurement_transport import current_limits, require_binding, KEY
 
 PROFILE = "episode-measurements/1"
 
@@ -15,6 +16,7 @@ def trace_digest(value):
 
 
 def bind_measurements(episode, capture, *, compact_geometry=False):
+    require_binding(episode["setup"])
     if type(compact_geometry) is not bool:
         raise ValueError("explicit compact geometry option required")
     # Detach the compact representation, not a redundant full geometry copy.
@@ -22,9 +24,11 @@ def bind_measurements(episode, capture, *, compact_geometry=False):
     value = {**(capture if compact_geometry else deepcopy(capture)), "trace_sha256": trace_digest(episode), "profile": PROFILE, "source_episode_sha256": episode_digest(episode),
              "source_binding": {k: deepcopy(episode["setup"][k]) for k in
                                 ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}}
+    if KEY in episode["setup"]:
+        value["source_binding"][KEY] = episode["setup"][KEY]
     if compact_geometry:
         from datafarm.kernel.measurement_geometry_codec import compress_geometry
-        value = compress_geometry(value)
+        value = compress_geometry(value, limits=current_limits())
     _validate_measurements(value, episode)
     return value
 
@@ -46,12 +50,15 @@ def validate_measurements(value, episode):
 
 def _validate_measurements(value, episode):
     """Validate without copying an already detached bound envelope."""
+    require_binding(episode["setup"])
     if value.get("profile") != PROFILE or value.get("source_episode_sha256") != episode_digest(episode):
         raise ValueError("measurement Episode digest differs")
     if value.get("trace_sha256") != trace_digest(episode):
         raise ValueError("measurement trace digest differs")
     expected = {k: episode["setup"][k] for k in
                 ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}
+    if KEY in episode["setup"]:
+        expected[KEY] = episode["setup"][KEY]
     if value.get("source_binding") != expected:
         raise ValueError("measurement source binding differs")
     validate_sample_clock(value, len(episode["actions"]), episode["setup"]["control_dt_s"])
@@ -73,6 +80,7 @@ def has_geometry_codec(value):
 
 
 def validate_sample_clock(value, action_count, dt):
+    require_binding(value.get("source_binding", {}))
     if value.get("units") != {"length": "m", "angle": "rad", "time": "s"}:
         raise ValueError("measurement units differ")
     count = value.get("configured_substeps")
@@ -117,7 +125,8 @@ def validate_sample_clock(value, action_count, dt):
         for i,sample in enumerate(samples):
             if sample.get("hard_substep_row")!=i or any(sample.get(k)!=rows[i].get(k) for k in ("control_step","substep_index","time_s")):
                 raise ValueError("geometry row index binding differs")
-    if has_geometry_codec(value):
-        from datafarm.kernel.measurement_geometry_codec import validate_geometry_encoding
-        validate_geometry_encoding(value)
+    from datafarm.kernel.schema import _validate_portable_value
+    _validate_portable_value(value)
+    from datafarm.kernel.measurement_geometry_codec import validate_geometry_encoding
+    validate_geometry_encoding(value, limits=current_limits())
     canonical_json_bytes(value)

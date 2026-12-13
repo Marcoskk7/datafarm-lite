@@ -86,6 +86,9 @@ def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
              "judgement": episode["judgement"], "provenance": _json({k: setup.get(k) for k in (
                  "request_ref", "original_request_ref", "task_ref", "scene_ref", "runtime_ref", "expert_ref",
                  "task_contract_ref", "source_sha256")})}
+    from datafarm.kernel.measurement_transport import KEY
+    if KEY in setup:
+        attrs[KEY] = setup[KEY]
     return {"attrs": attrs, "datasets": data}
 
 

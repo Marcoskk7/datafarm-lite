@@ -47,11 +47,21 @@ def resource_limits(memory_mb, timeout_s):
 
 
 def execute(payload):
+    from datafarm.kernel.measurement_transport import transport_scope
+    with transport_scope(payload.get("measurement_transport_limits")):
+        return _execute(payload)
+
+
+def _execute(payload):
     resource_limits(payload['memory_mb'], payload['timeout_s'])
     episode = payload['episode']
+    from datafarm.kernel.measurement_transport import require_binding
+    require_binding(episode)
     if 'episode_measurements' in episode:
         from datafarm.kernel.measurement_geometry_codec import consume_geometry
-        consume_geometry(episode['episode_measurements'])
+        from datafarm.kernel.measurement_transport import current_limits
+        require_binding(episode["episode_measurements"]["source_binding"])
+        consume_geometry(episode['episode_measurements'], limits=current_limits())
     tree = audit_source(payload['source'])
     allowed = {name: getattr(builtins, name) for name in SAFE_BUILTINS}
     def import_math(name, *args, **kwargs):

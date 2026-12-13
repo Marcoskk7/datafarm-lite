@@ -152,3 +152,7 @@ Independent software review found and fixed stripped-all-header acceptance and
 pre-budget logical expansion. Transport-budget rejection now retains the recorded
 error/timeout/failed/aborted classification regardless of diagnostic mode, reports
 the unavailable diagnostic separately, and never evaluates an over-cap input.
+
+Explicit larger transport limits and their trusted caller/source-binding contract
+are documented in [B control interfaces](b-control-interfaces.md#explicit-measurement-transport-resource-budgets).
+Episode byte caps and Judge IPC limits remain independent.

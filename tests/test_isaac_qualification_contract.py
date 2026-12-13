@@ -1258,7 +1258,8 @@ def test_production_source_preload_precedes_live_imports_and_no_worker_env_write
     import ast
     text=Path(runner.__file__).read_text(encoding="utf-8");tree=ast.parse(text)
     functions={n.name:ast.get_source_segment(text,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
-    assert functions["main"].index("ready = readiness(") < functions["main"].index("execute_request(")
+    assert functions["main"].index("with transport_scope(") < functions["main"].index("_main_scoped(")
+    assert functions["_main_scoped"].index("ready = readiness(") < functions["_main_scoped"].index("execute_request(")
     assert functions["execute_request"].index("preload_rtx_usd(") < functions["execute_request"].index("rtx_process=proof")
     assert "os.environ[" not in functions["preload_rtx_usd"]
     assert "sys.modules.pop" not in functions["preload_rtx_usd"]
@@ -1680,3 +1681,32 @@ def test_resolve_inputs_request_provenance_before_expert_or_isaac(tmp_path, monk
     monkeypatch.setattr(scene_execution, "precheck_expert", audit)
     with pytest.raises((ValueError, ArtifactIntegrityError) if error else Audited, match=error):
         runner.resolve_inputs(config)
+
+
+@fresh_rtx_contract
+def test_explicit_transport_policy_parent_child_identity(tmp_path, monkeypatch):
+    from datafarm.kernel.measurement_transport import transport_scope, binding
+    from datafarm.kernel.measurement_geometry_codec import validate_transport_limits
+    rtx_layout(tmp_path, monkeypatch)
+    config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
+    policy = tmp_path / "transport.json"
+    limits = validate_transport_limits()
+    runner.atomic_write_json(policy, {"schema": "measurement-transport-limits/1", "limits": limits})
+    args.measurement_transport_policy = policy
+    calls = []
+    def run(command, **kwargs):
+        saved = runner.read_json(args.output / "rtx-process-binding.json")
+        assert saved["measurement_transport_binding"] == binding()
+        assert command[command.index("--measurement-transport-policy") + 1] == str(policy.resolve())
+        runner.atomic_write_json(args.output / "isaac-lab-e2e.json",
+            {"provenance": {"rtx_process": {"process_binding": saved}}})
+        calls.append(command)
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    with transport_scope(limits):
+        runner.execute_request(config, ready, args)
+    assert len(calls) == 1
+    args.rtx_worker_binding = args.output / "rtx-process-binding.json"
+    monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("must reject before native load"))
+    with pytest.raises(ValueError, match="TRANSPORT_BINDING"):
+        runner.execute_request(config, ready, args)

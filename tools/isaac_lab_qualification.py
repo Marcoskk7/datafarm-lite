@@ -783,6 +783,7 @@ def execute_request(config, ready, args):
     if type(timeout_s) is not int or not 1 <= timeout_s <= MAX_RTX_CHILD_TIMEOUT_S:
         raise ValueError(f"RTX child timeout must be an integer in [1, {MAX_RTX_CHILD_TIMEOUT_S}] seconds")
     config, _, _, _, spec = resolve_inputs(config)
+    from datafarm.kernel.measurement_transport import binding as transport_binding
     worker_path = args.rtx_worker_binding
     if spec["engine"] != "isaac_rtx":
         if worker_path is not None:
@@ -791,6 +792,8 @@ def execute_request(config, ready, args):
     if worker_path is not None:
         # A worker never starts another worker, even on a failed binding/import.
         binding = read_json(worker_path)
+        if binding.get("measurement_transport_binding", {}) != transport_binding():
+            raise ValueError("RTX_WORKER_TRANSPORT_BINDING_MISMATCH")
         bound_timeout = binding.get("timeout_s", RTX_CHILD_TIMEOUT_S)
         if type(bound_timeout) is not int or bound_timeout != timeout_s:
             raise ValueError("RTX_WORKER_TIMEOUT_BINDING_MISMATCH")
@@ -802,7 +805,7 @@ def execute_request(config, ready, args):
     env["LD_LIBRARY_PATH"] = ":".join(selected["paths"] + ([original] if original else []))
     binding = {"schema": "datafarm.isaac-rtx-process-binding/1", "selected": selected,
                "parent_pid": os.getpid(), "runner_sha256": sha256_file(__file__),
-               "timeout_s": timeout_s,
+               "timeout_s": timeout_s, "measurement_transport_binding": transport_binding(),
                "config_sha256": sha256_json(config), "server_ready": ready,
                "original_ld_library_path": original, "child_ld_library_path": env["LD_LIBRARY_PATH"],
                "scope": "child process only; not readiness or GPU qualification"}
@@ -812,6 +815,8 @@ def execute_request(config, ready, args):
                "--execute", str(args.execute.resolve()), "--server-ready", str(args.server_ready.resolve()),
                "--output", str(args.output.resolve()), "--rtx-worker-binding", str(binding_path.resolve()),
                "--rtx-child-timeout-s", str(timeout_s)]
+    if getattr(args, "measurement_transport_policy", None) is not None:
+        command += ["--measurement-transport-policy", str(args.measurement_transport_policy.resolve())]
     if getattr(args, "dependency_exception_policy", None) is not None:
         command += ["--dependency-exception-policy", str(args.dependency_exception_policy.resolve())]
     with (args.output / "rtx-worker.stdout.log").open("w", encoding="utf-8") as out, \
@@ -985,9 +990,15 @@ def _finish_pipeline_timed(report, config, store, output, timing):
     args = {"store": str(store.root), "episode_ref": capture["episode_ref"],
             "quality_spec_ref": config["quality_spec_ref"], "capture_ref": quality_capture}
     atomic_write_json(output / "quality-input.json", args)
+    from datafarm.kernel.measurement_transport import current_limits
+    policy_args = []
+    if current_limits() is not None:
+        policy_path = output / "measurement-transport-policy.json"
+        atomic_write_json(policy_path, {"schema": "measurement-transport-limits/1", "limits": current_limits()})
+        policy_args = ["--measurement-transport-policy", str(policy_path)]
     # Separate deterministic evaluator execution. Not independent visual/task self-certification.
     timing.wrap("pipeline.quality_review", subprocess.run)(
-        [sys.executable, str(Path(__file__).resolve()), "--review", str(output / "quality-input.json"),
+        [sys.executable, str(Path(__file__).resolve()), *policy_args, "--review", str(output / "quality-input.json"),
          "--output", str(output / "quality")], check=True)
     report["quality_receipt"] = read_json(output / "quality" / "quality-ref.json")
     report["export"] = {"status": "NOT EXECUTED", "reason": "main-owned QualityGate/export integration"}
@@ -998,6 +1009,7 @@ def _finish_pipeline_timed(report, config, store, output, timing):
                    "--store", str(store.root), "--episode-ref", str(output / "episode-ref.json"),
                    "--quality-receipt-ref", str(output / "quality" / "quality-ref.json"),
                    "--output", str(output / "episode.h5")]
+        command += policy_args
         if config.get("export_segment") is not None:
             command += ["--segment", *(str(v) for v in config["export_segment"])]
         env = dict(os.environ)
@@ -1282,6 +1294,8 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--measurement-transport-policy", type=Path,
+                        help="trusted explicit finite transport resource policy; never read from Episode")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--validate", type=Path)
     mode.add_argument("--execute", type=Path)
@@ -1294,6 +1308,12 @@ def main(argv=None):
     parser.add_argument("--rtx-worker-binding", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    from datafarm.kernel.measurement_transport import read_policy, transport_scope
+    with transport_scope(read_policy(args.measurement_transport_policy) if args.measurement_transport_policy else None):
+        return _main_scoped(args, parser)
+
+
+def _main_scoped(args, parser):
     if not 1 <= args.rtx_child_timeout_s <= MAX_RTX_CHILD_TIMEOUT_S:
         parser.error(f"--rtx-child-timeout-s must be in [1, {MAX_RTX_CHILD_TIMEOUT_S}]")
     if args.rtx_child_timeout_s != RTX_CHILD_TIMEOUT_S and not args.execute:

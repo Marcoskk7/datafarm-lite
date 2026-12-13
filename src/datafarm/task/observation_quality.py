@@ -685,6 +685,11 @@ def evaluate_observation_quality(store: ArtifactStore, episode_ref: Any,
         _need(er.kind == "episode-ir", "EPISODE_REFERENCE_INVALID", "sealed Episode IR ref required")
         episode_doc, spec = store.load(er), store.load(sr)
         episode = episode_doc["payload"]
+        from datafarm.kernel.measurement_transport import require_binding
+        require_binding(episode["setup"])
+        if "episode_measurements" in episode:
+            from datafarm.kernel.episode_measurements import assert_measurements_valid
+            assert_measurements_valid(episode["episode_measurements"], episode)
         receipt.update(episode_sha256=er.sha256, spec_sha256=sr.sha256, capture_sha256=cr.sha256,
                        task_id=episode["setup"]["task_id"], episode_id=episode["setup"]["episode_id"],
                        critical_roles=spec.get("critical_roles"), thresholds=spec,

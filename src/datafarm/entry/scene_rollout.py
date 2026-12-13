@@ -228,6 +228,11 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
                    "datafarm.adapters.sandbox.scene_proot", "datafarm.adapters.sandbox.model",
                    "datafarm.adapters.sandbox.registry", "datafarm.adapters.sandbox.bwrap",
                    "datafarm.adapters.sandbox.unshare", "datafarm.adapters.sandbox.jobwrapper")}}
+    from datafarm.kernel.measurement_transport import binding
+    setup.update(binding())
+    if binding():
+        setup["source_sha256"]["datafarm.kernel.measurement_transport"] = sha256_file(
+            importlib.import_module("datafarm.kernel.measurement_transport").__file__)
     if execution_runtime is not None:
         if (not isinstance(execution_runtime,dict) or execution_runtime.get('mode') != 'proot'
                 or execution_runtime.get('security_boundary') is not False
