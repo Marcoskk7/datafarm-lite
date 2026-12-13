@@ -23,11 +23,11 @@ def measured_episode(compact=False):
 def test_assertion_no_copy_no_mutation_and_canonical_check(monkeypatch, compact):
     value = measured_episode(compact); before = canonical_json_bytes(value)
     calls = []
-    canonical = measurements.canonical_json_bytes
+    canonical = measurements._consume_canonical_json
     def checked(item):
         calls.append(item)
         return canonical(item)
-    monkeypatch.setattr(measurements, "canonical_json_bytes", checked)
+    monkeypatch.setattr(measurements, "_consume_canonical_json", checked)
     monkeypatch.setattr(measurements, "deepcopy", lambda _: pytest.fail("discarded measurement copy"))
     assert measurements.assert_measurements_valid(value["episode_measurements"], value) is None
     assert calls == [value["episode_measurements"]]
