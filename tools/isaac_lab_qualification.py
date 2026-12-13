@@ -423,6 +423,65 @@ def diagnostic_binder(original, output):
     return wrapped
 
 
+class PrivateProgressTiming:
+    """Best-effort private timings; no payloads, exception messages or portable IR.
+
+    Each invocation exclusively creates its own 0600 JSONL file. START is flushed
+    before the operation so a killed process leaves a phase boundary. Appends use
+    one owned descriptor, never reopen/truncate earlier attempts. Disabled or
+    failed logging never changes the wrapped operation's result/exception.
+    """
+    def __init__(self, output):
+        self.handle = None
+        if output is not None:
+            import uuid
+            try:
+                directory = Path(output) / "diagnostic"
+                directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                filename = directory / ("progress-timing-" + uuid.uuid4().hex + ".jsonl")
+                fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                self.handle = os.fdopen(fd, "w", encoding="utf-8")
+            except Exception:
+                pass
+
+    def emit(self, phase, status, started=None):
+        import time
+        try:
+            now = time.monotonic()
+            row = {"schema": "datafarm.private-progress-timing/1", "phase": phase,
+                   "status": status, "wall_time_utc": utc_now(), "monotonic_s": now,
+                   "pid": os.getpid(), "scope": "private_host_timing_not_acceptance"}
+            if started is not None:
+                row["elapsed_s"] = now - started
+            if self.handle is not None:
+                self.handle.write(json.dumps(row, separators=(",", ":")) + "\n")
+                self.handle.flush()
+            return now
+        except Exception:
+            return None
+
+    def wrap(self, phase, function):
+        from functools import wraps
+        @wraps(function)
+        def timed(*args, **kwargs):
+            started = self.emit(phase, "START")
+            try:
+                result = function(*args, **kwargs)
+            except BaseException:
+                self.emit(phase, "ERROR", started)
+                raise
+            self.emit(phase, "END", started)
+            return result
+        return timed
+
+    def close(self):
+        try:
+            if self.handle is not None:
+                self.handle.close()
+        except Exception:
+            pass
+
+
 def record_online(resources, capture, config, *, diagnostic_output=None):
     """Scoped recorder subclass uses actual existing initialize/control/record APIs.
 
@@ -432,6 +491,9 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
     from datafarm.entry import scene_rollout
     from datafarm.expert.episode import EpisodeRecorder
     from datafarm.adapters.agent_harness.scene_execution import run_expert
+    from datafarm.kernel import episode_measurements
+    from contextlib import ExitStack
+    timing = PrivateProgressTiming(diagnostic_output)
 
     class CaptureRecorder(EpisodeRecorder):
         def __init__(self, setup, **budgets):
@@ -467,9 +529,14 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
             super().event(value)
 
         def finish(self, status, reason_code):
-            if self.states and len(self.states) == len(self.actions) + 1:
-                capture.on_state(self.states[-1], terminal=True)
-            return super().finish(status, reason_code)
+            def finish():
+                if self.states and len(self.states) == len(self.actions) + 1:
+                    capture.on_state(self.states[-1], terminal=True)
+                return super(CaptureRecorder, self).finish(status, reason_code)
+            return timing.wrap("recorder.finish", finish)()
+
+        def document(self, *args, **kwargs):
+            return timing.wrap("recorder.document", super().document)(*args, **kwargs)
 
     def expert_executor(actions, source):
         return run_expert(config["expert"], actions, expected_source=source,
@@ -477,10 +544,28 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
                           **config["expert_budget"])
 
     original_binder = scene_rollout.bind_isaac_tcp_control
-    with patch.object(scene_rollout, "EpisodeRecorder", CaptureRecorder), patch.object(
-            scene_rollout, "bind_isaac_tcp_control", diagnostic_binder(original_binder, diagnostic_output)):
-        return scene_rollout.record_scene_episode(**resources, attempt_id=config["attempt_id"], expert=None,
-                                                  expert_executor=expert_executor)
+    try:
+        # Existing runner owns one process/world. Module binding is scoped because
+        # record_scene_episode imports bind_measurements locally. Export/storage
+        # wrappers are instance-scoped; do not alter shared class implementations.
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(scene_rollout, "EpisodeRecorder", CaptureRecorder))
+            stack.enter_context(patch.object(scene_rollout, "bind_isaac_tcp_control",
+                diagnostic_binder(original_binder, diagnostic_output)))
+            stack.enter_context(patch.object(episode_measurements, "bind_measurements",
+                timing.wrap("measurement.bind", episode_measurements.bind_measurements)))
+            measurement = resources.get("measurement_capture")
+            if measurement is not None:
+                stack.enter_context(patch.object(measurement, "export",
+                    timing.wrap("measurement.export", measurement.export)))
+            store = resources.get("store")
+            if store is not None:
+                stack.enter_context(patch.object(store, "put_document",
+                    timing.wrap("storage.put_document", store.put_document)))
+            return timing.wrap("recording", scene_rollout.record_scene_episode)(
+                **resources, attempt_id=config["attempt_id"], expert=None, expert_executor=expert_executor)
+    finally:
+        timing.close()
 
 
 def parse_launcher_args(add_launcher_args, argv=None):
@@ -747,7 +832,12 @@ def live_run(config, ready, output, *, rtx_process=None):
                 raise RuntimeError("EPISODE_RECORDING_FAILED")
             episode = store.load(ArtifactRef.from_dict(outcome["episode_ref"]))["payload"]
             engine = manifest_engine_versions(report["provenance"], spec["engine"])
-            report["capture"] = capture.finish(episode_ref=outcome["episode_ref"], episode=episode, engine=engine)
+            capture_timing = PrivateProgressTiming(output)
+            try:
+                report["capture"] = capture_timing.wrap("capture.finish", capture.finish)(
+                    episode_ref=outcome["episode_ref"], episode=episode, engine=engine)
+            finally:
+                capture_timing.close()
             report["source_model"] = {"scene_ref": config["scene_ref"], "task_ref": config["task_ref"],
                                       "asset_refs": resolved["asset_refs"], "runtime_ref": graph["runtime_profile"],
                                       "expert_ref": expert_ref, "strategy_provenance": config["strategy_provenance"]}
@@ -755,7 +845,11 @@ def live_run(config, ready, output, *, rtx_process=None):
             # Write before Kit teardown: the launcher may terminate the Python process.
             report["status"] = "CAPTURED_UNQUALIFIED"
             atomic_write_json(output / "isaac-lab-e2e.json", report)
-            finish_pipeline(report, config, store, output)
+            pipeline_timing = PrivateProgressTiming(output)
+            try:
+                pipeline_timing.wrap("pipeline", finish_pipeline)(report, config, store, output)
+            finally:
+                pipeline_timing.close()
             atomic_write_json(output / "isaac-lab-e2e.json", report)
             return report
     except Exception as exc:
@@ -782,6 +876,14 @@ def measured_summary(episode, target):
 
 
 def finish_pipeline(report, config, store, output):
+    timing = PrivateProgressTiming(output)
+    try:
+        return _finish_pipeline_timed(report, config, store, output, timing)
+    finally:
+        timing.close()
+
+
+def _finish_pipeline_timed(report, config, store, output, timing):
     capture = report["capture"]
     quality_capture = capture["capture_ref"]
     if config.get("derived_negative"):
@@ -791,8 +893,9 @@ def finish_pipeline(report, config, store, output):
             "quality_spec_ref": config["quality_spec_ref"], "capture_ref": quality_capture}
     atomic_write_json(output / "quality-input.json", args)
     # Separate deterministic evaluator execution. Not independent visual/task self-certification.
-    subprocess.run([sys.executable, str(Path(__file__).resolve()), "--review", str(output / "quality-input.json"),
-                    "--output", str(output / "quality")], check=True)
+    timing.wrap("pipeline.quality_review", subprocess.run)(
+        [sys.executable, str(Path(__file__).resolve()), "--review", str(output / "quality-input.json"),
+         "--output", str(output / "quality")], check=True)
     report["quality_receipt"] = read_json(output / "quality" / "quality-ref.json")
     report["export"] = {"status": "NOT EXECUTED", "reason": "main-owned QualityGate/export integration"}
     if config.get("export"):
@@ -807,7 +910,8 @@ def finish_pipeline(report, config, store, output):
         env = dict(os.environ)
         # Explicit repository source, not ambient global Python packages.
         env["PYTHONPATH"] = str(ROOT / "src")
-        result = subprocess.run(command, capture_output=True, text=True, env=env)
+        result = timing.wrap("pipeline.export", subprocess.run)(
+            command, capture_output=True, text=True, env=env)
         (output / "export.stdout.txt").write_text(result.stdout, encoding="utf-8")
         (output / "export.stderr.txt").write_text(result.stderr, encoding="utf-8")
         if result.returncode != 0:
@@ -815,7 +919,7 @@ def finish_pipeline(report, config, store, output):
                                 "reason": "quality-gated export rejected; inspect preserved stderr"}
         else:
             report["export"] = {"status": "QUALITY_GATED_EXPORTED", "result": json.loads(result.stdout)}
-            report["hdf5_readback"] = readback(output / "episode.h5", episode, store=store,
+            report["hdf5_readback"] = timing.wrap("pipeline.readback", readback)(output / "episode.h5", episode, store=store,
                 episode_ref=capture["episode_ref"], receipt_ref=report["quality_receipt"]["quality_receipt_ref"],
                 capture_ref=quality_capture, segment=config.get("export_segment"))
 

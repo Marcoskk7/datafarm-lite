@@ -334,3 +334,17 @@ detached data; callers must not treat the assertion as a cached certificate.
 Regression tests cover malformed compact references/seals, source binding,
 clock/coverage/portability and bidirectional mutation isolation. This removes an
 unused copy, not a validation step, and does not establish Isaac runtime success.
+
+### Private qualification phase timings
+
+Qualification saves best-effort `diagnostic/progress-timing-<unique-id>.jsonl`
+records around recording, recorder finish/document, measurement export/binding,
+artifact storage, capture finalization and Quality/export/readback stages.
+Each START is flushed before the operation; END/ERROR includes monotonic elapsed
+time. Files are exclusive and private (0600 on POSIX). They contain no payloads
+or exception messages and logging errors do not replace execution results.
+These diagnostics are not portable Episode fields or acceptance certificates.
+A missing END after a killed process identifies an unfinished interval, not its
+root cause. Flush is not a power-loss durability guarantee. Scoped wrappers rely
+on the existing single-process/single-world runner and do not support concurrent
+recordings in one process. No observation, action, budget or physics is changed.
