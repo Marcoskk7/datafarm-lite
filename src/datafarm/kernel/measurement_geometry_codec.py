@@ -421,10 +421,10 @@ def compress_geometry(envelope):
             return {k: encode(v, scoped or k in CHANNELS, blocked or (scoped and _dynamic(k)))
                     for k, v in value.items()}
         if type(value) is list:
-            # Reference selection still wins. Copy each occurrence (and matrix row)
-            # so final deepcopy cannot retain aliases from shared caller arrays.
+            # Reference selection still wins. Borrow validated numeric arrays only
+            # inside this call; the final prune detaches every output occurrence.
             if _numeric_array(value):
-                return [row.copy() for row in value] if value and type(value[0]) is list else value.copy()
+                return value
             return [encode(v, scoped, blocked) for v in value]
         return value
 
@@ -437,18 +437,19 @@ def compress_geometry(envelope):
     def prune(value):
         if type(value) is dict:
             if REF_KEY in value:
-                return value if value[REF_KEY] in keep else candidates[value[REF_KEY]][0]
+                return {REF_KEY: value[REF_KEY]} if value[REF_KEY] in keep else prune(candidates[value[REF_KEY]][0])
             return {k: prune(v) for k, v in value.items()}
         if type(value) is list:
-            # Validated numeric arrays cannot contain references to prune.
+            # Combine pruning with per-position detachment, without deepcopy's
+            # identity memo: shared caller arrays/rows must not alias in output.
             if _numeric_array(value):
-                return value
+                return [row.copy() for row in value] if value and type(value[0]) is list else value.copy()
             return [prune(v) for v in value]
         return value
 
-    result = deepcopy(prune(encoded))
+    result = prune(encoded)
     result[ENCODING_KEY] = ENCODING
-    result[CATALOG_KEY] = {k: deepcopy(candidates[k][0]) for k in sorted(keep)}
+    result[CATALOG_KEY] = {k: prune(candidates[k][0]) for k in sorted(keep)}
     result[SEAL_KEY] = {"expanded_sha256": digest, "expanded_bytes": size}
     _prepare(result)
     return result
