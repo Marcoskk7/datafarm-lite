@@ -143,6 +143,12 @@ def _validate_portable_value(value: Any, *, label: str = "document") -> None:
         return
     if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
         for index, item in enumerate(value):
+            if item is None or isinstance(item, (bool, int)):
+                continue
+            if isinstance(item, float):
+                if not math.isfinite(item):
+                    raise SchemaError(f"{label}[{index}] contains a non-finite float")
+                continue
             _validate_portable_value(item, label=f"{label}[{index}]")
         return
     raise SchemaError(f"{label} contains unsupported JSON type {type(value).__name__}")
