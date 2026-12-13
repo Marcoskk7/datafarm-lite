@@ -1102,7 +1102,7 @@ def test_rtx_parent_launch_preserves_env_and_provenance_before_single_child(tmp_
         runner.atomic_write_json(args.output/"isaac-lab-e2e.json",{"provenance":{"rtx_process":{"process_binding":binding}}})
         calls.append(command)
         return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(runner.subprocess,"run",run)
+    monkeypatch.setattr(runner,"_run_owned_rtx_worker",run)
     runner.execute_request(config,ready,args)
     assert len(calls)==1 and dict(runner.os.environ)==before
 
@@ -1122,7 +1122,7 @@ def test_rtx_worker_failure_never_retries(tmp_path,monkeypatch):
     rtx_layout(tmp_path,monkeypatch);config,args,ready=rtx_parent_inputs(tmp_path,monkeypatch)
     calls=[]
     def run(*a,**kw): calls.append(a);return SimpleNamespace(returncode=127)
-    monkeypatch.setattr(runner.subprocess,"run",run)
+    monkeypatch.setattr(runner,"_run_owned_rtx_worker",run)
     with pytest.raises(RuntimeError,match="exit 127"): runner.execute_request(config,ready,args)
     assert len(calls)==1 and runner.read_json(args.output/"rtx-worker-process.json")["returncode"]==127
 
@@ -1263,7 +1263,10 @@ def test_production_source_preload_precedes_live_imports_and_no_worker_env_write
     assert functions["execute_request"].index("preload_rtx_usd(") < functions["execute_request"].index("rtx_process=proof")
     assert "os.environ[" not in functions["preload_rtx_usd"]
     assert "sys.modules.pop" not in functions["preload_rtx_usd"]
-    assert functions["execute_request"].count("subprocess.run(")==1
+    assert functions["execute_request"].count("_run_owned_rtx_worker(")==1
+    assert "subprocess.run(" not in functions["execute_request"]
+    assert functions["_run_owned_rtx_worker"].count("subprocess.Popen(") == 1
+    assert "start_new_session=True" in functions["_run_owned_rtx_worker"]
 
 
 
@@ -1278,7 +1281,7 @@ def test_rtx_child_timeout_has_durable_error_no_retry_no_progress_overwrite(tmp_
         assert kw["stdout"].name.endswith("rtx-worker.stdout.log")
         calls.append(command)
         raise runner.subprocess.TimeoutExpired(command,kw["timeout"])
-    monkeypatch.setattr(runner.subprocess,"run",run)
+    monkeypatch.setattr(runner,"_run_owned_rtx_worker",run)
     with pytest.raises(RuntimeError,match="RTX_WORKER_TIMEOUT"):
         runner.execute_request(config,ready,args)
     error=runner.read_json(args.output/"rtx-worker-process.json")
@@ -1554,7 +1557,7 @@ def test_explicit_rtx_timeout_reaches_child_and_failure_receipt(tmp_path, monkey
         assert command[command.index("--rtx-child-timeout-s") + 1] == str(timeout_s)
         calls.append(command)
         raise runner.subprocess.TimeoutExpired(command, kw["timeout"])
-    monkeypatch.setattr(runner.subprocess, "run", run)
+    monkeypatch.setattr(runner, "_run_owned_rtx_worker", run)
     with pytest.raises(RuntimeError, match="RTX_WORKER_TIMEOUT"):
         runner.execute_request(config, ready, args)
     receipt = runner.read_json(args.output / "rtx-worker-process.json")

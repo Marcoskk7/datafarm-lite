@@ -777,6 +777,56 @@ def preload_rtx_usd(binding, config, ready):
             "method": "fresh_child_env_then_kit_pxr_before_official_imports"}
 
 
+def _run_owned_rtx_worker(command, *, env, stdout, stderr, timeout):
+    """Linux-only owned session cleanup; never enumerate or signal other groups.
+
+    Keep the exited leader unreaped until group cleanup to prevent PID/PGID reuse.
+    Descendants deliberately escaping this session are outside this mechanism.
+    """
+    if sys.platform != "linux" or not all(hasattr(os, name) for name in
+            ("waitid", "WNOWAIT", "WEXITED", "WNOHANG", "killpg")):
+        raise RuntimeError("RTX_WORKER_OWNED_CLEANUP_UNSUPPORTED: use qualified Linux runtime")
+    import signal
+    import time
+    process = subprocess.Popen(command, env=env, stdout=stdout, stderr=stderr,
+                               start_new_session=True)
+    cleanup = {"method": "owned_session_term_kill_wait", "pgid": process.pid,
+               "term_grace_s": 2., "reap_timeout_s": 5., "status": "pending"}
+    expired = False
+    try:
+        deadline = time.monotonic() + timeout
+        while os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is None:
+            if time.monotonic() >= deadline:
+                expired = True
+                break
+            time.sleep(min(.05, max(0., deadline - time.monotonic())))
+    finally:
+        errors = []
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(process.pid, sig)
+            except ProcessLookupError:
+                pass
+            except OSError as exc:
+                errors.append({"signal": int(sig), "type": type(exc).__name__, "reason": str(exc)})
+            if sig == signal.SIGTERM:
+                time.sleep(cleanup["term_grace_s"])
+        try:
+            code = process.wait(timeout=cleanup["reap_timeout_s"])
+        except subprocess.TimeoutExpired:
+            code = None
+            errors.append({"type": "TimeoutExpired", "reason": "owned leader reap deadline exceeded"})
+        cleanup.update(status="failed" if errors else "signals_sent_leader_reaped",
+                       leader_returncode=code, errors=errors)
+    if expired:
+        error = subprocess.TimeoutExpired(command, timeout)
+        error.cleanup = cleanup
+        raise error
+    result = subprocess.CompletedProcess(command, code)
+    result.cleanup = cleanup
+    return result
+
+
 def execute_request(config, ready, args):
     """One RTX child only; Newton Warp keeps the existing in-process execution."""
     timeout_s = getattr(args, "rtx_child_timeout_s", RTX_CHILD_TIMEOUT_S)
@@ -822,23 +872,31 @@ def execute_request(config, ready, args):
     with (args.output / "rtx-worker.stdout.log").open("w", encoding="utf-8") as out, \
             (args.output / "rtx-worker.stderr.log").open("w", encoding="utf-8") as err:
         try:
-            # run() kills/waits ONLY its own child on timeout; no process enumeration,
-            # global kill, retry, or unbounded communicate after a timeout.
-            result = subprocess.run(command, env=env, stdout=out, stderr=err,
-                                    timeout=timeout_s)
+            result = _run_owned_rtx_worker(command, env=env, stdout=out, stderr=err,
+                                           timeout=timeout_s)
         except subprocess.TimeoutExpired as exc:
             failure = {"status": "RTX_WORKER_TIMEOUT", "timeout_s": timeout_s,
                        "binding_sha256": sha256_file(binding_path), "command": command,
                        "method": "single_child_no_retry", "qualification": "NOT EXECUTED",
-                       "error": str(exc)}
+                       "error": str(exc), "cleanup": getattr(exc, "cleanup", None)}
             atomic_write_json(args.output / "rtx-worker-process.json", failure)
             # Preserve any real worker progress separately; never replace captured evidence.
             raise RuntimeError("RTX_WORKER_TIMEOUT: bounded child stopped; logs/progress retained, no retry") from exc
+        except (OSError, RuntimeError) as exc:
+            atomic_write_json(args.output / "rtx-worker-process.json", {
+                "status": "RTX_WORKER_LAUNCH_OR_CLEANUP_FAILED", "timeout_s": timeout_s,
+                "binding_sha256": sha256_file(binding_path), "command": command,
+                "method": "single_child_no_retry", "qualification": "NOT EXECUTED",
+                "error": str(exc)})
+            raise
     atomic_write_json(args.output / "rtx-worker-process.json", {"returncode": result.returncode,
         "timeout_s": timeout_s,
-        "binding_sha256": sha256_file(binding_path), "command": command, "method": "single_child_no_retry"})
+        "binding_sha256": sha256_file(binding_path), "command": command, "method": "single_child_no_retry",
+        "cleanup": getattr(result, "cleanup", None)})
     if result.returncode != 0:
         raise RuntimeError(f"RTX_WORKER_FAILED: exit {result.returncode}; preserved logs/report, no retry")
+    if getattr(result, "cleanup", {}).get("status") == "failed":
+        raise RuntimeError("RTX_WORKER_CLEANUP_FAILED: preserved process receipt")
     report = read_json(args.output / "isaac-lab-e2e.json")
     if report.get("provenance", {}).get("rtx_process", {}).get("process_binding") != binding:
         raise ValueError("RTX_WORKER_REPORT_BINDING_MISMATCH")

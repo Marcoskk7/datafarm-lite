@@ -528,3 +528,21 @@ the owner and original error. CPU weak-reference regressions cover ordering,
 unchanged row values and both failure paths. This removes a known full-substep-tree
 lifetime overlap, not allocator/native-buffer retention or an OOM guarantee.
 Actual new-runtime validation remains required; running checkouts are not patched.
+
+
+### Owned RTX worker descendant cleanup
+
+On qualified Linux, the RTX parent launches one worker in a dedicated session/
+process group. It observes the leader with `waitid(..., WNOWAIT)` and keeps that
+leader unreaped until bounded TERM, then KILL and leader wait complete, preventing
+PID/group reuse during cleanup. Cleanup runs after normal exit, nonzero exit,
+SIGKILL or timeout; original worker return codes, captured logs and failure receipts
+remain. It signals only the group it created, never searches globally by name and
+never retries the invocation. Unsupported platforms fail closed before launching
+rather than pretending POSIX cleanup works on Windows.
+
+Cleanup receipts report signals sent and leader reaped, not proof that all possible
+descendants vanished. Children deliberately escaping the owned session, death of
+the parent itself, OS permissions and native allocator retention remain outside
+this mechanism. CPU tests use real Linux child/grandchild processes with TERM
+resistance plus an unrelated process; these tests do not qualify Isaac/GPU data.
