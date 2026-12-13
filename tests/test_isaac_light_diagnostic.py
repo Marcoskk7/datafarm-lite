@@ -188,3 +188,31 @@ def test_timeout_and_underlying_source_pins(tmp_path):
     assert "src/datafarm/adapters/sim/scene_runtime.py" in pins["checkout_python"]
     assert "tools/isaac_lab_qualification.py" in pins["checkout_python"]
     assert pins["readiness"]
+
+
+@pytest.mark.parametrize("value", [None, {}])
+def test_no_renderer_override_preserves_absence(value):
+    graph, spec = graph_spec()
+    assert tool.renderer_override(spec, value) is None
+
+
+def test_explicit_renderer_override_preserved():
+    graph, spec = graph_spec()
+    assert tool.renderer_override(spec, {"enable_scene_partitioning": False}) == {"enable_scene_partitioning": False}
+    with pytest.raises(ValueError):
+        tool.renderer_override(spec, {"enable_scene_partitioning": 0})
+
+
+def test_paired_camera_noise_only_not_source_mutation():
+    row = {"control_step": 0, "time_s": 0.0, "state_sha256": "a" * 64,
+           "T_world_camera": {"position_m": [0., 0., 0.], "quaternion_xyzw": [0., 0., 0., 1.]}}
+    reports = {arm: {"frames": {"top": [deepcopy(row)]}} for arm in ("baseline", "candidate")}
+    reports["candidate"]["frames"]["top"][0]["T_world_camera"]["position_m"][0] = 1e-8
+    assert tool.compare_frame_sources(reports)["max_pose_matrix_abs_delta"] == 1e-8
+    reports["candidate"]["frames"]["top"][0]["time_s"] = 1e-8
+    with pytest.raises(ValueError, match="clocks/states"):
+        tool.compare_frame_sources(reports)
+    reports["candidate"]["frames"]["top"][0]["time_s"] = 0.
+    reports["candidate"]["frames"]["top"][0]["T_world_camera"]["position_m"][0] = 1e-4
+    with pytest.raises(ValueError, match="optical readback"):
+        tool.compare_frame_sources(reports)

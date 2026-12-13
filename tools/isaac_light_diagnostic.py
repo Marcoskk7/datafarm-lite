@@ -52,6 +52,37 @@ def paired_specs(spec, graph):
     return {"baseline": baseline, "candidate": candidate}
 
 
+def renderer_override(spec, settings):
+    """Empty source settings mean no override, not a new default value."""
+    from datafarm.adapters.render.isaac.online_capture import validate_renderer_settings
+    if settings is None or settings == {}:
+        return None
+    return validate_renderer_settings(spec, settings)
+
+
+def compare_frame_sources(reports):
+    """Keep source identity exact; tolerate only numeric camera readback noise."""
+    import numpy as np
+    from datafarm.render import plan
+    a, b = reports["baseline"]["frames"], reports["candidate"]["frames"]
+    if set(a) != set(b):
+        raise ValueError("paired camera identities differ")
+    maximum = 0.0
+    for view, baseline in a.items():
+        candidate = b[view]
+        keys = ("control_step", "time_s", "state_sha256")
+        if [{k: r[k] for k in keys} for r in baseline] != [{k: r[k] for k in keys} for r in candidate]:
+            raise ValueError("paired source clocks/states differ")
+        for x, y in zip(baseline, candidate, strict=True):
+            first, second = plan.pose_matrix(x["T_world_camera"]), plan.pose_matrix(y["T_world_camera"])
+            difference = float(np.max(np.abs(first - second)))
+            if not np.isfinite(difference) or difference > 1e-6:
+                raise ValueError("paired camera optical readback differs")
+            maximum = max(maximum, difference)
+    return {"max_pose_matrix_abs_delta": maximum, "pose_matrix_atol": 1e-6,
+            "scope": "diagnostic floating readback only; source clock/state hashes exact"}
+
+
 def load_source(work, episode_path, spec_path):
     from datafarm.expert.episode import validate_episode
     from datafarm.render import episode_binding
@@ -301,14 +332,11 @@ def execute_pair(config, ready, output, *, timeout_s):
         reports[arm] = read(arm_output / "diagnostic.json")
         if reports[arm]["rtx_process"]["process_binding"] != binding:
             raise ValueError("child report binding differs")
-    for view, baseline in reports["baseline"]["frames"].items():
-        candidate = reports["candidate"]["frames"][view]
-        keys = ("control_step", "time_s", "state_sha256", "T_world_camera")
-        if [{k: r[k] for k in keys} for r in baseline] != [{k: r[k] for k in keys} for r in candidate]:
-            raise ValueError("paired source states/camera readback differ")
+    camera_comparison = compare_frame_sources(reports)
     compare_runtime(reports)
     atomic_write_json(output / "pair.json", {"schema": SCHEMA, "mode": MODE, "status": "PASS",
         "dataset_admission": "NOT APPLICABLE", "variable": "dome intensity 1200 -> 120 (not lux/EV)",
+        "camera_comparison": camera_comparison,
         "reports": {arm: str(output / arm / "diagnostic.json") for arm in reports}})
 
 
@@ -364,9 +392,7 @@ def main():
         config["dependency_exception_policy"] = str(args.dependency_exception_policy.resolve())
     ready = qualification.readiness(args.server_ready, args.dependency_exception_policy)
     *_, resolved, pair = load_source(args.work, args.episode, args.spec)
-    from datafarm.adapters.render.isaac.online_capture import validate_renderer_settings
-    config["renderer_settings"] = validate_renderer_settings(pair["baseline"], read(args.renderer_settings)
-                                                             if args.renderer_settings else None)
+    config["renderer_settings"] = renderer_override(pair["baseline"], read(args.renderer_settings))
     config.update({k: getattr(args, k) for k in ("warmup", "passes", "max_bytes", "max_frames")})
     config["source_pin"] = source_pin(config)
     if args.output.resolve().is_relative_to(args.work.resolve()):
