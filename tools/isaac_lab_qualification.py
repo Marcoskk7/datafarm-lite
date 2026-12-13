@@ -940,6 +940,9 @@ def live_run(config, ready, output, *, rtx_process=None):
                                       "asset_refs": resolved["asset_refs"], "runtime_ref": graph["runtime_profile"],
                                       "expert_ref": expert_ref, "strategy_provenance": config["strategy_provenance"]}
             report["state_action_summary"] = measured_summary(episode, config["interaction_entity_id"])
+            # Capture/source checks and the compact summary are complete. Do not
+            # retain the full measured tree while independent consumers reload it.
+            del episode
             # Write before Kit teardown: the launcher may terminate the Python process.
             report["status"] = "CAPTURED_UNQUALIFIED"
             atomic_write_json(output / "isaac-lab-e2e.json", report)
@@ -1003,7 +1006,6 @@ def _finish_pipeline_timed(report, config, store, output, timing):
     report["quality_receipt"] = read_json(output / "quality" / "quality-ref.json")
     report["export"] = {"status": "NOT EXECUTED", "reason": "main-owned QualityGate/export integration"}
     if config.get("export"):
-        episode = store.load(ArtifactRef.from_dict(capture["episode_ref"]))["payload"]
         atomic_write_json(output / "episode-ref.json", {"episode_ref": capture["episode_ref"]})
         command = [sys.executable, str(ROOT / "tools/export_quality_sample.py"),
                    "--store", str(store.root), "--episode-ref", str(output / "episode-ref.json"),
@@ -1024,6 +1026,9 @@ def _finish_pipeline_timed(report, config, store, output, timing):
                                 "reason": "quality-gated export rejected; inspect preserved stderr"}
         else:
             report["export"] = {"status": "QUALITY_GATED_EXPORTED", "result": json.loads(result.stdout)}
+            # Load only after the export child exits successfully; failures need
+            # no full Episode, and successful exports still receive full readback.
+            episode = store.load(ArtifactRef.from_dict(capture["episode_ref"]))["payload"]
             report["hdf5_readback"] = timing.wrap("pipeline.readback", readback)(output / "episode.h5", episode, store=store,
                 episode_ref=capture["episode_ref"], receipt_ref=report["quality_receipt"]["quality_receipt_ref"],
                 capture_ref=quality_capture, segment=config.get("export_segment"))

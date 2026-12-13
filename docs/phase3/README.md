@@ -7,25 +7,26 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Latest verified closeout status (2026-12-13)
 
-Software source `2efc7b5332ba7c9565b757f990e9ed8b5c141af1` passed both
-[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49097099216)
-and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49097104983).
-The clean server `software-validation227` on `c3f73d2` returned **3889 passed /
-21 skipped / 161 subtests passed** in 1185.68 seconds; pytest, standing rules,
-instruction audit, import contracts and Git diff each exited zero. Full server
-validation of `2efc7b5` is separate and still running. Skips remain unexecuted.
-Earlier stale test-spy failures retain their original source and results.
+Software source `f48c5c83856b1258f29e36d08d50f39a0614fca2` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49099615665)
+and [PR merge-preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49099621103).
+The clean server `software-validation232` on that source returned **3922 passed /
+21 skipped / 161 subtests passed** in 1224.58 seconds; pytest, standing rules,
+instruction audit, import contracts and Git diff each exited zero. Skips remain
+unexecuted. Earlier test-spy failures retain their original source and results.
+Later source edits require their own affected validation.
 
-Native228 production and separate-process verification on `c3f73d2` both exited
+Native233 production and separate-process verification on `f48c5c8` both exited
 zero, with **20 readback checks PASS**. HDF5 SHA256:
-`fa32bce3133939820446ad7175332e2b167c67bc2f3ef2936a34747afd65a48c`.
+`c43e50038d244e883ce5c6ff00cd4668478032f149670b9541517519fc3c285a`.
 This remains a historical fixed two-block, host-authored short-TCP diagnostic
 and offline Native state playback, not CaP generation, grasp success or Isaac RGB.
-Private receipts are `evidence/native-reproduction228`, `native228-verify.json`
-and `software227-summary.json` beneath the authorized server root
+Its Judge rebuild replays frozen historical author/reviewer responses, with no
+new provider requests; this is not current FYP Judge generation.
+Private receipts are `evidence/native-reproduction233`, `native233-verify.json`
+and `software232-summary.json` beneath the authorized server root
 `/opt/data/private/datafarm-i04-resume-20261211/`. These are private retrieval
-locators, not public links or portable installation dependencies. Newer source
-changes do not retroactively qualify this reproduction.
+locators, not public links or portable installation dependencies.
 
 The official independent Lab3 / Sim6.2 environment has source-bound qualification
 with **explicitly approved named dependency exceptions**. Raw pip check remains
@@ -49,14 +50,21 @@ bad physics, CaP failure or completed C6. Both failed runs and raw captures rema
 in the original server evidence directories. No sampling or acceptance criteria
 were reduced. New recovery runs must use fresh IDs and preserve parent lineage.
 
-Recovery C1-221 on `a962c73` is still running after full measurement binding;
-61 raw captures alone are not a sealed Episode or HDF5 PASS. Its separate
-readback223 waits for complete source-bound inputs. C6-230 on `2efc7b5` is
-queued behind both processes, with the combined frame budget raised from100
-to1000; sampling, physics, cameras and quality criteria remain unchanged.
-Its separate readback231 is also queued. Finite time/output guards are operation
-protection, not performance acceptance; repeated complete encoding and snapshot
-copies remain a resource risk. No live checkout was switched to apply later fixes.
+Recovery C1-221 on `a962c73` sealed an Episode with240 actions/241 states and
+61 raw RGB/native-ID captures. Its recorded execution is `timeout` with
+`LOCAL_IK_NONCONVERGENCE`, not task success. RenderManifest/capture references
+exist; separate quality evaluation is still running, with no HDF5 or terminal
+worker receipt yet. CPU/joint changes do not imply grasp/lift/carry/release.
+Readback223 waits for complete inputs. C6-230 on `2efc7b5` waits behind both
+processes, with the combined frame budget raised from100 to1000. C2-234 on
+`f48c5c8` and its readback235 are queued behind C6/readback231. None is a GPU
+completion certificate. No live checkout was switched to apply later fixes.
+
+Separate current-evaluator revalidation236 of the unchanged complete historical
+C1-168 capture returned Q1 RGB/State-Action pass, Q7 missing-segmentation RGB
+abstain and Q8 corrupted-time RGB fail, as expected. Q7/Q8 are labelled derived
+negative inputs, not simulator faults. The original Episode/pixels/IDs remain
+unchanged. These three checks do not complete Q1-Q8 or qualify the new C1 run.
 
 C2, the full Q1–Q8 matrix, Judge generation/input/verdict flow, and final independent
 stage review still require completion. CPU/Native success, raw pixel samples and

@@ -500,3 +500,18 @@ Large string tokens, complete loaded trees and snapshot copies remain; CPU diges
 regressions are not proof that runtime memory pressure or end-to-end capture is
 resolved. A running verifier keeps its pinned source; new code needs a separate
 source-bound verification run.
+
+
+### Complete Episode lifetime across independent consumers
+
+After source-bound capture completion and measured summary, the producer releases
+its local full Episode before starting the separate quality process. The exporter
+still executes in its original independent process; the producer loads a full
+Episode for readback only after export succeeds, not during export or after a
+rejected export. All source checks, receipt re-evaluation and complete readback
+remain. Failure logs and sealed artifacts are preserved.
+
+This avoids two unnecessary cross-process overlaps, not the entire runtime memory
+footprint. Measurement collectors, Kit/GPU/native buffers and Python allocators
+can retain memory. CPU reference-lifetime/order tests are not a guarantee that a
+48GiB container can finish every Episode. The running C1 keeps its original source.
