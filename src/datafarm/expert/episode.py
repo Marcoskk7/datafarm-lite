@@ -18,6 +18,25 @@ def _require(ok, message):
         raise ValueError(message)
 
 
+def _consume_canonical_json(value):
+    """Portable canonical validation without discarded whole-envelope bytes.
+
+    Keep public byte encoding and detached Episode/document return contracts.
+    A single string token can still allocate; this is not a total memory bound.
+    """
+    import json
+    from datafarm.kernel.schema import SchemaError, _validate_portable_value
+    _validate_portable_value(value)
+    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=False, allow_nan=False)
+    try:
+        for token in encoder.iterencode(value):
+            for start in range(0, len(token), 65536):
+                token[start:start + 65536].encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise SchemaError(f"value is not canonical JSON: {exc}") from exc
+
+
 def validate_episode(payload):
     _require(payload.get("profile") == PROFILE, "unsupported episode profile")
     setup = payload["setup"]
@@ -81,7 +100,7 @@ def validate_episode(payload):
     if "event" in payload["termination"]:
         from datafarm.render.terminal_capture import source_event
         source_event(payload)
-    canonical_json_bytes(payload)
+    _consume_canonical_json(payload)
     return deepcopy(payload)
 
 

@@ -484,3 +484,4 @@ modifications or every shared-filesystem locking implementation. Binary `put_byt
 and load/readback remain separate paths. Individual string tokens, recorder snapshots
 and loaded JSON trees still consume memory. CPU atomicity/collision/fault regressions
 are not power-loss durability, malicious-writer security or full-runtime OOM evidence.
+Episode validation also consumes canonical tokens rather than discarding a complete encoded payload. Public alidate_episode still returns a detached deep copy, and recorder document retains snapshot isolation. Source, clock, measurement and termination checks remain before encoding. This reduces another validation allocation only; it does not remove snapshot copies, final recorder budget encoding, full JSON loading or individual large string tokens. New runtime evidence remains required.
