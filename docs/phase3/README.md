@@ -42,6 +42,22 @@ RGB frames, increasing timestamps, terminal step240/time2.0 and the final mapped
 frame interval[236,240] covering action[239,240]. This is **not** complete external
 source/pixel verification; full independent readback remains pending. The structural
 receipt SHA256 is `5926bc31dea576af182317194961a83354effa16c77c09df2dc20e56a6c2491b`.
+The subsequent full independent readback240 finished with exit0 / `READ_BACK`
+in1973.776 seconds, comparing all61 RGB frames pixel-exactly plus source-bound
+state/action data, clocks, extrinsics and final intervals. Readback SHA256:
+`c8eb178636245444924e42c103c94ac7960d89ff45e6ca4bea5339dbe0990a0b`.
+The original-data integrity recovery ledger is complete; original producer failure
+remains unchanged. This supersedes the pending readback note above, not full G4.
+
+On2026-12-14, a fresh environment inspection found the former private graphics
+root absent and its ICD/libGL references unresolved. New C6-253 reported Vulkan
+`ERROR_INCOMPATIBLE_DRIVER` and GPU Foundation initialization failures. The cause
+of the missing directory is unknown; this is not evidence that the installed driver
+changed or CUDA computation failed. New RGB runs require restoring and validating
+the exact-driver private user-space graphics closure, without changing system
+Python, CUDA, driver or MuJoCo. Original C1/C2 pixel evidence remains preserved.
+Q5-247 correctly rejected its actual empty-action Episode, but its unreliable
+segmentation cannot establish a clean RGB negative or full G3/G4 acceptance.
 
 Q3's new opaque-occluder scene passed actual Newton/MJWarp scene check265, including
 settling and penetration (maximum0.000242m). Its actual capture is not yet executed;
