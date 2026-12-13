@@ -7,6 +7,26 @@ from datafarm.kernel.measurement_transport import current_limits, require_bindin
 PROFILE = "episode-measurements/1"
 
 
+def _consume_canonical_json(value):
+    """Validate/consume canonical UTF-8 without retaining whole-envelope bytes.
+
+    Same JSON options as the public byte API. iterencode avoids joining the
+    envelope; UTF-8 conversion is bounded to 64 Ki characters per chunk. A single
+    JSON string token may still be large; this is not a total process-memory cap.
+    Portable validation is independent and must precede this encoding check.
+    """
+    import json
+    from datafarm.kernel.schema import SchemaError
+    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=False, allow_nan=False)
+    try:
+        for token in encoder.iterencode(value):
+            for start in range(0, len(token), 65536):
+                token[start:start + 65536].encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise SchemaError(f"value is not canonical JSON: {exc}") from exc
+
+
 def episode_digest(episode):
     return sha256_json({k: v for k, v in episode.items() if k != "episode_measurements"})
 
@@ -129,4 +149,4 @@ def validate_sample_clock(value, action_count, dt):
     _validate_portable_value(value)
     from datafarm.kernel.measurement_geometry_codec import validate_geometry_encoding
     validate_geometry_encoding(value, limits=current_limits())
-    canonical_json_bytes(value)
+    _consume_canonical_json(value)

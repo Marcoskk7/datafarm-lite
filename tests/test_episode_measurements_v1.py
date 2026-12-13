@@ -323,7 +323,7 @@ def test_bind_measurements_validates_one_canonical_envelope_without_discarded_co
     import datafarm.kernel.episode_measurements as measurements
     ep = episode(); c = capture()
     canonical_calls, copy_calls = [], []
-    canonical = measurements.canonical_json_bytes
+    canonical = measurements._consume_canonical_json
     copy = measurements.deepcopy
     def checked(value):
         canonical_calls.append(value)
@@ -331,7 +331,7 @@ def test_bind_measurements_validates_one_canonical_envelope_without_discarded_co
     def copied(value):
         copy_calls.append(value)
         return copy(value)
-    monkeypatch.setattr(measurements, "canonical_json_bytes", checked)
+    monkeypatch.setattr(measurements, "_consume_canonical_json", checked)
     monkeypatch.setattr(measurements, "deepcopy", copied)
     m = bind_measurements(ep, c)
     assert len(canonical_calls) == 1 and canonical_calls[0] is m
