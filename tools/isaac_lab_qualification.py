@@ -1088,10 +1088,9 @@ def _finish_pipeline_timed(report, config, store, output, timing):
                                 "reason": "quality-gated export rejected; inspect preserved stderr"}
         else:
             report["export"] = {"status": "QUALITY_GATED_EXPORTED", "result": json.loads(result.stdout)}
-            # Load only after the export child exits successfully; failures need
-            # no full Episode, and successful exports still receive full readback.
-            episode = store.load(ArtifactRef.from_dict(capture["episode_ref"]))["payload"]
-            report["hdf5_readback"] = timing.wrap("pipeline.readback", readback)(output / "episode.h5", episode, store=store,
+            # Ref-only readback completes independent quality re-evaluation before
+            # loading its full source; the pipeline must not retain another Episode.
+            report["hdf5_readback"] = timing.wrap("pipeline.readback", readback)(output / "episode.h5", None, store=store,
                 episode_ref=capture["episode_ref"], receipt_ref=report["quality_receipt"]["quality_receipt_ref"],
                 capture_ref=quality_capture, segment=config.get("export_segment"))
 
@@ -1125,6 +1124,11 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
 
     Empty camera_ids means the exporter's automatic admitted selection. Segment is
     the requested core interval; its context comes from the re-evaluated receipt.
+    episode=None is the internal ref-only path: all sealed-source quality checks
+    still run, but no caller payload is retained. A supplied payload must match
+    the external source exactly. Re-evaluation finishes before source loading to
+    avoid overlapping its complete Episode with the readback tree. This reduces
+    peak-memory risk, not the memory cost of parsing a single complete Episode.
     This is NOT the offline episode-hdf5/2 periodic/terminal subgroup contract.
     """
     import h5py
@@ -1134,12 +1138,12 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
     from datafarm.adapters.export.quality_hdf5 import SCHEMA as TRAINING_SCHEMA, verified_receipt
     from datafarm.task.observation_quality import evaluate_camera_selection
 
-    source = store.document(ArtifactRef.from_dict(episode_ref)).payload
-    if _stream_episode_digest(source) != _stream_episode_digest(episode):
-        raise ValueError("HDF5 external Episode source mismatch")
     receipt = verified_receipt(store, receipt_ref, episode_ref)
     if receipt["capture_ref"] != capture_ref:
         raise ValueError("HDF5 external capture source mismatch")
+    source = store.document(ArtifactRef.from_dict(episode_ref)).payload
+    if episode is not None and _stream_episode_digest(source) != _stream_episode_digest(episode):
+        raise ValueError("HDF5 external Episode source mismatch")
     capture = store.load(ArtifactRef.from_dict(capture_ref))
     if (not modalities or len(set(modalities)) != len(modalities)
             or set(modalities) - {"state_action", "rgb"} or "state_action" not in modalities):

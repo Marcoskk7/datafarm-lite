@@ -93,15 +93,12 @@ def test_actual_post_recording_branch_releases_episode_before_pipeline(tmp_path,
 
 
 @pytest.mark.parametrize("export_code", [0, 2])
-def test_export_loads_full_episode_only_after_success(tmp_path, monkeypatch, export_code):
+def test_export_ref_only_readback_only_after_success(tmp_path, monkeypatch, export_code):
     events, refs = [], []
     report = {"capture": {"capture_ref": {"id": "capture"}, "episode_ref": {"id": "episode"}}}
 
     def load(_):
-        events.append("load")
-        payload = Payload(state_trace=[{"large": [1] * 1000}])
-        refs.append(weakref.ref(payload))
-        return {"payload": payload}
+        pytest.fail("pipeline must not preload a complete Episode")
 
     def run(command, **kwargs):
         assert not refs, "Episode loaded while a separate consumer is running"
@@ -117,7 +114,7 @@ def test_export_loads_full_episode_only_after_success(tmp_path, monkeypatch, exp
 
     def readback(path, episode, **kwargs):
         events.append("readback")
-        assert episode is refs[0]()
+        assert episode is None
         assert kwargs["episode_ref"] == report["capture"]["episode_ref"]
         assert kwargs["capture_ref"] == report["capture"]["capture_ref"]
         assert kwargs["receipt_ref"] == report["quality_receipt"]["quality_receipt_ref"]
@@ -131,7 +128,7 @@ def test_export_loads_full_episode_only_after_success(tmp_path, monkeypatch, exp
     runner.finish_pipeline(report, {"quality_spec_ref": {}, "export": True,
                                    "export_segment": [0, 1]}, store, tmp_path)
     gc.collect()
-    assert events == (["quality", "export", "load", "readback"] if export_code == 0 else ["quality", "export"])
+    assert events == (["quality", "export", "readback"] if export_code == 0 else ["quality", "export"])
     assert all(ref() is None for ref in refs)
     assert (tmp_path / "export.stderr.txt").read_text() == "preserved stderr"
     assert report["export"]["status"] == ("QUALITY_GATED_EXPORTED" if export_code == 0 else "BLOCKED")

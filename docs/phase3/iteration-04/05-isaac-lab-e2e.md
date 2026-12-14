@@ -219,6 +219,25 @@ Episode refs intact; derived negatives are explicitly labelled
 `not_simulator_evidence:true`. Quality event windows/thresholds are task-specific
 and sourced; no universal motion/grasp threshold is invented by this runner.
 
+## Readback memory boundary
+
+The quality-admitted online HDF5 can be much smaller than its complete source
+Episode: the latter retains full measurement evidence. File size therefore is
+not a bound on the memory required to parse and verify that Episode.
+
+After successful export, the pipeline uses reference-only readback. It first
+independently re-evaluates the saved quality receipt against sealed sources, then
+loads the complete source for HDF5 comparison. These phases do not intentionally
+retain separate complete Episode trees at the same time. The existing
+`readback(path, episode, ...)` interface still checks any supplied caller payload
+against the independently loaded source; passing `None` does not bypass quality,
+source binding, terminal/tail, pixel, clock, extrinsics or storage checks.
+
+This is a lifecycle/peak-memory mitigation, not a bounded-memory parser or a
+simulator acceptance result. JSON parsing still materializes one complete object
+tree and transient decoded text. Preserve actual runtime resource failures and
+use independent readback evidence before claiming an export is fully verified.
+
 ## Evidence, export and readback
 
 Outputs: `isaac-lab-e2e.json`, reference handoff, `quality-input.json`, independent
