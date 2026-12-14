@@ -396,7 +396,9 @@ def write_native_online_hdf5(payload, output, *, episode_ref, store,
                     group.create_dataset("observation_interval_frame_indices", data=np.asarray([[i, i+1] for i in range(len(rows)-1)], dtype=np.int64).reshape(-1, 2))
                     group.create_dataset("observation_interval_time_s", data=np.asarray([[rows[i]["time_s"], rows[i+1]["time_s"]] for i in range(len(rows)-1)], dtype=np.float64).reshape(-1, 2))
                 handle.flush()
-            with temporary.open("rb") as stream:
+            # Windows FlushFileBuffers requires a writable descriptor. The
+            # staged file is ours; r+b preserves its bytes and the fsync gate.
+            with temporary.open("r+b") as stream:
                 os.fsync(stream.fileno())
             # Reauthenticate sources after encoding and before fresh publication.
             _same(store.document(ArtifactRef.from_dict(episode_ref)).payload, episode, "Episode publication readback")

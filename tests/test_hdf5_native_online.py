@@ -366,3 +366,29 @@ def test_streaming_source_tamper_still_refuses_fresh_publication(tmp_path, monke
     failures = list(tmp_path.glob("dataset.h5.failure-*.json"))
     assert len(failures) == 1 and json.loads(failures[0].read_text())["status"] == "failed"
     assert not list(tmp_path.glob("dataset.h5.*.partial"))
+
+
+def test_staged_hdf5_fsync_uses_writable_descriptor(tmp_path, monkeypatch):
+    case = make_case(tmp_path, monkeypatch)
+    real_open, real_fsync = Path.open, export.os.fsync
+    descriptors = {}
+    synced = []
+
+    def tracked_open(path, *args, **kwargs):
+        stream = real_open(path, *args, **kwargs)
+        if path.name == "episode.h5" and path.parent.name.startswith("dataset.h5."):
+            descriptors[stream.fileno()] = stream
+        return stream
+
+    def require_writable(fd):
+        stream = descriptors.get(fd)
+        if stream is not None and not stream.closed:
+            assert stream.writable(), "staged HDF5 fsync requires a writable descriptor"
+            synced.append(fd)
+        return real_fsync(fd)
+
+    monkeypatch.setattr(Path, "open", tracked_open)
+    monkeypatch.setattr(export.os, "fsync", require_writable)
+    result = write(case)
+    assert synced and case.output.exists()
+    assert result["source_alignment"] == "verified"
