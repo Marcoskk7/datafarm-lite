@@ -89,7 +89,10 @@ its raw output paths and matching adjacent lock remain available. This is integr
 report author or a fresh revalidation of packages after the audit. Independent
 host execution/review remains mandatory. A source allowance never waives torch
 origin or pip conflicts.
-Current-source Native05/PRoot production and separate verify06 pass on `d100b239`;
+## Historical strict-path inventory
+
+This inventory records the earlier checkpoint, not current readiness.
+Historical Native05/PRoot production and separate verify06 pass on `d100b239`;
 verify05's media-loader failure remains preserved (see the stage summary). Fresh
 server inventory distinguishes the actual environments:
 
@@ -115,7 +118,10 @@ recovery is a supported corrected package set in a **new** isolated environment,
 then the audit/verify sequence above. Adopting official overrides while retaining
 raw pip FAIL, or changing source/backend pins, requires explicit user approval and
 fresh matching qualification. Private Vulkan/EGL probes are not Isaac RGB.
-**G1/G4 remain BLOCKED; no Phase 3 freeze or Phase 4 launch.**
+Current G1 is a limited PASS with approved named metadata exceptions; raw pip-check
+FAIL remains retained. Strict zero-conflict qualification is not established. G4
+remains incomplete; no Phase3 freeze or Phase4 launch. See the
+[latest closeout update](../README.md#latest-verified-closeout-update-2026-12-14).
 
 Current execution selection is explicit PRoot via the existing `expert_runtime`
 contract: weak isolation, no readonly/network/PID or hidden-Judge secrecy guarantee.

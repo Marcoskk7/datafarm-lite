@@ -195,7 +195,7 @@ Each C/Q case has explicit source scene/config refs. Case labels are an experime
 plan, NOT a pass verdict. Use fresh attempt directories; do not overwrite previous
 failures, raw Episode, PNG, labels or quality receipts.
 
-| Case | Real collection required | Status here |
+| Case | Real collection required | Initial matrix status (historical) |
 |---|---|---|
 | C1 | One overhead, arbitrary camera identity | NOT EXECUTED |
 | C2 | Overhead plus side | NOT EXECUTED |
@@ -211,6 +211,10 @@ failures, raw Episode, PNG, labels or quality receipts.
 | Q6 | Existing expert includes bounded static interval | NOT EXECUTED |
 | Q7 | Separate derived sidecar removes segmentation only | CPU contract derivation; GPU source NOT EXECUTED |
 | Q8 | Separate derived sidecar corrupts timestamps only | CPU contract derivation; GPU source NOT EXECUTED |
+
+Current execution and acceptance status is maintained in the
+[latest closeout update](../README.md#latest-verified-closeout-update-2026-12-14).
+Actual captures/readbacks do not establish complete C/Q matrix acceptance.
 
 Q2/Q3/Q4 are physical scene/interaction experiments, never image erasure, synthetic
 zero masks or pixels changed to fool a gate. They require separately prepared,
@@ -524,7 +528,7 @@ inferred from a URDF mount or from successful simulated camera pose readback.
 
 ## Latest finite-budget recovery boundary
 
-See the [latest stage status](../README.md#latest-verified-closeout-status-2026-12-13) for current software/Native results and preserved C1-205/C6-215 failures.
+See the [latest stage status](../README.md#latest-verified-closeout-update-2026-12-14) for current software/Native results and preserved C1-205/C6-215 failures.
 C1-205 used the explicit trusted8GiB/500M-node transport policy; it ended with SIGKILL before sealing, not a child timeout. C6-215 exhausted100 combined-view frame slots during terminal capture. Budget all requested views and a terminal frame per view; never reduce density or omit the terminal image to fit the budget.
 Audit the actual container memory quota, not only host free RAM, before large encodings or concurrent runs. Record exact kill evidence separately from suspected memory pressure. Codec limits, Episode byte caps, total capture frames/bytes and Judge IPC budgets are independent. Wider limits alone are not qualification.
 
@@ -597,8 +601,9 @@ footprint. Measurement collectors, Kit/GPU/native buffers and Python allocators
 can retain memory. CPU reference-lifetime/order tests are not a guarantee that a
 48GiB container can finish every Episode. The original C1-221 kept its source and subsequently terminated with -9
 SIGKILL before HDF5. Its sealed Episode and separate quality PASS are preserved;
-independent readback223 was NOT EXECUTED. A new original-data export240 is queued
-to a separate directory. This does not certify the lifecycle repair on an actual
+independent readback223 was NOT EXECUTED. Original-data export240 subsequently
+completed with exit0 and separate full readback240 returned `READ_BACK`; see the
+retained source-bound evidence in the Phase3 index. This does not certify the lifecycle repair on an actual
 new-runtime capture, or prove that the original SIGKILL was OOM.
 
 After successful recording, capture/source binding and measured summary, the

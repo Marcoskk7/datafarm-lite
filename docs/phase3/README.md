@@ -7,12 +7,14 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Latest verified closeout update (2026-12-14)
 
-Current software commit `a159b99ee2c3367634b49ef9066dfe4799462aa4` passed both
-[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49175756392)
-and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49175760086):
-**4114 passed / 36 skipped / 161 subtests**. Skips remain NOT EXECUTED.
-The executable-Python `source` field clarification has independent source review
-and 74 targeted passing tests; it does not weaken Judge audits or task thresholds.
+Software commit `10e2c198479ab465453fd899064e6c229f646a25` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49197008266)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49197015547):
+**4132 passed / 36 skipped / 161 subtests**. Skips remain NOT EXECUTED.
+These are software results, not Isaac/GPU or task acceptance. Earlier
+`a159b99` CI results remain historical. The executable-Python `source`
+clarification and subsequent Episode-lifetime repair do not weaken Judge audits,
+source validation or task/quality thresholds.
 
 Under runtime source `edf1d42a1c8236d23255bf026eacbd04d28cf3a2`, C6-283 produced
 241 states, 240 actions and 122 original RGB/native-ID frames (61 per camera).
@@ -25,7 +27,7 @@ HDF5 SHA256:
 The task execution remains `timeout / LOCAL_IK_NONCONVERGENCE`; outer CLI exit2
 is preserved. Valid data flow is **not task success or full Phase3 acceptance**.
 
-Current-runtime Native284 producer and independent verify passed 20/20 checks.
+Historical Native284 producer and independent verify passed 20/20 checks.
 Verify SHA256:
 `0f50263a28998c94008bef69b46267f1cd50cabf367c9b777799832b49c981d6`.
 This is a fixed-scene short TCP, PRoot and offline state-replay reproduction,
@@ -44,8 +46,16 @@ Judge332 froze, but its TaskIR lacked the block role required by the Isaac entry
 A new request333 explicitly declared that role; original planning and independent
 Judge334 generation/verify/bind passed. Its freeze SHA256 is
 `0c399f3b82b5d0c5774ae3462e504f3ebdf743430442609aa955a5d815f057c1`.
-New complete Isaac recording335 under that new contract is **not yet accepted**;
-no old TaskIR, frozen bundle or Episode was mutated or rebound.
+Original Isaac335 ran on `a159b99ee2c3367634b49ef9066dfe4799462aa4`, not the
+software commit above. RTX child exited0; outer command exited2, retaining
+`timeout / LOCAL_IK_NONCONVERGENCE` and complete241-state/240-action trace.
+Producer full readback returned `READ_BACK`:122 RGB frames pixel-exact,
+37 numeric datasets, source clocks/extrinsics, endpoint240 and interval[236,240].
+HDF5 SHA256: `7a70e45908ce5b1c3e377205a4abee6ae382279a76b7c05343137f62482856c6`.
+Completion SHA256: `65f19cdefe07ad15ea7cdc8591fceca7068b1f77be7d795bce1c2534c48d23898`.
+This is producer readback, not task success, current-source production or separate
+independent acceptance. Independent354/current388 remain pending. C2 export340
+was active at02:49:13UTC; current Native391 is queued. Original data remain unchanged.
 
 Original black-frame C6-253 and all failed environment/media attempts remain.
 Official Sim smoke289 RGB/native Instance Segmentation passed, but that minimum
@@ -73,11 +83,17 @@ Private evidence is under the authorized persistent experiment root
 These require authorized host/archive access; persistence on the server does not
 prove an independent backup. Inspect original process/ledger state before any retry.
 
-Remaining camera/quality matrix, new recorded Judge verdict, independent final
-readback, archive and final G1–G5 audit are incomplete. **Phase3 is not frozen.
+G1 is a limited PASS with approved named metadata exceptions; raw pip-check FAIL
+remains retained and PRoot is not a strong security boundary. G2–G5 remain
+incomplete: camera/quality matrix, recorded Judge verdict, separate independent
+readback, current Native reproduction, archive and final audit. **Phase3 is not frozen.
 Phase4 is BLOCKED awaiting the user's explicit start**, even if Phase3 later passes;
 no automatic Phase4 branch, experiment or training is authorized.
 Historical entries below retain their original source-scoped meaning.
+
+> Sections below are historical, source-scoped snapshots. Live/pending wording
+> describes its recorded checkpoint, not present status. The latest update
+> supersedes status only; original results and failures remain retained.
 
 ## Latest verified closeout status (2026-12-13)
 
