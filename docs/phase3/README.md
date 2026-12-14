@@ -5,37 +5,69 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
-## Closeout checkpoint — 2026-12-14, 13:35 Asia/Shanghai
+## Closeout checkpoint — 2026-12-14, 14:49 Asia/Shanghai
 
-Phase3 remains incomplete. Latest software `d4cbb9f` consolidates canonical
-encoding into `kernel.io`, fixes the file-stdin transport regression test, and
-exposes existing execution diagnostics without changing task admission. Related
-CPU tests passed334; final affected checks passed111. Latest full CI is not yet
-verified. Prior `e54a0cd` CI failed one stale `kwargs["input"]` test; that failure
-is retained, not relabelled as passed.
+Phase3 remains incomplete. Runtime/software commit
+`2cf7c977f16535cc04f9d6cc2a469cd6b70bb190` passed both
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49220522283)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49220527780):
+**4209 passed / 36 skipped / 161 subtests**. Skips remain NOT EXECUTED.
+The prior stale file-stdin test failure is retained; its repaired test is covered
+by these runs. Canonical encoding now reuses `kernel.io`; no parallel protocol
+or task-admission exception was introduced.
 
-Original335 separate full readback354 completed READ_BACK:122 original RGB frames
-pixel-exact,37 numeric datasets,source bindings,clocks,extrinsics and tail[236,240].
-Receipt SHA256 `949a794938d1ecd9fbbb9bb56bc9aa426520ca0bb667573a45a63a49183941d4`.
-This is source `a159b99` integrity, not current-source G4 or task success. Its
-independent Judge failed the256MiB input cap; full-size evaluation remains blocked.
-The user deferred further Episode-size investigation; this does not waive gates.
+| Gate | Status | Verified scope and remaining gap |
+| --- | --- | --- |
+| G1 Environment Isolation | PASS | Qualified independent runtime with the explicitly approved named dependency-metadata exceptions; raw pip FAIL retained. PRoot is weak isolation, `security_boundary=false`. |
+| G2 Camera Decoupling | NOT EXECUTED | Actual C1/C2/C6 independent readbacks exist, but the complete final-source camera matrix has not been independently qualified. |
+| G3 Observation Quality Gate | FAIL | Q5/Q7/Q8 expected negative behavior verified. Q2/Q3 packaging failures, original Q6 missing input, and Q4 not executed prevent complete matrix acceptance. |
+| G4 Isaac Lab End-to-End | BLOCKED | Full historical RGB/HDF5 readbacks passed; complete independent Judge input consumption and final-source Isaac production remain unverified. |
+| G5 Regression & Documentation | NOT EXECUTED | Exact-runtime-source CI, Native431 production/verification and Native L4 Quick Check passed; final complete stage review and report remain incomplete. |
 
-Actual Q2-376 and Q3-358 failed during measurement geometry packaging with
-`geometry codec node cap exceeded`. Q6-378 failed before physics because its
-explicit transport-policy file was missing. Original failed attempts are retained.
-Q5-379 captured0 actions/1 state and a separate quality process correctly rejected
-admission with `EMPTY_ACTION_EPISODE`; expected negative behavior, not a qualified
-training sample. Quality file SHA256
+Native431 used `2cf7c97` for both production and a separate `reproduction.py verify`:
+exit0/exit0,20 checks PASS. HDF5 SHA256
+`b2b006d6f6f4db7c02c546c1860b2a530222c60578a38b6e97b90cd44ec1720b`;
+verify SHA256 `a5b9685e69b8380a1110a67b0dd8d8e69a9f7c3e15714f4bdaf4bbfa43700114a`.
+This is fixed short TCP movement and offline measured-state playback using a retained
+checked scene, not full grasp, fresh scene qualification or online Isaac RGB.
+Latest-source Native L4 preflight441 passed24 required checks with4 optional skips;
+receipt SHA256 `cb9c53de27f45c88ac1a75ed3cbfe121accd96f30152e88d98101d87a08d7b54`.
+Initial440 failed solely for an absent explicit output parent; it remains preserved.
+
+Separate readback388 of historical Isaac335 completed READ_BACK:122 RGB frames
+pixel-exact,37 numeric datasets,source clocks/extrinsics and tail[236,240].
+Receipt SHA256 `e38266c7754b5cacb4da3bdd6047f2a8f526e95593a2d291ee5b0a81f897cf7e`.
+C2 full readback400 also passed122 pixel-exact frames,61 each for
+`camera.overhead` and `camera.side`, including source clocks/extrinsics and tail.
+Receipt SHA256 `bd820c3bec33e8ea6c7f8b94c384d54c871d976805684dd1461385f08e64d5a3`.
+Both used verifier source `10e2c19`; neither recertifies final-source production.
+Original335 independent Judge failed its256MiB input cap. The user deferred
+Episode-size investigation; that does not waive Judge input-use requirements.
+
+Actual Q2-376 and Q3-358 failed with `geometry codec node cap exceeded`.
+Q6-378 failed before physics because its transport-policy file was absent.
+Independent matrix402 returned FAIL for missing Quality Receipts; it did not convert
+capture failures into expected negative passes. Q5-379 correctly rejected0 actions/1
+state with `EMPTY_ACTION_EPISODE`; quality SHA256
 `89865016e571b4a06041082a20ce3f35d3921885128ad3b59d6ae382f4fd6782`.
+Separate Q6 input434 repairs the missing file with byte-identical existing C6 policy;
+latest-source CPU contract validation passed. Real Q6 recovery436 is only queued,
+with a15:30 launch cutoff; no physics, quality thresholds or data budgets changed.
 
-Evidence remains under the authorized server root listed below, in
-`isaac335-independent345/`, `quality-q2-current376/`, `quality-q3-current358/`,
-`quality-q6-current378/`, and `quality-q5-current379/`. Independent backup is not
-confirmed. The user requires stopping by17:00 today for server imaging; planned
-closeout is16:45. Preserve interrupted work and mark BLOCKED awaiting server
-restoration. No Phase4 launch,final Phase3 freeze/tag or PR merge is authorized
-without the corresponding completed gates/user direction.
+Evidence remains under the authorized server root below, in
+`final-native431/`, `native-reproduction431/`, `final-native-preflight440/`,
+`final-native-preflight441/`, `isaac335-readback-current388/`,
+`c2-full-readback400/`, `quality-matrix-final402/`, `quality-q6-input434/`,
+`quality-q6-repaired436/` and the original failed run directories.
+The original Isaac409 process is running; independent411 waits for its result.
+Three obsolete waiting launchers were stopped after exact process-identity checks;
+exit-15 records and all raw evidence remain. Current runs were not restarted.
+Server-local checked evidence archives are not confirmed external backups.
+
+The user requires stopping before17:00 today for server imaging; planned stop is16:45.
+Preserve interrupted work and mark BLOCKED awaiting server restoration at stop.
+Phase4 waits for explicit user start. No final Phase3 freeze/tag or PR merge while
+mandatory gates remain incomplete. This checkpoint is not a final acceptance report.
 
 ## Latest verified closeout update (2026-12-14)
 
