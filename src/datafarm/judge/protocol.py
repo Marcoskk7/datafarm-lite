@@ -19,8 +19,25 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
 
 
+def canonical_chunks(value):
+    """Yield canonical UTF-8 without retaining an entire serialized Episode.
+
+    Each scalar may still require its own encoded chunk. This is streaming
+    serialization, not a bounded-memory parser or an input-budget waiver.
+    Consumers must discard partial output on failure. The iterator encoder may
+    trade CPU throughput for reduced transient memory; deadlines are unchanged.
+    """
+    encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True,
+                               separators=(',', ':'), allow_nan=False)
+    for chunk in encoder.iterencode(value):
+        yield chunk.encode('utf-8')
+
+
 def sha(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+    digest = hashlib.sha256()
+    for chunk in canonical_chunks(value):
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def file_sha(path):
@@ -45,7 +62,8 @@ def text(value):
 def finite_tree(value):
     """所有来源和结果必须可表示为有限 JSON，不接受代码对象或非有限物理读数。"""
     try:
-        canonical(value)
+        for _ in canonical_chunks(value):
+            pass
     except (ValueError, TypeError) as exc:
         raise JudgeError('Expected finite JSON data') from exc
 
