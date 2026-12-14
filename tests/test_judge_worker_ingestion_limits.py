@@ -127,7 +127,7 @@ def test_host_forwards_environment_and_explicit_memory(monkeypatch):
 
     def launch(argv, **kwargs):
         seen.append(argv)
-        payload = json.loads(kwargs["input"])
+        payload = json.load(kwargs["stdin"])
         assert argv[-3:] == [str(16 * 2**20), "512", "12"]
         assert payload["max_input"] == 16 * 2**20
         assert payload["memory_mb"] == 512

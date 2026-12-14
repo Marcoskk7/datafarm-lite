@@ -3,8 +3,9 @@ import ast
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
-from .protocol import JudgeError, canonical, check, error_result, finite_tree, result, validate_episode, validate_result
+from .protocol import JudgeError, canonical_chunks, check, error_result, finite_tree, result, validate_episode, validate_result
 
 SAFE_BUILTINS = ('abs', 'all', 'any', 'bool', 'dict', 'enumerate', 'float', 'int', 'isinstance',
                  'len', 'list', 'max', 'min', 'range', 'reversed', 'round', 'sorted', 'str', 'sum', 'tuple', 'zip',
@@ -86,9 +87,24 @@ def worker_limits():
     return max_input * 1024 * 1024, memory
 
 
+def _spool_payload(payload, stream, max_input):
+    """Write complete canonical input privately; publish nothing on failure.
+
+    Refuse cap+1 before spawning a worker. No measurement is sampled or removed.
+    TemporaryFile owns cleanup, including encoding/validation failure paths.
+    """
+    size = 0
+    for chunk in canonical_chunks(payload):
+        size += len(chunk)
+        if size > max_input:
+            return False
+        stream.write(chunk)
+    stream.seek(0)
+    return True
+
+
 def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None, diagnose_execution=False):
     """返回 JudgeResult；执行错误和缺失数据返回 error，不能冒充普通任务失败。"""
-    execution_error = None
     try:
         check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
         audit_source(source)
@@ -98,9 +114,44 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         from datafarm.kernel.measurement_transport import current_limits
         transport = current_limits()
         transport_args = {} if transport is None else {"measurement_transport_limits": transport}
-        payload = canonical(dict(**transport_args, source=source, episode=episode, contract=contract, scene=scene,
-                                 timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input))
-        if len(payload) > max_input:
+        payload = dict(**transport_args, source=source, episode=episode, contract=contract, scene=scene,
+                       timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input)
+        with tempfile.TemporaryFile(mode='w+b') as input_stream:
+            fits = _spool_payload(payload, input_stream, max_input)
+            return _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
+                                diagnose_execution, max_input, input_stream, fits)
+    except OSError as exc:
+        # Only validated Episode metadata can supply authoritative execution
+        # classification. Spool create/write/seek/close failures are diagnostics,
+        # never replacement task outcomes.
+        try:
+            finite_tree(episode)
+            validate_episode(episode, contract)
+            status = episode['termination']['status']
+            if episode.get('schema_version') == 'judge-episode/1' and status in ('error', 'timeout', 'failed', 'aborted'):
+                value = (dict(error_result('aborted'), outcome='aborted') if status == 'aborted'
+                         else error_result('EXECUTION_' + status.upper()))
+                detail = episode['termination'].get('reason_code')
+                if status != 'aborted' and isinstance(detail, str) and detail:
+                    value['reason_code'] += ':' + detail[:120]
+                value['metrics'] = {'execution_diagnostics': {
+                    'schema_version': 'judge-execution-diagnostics/1',
+                    'availability': 'unavailable',
+                    'reason_code': type(exc).__name__ + ': ' + str(exc)[:500],
+                    'task_acceptance': False}}
+                return value
+        except (JudgeError, ValueError, TypeError, KeyError, AttributeError):
+            pass
+        return error_result(type(exc).__name__ + ': ' + str(exc)[:500])
+    except (JudgeError, ValueError, TypeError, KeyError, AttributeError, subprocess.TimeoutExpired) as exc:
+        return error_result(type(exc).__name__ + ': ' + str(exc)[:500])
+
+
+def _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
+                 diagnose_execution, max_input, input_stream, fits):
+    execution_error = None
+    try:
+        if not fits:
             # Preserve the already recorded execution classification when a
             # requested diagnostic cannot fit transport; never evaluate it.
             terminal = episode.get('termination', {})
@@ -130,7 +181,7 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         check(type(memory_mb) is int and 64 <= memory_mb <= 8192, 'Invalid worker memory limit')
         proc = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('worker.py')),
                                str(max_input), str(memory_mb), str(timeout_s)],
-                              input=payload, capture_output=True, timeout=timeout_s+1)
+                              stdin=input_stream, capture_output=True, timeout=timeout_s+1)
         check(proc.returncode == 0, 'Judge worker exited: ' + str(proc.returncode))
         check(len(proc.stdout) <= 2*1024*1024, 'Judge result exceeds output limit')
         import json
