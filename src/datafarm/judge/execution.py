@@ -128,7 +128,8 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
             execution_error = value
         check(type(timeout_s) in (int, float) and 0 < timeout_s <= 60, 'Invalid worker timeout')
         check(type(memory_mb) is int and 64 <= memory_mb <= 8192, 'Invalid worker memory limit')
-        proc = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('worker.py'))],
+        proc = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('worker.py')),
+                               str(max_input), str(memory_mb), str(timeout_s)],
                               input=payload, capture_output=True, timeout=timeout_s+1)
         check(proc.returncode == 0, 'Judge worker exited: ' + str(proc.returncode))
         check(len(proc.stdout) <= 2*1024*1024, 'Judge result exceeds output limit')
