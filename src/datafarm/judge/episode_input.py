@@ -1,7 +1,7 @@
 """Explicit measured Episode projection; structured paths keep dotted node IDs intact."""
 from copy import deepcopy
 import json
-from datafarm.expert.episode import validate_episode as validate_measured
+from datafarm.expert.episode import assert_episode_valid
 from datafarm.kernel.schema import canonical_json_bytes
 from datafarm.kernel.measurement_transport import current_limits, require_binding, KEY
 
@@ -54,7 +54,11 @@ def path_exists(value, encoded):
 
 
 def project_episode(payload):
-    payload = validate_measured(payload)
+    # Caller must keep the owned input stable during validation/projection.
+    # This is not snapshot isolation against concurrent mutation.
+    # Validate in place, then detach only projected fields. The public return
+    # remains independent, without retaining an extra complete Episode copy.
+    assert_episode_valid(payload)
     setup = payload["setup"]
     value = {"schema_version": PROFILE, "task_id": setup["task_id"], "task_revision": setup["task_revision"],
              "scene_ref": deepcopy(setup["scene_ref"]), "units": {"length":"m", "angle":"rad", "time":"s"},
@@ -67,16 +71,19 @@ def project_episode(payload):
     if KEY in setup:
         value[KEY] = setup[KEY]
     if "event" in payload["termination"]:
-        # validate_measured above verifies the seal before projection. Keep its
+        # assert_episode_valid above verifies the seal before projection. Keep its
         # provenance separately, never add capture fields to Judge termination.
         value["episode_id"] = setup["episode_id"]
         value["source_termination_event"] = deepcopy(payload["termination"]["event"])
     if "episode_measurements" in payload:
-        from datafarm.kernel.io import sha256_json
+        from .protocol import sha
         value["episode_id"] = setup["episode_id"]
         value["episode_measurements"] = deepcopy(payload["episode_measurements"])
-        value["episode_measurements_sha256"] = sha256_json(value["episode_measurements"])
-    canonical_json_bytes(value)
+        value["episode_measurements_sha256"] = sha(value["episode_measurements"])
+    from datafarm.kernel.schema import _validate_portable_value
+    _validate_portable_value(value)
+    from .protocol import finite_tree
+    finite_tree(value)
     return value
 
 
