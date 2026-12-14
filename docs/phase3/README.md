@@ -5,6 +5,38 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
+## Closeout checkpoint — 2026-12-14, 13:35 Asia/Shanghai
+
+Phase3 remains incomplete. Latest software `d4cbb9f` consolidates canonical
+encoding into `kernel.io`, fixes the file-stdin transport regression test, and
+exposes existing execution diagnostics without changing task admission. Related
+CPU tests passed334; final affected checks passed111. Latest full CI is not yet
+verified. Prior `e54a0cd` CI failed one stale `kwargs["input"]` test; that failure
+is retained, not relabelled as passed.
+
+Original335 separate full readback354 completed READ_BACK:122 original RGB frames
+pixel-exact,37 numeric datasets,source bindings,clocks,extrinsics and tail[236,240].
+Receipt SHA256 `949a794938d1ecd9fbbb9bb56bc9aa426520ca0bb667573a45a63a49183941d4`.
+This is source `a159b99` integrity, not current-source G4 or task success. Its
+independent Judge failed the256MiB input cap; full-size evaluation remains blocked.
+The user deferred further Episode-size investigation; this does not waive gates.
+
+Actual Q2-376 and Q3-358 failed during measurement geometry packaging with
+`geometry codec node cap exceeded`. Q6-378 failed before physics because its
+explicit transport-policy file was missing. Original failed attempts are retained.
+Q5-379 captured0 actions/1 state and a separate quality process correctly rejected
+admission with `EMPTY_ACTION_EPISODE`; expected negative behavior, not a qualified
+training sample. Quality file SHA256
+`89865016e571b4a06041082a20ce3f35d3921885128ad3b59d6ae382f4fd6782`.
+
+Evidence remains under the authorized server root listed below, in
+`isaac335-independent345/`, `quality-q2-current376/`, `quality-q3-current358/`,
+`quality-q6-current378/`, and `quality-q5-current379/`. Independent backup is not
+confirmed. The user requires stopping by17:00 today for server imaging; planned
+closeout is16:45. Preserve interrupted work and mark BLOCKED awaiting server
+restoration. No Phase4 launch,final Phase3 freeze/tag or PR merge is authorized
+without the corresponding completed gates/user direction.
+
 ## Latest verified closeout update (2026-12-14)
 
 Software commit `10e2c198479ab465453fd899064e6c229f646a25` passed both
