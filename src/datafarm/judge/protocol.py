@@ -19,18 +19,8 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
 
 
-def canonical_chunks(value):
-    """Yield canonical UTF-8 without retaining an entire serialized Episode.
-
-    Each scalar may still require its own encoded chunk. This is streaming
-    serialization, not a bounded-memory parser or an input-budget waiver.
-    Consumers must discard partial output on failure. The iterator encoder may
-    trade CPU throughput for reduced transient memory; deadlines are unchanged.
-    """
-    encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True,
-                               separators=(',', ':'), allow_nan=False)
-    for chunk in encoder.iterencode(value):
-        yield chunk.encode('utf-8')
+# Compatibility name for existing Judge consumers; implementation is shared.
+from datafarm.kernel.io import iter_canonical_json_bytes as canonical_chunks
 
 
 def sha(value):

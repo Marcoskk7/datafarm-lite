@@ -342,7 +342,8 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
     return contract
 
 
-def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=False, host_scene=None):
+def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=False, host_scene=None,
+                    diagnose_execution=False):
     # 内容异常不是合法任务失败，应直接拒绝使用这个冻结版本。
     contract = verify_bundle(bundle, expected_sha256, allow_fixture=allow_fixture)
     bundle = Path(bundle)
@@ -373,7 +374,9 @@ def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=Fals
                   'Runtime host scene not bound to current canonical episode')
         private_fields(host_scene)
         scene = host_scene
-    return run_source((bundle / 'judge.py').read_text(encoding='utf-8'), episode, contract, scene)
+    check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
+    options = {'diagnose_execution': True} if diagnose_execution else {}
+    return run_source((bundle / 'judge.py').read_text(encoding='utf-8'), episode, contract, scene, **options)
 
 
 class JudgeCompiler:

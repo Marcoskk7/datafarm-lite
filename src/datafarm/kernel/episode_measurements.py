@@ -15,14 +15,11 @@ def _consume_canonical_json(value):
     JSON string token may still be large; this is not a total process-memory cap.
     Portable validation is independent and must precede this encoding check.
     """
-    import json
+    from datafarm.kernel.io import iter_canonical_json_bytes
     from datafarm.kernel.schema import SchemaError
-    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
-                               ensure_ascii=False, allow_nan=False)
     try:
-        for token in encoder.iterencode(value):
-            for start in range(0, len(token), 65536):
-                token[start:start + 65536].encode("utf-8")
+        for _ in iter_canonical_json_bytes(value):
+            pass
     except (TypeError, ValueError) as exc:
         raise SchemaError(f"value is not canonical JSON: {exc}") from exc
 

@@ -24,15 +24,12 @@ def _consume_canonical_json(value):
     Keep public byte encoding and detached Episode/document return contracts.
     A single string token can still allocate; this is not a total memory bound.
     """
-    import json
+    from datafarm.kernel.io import iter_canonical_json_bytes
     from datafarm.kernel.schema import SchemaError, _validate_portable_value
     _validate_portable_value(value)
-    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
-                               ensure_ascii=False, allow_nan=False)
     try:
-        for token in encoder.iterencode(value):
-            for start in range(0, len(token), 65536):
-                token[start:start + 65536].encode("utf-8")
+        for _ in iter_canonical_json_bytes(value):
+            pass
     except (TypeError, ValueError) as exc:
         raise SchemaError(f"value is not canonical JSON: {exc}") from exc
 

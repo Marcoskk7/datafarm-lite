@@ -73,6 +73,8 @@ def main(argv=None) -> int:
         else:
             child.add_argument('--episode-ref', type=Path, required=True)
             child.add_argument('--contract-ref', type=Path, required=True)
+            child.add_argument('--diagnose-execution', action='store_true',
+                               help='Evaluate predicates diagnostically; preserve recorded execution failure/non-admission')
             child.add_argument('--classify-execution', action='store_true',
                                help='Append a source-bound execution classification reference; preserve raw JudgeResult')
     for child in (build, *[subs.choices[name] for name in
@@ -99,6 +101,8 @@ def main(argv=None) -> int:
                     if episode_ref is None:
                         raise ValueError('initialization failed; no valid Episode')
                     options = {'classification': True} if args.classify_execution else {}
+                    if args.diagnose_execution:
+                        options['diagnose_execution'] = True
                     receipt, ref = evaluate_episode(store, episode_ref, read_json(args.contract_ref),
                                                     args.bundle, args.freeze_sha256, **options)
                     output = {**receipt['result'], 'receipt_ref':ref.to_dict(), 'episode_ref':episode_ref}

@@ -81,7 +81,8 @@ def test_judge_transport_is_separate_trusted_payload(monkeypatch):
     limits = codec.validate_transport_limits()
     observed = []
     def run(*args, **kwargs):
-        value = json.loads(kwargs["input"])
+        assert "input" not in kwargs
+        value = json.load(kwargs["stdin"])
         observed.append(value)
         return SimpleNamespace(returncode=0, stdout=b'{"ok": false, "error": "fixture stop"}')
     monkeypatch.setattr(execution.subprocess, "run", run)

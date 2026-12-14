@@ -183,7 +183,10 @@ def _verify_runtime_clock(graph, runtime, setup):
 
 
 def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_fixture=False,
-                     classification=False, require_images=False, image_review_ref=None):
+                     classification=False, require_images=False, image_review_ref=None, diagnose_execution=False):
+    if type(diagnose_execution) is not bool:
+        raise ValueError('explicit diagnostic mode required')
+    diagnostic_options = {'diagnose_execution': True} if diagnose_execution else {}
     if type(classification) is not bool or type(require_images) is not bool:
         raise ValueError('explicit classification mode required')
     if not classification and (require_images or image_review_ref is not None):
@@ -215,12 +218,14 @@ def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_
             from .protocol import error_result
             result = error_result('INVALID_EPISODE_PROJECTION:' + str(exc)[:300])
         else:
-            result = evaluate_bundle(bundle, projected, anchor, allow_fixture=allow_fixture)
+            result = evaluate_bundle(bundle, projected, anchor, allow_fixture=allow_fixture, **diagnostic_options)
     else:
-        result = evaluate_bundle(bundle, project_episode(payload), anchor, allow_fixture=allow_fixture)
+        result = evaluate_bundle(bundle, project_episode(payload), anchor, allow_fixture=allow_fixture, **diagnostic_options)
     receipt = {'schema':'datafarm.judge-episode-receipt/1', 'episode_ref':reference.to_dict(),
                'contract_ref':deepcopy(contract_ref), 'freeze_sha256':anchor, 'expert_ref':deepcopy(setup['expert_ref']),
                'execution_status':payload['termination']['status'], 'qualification':'software_fixture' if allow_fixture else 'production_evaluation', 'result':result}
+    if diagnose_execution:
+        receipt['diagnose_execution'] = True
     if classification:
         from .execution_classification import classify_episode
         from datafarm.kernel.io import sha256_file, sha256_json

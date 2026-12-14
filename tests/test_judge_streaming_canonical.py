@@ -78,3 +78,14 @@ def test_cyclic_dictionary_remains_refused():
         protocol.sha(value)
     with pytest.raises(protocol.JudgeError):
         protocol.finite_tree(value)
+
+
+def test_judge_reuses_kernel_encoder():
+    from datafarm.kernel.io import iter_canonical_json_bytes
+    assert protocol.canonical_chunks is iter_canonical_json_bytes
+
+
+def test_shared_encoder_matches_existing_kernel_bytes():
+    from datafarm.kernel.io import iter_canonical_json_bytes, canonical_json_bytes
+    value = {"unicode": "机器人😀" * 40000, "rows": [1, -0.0, 1e-30, None]}
+    assert b"".join(iter_canonical_json_bytes(value)) == canonical_json_bytes(value)
