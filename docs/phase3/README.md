@@ -69,7 +69,12 @@ Preserve interrupted work and mark BLOCKED awaiting server restoration at stop.
 Phase4 waits for explicit user start. No final Phase3 freeze/tag or PR merge while
 mandatory gates remain incomplete. This checkpoint is not a final acceptance report.
 
-## Latest verified closeout update (2026-12-14)
+## Historical closeout evidence — superseded checkpoint
+
+The following section preserves earlier results and the pending/gap states recorded
+at that checkpoint. It is **historical, not current status**. The current checkpoint
+above supersedes its pending statements for readbacks354/388/400 and Native391/431;
+all original failures and source scopes remain unchanged.
 
 Software commit `10e2c198479ab465453fd899064e6c229f646a25` passed both
 [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49197008266)
