@@ -111,8 +111,13 @@ def test_pi_phase_is_priced_from_session_files_and_recorded(task):
 
 def test_a_response_past_the_cap_is_marked(task, monkeypatch):
     monkeypatch.setenv('STUB_OUTPUT', '1000000')
-    row = run(task, cfg=config(phase_caps_usd={'P1': 1}))
-    assert row['status'] == 'done' and row['over_cap'] is True
+    # This case covers final accounting after a completed response. A 50ms
+    # live poll races Python startup on loaded runners and may legitimately
+    # stop the stub before message_end. Wait for completion here; the next
+    # test retains the short poll and verifies enforcement on a live session.
+    row = run(task, cfg=config(phase_caps_usd={'P1': 1}, poll_seconds=30))
+    assert row['exit'] == 0 and row['status'] == 'done' and row['over_cap'] is True
+    assert row['phase_usd'] > 1
 
 
 def test_phase_cap_kills_the_session_and_keeps_the_record(task, monkeypatch):
