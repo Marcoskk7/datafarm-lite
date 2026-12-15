@@ -53,9 +53,9 @@ def test_bind_verifies_static_once_assert_only_metadata(tmp_path, monkeypatch):
     store, ep, raw = fixture(tmp_path)
     opened = []
     original = store.open_verified_file
-    def track(ref):
+    def track(ref, *, max_bytes):
         opened.append(ref)
-        return original(ref)
+        return original(ref, max_bytes=max_bytes)
     monkeypatch.setattr(store, "open_verified_file", track)
     monkeypatch.setattr(codec, "compress_geometry", lambda *_a, **_k: pytest.fail("JSON compression"))
     monkeypatch.setattr(codec, "resolve_binary_geometry_world", lambda *_a, **_k: pytest.fail("world expansion"))
@@ -74,7 +74,7 @@ def test_missing_store_and_missing_binary_reject_at_bind(tmp_path, monkeypatch):
     store, ep, raw = fixture(tmp_path)
     with pytest.raises(ValueError, match="artifact store"):
         measurements.bind_measurements(ep, raw)
-    def missing(*_):
+    def missing(*_, max_bytes):
         raise ArtifactIntegrityError("missing binary")
     monkeypatch.setattr(store, "open_verified_file", missing)
     with pytest.raises(ArtifactIntegrityError):
@@ -268,11 +268,11 @@ def test_partial_channel_transform_and_diagnostic_integrity(tmp_path, mutation):
 def test_partial_dropping_both_channel_and_transform_shape_requires_diagnostic(tmp_path):
     store, ep, raw = fixture(tmp_path)
     raw.update(coverage="partial", unavailable_reason="MISSING")
-    removed = raw["geometry_transforms"][0]["shapes"].pop()
+    removed = raw["geometry_transforms"][1]["shapes"].pop()
     source = raw["geometry_catalog"]["entries"][removed["geometry_id"]]["geometry_source"]
-    raw["hard_substeps"][0][source]["shapes"] = []
-    raw["hard_substeps"][0][source]["coverage"] = "partial"
-    channel_diagnostic = {"control_step": 0, "substep_index": 0, "time_s": .05,
+    raw["hard_substeps"][1][source]["shapes"] = []
+    raw["hard_substeps"][1][source]["coverage"] = "partial"
+    channel_diagnostic = {"control_step": 0, "substep_index": 1, "time_s": .1,
         "geometry_source": source, "source_mapping": {}, "availability": "unavailable", "reason_code": "MISSING"}
     raw["geometry_unavailable"] = [channel_diagnostic]
     with pytest.raises(ValueError, match="known geometry shape"):
@@ -321,3 +321,149 @@ def test_bound_top_level_policy_hash_tamper_rejected(tmp_path):
     bound[codec.BINARY_GEOMETRY_POLICY_KEY] = "f" * 64
     with pytest.raises(ValueError, match="policy binding"):
         measurements.assert_measurements_valid(bound, ep)
+
+
+@pytest.mark.parametrize("failure", ["backend_read", "source_unavailable"])
+def test_successful_substep_then_whole_source_failure_binds_partial(tmp_path, failure):
+    from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
+    store, ep, raw = fixture(tmp_path)
+    failed = raw["hard_substeps"][1]
+    if failure == "backend_read":
+        for source in codec.BINARY_GEOMETRY_SOURCES:
+            failed.pop(source)
+        failed.update(availability="unavailable", reason_code="BACKEND_READ_UNAVAILABLE")
+    else:
+        failed["backend_source_geometry"] = {
+            "availability": "unavailable", "coverage": "partial", "shapes": []}
+    capture = NewtonMeasurementCapture([], store=store)
+    capture.geometry_catalog = raw["geometry_catalog"]
+    capture.rows = raw["hard_substeps"]
+    capture.count = 2
+    capture.reason = "BACKEND_READ_UNAVAILABLE" if failure == "backend_read" else None
+    exported = capture.export(ep)
+    before = deepcopy(exported)
+    bound = measurements.bind_measurements(ep, exported, store=store)
+    assert exported == before
+    assert bound["coverage"] == "partial"
+    assert bound["geometry_unavailable"] == exported["geometry_unavailable"]
+    assert all(d["source_mapping"] == {} for d in bound["geometry_unavailable"])
+    measurements.assert_measurements_valid(bound, ep)
+    exported.update(coverage="complete", unavailable_reason=None)
+    with pytest.raises(ValueError):
+        measurements.bind_measurements(ep, exported, store=store)
+
+
+def later_geometry(store, raw):
+    source = "backend_source_geometry"
+    entry = codec.publish_binary_geometry(store, geometry_source=source,
+        source_identity={"source": source, "body_index": 1}, shape_type="mesh",
+        vertices_local=np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]]),
+        local_transform=np.eye(4), topology={"triangle_indices": np.array([0, 1, 2])})
+    raw["geometry_catalog"]["entries"][entry["geometry_id"]] = entry
+    shape = {"geometry_id": entry["geometry_id"], "body_pose": np.eye(4).tolist(),
+        "shape_transform": np.eye(4).tolist(), "source_mapping": entry["source_identity"]}
+    raw["geometry_transforms"][1]["shapes"].append(deepcopy(shape))
+    raw["hard_substeps"][1][source]["shapes"].append({**deepcopy(shape), "availability": "available"})
+    return shape
+
+
+def test_partial_later_identity_discovery_is_not_retroactive(tmp_path):
+    store, ep, raw = fixture(tmp_path)
+    late = later_geometry(store, raw)
+    raw.update(coverage="partial", unavailable_reason="LATE_DISCOVERY")
+    before = deepcopy(raw)
+    bound = measurements.bind_measurements(ep, raw, store=store)
+    assert raw == before
+    assert bound["coverage"] == "partial"
+    assert bound["geometry_unavailable"] == []
+    assert late not in bound["geometry_transforms"][0]["shapes"]
+    measurements.assert_measurements_valid(bound, ep)
+    raw.update(coverage="complete", unavailable_reason=None)
+    with pytest.raises(ValueError, match="known geometry shape"):
+        measurements.bind_measurements(ep, raw, store=store)
+
+
+def test_partial_discovered_identity_requires_diagnostic_on_later_absence(tmp_path):
+    store, ep, raw = fixture(tmp_path)
+    late = later_geometry(store, raw)
+    raw.update(configured_substeps=3, coverage="partial", unavailable_reason="MISSING")
+    raw["hard_substeps"].append(deepcopy(raw["hard_substeps"][0]))
+    raw["geometry_transforms"].append(deepcopy(raw["geometry_transforms"][0]))
+    for i, (row, transform) in enumerate(zip(raw["hard_substeps"], raw["geometry_transforms"])):
+        row.update(substep_index=i, time_s=(i + 1) / 3 * .1)
+        transform.update(substep_index=i, time_s=row["time_s"])
+    source = "backend_source_geometry"
+    raw["hard_substeps"][2][source]["coverage"] = "partial"
+    diagnostic = {"control_step": 0, "substep_index": 2, "time_s": .1,
+        "geometry_source": source, "source_mapping": {},
+        "availability": "unavailable", "reason_code": "MISSING"}
+    raw["geometry_unavailable"] = [diagnostic]
+    with pytest.raises(ValueError, match="known geometry shape"):
+        measurements.bind_measurements(ep, raw, store=store)
+    raw["geometry_unavailable"].append({**diagnostic, "source_mapping": late["source_mapping"]})
+    assert measurements.bind_measurements(ep, raw, store=store)["coverage"] == "partial"
+
+
+@pytest.mark.parametrize("mutation", ["drop_transform", "wrong_pose", "wrong_source"])
+def test_later_discovery_preserves_available_transform_consistency(tmp_path, mutation):
+    store, ep, raw = fixture(tmp_path)
+    late = later_geometry(store, raw)
+    raw.update(coverage="partial", unavailable_reason="LATE_DISCOVERY")
+    if mutation == "drop_transform": raw["geometry_transforms"][1]["shapes"].pop()
+    elif mutation == "wrong_pose": raw["geometry_transforms"][1]["shapes"][-1]["body_pose"][0][3] = 9
+    else: raw["geometry_catalog"]["entries"][late["geometry_id"]]["geometry_source"] = "source_geometry"
+    with pytest.raises(ValueError):
+        measurements.bind_measurements(ep, raw, store=store)
+
+
+@pytest.mark.parametrize("failure", ["missing_channel", "source_unavailable"])
+def test_whole_source_failure_requires_source_diagnostic(tmp_path, failure):
+    store, ep, raw = fixture(tmp_path)
+    raw.update(coverage="partial", unavailable_reason="BACKEND_READ_UNAVAILABLE")
+    source = "backend_source_geometry"
+    row = raw["hard_substeps"][1]
+    if failure == "missing_channel": row.pop(source)
+    else: row[source] = {"availability": "unavailable", "coverage": "partial", "shapes": []}
+    raw["geometry_transforms"][1]["shapes"] = [s for s in raw["geometry_transforms"][1]["shapes"]
+        if raw["geometry_catalog"]["entries"][s["geometry_id"]]["geometry_source"] != source]
+    with pytest.raises(ValueError, match="diagnostic"):
+        measurements.bind_measurements(ep, raw, store=store)
+
+
+def test_partial_concrete_diagnostic_discovers_identity_before_publication(tmp_path):
+    store, ep, raw = fixture(tmp_path)
+    raw.update(coverage="partial", unavailable_reason="MISSING")
+    source = "backend_source_geometry"
+    entry = next(e for e in raw["geometry_catalog"]["entries"].values() if e["geometry_source"] == source)
+    for row, transform in zip(raw["hard_substeps"], raw["geometry_transforms"]):
+        row[source]["shapes"] = []
+        row[source]["coverage"] = "partial"
+        transform["shapes"] = [s for s in transform["shapes"] if s["geometry_id"] != entry["geometry_id"]]
+        raw["geometry_unavailable"].append({"geometry_source": source, "source_mapping": {},
+            "availability": "unavailable", "reason_code": "MISSING",
+            **{k: row[k] for k in ("control_step", "substep_index", "time_s")}})
+    raw["geometry_unavailable"].append({**raw["geometry_unavailable"][0],
+        "source_mapping": entry["source_identity"]})
+    with pytest.raises(ValueError, match="known geometry shape"):
+        measurements.bind_measurements(ep, raw, store=store)
+    raw["geometry_unavailable"].append({**raw["geometry_unavailable"][1],
+        "source_mapping": entry["source_identity"]})
+    assert measurements.bind_measurements(ep, raw, store=store)["coverage"] == "partial"
+
+
+def test_complete_historical_revision_preserves_identity_coverage(tmp_path):
+    store, ep, raw = fixture(tmp_path)
+    source = "backend_source_geometry"
+    old = next(e for e in raw["geometry_catalog"]["entries"].values() if e["geometry_source"] == source)
+    new = codec.publish_binary_geometry(store, geometry_source=source,
+        source_identity=old["source_identity"], shape_type="mesh",
+        vertices_local=np.array([[0., 0., 0.], [2., 0., 0.], [0., 1., 0.]]),
+        local_transform=np.eye(4), topology={"triangle_indices": np.array([0, 1, 2])})
+    assert old["geometry_id"] != new["geometry_id"]
+    raw["geometry_catalog"]["entries"][new["geometry_id"]] = new
+    raw["hard_substeps"][1][source]["shapes"][0]["geometry_id"] = new["geometry_id"]
+    for shape in raw["geometry_transforms"][1]["shapes"]:
+        if shape["geometry_id"] == old["geometry_id"]: shape["geometry_id"] = new["geometry_id"]
+    bound = measurements.bind_measurements(ep, raw, store=store)
+    assert bound["coverage"] == "complete"
+    measurements.assert_measurements_valid(bound, ep)

@@ -247,6 +247,8 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
     Partial permits gaps, not contradictory available evidence or anonymous shape
     loss. A whole missing channel uses its explicit source-level diagnostic;
     known unavailable shapes must each retain their own source mapping/reason.
+    Partial discovery is chronological; complete coverage still checks the full
+    catalog at every sample.
     """
     from datafarm.kernel.measurement_geometry_codec import BINARY_GEOMETRY_SOURCES
     def diagnostic_matches(diagnostic, source, mapping, clock, *, gid=None):
@@ -257,14 +259,17 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
     from datafarm.kernel.io import sha256_json
     identities = {sha256_json({"source": entry["geometry_source"], "mapping": entry["source_identity"]}): entry
                   for entry in entries.values()}
+    known = set(identities) if value["coverage"] == "complete" else set()
     for row, transform in zip(rows, transforms):
         clock = tuple(row[k] for k in ("control_step", "substep_index", "time_s"))
         available = {}
+        missing_sources = set()
         for source in BINARY_GEOMETRY_SOURCES:
             channel = row.get(source)
             if channel is None:
                 if not any(diagnostic_matches(d, source, {}, clock) for d in unavailable):
                     raise ValueError("missing geometry source channel diagnostic")
+                missing_sources.add(source)
                 continue
             if type(channel) is not dict or type(channel.get("shapes")) is not list:
                 raise ValueError("geometry source channel requires explicit shape records")
@@ -275,6 +280,8 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
             if not shapes or channel.get("availability") == "unavailable" or channel.get("coverage") != "complete":
                 if not any(diagnostic_matches(d, source, {}, clock) for d in unavailable):
                     raise ValueError("partial geometry source channel requires diagnostic")
+            if channel.get("availability") == "unavailable" and not shapes:
+                missing_sources.add(source)
             for shape in shapes:
                 if type(shape) is not dict:
                     raise ValueError("explicit geometry shape required")
@@ -296,13 +303,22 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
                         raise ValueError("missing per-shape geometry diagnostic")
                 else:
                     raise ValueError("explicit geometry shape availability required")
-        # Historical revisions share one source identity. An absent known shape
-        # must have a concrete diagnostic, not only an anonymous channel reason.
+        # Historical revisions share one source identity. Partial captures learn
+        # identities from evidence, not from the final (possibly later) catalog.
+        # Whole-source failures are unknown; shape loss in a present channel still
+        # needs a concrete diagnostic.
         present = {sha256_json({"source": entries[gid]["geometry_source"], "mapping": shape["source_mapping"]})
                    for gid, shape in available.items()}
-        for identity, entry in identities.items():
-            if identity not in present and not any(diagnostic_matches(
-                    d, entry["geometry_source"], entry["source_identity"], clock) for d in unavailable):
+        known.update(present)
+        known.update(sha256_json({"source": d["geometry_source"], "mapping": d["source_mapping"]})
+                     for d in unavailable
+                     if tuple(d.get(k) for k in ("control_step", "substep_index", "time_s")) == clock
+                     and d["source_mapping"])
+        for identity in known.intersection(identities):
+            entry = identities[identity]
+            if (entry["geometry_source"] not in missing_sources
+                    and identity not in present and not any(diagnostic_matches(
+                    d, entry["geometry_source"], entry["source_identity"], clock) for d in unavailable)):
                 raise ValueError("missing known geometry shape requires concrete diagnostic")
         actual = transform.get("shapes")
         if type(actual) is not list or len(actual) != len(available):
