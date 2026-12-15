@@ -809,7 +809,7 @@ portable commands. Retrieve the original artifact closure before large-input
 verification; never synthesize missing geometry or call a transformed old input
 an unchanged2.23GB regression. Recorded `LOCAL_IK_NONCONVERGENCE` remains failure.
 
-Final-source full CI and real resource qualification are pending. No Phase3
+Full Linux software validation at source `3862f61` completed: 4498 passed, 28 skipped, and 161 subtests passed (1302.92s). Both GitHub workflows at `0488eb8` passed. These results do not cover later review repairs; final-source CI and real resource qualification remain pending. No Phase3
 freeze or Phase4 work follows from these software changes alone.
 
 
@@ -822,3 +822,13 @@ This verifies current codec/file-store use on retained pixels only. There is no
 GPU readback or complete-capture PASS, and no retained independent terminal to
 qualify. The experiment receipt is `q6-retained-codec494.json`; its hash and
 archive location are recorded in the private checkpoint.
+
+
+Independent review follow-up: verified file snapshots reject oversized backing
+files before copying; Newton checks aggregate catalog/artifact budgets before
+publication and commits static fingerprints only after successful publication.
+Partial geometry coverage learns identities chronologically, preserves whole-source
+read failures as unknown, and still rejects unexplained known-shape loss.
+Current local Judge/binary/Newton/codec integration:204passed,5skipped.
+These are software regressions, not retained Q2/Q3 full-geometry acceptance.
+
