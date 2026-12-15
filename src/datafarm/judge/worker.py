@@ -391,10 +391,141 @@ def _validate_and_prepare(payload):
     _execute(payload, limits_installed=True, prepare_only=True)
 
 
+def ingest_stage_budgets(ingest_cpu, ingest_wall):
+    """Host-only finite stage caps; defaults retain the effective overall caps."""
+    budgets = {}
+    for stage in ("input_read", "json_parse", "validation"):
+        values = []
+        for kind, default, ceiling in (("CPU", ingest_cpu, 3600),
+                                       ("WALL", ingest_wall, 7200)):
+            name = "DATAFARM_JUDGE_MAX_" + stage.upper() + "_" + kind + "_S"
+            try:
+                value = float(os.environ.get(name, default))
+            except (ValueError, TypeError):
+                raise ValueError("Invalid " + stage + " " + kind + " budget") from None
+            if not math.isfinite(value) or not 0 < value <= ceiling:
+                raise ValueError("Invalid " + stage + " " + kind + " budget")
+            values.append(value)
+        budgets[stage] = tuple(values)
+    return budgets
+
+
+class _IngestStages:
+    """Reuse process timers, without resetting cumulative RLIMIT_CPU.
+
+    POSIX REAL/PROF timers interrupt blocking reads and Python work. Python
+    handlers can be delayed by C calls holding the GIL (including JSON parsing);
+    end checks detect overruns but are NOT a hard realtime C-call deadline.
+    Platforms without setitimer have cooperative/end checks only. The existing
+    host timeout and overall process resource limits remain the final backstop.
+    No threads, subprocesses or copies of the input tree are introduced here.
+    """
+    def __init__(self, budgets, cpu, wall, cpu_start, wall_start, diagnostics):
+        self.budgets, self.cpu, self.wall = budgets, cpu, wall
+        self.cpu_start, self.wall_start = cpu_start, wall_start
+        self.diagnostics = diagnostics
+        self.stage = None
+        self.saved = {}
+        self.saved_cpu_handler = None
+        self.timers = hasattr(signal, "setitimer") and hasattr(signal, "ITIMER_PROF")
+
+    def install(self):
+        if sys.platform == "linux":
+            self.saved_cpu_handler = signal.signal(signal.SIGXCPU, self._overall_cpu_expired)
+        if self.timers:
+            for signum, timer in ((signal.SIGALRM, signal.ITIMER_REAL),
+                                  (signal.SIGPROF, signal.ITIMER_PROF)):
+                self.saved[signum] = (signal.getsignal(signum), signal.getitimer(timer), timer)
+                signal.signal(signum, self._expired)
+        self.diagnostics["ingest_stage_enforcement"] = (
+            "posix-timers-with-python-handler-delay" if self.timers else "cooperative-checks")
+        self.diagnostics["ingest_stage_budgets"] = {
+            name: {"max_cpu_s": cap[0], "max_wall_s": cap[1]}
+            for name, cap in self.budgets.items()}
+
+    def _stop_timers(self):
+        if self.timers:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.setitimer(signal.ITIMER_PROF, 0)
+
+    def _fail(self, reason):
+        self._stop_timers()
+        raise TimeoutError(reason)
+
+    def _overall_cpu_expired(self, signum, frame):
+        self._fail("INGEST_CPU_TIME_EXCEEDED")
+
+    def _expired(self, signum, frame):
+        # A timer may be rounded by the kernel; rearm if it fired just early.
+        self.check()
+        self._arm()
+
+    def check(self):
+        now_cpu, now_wall = time.process_time(), time.monotonic()
+        if now_cpu - self.cpu_start >= self.cpu:
+            self._fail("INGEST_CPU_TIME_EXCEEDED")
+        if now_wall - self.wall_start >= self.wall:
+            self._fail("INGEST_WALL_TIME_EXCEEDED")
+        if self.stage is not None:
+            cap_cpu, cap_wall = self.budgets[self.stage]
+            if now_cpu - self.stage_cpu >= cap_cpu:
+                self._fail(self.stage.upper() + "_CPU_TIME_EXCEEDED")
+            if now_wall - self.stage_wall >= cap_wall:
+                self._fail(self.stage.upper() + "_WALL_TIME_EXCEEDED")
+
+    def _arm(self):
+        if not self.timers:
+            return
+        cpu = self.cpu - (time.process_time() - self.cpu_start)
+        wall = self.wall - (time.monotonic() - self.wall_start)
+        if self.stage is not None:
+            cap_cpu, cap_wall = self.budgets[self.stage]
+            cpu = min(cpu, cap_cpu - (time.process_time() - self.stage_cpu))
+            wall = min(wall, cap_wall - (time.monotonic() - self.stage_wall))
+        signal.setitimer(signal.ITIMER_REAL, max(wall, 0.000001))
+        signal.setitimer(signal.ITIMER_PROF, max(cpu, 0.000001))
+
+    def phase(self, stage):
+        from contextlib import contextmanager
+        @contextmanager
+        def scope():
+            self.check()
+            self.stage = stage
+            self.stage_cpu, self.stage_wall = time.process_time(), time.monotonic()
+            self.diagnostics["processing_stage"] = stage
+            self._arm()
+            completed = False
+            try:
+                yield
+                self.check()
+                completed = True
+            finally:
+                # Failure must unwind with timers disabled: rearming an
+                # expired overall timer could replace the original exception.
+                self._stop_timers()
+                self.diagnostics[stage + "_cpu_time"] = time.process_time() - self.stage_cpu
+                self.diagnostics[stage + "_wall_time"] = time.monotonic() - self.stage_wall
+                self.stage = None
+                if completed:
+                    self._arm()
+        return scope()
+
+    def close(self):
+        for _, (_, _, timer) in self.saved.items():
+            signal.setitimer(timer, 0)
+        for signum, (handler, previous, timer) in self.saved.items():
+            signal.signal(signum, handler)
+            signal.setitimer(timer, *previous)
+        self.saved.clear()
+        if self.saved_cpu_handler is not None:
+            signal.signal(signal.SIGXCPU, self.saved_cpu_handler)
+            self.saved_cpu_handler = None
+
+
 def main(argv=None):
     """Bound ingest independently, then execute against the validated COW tree."""
     wall, cpu = time.monotonic(), time.process_time()
-    saved_signals = {}
+    stages = None
     private_cgroup_before = _cgroup_snapshot()
     diagnostics = {"schema_version": "judge-resource-diagnostics/1", "processing_stage": "bootstrap",
                    "cgroup_before": _portable_cgroup(private_cgroup_before)}
@@ -406,70 +537,53 @@ def main(argv=None):
         max_input, memory_mb, timeout_s = int(args[0]), int(args[1]), float(args[2])
         validate_worker_resources(max_input, memory_mb, timeout_s)
         ingest_cpu, ingest_wall = ingest_budget()
+        stage_budgets = ingest_stage_budgets(ingest_cpu, ingest_wall)
         # On Linux the Judge runs in a fresh fork child. The parent's CPU
         # guard covers only its ingest/supervision work, never child CPU time.
         # Windows uses the phase-local watchdog in this dedicated worker.
         parent_cpu = ingest_cpu if sys.platform == "linux" else ingest_cpu + math.ceil(timeout_s) + 2
         resource_limits(memory_mb, parent_cpu, file_bytes=max_input,
                         cpu_hard_s=max(parent_cpu + 2, timeout_s))
-        if sys.platform == "linux":
-            def ingest_wall_expired(signum, frame):
-                raise TimeoutError("INGEST_WALL_TIME_EXCEEDED")
-            def ingest_cpu_expired(signum, frame):
-                raise TimeoutError("INGEST_CPU_TIME_EXCEEDED")
-            for signum, handler in ((signal.SIGALRM, ingest_wall_expired),
-                                    (signal.SIGXCPU, ingest_cpu_expired)):
-                saved_signals[signum] = signal.signal(signum, handler)
-            signal.setitimer(signal.ITIMER_REAL, ingest_wall)
-        diagnostics["processing_stage"] = "input_read"
-        # Spool bounded chunks; json.load still creates a complete object tree,
-        # but raw bytes are not retained alongside it during execution.
+        stages = _IngestStages(stage_budgets, ingest_cpu, ingest_wall, cpu, wall, diagnostics)
+        stages.install()
+        # Spool bounded chunks; raw bytes are released before Judge execution.
         with tempfile.TemporaryFile(mode="w+b") as spool:
-            size = 0
-            while True:
-                chunk = sys.stdin.buffer.read(min(1024**2, max_input + 1 - size))
-                if not chunk:
-                    break
-                size += len(chunk)
-                check(size <= max_input, "Worker input exceeds limit")
-                spool.write(chunk)
-                if time.monotonic() - wall > ingest_wall:
-                    raise TimeoutError("INPUT_READ_WALL_TIME_EXCEEDED")
-            del chunk
-            diagnostics.update(input_read_wall_time=time.monotonic() - wall,
-                               input_read_cpu_time=time.process_time() - cpu)
-            spool.seek(0)
-            diagnostics["processing_stage"] = "json_parse"
-            parse_wall, parse_cpu = time.monotonic(), time.process_time()
-            payload = json.load(spool)
-            diagnostics.update(json_parse_wall_time=time.monotonic() - parse_wall,
-                               json_parse_cpu_time=time.process_time() - parse_cpu)
-            check(time.process_time() - cpu <= ingest_cpu, "JSON_PARSE_CPU_TIME_EXCEEDED")
-            check(time.monotonic() - wall <= ingest_wall, "JSON_PARSE_WALL_TIME_EXCEEDED")
+            with stages.phase("input_read"):
+                size = 0
+                while True:
+                    stages.check()
+                    chunk = sys.stdin.buffer.read(min(1024**2, max_input + 1 - size))
+                    stages.check()
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    check(size <= max_input, "Worker input exceeds limit")
+                    spool.write(chunk)
+                del chunk
+                spool.seek(0)
+            with stages.phase("json_parse"):
+                payload = json.load(spool)
         check(type(payload.get('max_input')) is int and payload['max_input'] == max_input,
               'Worker payload input limit mismatch')
         check(type(payload.get('memory_mb')) is int and payload['memory_mb'] == memory_mb,
               'Worker payload memory limit mismatch')
         check(type(payload.get('timeout_s')) in (int, float) and payload['timeout_s'] == timeout_s,
               'Worker payload timeout mismatch')
-        diagnostics["processing_stage"] = "validation"
-        validation_wall, validation_cpu = time.monotonic(), time.process_time()
-        from datafarm.kernel.measurement_transport import transport_scope
-        from datafarm.kernel.measurement_geometry_codec import binary_geometry_scope
-        with transport_scope(payload.get("measurement_transport_limits")), binary_geometry_scope(
-                payload.get("binary_geometry_limits")):
-            _validate_and_prepare(payload)
-        diagnostics.update(validation_wall_time=time.monotonic() - validation_wall,
-                           validation_cpu_time=time.process_time() - validation_cpu,
-                           ingest_wall_time=time.monotonic() - wall,
+        with stages.phase("validation"):
+            from datafarm.kernel.measurement_transport import transport_scope
+            from datafarm.kernel.measurement_geometry_codec import binary_geometry_scope
+            with transport_scope(payload.get("measurement_transport_limits")), binary_geometry_scope(
+                    payload.get("binary_geometry_limits")):
+                _validate_and_prepare(payload)
+        diagnostics.update(ingest_wall_time=time.monotonic() - wall,
                            ingest_cpu_time=time.process_time() - cpu,
                            input_bytes=size, peak_rss=_rss_bytes(),
                            max_ingest_cpu_s=ingest_cpu, max_ingest_wall_s=ingest_wall,
                            max_judge_cpu_s=timeout_s)
         check(diagnostics["ingest_cpu_time"] <= ingest_cpu, "INGEST_CPU_TIME_EXCEEDED")
         check(diagnostics["ingest_wall_time"] <= ingest_wall, "INGEST_WALL_TIME_EXCEEDED")
+        stages.close()
         if sys.platform == "linux":
-            signal.setitimer(signal.ITIMER_REAL, 0)
             # Ingest is finished. Reserve bounded parent supervision CPU without
             # charging child CPU or trying to raise the inherited hard ceiling.
             import resource
@@ -489,10 +603,8 @@ def main(argv=None):
     except Exception as exc:
         response = {'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)[:500]}
     finally:
-        if saved_signals:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            for signum, handler in saved_signals.items():
-                signal.signal(signum, handler)
+        if stages is not None:
+            stages.close()
     private_cgroup_after = _cgroup_snapshot()
     diagnostics["cgroup_after"] = _portable_cgroup(private_cgroup_after)
     diagnostics["total_wall_time"] = time.monotonic() - wall
