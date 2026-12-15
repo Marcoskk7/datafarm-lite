@@ -5,7 +5,62 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
-## Closeout checkpoint — 2026-12-14, 14:49 Asia/Shanghai
+## Closeout checkpoint — 2026-12-15
+
+**Phase 3 remains incomplete.** Current review branch HEAD before this documentation
+update is `55e81d70c26e7d5ab77dc4e7c86efa4311f7aac0`; its
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49232268844)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49232278379)
+passed **4209 tests / 36 skipped / 161 subtests**. Skips remain NOT EXECUTED.
+Runtime verifier source remains `2cf7c977f16535cc04f9d6cc2a469cd6b70bb190`.
+PR #60 stays Draft; no main push or merge is authorized.
+
+| Gate | Status | Verified scope and remaining gap |
+| --- | --- | --- |
+| G1 Environment Isolation | PASS | Restored-host isolation/source/version/import/Torch audit465 passed the explicitly approved named dependency exceptions; raw pip FAIL retained. Existing PRoot identity/IPC evidence is separately scoped; weak isolation, `security_boundary=false`. |
+| G2 Camera Decoupling | NOT EXECUTED | Actual C1/C2/C6 readbacks exist; complete final-source camera qualification remains incomplete. |
+| G3 Observation Quality Gate | FAIL | Q5/Q7/Q8 expected negative results preserved; Q2/Q3 fail before a Quality verdict, Q4 remains unexecuted, Q6 recovery queued. |
+| G4 Isaac Lab End-to-End | BLOCKED | Original409 independent HDF5 readback now passed; complete Judge input-use and final-source dynamic qualification remain unverified. |
+| G5 Regression & Documentation | NOT EXECUTED | CI and Native431 independent reproduction passed within their documented scope; complete final stage review remains incomplete. |
+
+Original409 independent readback child
+`PRUN-20261215-1246-isaac409-readback-resume460` completed exit0 and finalized1/1.
+It verified122 pixel-exact original RGB frames (head61, left_wrist61),37 numeric
+datasets, source steps0..240, terminal step240, tail interval236..240, clocks,
+extrinsics, source bindings and before/after file identity. Receipt SHA256:
+`2c6e6a3ebd911c63728e906a0cc1cbe9b6d09a18a1720ea7fea16753eafe1e5e`.
+HDF5 SHA256: `75ed949e545cb1cd62b05090c3c4d466237e6c0cbf6130f0c965afd4e9372062`.
+Verifier2cf7c97 checks capture10e2c19; this scoped reuse did not recapture or alter
+raw images/actions. The recorded task timeout `LOCAL_IK_NONCONVERGENCE` remains;
+data integrity is not a claim of grasp success or Judge acceptance.
+
+New-host environment audit465 completed exit0 with
+`PASS_WITH_APPROVED_DEPENDENCY_EXCEPTIONS`; receipt SHA256:
+`331561ddfead15987309127c39b2180fea2e97328254ec30b85e4587cb83b428`.
+Actual official archive/source binding, independent environment origins, imports,
+versions and tiny CUDA computation passed. Raw `pip check` still FAIL, not PASS.
+This audit does not certify standalone Sim startup, physics, RGB or Instance ID.
+No reinstall, global dependency or driver changes were made.
+
+Actual Q2/Q3 run scripts supplied their measurement policies. Both exceeded
+`max_nodes=500000000` at `compress_geometry -> _summary -> inspect` before sealing,
+not because the CLI omitted the policy. Their failures are not expected negative
+Quality verdicts. No unchanged retry or arbitrary limit waiver was performed.
+Judge466 resumes only original409 evaluation with the original frozen source and
+limits; Q6-467 serially waits for it, then uses repaired input434 and new-host
+readiness465. Both are pending and cannot support PASS until their actual outputs
+are verified.
+
+Evidence is retained under `/opt/data/private/datafarm-i04-resume-20261211/evidence/`:
+`isaac409-readback-resume460/`, `newhost-environment465/`,
+`isaac409-judge-resume466/`, `quality-q6-newhost467/`, and all original failed runs.
+The restored private NFS mount was verified; independent jump-host backup is not
+yet confirmed. The old-instance December14 stop and Phase4 waiting instructions
+are historical. On December15 the user authorized the restored server and automatic
+Phase4 **only after every mandatory Phase3 gate PASS**. No Phase3 final freeze/tag
+or Phase4 experiment has started. All output remains simulation-synthetic.
+
+## Historical checkpoint — 2026-12-14, 14:49 Asia/Shanghai
 
 Phase3 remains incomplete. Runtime/software commit
 `2cf7c977f16535cc04f9d6cc2a469cd6b70bb190` passed both

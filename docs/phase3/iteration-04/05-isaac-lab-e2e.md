@@ -213,7 +213,7 @@ failures, raw Episode, PNG, labels or quality receipts.
 | Q8 | Separate derived sidecar corrupts timestamps only | CPU contract derivation; GPU source NOT EXECUTED |
 
 Current execution and acceptance status is maintained in the
-[latest closeout update](../README.md#latest-verified-closeout-update-2026-12-14).
+[latest closeout update](../README.md#closeout-checkpoint--2026-12-15).
 Actual captures/readbacks do not establish complete C/Q matrix acceptance.
 
 Q2/Q3/Q4 are physical scene/interaction experiments, never image erasure, synthetic
@@ -528,7 +528,7 @@ inferred from a URDF mount or from successful simulated camera pose readback.
 
 ## Latest finite-budget recovery boundary
 
-See the [latest stage status](../README.md#latest-verified-closeout-update-2026-12-14) for current software/Native results and preserved C1-205/C6-215 failures.
+See the [latest stage status](../README.md#closeout-checkpoint--2026-12-15) for current software/Native results and preserved C1-205/C6-215 failures.
 C1-205 used the explicit trusted8GiB/500M-node transport policy; it ended with SIGKILL before sealing, not a child timeout. C6-215 exhausted100 combined-view frame slots during terminal capture. Budget all requested views and a terminal frame per view; never reduce density or omit the terminal image to fit the budget.
 Audit the actual container memory quota, not only host free RAM, before large encodings or concurrent runs. Record exact kill evidence separately from suspected memory pressure. Codec limits, Episode byte caps, total capture frames/bytes and Judge IPC budgets are independent. Wider limits alone are not qualification.
 
