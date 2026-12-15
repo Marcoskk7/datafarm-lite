@@ -416,6 +416,8 @@ def geometry_receipt(store, episode, requests, *, limits=None,
             raise ValueError('duplicate geometry evidence request')
         seen.add(identity)
         entry = catalog[gid]
+        if 'analytic' in entry:
+            raise ValueError('numeric vertex receipt does not support analytic planes; use explicit plane resolver')
         count = entry['arrays']['vertices_local']['shape'][0]
         if type(count) is not int or count <= 0:
             raise ValueError('positive numeric vertex count required')
@@ -484,6 +486,8 @@ def validate_geometry_receipt(receipt, episode):
             raise ValueError('derived geometry identity/coverage differs')
         seen.add(identity)
         entry = catalog[request['geometry_id']]
+        if 'analytic' in entry:
+            raise ValueError('numeric vertex receipt does not support analytic planes')
         if not is_sha256(record.get('geometry_hash')) or record['geometry_hash'] != entry['geometry_hash']:
             raise ValueError('derived geometry catalog hash differs')
         step, sub = request['control_step'], request['substep_index']

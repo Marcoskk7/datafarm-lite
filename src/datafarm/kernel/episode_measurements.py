@@ -3,7 +3,7 @@ from copy import deepcopy
 from datafarm.kernel.io import sha256_json
 from datafarm.kernel.measurement_transport import require_binding, KEY
 
-PROFILE = "episode-measurements/2"
+PROFILE = "episode-measurements/3"
 
 
 def _consume_canonical_json(value):

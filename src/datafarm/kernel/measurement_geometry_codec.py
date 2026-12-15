@@ -592,7 +592,11 @@ def consume_geometry(envelope, *, limits=None):
 
 # Current binary measurement format. Independent of the JSON subtree codec above;
 # these APIs never accept or expand that transport format.
-BINARY_GEOMETRY_SCHEMA = "binary-geometry-catalog/1"
+BINARY_GEOMETRY_SCHEMA = "binary-geometry-catalog/2"
+ANALYTIC_PLANE_SCHEMA = "analytic-plane/1"
+# Fixed conservative numeric working-data charges; not a process RSS cap.
+_ANALYTIC_PLANE_STATIC_BYTES = 160
+_ANALYTIC_PLANE_WORLD_BYTES = 1024
 BINARY_GEOMETRY_SOURCES = frozenset({"cooked_geometry", "source_geometry", "backend_source_geometry"})
 BINARY_GEOMETRY_MEDIA = "application/x-npy"
 BINARY_GEOMETRY_LIMITS = {
@@ -741,11 +745,29 @@ def _binary_affine(value):
     return matrix
 
 
+def _binary_plane(value):
+    """Exact oriented surface n dot x = offset; no finite proxy or halfspace claim."""
+    import numpy as np
+    if (type(value) is not dict or set(value) !=
+            {"schema", "normal_local", "offset_local_m", "extent"}
+            or value["schema"] != ANALYTIC_PLANE_SCHEMA or value["extent"] != "unbounded"):
+        raise ValueError("exact analytic unbounded plane required")
+    normal, offset = value["normal_local"], value["offset_local_m"]
+    if (type(normal) is not list or len(normal) != 3
+            or any(type(v) not in (int, float) or not math.isfinite(v) for v in normal)
+            or type(offset) not in (int, float) or not math.isfinite(offset)):
+        raise ValueError("finite analytic plane coefficients required")
+    if not math.isclose(float(np.linalg.norm(normal)), 1.0, rel_tol=0, abs_tol=1e-12):
+        raise ValueError("unit analytic plane normal required; no silent normalization")
+    return np.asarray([*normal, -offset], dtype=np.float64)
+
+
 def _binary_entry(entry):
     import numpy as np
     keys = {"geometry_id", "geometry_source", "source_identity", "shape_type",
             "local_transform", "arrays", "geometry_hash"}
-    if type(entry) is not dict or set(entry) != keys:
+    plane_keys = (keys - {"arrays"}) | {"analytic"}
+    if type(entry) is not dict or set(entry) not in (keys, plane_keys):
         raise ValueError("exact current binary geometry entry required")
     if entry["geometry_source"] not in BINARY_GEOMETRY_SOURCES:
         raise ValueError("distinct supported geometry source required")
@@ -758,6 +780,16 @@ def _binary_entry(entry):
     digest = _binary_json_digest(body)
     if entry["geometry_id"] != digest or entry["geometry_hash"] != digest:
         raise ValueError("geometry identity/hash differs")
+    if "analytic" in entry:
+        coefficients = _binary_plane(entry["analytic"])
+        try:
+            transformed = np.linalg.solve(_binary_affine(entry["local_transform"]).T,
+                                          coefficients)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("singular analytic plane affine") from exc
+        if not np.isfinite(transformed).all():
+            raise ValueError("nonfinite analytic plane affine result")
+        return {}
     arrays = entry["arrays"]
     if type(arrays) is not dict or "vertices_local" not in arrays:
         raise ValueError("local vertices required")
@@ -789,9 +821,13 @@ def _binary_entry(entry):
 
 
 def publish_binary_geometry(store, *, geometry_source, source_identity, shape_type,
-                            vertices_local, local_transform, topology=None, limits=None):
+                            vertices_local=None, local_transform, topology=None, limits=None,
+                            analytic=None):
     """Publish one immutable static entry; no world coordinates or old fallback.
 
+    Exactly one of vertices_local or analytic is required. Analytic uses the
+    exact analytic-plane/1 coefficients; topology is forbidden, no files, vertices
+    or finite AABB are manufactured. Catalog /1 and JSON geometry are not accepted.
     Caller supplies already source-captured arrays. Scale must be represented
     exactly once (in local vertices OR affine). Returns an entry keyed by its ID
     when inserted into a catalog. Original topology is never triangulated.
@@ -802,6 +838,22 @@ def publish_binary_geometry(store, *, geometry_source, source_identity, shape_ty
     limits = _binary_limits(limits)
     if geometry_source not in BINARY_GEOMETRY_SOURCES:
         raise ValueError("distinct supported geometry source required")
+    if analytic is not None:
+        if vertices_local is not None or topology is not None:
+            raise ValueError("analytic plane and vertex/topology arrays are mutually exclusive")
+        entry = {"geometry_source": geometry_source, "source_identity": source_identity,
+                 "shape_type": shape_type, "local_transform": _binary_affine(local_transform).tolist(),
+                 "analytic": analytic}
+        digest = _binary_json_digest(entry)
+        entry.update(geometry_id=digest, geometry_hash=digest)
+        _binary_structure(entry, limits)
+        _binary_entry(entry)
+        _binary_cap(_ANALYTIC_PLANE_STATIC_BYTES, limits["max_expanded_bytes"],
+                    "expanded_bytes", "publish_preflight", entry)
+        _binary_cap(1, limits["max_catalog_entries"], "catalog_entries", "publish_preflight", entry)
+        return json.loads(json.dumps(entry, allow_nan=False))
+    if vertices_local is None:
+        raise ValueError("local vertices or analytic plane required")
     arrays = {"vertices_local": np.asarray(vertices_local), **(topology or {})}
     # Validate metadata before publishing any artifacts.
     descriptors = {}
@@ -836,6 +888,16 @@ def publish_binary_geometry(store, *, geometry_source, source_identity, shape_ty
     entry.update(geometry_id=digest, geometry_hash=digest)
     # Detach only the small descriptor; no array tree is constructed.
     return json.loads(json.dumps(entry, allow_nan=False))
+
+
+def publish_analytic_plane(store, *, geometry_source, source_identity, local_transform,
+                           normal_local=(0.0, 0.0, 1.0), offset_local_m=0.0,
+                           shape_type="plane", limits=None):
+    """Native plane convenience entry; same strict current publisher, no migration."""
+    return publish_binary_geometry(store, geometry_source=geometry_source,
+        source_identity=source_identity, shape_type=shape_type, local_transform=local_transform,
+        analytic={"schema": ANALYTIC_PLANE_SCHEMA, "normal_local": list(normal_local),
+                  "offset_local_m": offset_local_m, "extent": "unbounded"}, limits=limits)
 
 
 def _binary_topology(arrays):
@@ -984,11 +1046,13 @@ def validate_binary_geometry_catalog(store, catalog, transforms, *, action_count
         substeps=substeps, control_dt_s=control_dt_s, limits=limits, coverage=coverage,
         unavailable_reason=unavailable_reason)
     for entry in catalog["entries"].values():
-        descriptors = entry["arrays"]
-        expanded = sum(d["nbytes"] for d in descriptors.values())
+        descriptors = _binary_entry(entry)
+        expanded = (_ANALYTIC_PLANE_STATIC_BYTES if "analytic" in entry else
+                    sum(d["nbytes"] for d in descriptors.values()))
         _binary_cap(expanded, limits["max_expanded_bytes"], "expanded_bytes", "static_validation", entry)
         arrays = {name: _read_binary_array(store, d, limits, entry) for name, d in descriptors.items()}
-        _binary_topology(arrays)
+        if "analytic" not in entry:
+            _binary_topology(arrays)
         del arrays
     return {**receipt, "binary_verified": True}
 
@@ -1017,6 +1081,9 @@ def resolve_binary_geometry_world(store, catalog, transforms, geometry_id, *, co
     if shape is None:
         raise BinaryGeometryError("GEOMETRY_REVISION_NOT_ACTIVE", stage="world_resolution",
                                   entry=entry, sample=sample)
+    if "analytic" in entry:
+        raise BinaryGeometryError("ANALYTIC_GEOMETRY_HAS_NO_VERTICES", stage="world_resolution",
+                                  entry=entry, sample=sample)
     descriptor = entry["arrays"]["vertices_local"]
     count = descriptor["shape"][0]
     # Local input + float64 output + one float64 arithmetic temporary.
@@ -1035,3 +1102,52 @@ def resolve_binary_geometry_world(store, catalog, transforms, geometry_id, *, co
     return {"geometry_id": geometry_id, "geometry_source": entry["geometry_source"],
             "control_step": control_step, "substep_index": substep_index, "time_s": sample["time_s"],
             "vertices_world_m": world, "expanded_bytes": expanded}
+
+
+def resolve_binary_geometry_plane_world(store, catalog, transforms, geometry_id, *, control_step,
+                                        substep_index, action_count, substeps, control_dt_s, limits=None):
+    """Resolve oriented infinite plane n_world dot x = offset_world_m.
+
+    Uses full affine inverse-transpose, retains reflection/shear, and normalizes
+    coefficients together. Does not read artifacts or invent vertices/AABB. Store
+    is retained for symmetry with the mesh resolver; unrelated files are not read.
+    This is an analytic surface, NOT proof of collision halfspace/support semantics.
+    """
+    import numpy as np
+    limits = _binary_limits(limits)
+    _binary_catalog_metadata(catalog, transforms, action_count=action_count, substeps=substeps,
+                             control_dt_s=control_dt_s, limits=limits)
+    if (type(control_step) is not int or type(substep_index) is not int
+            or not 0 <= control_step < action_count or not 0 <= substep_index < substeps):
+        raise ValueError("requested dynamic sample outside clock")
+    if geometry_id not in catalog["entries"]:
+        raise ValueError("requested geometry is not in current catalog")
+    entry = catalog["entries"][geometry_id]
+    sample = transforms[control_step * substeps + substep_index]
+    shape = next((s for s in sample["shapes"] if s["geometry_id"] == geometry_id), None)
+    if shape is None:
+        raise BinaryGeometryError("GEOMETRY_REVISION_NOT_ACTIVE", stage="plane_world_resolution",
+                                  entry=entry, sample=sample)
+    if "analytic" not in entry:
+        raise BinaryGeometryError("GEOMETRY_IS_NOT_ANALYTIC_PLANE", stage="plane_world_resolution",
+                                  entry=entry, sample=sample)
+    _binary_cap(_ANALYTIC_PLANE_WORLD_BYTES, limits["max_expanded_bytes"],
+                "expanded_bytes", "plane_world_resolution", entry, sample)
+    _binary_cap(1, limits["max_nodes"], "nodes", "plane_world_resolution", entry, sample)
+    matrix = (_binary_affine(shape["body_pose"]) @ _binary_affine(shape["shape_transform"])
+              @ _binary_affine(entry["local_transform"]))
+    try:
+        coefficients = np.linalg.solve(matrix.T, _binary_plane(entry["analytic"]))
+    except np.linalg.LinAlgError as exc:
+        raise BinaryGeometryError("SINGULAR_ANALYTIC_PLANE_TRANSFORM", stage="plane_world_resolution",
+                                  entry=entry, sample=sample) from exc
+    norm = float(np.linalg.norm(coefficients[:3]))
+    if not np.isfinite(coefficients).all() or not math.isfinite(norm) or norm <= 0:
+        raise ValueError("nonfinite/degenerate world plane")
+    coefficients /= norm
+    if not np.isfinite(coefficients).all():
+        raise ValueError("nonfinite normalized world plane")
+    return {"geometry_id": geometry_id, "geometry_source": entry["geometry_source"],
+            "control_step": control_step, "substep_index": substep_index, "time_s": sample["time_s"],
+            "normal_world": coefficients[:3], "offset_world_m": float(-coefficients[3]),
+            "extent": "unbounded", "expanded_bytes": _ANALYTIC_PLANE_WORLD_BYTES}

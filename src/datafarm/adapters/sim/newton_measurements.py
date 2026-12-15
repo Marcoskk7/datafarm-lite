@@ -94,6 +94,7 @@ def cooked_geometry(solver, nodes, *, backend_model, output, capture):
     bodies = plain(output.body_q)
     local_positions = plain(solver.mjw_model.geom_pos)[0]
     local_quats = plain(solver.mjw_model.geom_quat)[0]  # wxyz
+    import mujoco
     shapes = []
     for i in range(model.ngeom):
         identity = {"geom_index": i, "compiled_body_id": int(model.geom_bodyid[i])}
@@ -117,7 +118,9 @@ def cooked_geometry(solver, nodes, *, backend_model, output, capture):
                 changed = capture._lock_static(key, identity, [kind], model.geom_size[i])
             if changed or key not in capture._entries:
                 topology = None
-                if kind == 6:
+                if kind == int(mujoco.mjtGeom.mjGEOM_PLANE):
+                    capture._publish_plane(key, identity, np.eye(4))
+                elif kind == 6:
                     vertices = np.asarray(list(product(*[(-v, v) for v in model.geom_size[i]])))
                 elif kind == 7:
                     mesh = int(model.geom_dataid[i])
@@ -129,7 +132,8 @@ def cooked_geometry(solver, nodes, *, backend_model, output, capture):
                     topology = {"triangle_indices": np.asarray(model.mesh_face[start:start + count]).reshape(-1)}
                 else:
                     raise ValueError("GEOMETRY_TYPE_NOT_IMPLEMENTED")
-                capture._publish(key, identity, str(kind), vertices, np.eye(4), topology)
+                if kind != int(mujoco.mjtGeom.mjGEOM_PLANE):
+                    capture._publish(key, identity, str(kind), vertices, np.eye(4), topology)
             body_pose = _pose_matrix(bodies[body]) if body >= 0 else np.eye(4)
             # Local transform is recorded dynamically, so it is applied exactly once.
             entry = capture._entries[key]
@@ -198,6 +202,7 @@ def backend_source_geometry(model, output, nodes, *, capture):
     local = plain(model.shape_transform)
     scales, types, body_ids = plain(model.shape_scale), plain(model.shape_type), plain(model.shape_body)
     shapes = []
+    import newton
     for i, kind in enumerate(types):
         body = int(body_ids[i])
         identity = {"shape_index": i, "body_index": body, "shape_ref": body_ref(model.shape_label[i])}
@@ -207,6 +212,18 @@ def backend_source_geometry(model, output, nodes, *, capture):
             identity.update(node_id=owners[body] if body >= 0 else None,
                             body_ref=body_ref(labels[body]) if body >= 0 else "world")
             key = ("backend_source_geometry", i)
+            if kind == int(newton.GeoType.PLANE):
+                # Native plane scale encodes extents, NOT a vertex affine.
+                # Zero width/length denotes infinity; z is the zero sentinel.
+                native_scale = np.asarray(scales[i], dtype=float)
+                identity.update(native_shape_scale=plain(scales[i]),
+                                native_plane_scale_semantics="width_length_zero_sentinel",
+                                native_plane_normal_axis="local_z")
+                if (native_scale.shape != (3,) or not np.isfinite(native_scale).all()
+                        or (native_scale < 0).any() or native_scale[2] != 0):
+                    raise ValueError("NATIVE_PLANE_EXTENT_INVALID")
+                if native_scale[0] != 0 or native_scale[1] != 0:
+                    raise ValueError("FINITE_NATIVE_PLANE_EXTENT_NOT_IMPLEMENTED")
             if kind in (8, 10):
                 source = model.shape_source[i]
                 if source is None:
@@ -216,7 +233,9 @@ def backend_source_geometry(model, output, nodes, *, capture):
                 changed = capture._lock_static(key, identity, [kind], scales[i])
             if changed or key not in capture._entries:
                 topology = None
-                if kind in (8, 10):
+                if kind == int(newton.GeoType.PLANE):
+                    capture._publish_plane(key, identity, np.eye(4))
+                elif kind in (8, 10):
                     source = model.shape_source[i]
                     if source is None:
                         raise ValueError("SOURCE_SHAPE_UNAVAILABLE")
@@ -226,9 +245,10 @@ def backend_source_geometry(model, output, nodes, *, capture):
                     vertices = np.asarray(list(product((-1., 1.), repeat=3)))
                 else:
                     raise ValueError("SOURCE_SHAPE_TYPE_NOT_IMPLEMENTED")
-                affine = np.eye(4)
-                affine[:3, :3] = np.diag(scales[i])
-                capture._publish(key, identity, str(kind), vertices, affine, topology)
+                if kind != int(newton.GeoType.PLANE):
+                    affine = np.eye(4)
+                    affine[:3, :3] = np.diag(scales[i])
+                    capture._publish(key, identity, str(kind), vertices, affine, topology)
             shapes.append({**capture._transform(capture._entries[key],
                            _pose_matrix(bodies[body]) if body >= 0 else np.eye(4), _pose_matrix(local[i])),
                            "availability": "available"})
@@ -378,6 +398,46 @@ class NewtonMeasurementCapture:
             self._static_fingerprints[key] = self._pending_fingerprints.pop(key)
         return entry
 
+    def _publish_plane(self, key, identity, affine):
+        """Analytic infinite plane, no invented finite collision vertices."""
+        self._assert_binary_policy()
+        from datafarm.kernel.measurement_geometry_codec import (
+            publish_binary_geometry, _binary_cap, _binary_structure, BinaryGeometryError,
+        )
+        try:
+            entry = publish_binary_geometry(self.store, geometry_source=key[0],
+                source_identity=identity, shape_type="plane", local_transform=affine,
+                analytic={"schema": "analytic-plane/1", "normal_local": [0., 0., 1.],
+                          "offset_local_m": 0., "extent": "unbounded"}, limits=self._binary_policy_limits)
+            entries = self.geometry_catalog["entries"]
+            if entry["geometry_id"] not in entries:
+                _binary_cap(len(entries) + 1, self._binary_policy_limits["max_catalog_entries"],
+                    "catalog_entries", "aggregate_publication_preflight", entry)
+                _binary_structure({"schema": self.geometry_catalog["schema"],
+                    "entries": {**entries, entry["geometry_id"]: entry}}, self._binary_policy_limits)
+        except BinaryGeometryError as exc:
+            self.publication_diagnostics.append(deepcopy(exc.diagnostics))
+            raise
+        self._entries[key] = entry
+        entries[entry["geometry_id"]] = entry
+        if key in self._pending_fingerprints:
+            self._static_fingerprints[key] = self._pending_fingerprints.pop(key)
+        return entry
+
+    @classmethod
+    def _usd_world_static(cls, mesh, prim):
+        """World-static only after checking full ancestor physics/time authority."""
+        from pxr import UsdPhysics
+        if cls._usd_time_sampled(mesh, prim):
+            return False
+        current = prim
+        while current and current.IsValid():
+            if (current.HasAPI(UsdPhysics.RigidBodyAPI) or
+                    current.HasAPI(UsdPhysics.ArticulationRootAPI)):
+                return False
+            current = current.GetParent()
+        return True
+
     @staticmethod
     def _transform(entry, body_pose, shape_transform):
         return {"geometry_id": entry["geometry_id"], "body_pose": body_pose.tolist(),
@@ -454,9 +514,24 @@ class NewtonMeasurementCapture:
                             "snapshot_times": {"points": point_time, "counts": count_time, "indices": index_time},
                             "local_frame": "raw_usd_mesh" if binding is None or sampled else "solver_body_bound_mesh",
                             "usd_time_sampling": "unsupported" if sampled else "static"}
+                world_static = binding is None and self._usd_world_static(mesh, prim)
                 index = len(meshes)
                 affine = np.eye(4)
-                if binding is not None and not sampled:
+                if world_static:
+                    binding = -1
+                    identity.update(body_index=-1, body_ref="world", local_frame="verified_world_static_mesh",
+                                    world_static_basis="no_rigid_or_articulation_ancestor_no_time_samples")
+                    affine = np.array(cache.GetLocalToWorldTransform(prim)).T
+                    def reader(mesh=mesh, prim=prim):
+                        if not self._usd_world_static(mesh, prim):
+                            raise ValueError("SOURCE_WORLD_STATIC_AUTHORITY_CHANGED")
+                        current = UsdGeom.XformCache()
+                        return (np.asarray(mesh.GetPointsAttr().Get()),
+                            np.array(current.GetLocalToWorldTransform(prim)).T,
+                            {"face_vertex_counts": np.asarray(mesh.GetFaceVertexCountsAttr().Get()),
+                             "face_vertex_indices": np.asarray(mesh.GetFaceVertexIndicesAttr().Get())})
+                    self._source_readers[index] = reader
+                if binding is not None and binding >= 0 and not sampled:
                     world_body = np.array(cache.GetLocalToWorldTransform(stage.GetPrimAtPath(labels[binding]))).T
                     world_mesh = np.array(cache.GetLocalToWorldTransform(prim)).T
                     identity.update(node_id=owners[binding], body_ref=body_ref(labels[binding]),
@@ -481,6 +556,8 @@ class NewtonMeasurementCapture:
                         "static_geometry_availability": "available", "world_transform_availability": "unavailable" if reason else "body_mapped",
                         "body_affine_residual_retained": binding is not None and not sampled,
                         "imported_body_frame_equivalence": "unverified"}
+                if world_static:
+                    item.update(world_transform_availability="verified_world_static", body_affine_residual_retained=False)
                 if reason:
                     item.update(geometry_source="source_geometry", source_mapping=identity.copy(), reason_code=reason)
                 meshes.append(item)
@@ -497,7 +574,11 @@ class NewtonMeasurementCapture:
         bodies = plain(output.body_q)
         shapes = []
         for i, (item, binding) in enumerate(zip(self.source_geometry["meshes"], self._source_bindings)):
-            if item.get("availability") == "unavailable" or binding is None or not 0 <= binding < len(bodies):
+            world_static = (binding == -1 and item.get("world_transform_availability") == "verified_world_static"
+                            and ("source_geometry", i) in self._entries
+                            and self._entries[("source_geometry", i)]["source_identity"].get("world_static_basis") is not None)
+            if (item.get("availability") == "unavailable" or binding is None
+                    or not (world_static or 0 <= binding < len(bodies))):
                 entry = self._entries.get(("source_geometry", i))
                 mapping = entry["source_identity"] if entry else {"mesh_index": i, "body_index": binding}
                 diagnostic = self._unavailable("source_geometry", mapping,
@@ -522,7 +603,7 @@ class NewtonMeasurementCapture:
                     topology["face_vertex_counts"], topology["face_vertex_indices"])
                 if changed:
                     entry = self._publish(key, entry["source_identity"], "usd_mesh", points, affine, topology)
-            shapes.append({**self._transform(entry, _pose_matrix(bodies[binding]), np.eye(4)),
+            shapes.append({**self._transform(entry, np.eye(4) if binding == -1 else _pose_matrix(bodies[binding]), np.eye(4)),
                            "availability": "available", "body_affine_residual_retained": True,
                            "imported_body_frame_equivalence": "unverified"})
         return {"availability": "available", "source": "USD topology reset binding + current solver body output",
