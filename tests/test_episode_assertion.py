@@ -77,7 +77,7 @@ def test_invalid_tail_rejected_identically_before_copy(tmp_path, monkeypatch, bi
     elif mutation == "measurement_tail":
         source["episode_measurements"]["hard_substeps"][-1]["time_s"] = 99
     elif binary:
-        source["episode_measurements"]["geometry_transforms"][-1]["shapes"][0]["geometry_id"] = "f" * 64
+        source["episode_measurements"]["geometry_transforms"]["samples"][-1]["geometry_indices"][0] = 999999
     else:
         source["episode_measurements"]["hard_substeps"][-1]["cooked_geometry"]["invalid_tail"] = float("inf")
     monkeypatch.setattr(episodes, "deepcopy", no_copy)
