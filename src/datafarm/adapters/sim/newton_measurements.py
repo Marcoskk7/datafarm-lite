@@ -80,57 +80,75 @@ def mapped_body(mapping, body_ids, geom, body_count):
     return body
 
 
-def cooked_geometry(solver, nodes, *, backend_model=None, output=None):
-    """Actual MJWarp collision geometry, not visual mesh or asset bbox proxy."""
+def _pose_matrix(pose):
+    from datafarm.render.plan import pose_matrix
+    return pose_matrix({"position_m": pose[:3], "quaternion_xyzw": pose[3:]})
+
+
+def cooked_geometry(solver, nodes, *, backend_model, output, capture):
+    """Compiled local support geometry once; actual post-step poses each read."""
     import numpy as np
-    model, data = solver.mj_model, solver.mjw_data
-    positions, rotations = plain(data.geom_xpos)[0], plain(data.geom_xmat)[0]
-    recomposed = backend_model is not None and output is not None
-    if recomposed:
-        # Recompose compiled geom-local transforms with the actual post-step
-        # Newton body output. Do not reuse stale geom_xpos from collision forward.
-        import warp as wp
-        mapping = plain(solver.mjc_geom_to_newton_shape)[0]
-        owners = plain(backend_model.shape_body)
-        bodies = plain(output.body_q)
-        local_positions = plain(solver.mjw_model.geom_pos)[0]
-        local_quats = plain(solver.mjw_model.geom_quat)[0]  # MuJoCo wxyz
-        positions, rotations = [], []
-        for i in range(model.ngeom):
-            body = mapped_body(mapping, owners, i, len(bodies))
-            q = local_quats[i]
-            local = wp.transform(wp.vec3(*local_positions[i]), wp.quat(q[1],q[2],q[3],q[0]))
-            if body >= 0:
-                b = bodies[body]
-                local = wp.transform_multiply(wp.transform(wp.vec3(*b[:3]),wp.quat(*b[3:])),local)
-            positions.append(list(wp.transform_get_translation(local)))
-            rotation = wp.quat_to_matrix(wp.transform_get_rotation(local))
-            rotations.append([float(rotation[r,c]) for r in range(3) for c in range(3)])
+    model = solver.mj_model
+    mapping = plain(solver.mjc_geom_to_newton_shape)[0]
+    owners = plain(backend_model.shape_body)
+    bodies = plain(output.body_q)
+    local_positions = plain(solver.mjw_model.geom_pos)[0]
+    local_quats = plain(solver.mjw_model.geom_quat)[0]  # wxyz
     shapes = []
     for i in range(model.ngeom):
-        kind = int(model.geom_type[i]); size = model.geom_size[i].tolist()
-        vertices = None
-        if kind == 6:  # MuJoCo box half-extents
-            vertices = list(product(*[(-v, v) for v in size]))
-        elif kind == 7:  # compiled mesh vertices (convex collision support vertices)
-            mesh = int(model.geom_dataid[i]); start = int(model.mesh_vertadr[mesh]); count = int(model.mesh_vertnum[mesh])
-            vertices = model.mesh_vert[start:start + count].tolist()
-        entry = {"geom_index": i, "geom_type": kind, "size_m": size,
-                 "body_id": int(model.geom_bodyid[i]), "position_m": positions[i],
-                 "rotation_matrix": rotations[i], "boundary_kind": "compiled_collision_vertices",
-                 "pose_sampling": "solver_output_body_x_compiled_geom_local" if recomposed else "solver_collision_buffer",
-                 "pose_recomposed_from_solver_output": recomposed,
-                 "post_integration_pose_verified": False}
-        if vertices:
-            rotation = np.asarray(rotations[i]).reshape(3, 3)
-            world = np.asarray(vertices) @ rotation.T + positions[i]
-            entry.update(vertices_world_m=world.tolist(), bbox_min_m=world.min(axis=0).tolist(),
-                         bbox_max_m=world.max(axis=0).tolist(), availability="available")
-        else:
-            entry.update(availability="unavailable", reason_code="GEOMETRY_TYPE_NOT_IMPLEMENTED")
-        shapes.append(entry)
-    return {"availability": "available", "source": "MJWarp compiled geometry + solver output body pose" if recomposed else "MJWarp compiled model + geom_xpos/geom_xmat",
-            "coverage": "complete" if all(s["availability"] == "available" for s in shapes) else "partial",
+        identity = {"geom_index": i, "compiled_body_id": int(model.geom_bodyid[i])}
+        try:
+            body = mapped_body(mapping, owners, i, len(bodies))
+            identity.update(body_index=body, shape_index=int(mapping[i]),
+                            body_ref=body_ref(backend_model.body_label[body]) if body >= 0 else "world")
+            q = local_quats[i]
+            local = _pose_matrix([*local_positions[i], q[1], q[2], q[3], q[0]])
+            key = ("cooked_geometry", i)
+            kind = int(model.geom_type[i])
+            if kind == 7:
+                mesh = int(model.geom_dataid[i])
+                if not 0 <= mesh < model.nmesh:
+                    raise ValueError("COMPILED_MESH_MAPPING_UNAVAILABLE")
+                va, vn = int(model.mesh_vertadr[mesh]), int(model.mesh_vertnum[mesh])
+                fa, fn = int(model.mesh_faceadr[mesh]), int(model.mesh_facenum[mesh])
+                changed = capture._lock_static(key, identity, [kind, mesh], model.mesh_vert[va:va + vn],
+                                               model.mesh_face[fa:fa + fn])
+            else:
+                changed = capture._lock_static(key, identity, [kind], model.geom_size[i])
+            if changed or key not in capture._entries:
+                topology = None
+                if kind == 6:
+                    vertices = np.asarray(list(product(*[(-v, v) for v in model.geom_size[i]])))
+                elif kind == 7:
+                    mesh = int(model.geom_dataid[i])
+                    if not 0 <= mesh < model.nmesh:
+                        raise ValueError("COMPILED_MESH_MAPPING_UNAVAILABLE")
+                    start, count = int(model.mesh_vertadr[mesh]), int(model.mesh_vertnum[mesh])
+                    vertices = np.asarray(model.mesh_vert[start:start + count])
+                    start, count = int(model.mesh_faceadr[mesh]), int(model.mesh_facenum[mesh])
+                    topology = {"triangle_indices": np.asarray(model.mesh_face[start:start + count]).reshape(-1)}
+                else:
+                    raise ValueError("GEOMETRY_TYPE_NOT_IMPLEMENTED")
+                capture._publish(key, identity, str(kind), vertices, np.eye(4), topology)
+            body_pose = _pose_matrix(bodies[body]) if body >= 0 else np.eye(4)
+            # Local transform is recorded dynamically, so it is applied exactly once.
+            entry = capture._entries[key]
+            dynamic = local
+            world_pose = body_pose @ local
+            shapes.append({**capture._transform(entry, body_pose, dynamic),
+                           "geom_index": i, "position_m": world_pose[:3, 3].tolist(),
+                           "rotation_matrix": world_pose[:3, :3].reshape(-1).tolist(),
+                           "availability": "available", "boundary_kind": "compiled_collision_vertices",
+                           "pose_sampling": "solver_output_body_x_compiled_geom_local",
+                           "pose_recomposed_from_solver_output": True,
+                           "post_integration_pose_verified": False})
+        except (ValueError, IndexError, AttributeError) as exc:
+            from datafarm.kernel.measurement_geometry_codec import BinaryGeometryError
+            if isinstance(exc, BinaryGeometryError):
+                raise
+            shapes.append(capture._unavailable("cooked_geometry", identity, str(exc)))
+    return {"availability": "available", "source": "MJWarp compiled geometry + solver output body pose",
+            "coverage": "complete" if shapes and all(s["availability"] == "available" for s in shapes) else "partial",
             "shapes": shapes}
 
 
@@ -150,7 +168,11 @@ def verify_compiled_pose(solver, geometry):
     copied.qpos[:] = qpos[0]
     mujoco.mj_kinematics(solver.mj_model, copied)
     rows = []
+    skipped = []
     for shape in geometry['shapes']:
+        if shape.get('availability') == 'unavailable':
+            skipped.append(shape.copy())
+            continue
         i = shape['geom_index']
         position = np.asarray(shape['position_m'])
         rotation = np.asarray(shape['rotation_matrix']).reshape(3, 3)
@@ -162,18 +184,14 @@ def verify_compiled_pose(solver, geometry):
     return {'availability': 'available', 'source': 'MuJoCo CPU mj_kinematics on copied post-step MJWarp qpos',
             'physics_advanced': False, 'live_solver_mutated': False,
             'qpos_sha256': sha256_json(qpos.tolist()), 'qpos': qpos.tolist(),
-            'rows': rows, 'tolerance_applied': False,
+            'rows': rows, 'geometry_unavailable': skipped,
+            'coverage': 'partial' if skipped or not rows else 'complete', 'tolerance_applied': False,
             'max_position_residual_m': max((r['position_residual_m'] for r in rows), default=None),
             'max_rotation_matrix_residual': max((r['rotation_matrix_residual'] for r in rows), default=None)}
 
-def backend_source_geometry(model, output, nodes):
-    """Newton's retained pre-MJWarp source shapes, distinct from compiled hulls.
-
-    This is the imported simulation source, not an assertion that original
-    authoring visual geometry survived import without changes.
-    """
+def backend_source_geometry(model, output, nodes, *, capture):
+    """Retained imported local arrays; scale lives only in catalog affine."""
     import numpy as np
-    from datafarm.render.plan import pose_matrix
     labels = list(model.body_label)
     owners = _body_owner(labels, nodes)
     bodies = plain(output.body_q)
@@ -181,42 +199,60 @@ def backend_source_geometry(model, output, nodes):
     scales, types, body_ids = plain(model.shape_scale), plain(model.shape_type), plain(model.shape_body)
     shapes = []
     for i, kind in enumerate(types):
-        body = body_ids[i]
-        entry = {'shape_index': i, 'shape_type': kind,
-                 'shape_ref': body_ref(model.shape_label[i]),
-                 'node_id': owners[body] if body >= 0 else None,
-                 'body_ref': body_ref(labels[body]) if body >= 0 else 'world'}
-        points = None
-        if kind in (8, 10):
-            source = model.shape_source[i]
-            if source is not None:
-                points = np.asarray(source.vertices) * scales[i]
-                entry['triangle_indices'] = np.asarray(source.indices).tolist()
-        elif kind == 7:
-            points = np.asarray(list(product(*[(-v, v) for v in scales[i]])))
-        if points is None or len(points) == 0:
-            entry.update(availability='unavailable',reason_code='SOURCE_SHAPE_TYPE_NOT_IMPLEMENTED')
-        else:
-            t = local[i]
-            transform = pose_matrix({'position_m':t[:3],'quaternion_xyzw':t[3:]})
-            if body >= 0:
-                b = bodies[body]
-                transform = pose_matrix({'position_m':b[:3],'quaternion_xyzw':b[3:]}) @ transform
-            world = (np.c_[points,np.ones(len(points))] @ transform.T)[:,:3]
-            entry.update(availability='available',vertices_world_m=world.tolist(),
-                         bbox_min_m=world.min(axis=0).tolist(),bbox_max_m=world.max(axis=0).tolist())
-        shapes.append(entry)
-    node_coverage = {n: ('complete' if any(s['node_id']==n for s in shapes) and
-                                  all(s['availability']=='available' for s in shapes if s['node_id']==n)
-                                  else 'partial' if any(s['node_id']==n and s['availability']=='available' for s in shapes)
-                                  else 'unavailable') for n in nodes}
-    return {'availability':'available','source':'Newton retained imported shape_source before MJWarp cooking',
-            'coverage':'complete' if shapes and all(s['availability']=='available' for s in shapes) else 'partial',
-            'node_coverage':node_coverage,'shapes':shapes}
+        body = int(body_ids[i])
+        identity = {"shape_index": i, "body_index": body, "shape_ref": body_ref(model.shape_label[i])}
+        try:
+            if not -1 <= body < len(bodies):
+                raise ValueError("SOURCE_BODY_MAPPING_UNAVAILABLE")
+            identity.update(node_id=owners[body] if body >= 0 else None,
+                            body_ref=body_ref(labels[body]) if body >= 0 else "world")
+            key = ("backend_source_geometry", i)
+            if kind in (8, 10):
+                source = model.shape_source[i]
+                if source is None:
+                    raise ValueError("SOURCE_SHAPE_UNAVAILABLE")
+                changed = capture._lock_static(key, identity, [kind], scales[i], source.vertices, source.indices)
+            else:
+                changed = capture._lock_static(key, identity, [kind], scales[i])
+            if changed or key not in capture._entries:
+                topology = None
+                if kind in (8, 10):
+                    source = model.shape_source[i]
+                    if source is None:
+                        raise ValueError("SOURCE_SHAPE_UNAVAILABLE")
+                    vertices = np.asarray(source.vertices)
+                    topology = {"triangle_indices": np.asarray(source.indices).reshape(-1)}
+                elif kind == 7:
+                    vertices = np.asarray(list(product((-1., 1.), repeat=3)))
+                else:
+                    raise ValueError("SOURCE_SHAPE_TYPE_NOT_IMPLEMENTED")
+                affine = np.eye(4)
+                affine[:3, :3] = np.diag(scales[i])
+                capture._publish(key, identity, str(kind), vertices, affine, topology)
+            shapes.append({**capture._transform(capture._entries[key],
+                           _pose_matrix(bodies[body]) if body >= 0 else np.eye(4), _pose_matrix(local[i])),
+                           "availability": "available"})
+        except (ValueError, IndexError, AttributeError) as exc:
+            from datafarm.kernel.measurement_geometry_codec import BinaryGeometryError
+            if isinstance(exc, BinaryGeometryError):
+                raise
+            shapes.append(capture._unavailable("backend_source_geometry", identity, str(exc)))
+    return {"availability": "available", "source": "Newton retained imported shape_source before MJWarp cooking",
+            "coverage": "complete" if shapes and all(s["availability"] == "available" for s in shapes) else "partial",
+            "shapes": shapes}
 
 
 class NewtonMeasurementCapture:
-    def __init__(self, nodes, *, max_samples=100000, verify_geometry_pose=False):
+    def __init__(self, nodes, *, store, max_samples=100000, verify_geometry_pose=False):
+        from datafarm.kernel.measurement_geometry_codec import (
+            BINARY_GEOMETRY_SCHEMA, binary_geometry_binding, current_binary_geometry_limits,
+        )
+        self._binary_policy_binding = binary_geometry_binding()
+        self._binary_policy_limits = current_binary_geometry_limits()
+        self.store = store
+        self._entries = {}
+        self._static_fingerprints = {}
+        self.geometry_catalog = {"schema": BINARY_GEOMETRY_SCHEMA, "entries": {}}
         self.nodes = list(nodes); self.rows = []; self.max_samples = max_samples
         if type(verify_geometry_pose) is not bool:
             raise ValueError('explicit boolean pose verification option required')
@@ -224,10 +260,89 @@ class NewtonMeasurementCapture:
         self.count = 1; self.reason = None
         self.source_geometry = None
         self._source_bindings = []
+        self._source_readers = {}
         self.backend_identity = None
+
+    def _assert_binary_policy(self):
+        from datafarm.kernel.measurement_geometry_codec import require_binary_geometry_binding
+        actual = require_binary_geometry_binding(self._binary_policy_binding)
+        if actual != self._binary_policy_limits:
+            raise ValueError("capture binary geometry policy changed during runtime")
+
+    def _lock_static(self, key, identity, *arrays):
+        """Detect static revisions with bounded binary hashing, not JSON.
+
+        nditer bounds conversion even for strided arrays and preserves dtype/order.
+        Older catalog entries remain immutable when the active revision changes.
+        """
+        import hashlib
+        import json
+        import numpy as np
+        digest = hashlib.sha256(json.dumps(identity, sort_keys=True, allow_nan=False).encode())
+        for value in arrays:
+            array = np.asarray(value)
+            if array.dtype.hasobject:
+                raise ValueError("STATIC_GEOMETRY_OBJECT_DTYPE")
+            digest.update(str((array.dtype.str, array.shape)).encode())
+            with np.nditer(array, flags=["external_loop", "buffered", "zerosize_ok"],
+                           op_flags=["readonly"], order="C", buffersize=65536) as iterator:
+                for chunk in iterator:
+                    digest.update(chunk.tobytes(order="C"))
+        fingerprint = digest.hexdigest()
+        previous = self._static_fingerprints.get(key)
+        self._static_fingerprints[key] = fingerprint
+        return previous != fingerprint
+
+    def _publish(self, key, identity, shape_type, vertices, affine, topology=None):
+        self._assert_binary_policy()
+        from datafarm.kernel.measurement_geometry_codec import publish_binary_geometry
+        entry = publish_binary_geometry(self.store, geometry_source=key[0],
+            source_identity=identity, shape_type=shape_type, vertices_local=vertices,
+            local_transform=affine, topology=topology, limits=self._binary_policy_limits)
+        self._entries[key] = entry
+        self.geometry_catalog["entries"][entry["geometry_id"]] = entry
+        return entry
+
+    @staticmethod
+    def _transform(entry, body_pose, shape_transform):
+        return {"geometry_id": entry["geometry_id"], "body_pose": body_pose.tolist(),
+                "shape_transform": shape_transform.tolist(), "source_mapping": entry["source_identity"].copy()}
+
+    @staticmethod
+    def _unavailable(source, mapping, reason):
+        return {"availability": "unavailable", "geometry_source": source,
+                "source_mapping": mapping.copy(), "reason_code": reason}
+
+    @staticmethod
+    def _usd_time_sampled(mesh, prim):
+        """Default-time USD reads cannot certify a solver-time animated surface."""
+        from pxr import UsdGeom
+        attributes = [mesh.GetPointsAttr(), mesh.GetFaceVertexCountsAttr(), mesh.GetFaceVertexIndicesAttr()]
+        current = prim
+        while current and current.IsValid():
+            xform = UsdGeom.Xformable(current)
+            if xform:
+                attributes.extend(op.GetAttr() for op in xform.GetOrderedXformOps())
+            current = current.GetParent()
+        return any(attr.GetNumTimeSamples() > 0 for attr in attributes)
+
+    @staticmethod
+    def _usd_snapshot_array(attr):
+        """Preserve a labelled static snapshot, not a purported current-time read."""
+        import numpy as np
+        value = attr.Get()
+        time = None
+        if value is None:
+            times = attr.GetTimeSamples()
+            if not times:
+                raise ValueError("USD_STATIC_VALUE_UNAVAILABLE")
+            time = times[0]
+            value = attr.Get(time)
+        return np.asarray(value), time
 
     def capture_source(self, graph):
         """Read composed USD mesh topology at reset; keep local points + transforms separate."""
+        self._assert_binary_policy()
         from pxr import UsdGeom
         import isaaclab.sim as sim_utils
         stage = sim_utils.get_current_stage()
@@ -243,6 +358,10 @@ class NewtonMeasurementCapture:
         owners = _body_owner(labels, self.nodes)
         cache = UsdGeom.XformCache()
         self._source_bindings = []
+        self._entries.clear()
+        self._static_fingerprints.clear()
+        self._source_readers.clear()
+        self.geometry_catalog["entries"].clear()
         meshes = []
         for prim in stage.Traverse():
             if prim.IsA(UsdGeom.Mesh):
@@ -250,50 +369,92 @@ class NewtonMeasurementCapture:
                 locator = str(prim.GetPath())
                 candidates = [i for i,label in enumerate(labels) if locator == label or locator.startswith(label + '/')]
                 binding = max(candidates,key=lambda i:len(labels[i])) if candidates else None
-                item = {"prim_ref": body_ref(str(prim.GetPath())),
-                               "points_local_m": [list(p) for p in mesh.GetPointsAttr().Get()],
-                               "face_vertex_counts": list(mesh.GetFaceVertexCountsAttr().Get()),
-                               "face_vertex_indices": list(mesh.GetFaceVertexIndicesAttr().Get())}
-                if binding is not None:
+                points, point_time = self._usd_snapshot_array(mesh.GetPointsAttr())
+                counts, count_time = self._usd_snapshot_array(mesh.GetFaceVertexCountsAttr())
+                indices, index_time = self._usd_snapshot_array(mesh.GetFaceVertexIndicesAttr())
+                topology = {"face_vertex_counts": counts, "face_vertex_indices": indices}
+                sampled = self._usd_time_sampled(mesh, prim)
+                identity = {"prim_ref": body_ref(locator), "body_index": binding,
+                            "snapshot_times": {"points": point_time, "counts": count_time, "indices": index_time},
+                            "local_frame": "raw_usd_mesh" if binding is None or sampled else "solver_body_bound_mesh",
+                            "usd_time_sampling": "unsupported" if sampled else "static"}
+                index = len(meshes)
+                affine = np.eye(4)
+                if binding is not None and not sampled:
                     world_body = np.array(cache.GetLocalToWorldTransform(stage.GetPrimAtPath(labels[binding]))).T
                     world_mesh = np.array(cache.GetLocalToWorldTransform(prim)).T
-                    item.update(node_id=owners[binding], body_ref=body_ref(labels[binding]),
-                                geometry_role='collision_wrapper' if '/datafarm_collision/' in locator else 'source_mesh',
-                                mesh_to_body_matrix=(np.linalg.inv(rigid_affine(world_body)) @ world_mesh).tolist(),
-                                body_affine_residual_retained=True,
-                                imported_body_frame_equivalence='unverified')
-                else:
-                    item.update(availability='unavailable',reason_code='SOURCE_BODY_MAPPING_UNAVAILABLE')
+                    identity.update(node_id=owners[binding], body_ref=body_ref(labels[binding]),
+                                    geometry_role='collision_wrapper' if '/datafarm_collision/' in locator else 'source_mesh')
+                    affine = np.linalg.inv(rigid_affine(world_body)) @ world_mesh
+                    def reader(mesh=mesh, prim=prim, body_prim=stage.GetPrimAtPath(labels[binding])):
+                        if self._usd_time_sampled(mesh, prim):
+                            raise ValueError("USD_TIME_SAMPLED_GEOMETRY_UNSUPPORTED")
+                        current = UsdGeom.XformCache()
+                        body_matrix = np.array(current.GetLocalToWorldTransform(body_prim)).T
+                        mesh_matrix = np.array(current.GetLocalToWorldTransform(prim)).T
+                        return (np.asarray(mesh.GetPointsAttr().Get()),
+                                np.linalg.inv(rigid_affine(body_matrix)) @ mesh_matrix,
+                                {"face_vertex_counts": np.asarray(mesh.GetFaceVertexCountsAttr().Get()),
+                                 "face_vertex_indices": np.asarray(mesh.GetFaceVertexIndicesAttr().Get())})
+                    self._source_readers[index] = reader
+                self._lock_static(("source_geometry", index), identity, points, affine, counts, indices)
+                entry = self._publish(("source_geometry", index), identity, "usd_mesh", points, affine, topology)
+                reason = ("USD_TIME_SAMPLED_GEOMETRY_UNSUPPORTED" if sampled else
+                          "SOURCE_BODY_MAPPING_UNAVAILABLE" if binding is None else None)
+                item = {"geometry_id": entry["geometry_id"], "availability": "unavailable" if reason else "available",
+                        "static_geometry_availability": "available", "world_transform_availability": "unavailable" if reason else "body_mapped",
+                        "body_affine_residual_retained": binding is not None and not sampled,
+                        "imported_body_frame_equivalence": "unverified"}
+                if reason:
+                    item.update(geometry_source="source_geometry", source_mapping=identity.copy(), reason_code=reason)
                 meshes.append(item)
                 self._source_bindings.append(binding)
         self.source_geometry = {"availability": "available", "source": "composed USD mesh topology at reset",
-                                "online_world_bounds": True, "meshes": meshes,
+                                "online_world_bounds": False, "meshes": meshes,
                                 "assets": deepcopy(graph["assets"]),
                                 "coverage": "partial",
                                 "world_transform_availability": "body_mapped_meshes_only"}
 
     def source_world_geometry(self, model, output):
+        """Record body affine only; never expand source vertices at a substep."""
         import numpy as np
-        from datafarm.render.plan import pose_matrix
         bodies = plain(output.body_q)
         shapes = []
-        for item,binding in zip(self.source_geometry['meshes'],self._source_bindings):
-            shape = {k:deepcopy(v) for k,v in item.items() if k not in ('points_local_m','mesh_to_body_matrix')}
-            if binding is None:
-                shapes.append(shape);continue
-            pose = bodies[binding]
-            world_body = pose_matrix({'position_m':pose[:3],'quaternion_xyzw':pose[3:]})
-            transform = world_body @ np.asarray(item['mesh_to_body_matrix'])
-            points = np.asarray(item['points_local_m'])
-            world = np.c_[points,np.ones(len(points))] @ transform.T
-            shape.update(availability='available',vertices_world_m=world[:,:3].tolist(),
-                         bbox_min_m=world[:,:3].min(axis=0).tolist(),bbox_max_m=world[:,:3].max(axis=0).tolist())
-            shapes.append(shape)
-        return {'availability':'available','source':'USD topology reset binding + current solver body output',
-                'coverage':'complete' if shapes and all(s.get('availability')=='available' for s in shapes) else 'partial',
-                'shapes':shapes}
+        for i, (item, binding) in enumerate(zip(self.source_geometry["meshes"], self._source_bindings)):
+            if item.get("availability") == "unavailable" or binding is None or not 0 <= binding < len(bodies):
+                entry = self._entries.get(("source_geometry", i))
+                mapping = entry["source_identity"] if entry else {"mesh_index": i, "body_index": binding}
+                diagnostic = self._unavailable("source_geometry", mapping,
+                    item.get("reason_code", "SOURCE_BODY_MAPPING_UNAVAILABLE"))
+                if entry:
+                    diagnostic.update(geometry_id=entry["geometry_id"], static_geometry_availability="available",
+                                      world_transform_availability="unavailable")
+                shapes.append(diagnostic)
+                continue
+            key = ("source_geometry", i)
+            entry = self._entries[key]
+            if i in self._source_readers:
+                try:
+                    points, affine, topology = self._source_readers[i]()
+                except ValueError as exc:
+                    diagnostic = self._unavailable("source_geometry", entry["source_identity"], str(exc))
+                    diagnostic.update(geometry_id=entry["geometry_id"], static_geometry_availability="available",
+                                      world_transform_availability="unavailable")
+                    shapes.append(diagnostic)
+                    continue
+                changed = self._lock_static(key, entry["source_identity"], points, affine,
+                    topology["face_vertex_counts"], topology["face_vertex_indices"])
+                if changed:
+                    entry = self._publish(key, entry["source_identity"], "usd_mesh", points, affine, topology)
+            shapes.append({**self._transform(entry, _pose_matrix(bodies[binding]), np.eye(4)),
+                           "availability": "available", "body_affine_residual_retained": True,
+                           "imported_body_frame_equivalence": "unverified"})
+        return {"availability": "available", "source": "USD topology reset binding + current solver body output",
+                "coverage": "complete" if shapes and all(s["availability"] == "available" for s in shapes) else "partial",
+                "shapes": shapes}
 
     def read(self, manager, output):
+        self._assert_binary_policy()
         solver, model = manager._solver, manager.get_model()
         contacts = contacts_with_coverage(self.nodes)
         for row in contacts["rows"]:
@@ -312,23 +473,23 @@ class NewtonMeasurementCapture:
                  "q": plain(output.joint_q), "dq": plain(output.joint_qd),
                  "limits_lower": plain(model.joint_limit_lower), "limits_upper": plain(model.joint_limit_upper),
                  "coordinate_semantics": "raw solver q/qd; q_start and qd_start differ for free joints"}
-        geometry = cooked_geometry(solver, self.nodes, backend_model=model, output=output)
+        geometry = cooked_geometry(solver, self.nodes, backend_model=model, output=output, capture=self)
         if self.verify_geometry_pose:
-            geometry['independent_pose_comparison'] = verify_compiled_pose(solver, geometry)
-        mapping = plain(solver.mjc_geom_to_newton_shape)[0]
-        bodies = plain(model.shape_body)
-        for shape in geometry["shapes"]:
-            body = mapped_body(mapping, bodies, shape["geom_index"], len(labels))
-            shape["node_id"] = owners[body] if body >= 0 else None
-            shape["body_label"] = body_ref(labels[body]) if body >= 0 else "world"
+            try:
+                geometry['independent_pose_comparison'] = verify_compiled_pose(solver, geometry)
+            except Exception as exc:
+                geometry['independent_pose_comparison'] = {'availability': 'unavailable',
+                    'reason_code': 'COMPILED_POSE_VERIFICATION_UNAVAILABLE', 'error_type': type(exc).__name__}
+                geometry['coverage'] = 'partial'
         return {"availability": "available", "contacts": contacts, "joints": joint,
                 "body_com_world_m": [{"body": body_ref(label), "node_id": owner, "position_m": c}
                                      for label, owner, c in zip(labels, owners, centres)],
                 "cooked_geometry": geometry, "source_geometry": self.source_world_geometry(model, output),
-                "backend_source_geometry": backend_source_geometry(model, output, self.nodes)}
+                "backend_source_geometry": backend_source_geometry(model, output, self.nodes, capture=self)}
 
     @contextmanager
     def control_cycle(self, step, dt):
+        self._assert_binary_policy()
         from isaaclab_newton.physics import NewtonManager as manager
         from isaaclab.physics.physics_manager import PhysicsManager
         cfg = PhysicsManager._cfg
@@ -364,12 +525,42 @@ class NewtonMeasurementCapture:
                 self.reason = self.reason or "SOLVER_SUBSTEP_COVERAGE_INCOMPLETE"
 
     def export(self, episode):
-        return {"units": {"length": "m", "angle": "rad", "time": "s"},
-                "configured_substeps": self.count, "backend_identity": _detached_json_clone(self.backend_identity), "hard_substeps": _detached_json_clone(self.rows),
-                "geometry_samples": [{"control_step": r["control_step"], "substep_index": r["substep_index"],
-                                      "time_s": r["time_s"], "hard_substep_row": i}
-                                     for i,r in enumerate(self.rows)],
-                "geometry_sample_semantics": "index into immutable hard_substeps; no duplicated geometry payload",
-                "source_geometry": _detached_json_clone(self.source_geometry) or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
-                "coverage": "complete" if self.reason is None and len(self.rows) == len(episode["actions"]) * self.count else "partial",
-                "unavailable_reason": self.reason or ("SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if len(self.rows) != len(episode["actions"]) * self.count else None), "capture_config": {"mode": "eager_scoped_post_solver", "max_samples": self.max_samples, "verify_geometry_pose": self.verify_geometry_pose}}
+        self._assert_binary_policy()
+        sources = ("cooked_geometry", "source_geometry", "backend_source_geometry")
+        transforms, unavailable = [], []
+        for row in self.rows:
+            shapes = []
+            for source in sources:
+                channel = row.get(source)
+                if channel is None:
+                    unavailable.append({"control_step": row["control_step"], "substep_index": row["substep_index"],
+                                        "time_s": row["time_s"], "geometry_source": source,
+                                        "source_mapping": {}, "availability": "unavailable",
+                                        "reason_code": row.get("reason_code", "GEOMETRY_SOURCE_NOT_CAPTURED")})
+                    continue
+                if channel.get("coverage") == "partial" or not channel.get("shapes"):
+                    unavailable.append({"control_step": row["control_step"], "substep_index": row["substep_index"],
+                                        "time_s": row["time_s"], "geometry_source": source,
+                                        "source_mapping": {}, "availability": "unavailable",
+                                        "reason_code": "GEOMETRY_SOURCE_PARTIAL_OR_EMPTY"})
+                for shape in channel.get("shapes", []):
+                    if shape.get("availability") != "available":
+                        unavailable.append({"control_step": row["control_step"], "substep_index": row["substep_index"],
+                                            "time_s": row["time_s"], **shape})
+                    else:
+                        shapes.append({k: shape[k] for k in ("geometry_id", "body_pose", "shape_transform", "source_mapping")})
+            transforms.append({"control_step": row["control_step"], "substep_index": row["substep_index"],
+                               "time_s": row["time_s"], "shapes": shapes})
+        complete = self.reason is None and not unavailable and len(self.rows) == len(episode["actions"]) * self.count
+        return {**self._binary_policy_binding,
+                "effective_binary_geometry_limits": self._binary_policy_limits.copy(),
+                "units": {"length": "m", "angle": "rad", "time": "s"},
+                "configured_substeps": self.count, "backend_identity": self.backend_identity,
+                "hard_substeps": self.rows, "geometry_catalog": self.geometry_catalog,
+                "geometry_transforms": transforms, "geometry_unavailable": unavailable,
+                "source_geometry": self.source_geometry or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
+                "coverage": "complete" if complete else "partial",
+                "unavailable_reason": self.reason or ("GEOMETRY_UNAVAILABLE" if unavailable else
+                    "SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if not complete else None),
+                "capture_config": {"mode": "eager_scoped_post_solver", "max_samples": self.max_samples,
+                                   "verify_geometry_pose": self.verify_geometry_pose}}

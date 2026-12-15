@@ -589,3 +589,448 @@ def consume_geometry(envelope, *, limits=None):
     for key in RESERVED:
         del envelope[key]
     return envelope
+
+# Current binary measurement format. Independent of the JSON subtree codec above;
+# these APIs never accept or expand that transport format.
+BINARY_GEOMETRY_SCHEMA = "binary-geometry-catalog/1"
+BINARY_GEOMETRY_SOURCES = frozenset({"cooked_geometry", "source_geometry", "backend_source_geometry"})
+BINARY_GEOMETRY_MEDIA = "application/x-npy"
+BINARY_GEOMETRY_LIMITS = {
+    "max_wire_bytes": 16 * 1024 ** 2, "max_artifact_bytes": 1024 ** 3,
+    "max_expanded_bytes": 256 * 1024 ** 2, "max_nodes": 1_000_000,
+    "max_depth": 32, "max_catalog_entries": 100_000,
+}
+
+
+class BinaryGeometryError(ValueError):
+    """Machine-readable resource/integrity failure, never a physical verdict."""
+
+    def __init__(self, reason, *, stage, entry=None, sample=None, **observations):
+        self.diagnostics = {
+            "reason_code": reason, "processing_stage": stage,
+            "geometry_source": (entry or {}).get("geometry_source"),
+            "geometry_id": (entry or {}).get("geometry_id"),
+            "control_step": (sample or {}).get("control_step"),
+            "substep": (sample or {}).get("substep_index"), **observations,
+        }
+        for field in ("expanded_bytes", "wire_bytes", "artifact_bytes"):
+            if field in observations:
+                self.diagnostics.update(observed_bytes=observations[field],
+                                        max_bytes=observations["max_" + field])
+        if "nodes" in observations:
+            self.diagnostics.update(observed_nodes=observations["nodes"])
+        super().__init__(json.dumps(self.diagnostics, sort_keys=True))
+
+
+# Trusted runtime policy. Episode snapshots describe this policy but never select it.
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+BINARY_GEOMETRY_POLICY_SCHEMA = "binary-geometry-policy/1"
+BINARY_GEOMETRY_POLICY_KEY = "binarygeometrylimits_sha256"
+_BINARY_GEOMETRY_POLICY = ContextVar("binary_geometry_policy", default=None)
+
+
+def _validate_binary_limits(limits, *, complete=False):
+    if type(limits) is not dict or set(limits) - set(BINARY_GEOMETRY_LIMITS):
+        raise ValueError("unknown binary geometry budget")
+    if complete and set(limits) != set(BINARY_GEOMETRY_LIMITS):
+        raise ValueError("complete binary geometry policy limits required")
+    result = {**BINARY_GEOMETRY_LIMITS, **limits}
+    if any(type(v) is not int or v <= 0 for v in result.values()):
+        raise ValueError("positive integer binary geometry budgets required")
+    return result
+
+
+def current_binary_geometry_limits():
+    """Return detached effective trusted limits; never inspect input metadata."""
+    value = _BINARY_GEOMETRY_POLICY.get()
+    return _validate_binary_limits(BINARY_GEOMETRY_LIMITS if value is None else value, complete=True)
+
+
+@contextmanager
+def binary_geometry_scope(limits=None):
+    """Set an explicit host-owned policy and restore it even on failure."""
+    value = _validate_binary_limits(BINARY_GEOMETRY_LIMITS if limits is None else limits, complete=True)
+    token = _BINARY_GEOMETRY_POLICY.set(value)
+    try:
+        yield
+    finally:
+        _BINARY_GEOMETRY_POLICY.reset(token)
+
+
+def read_binary_geometry_policy(path):
+    from pathlib import Path
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate binary geometry policy key")
+            result[key] = value
+        return result
+    value = json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    if (type(value) is not dict or set(value) != {"schema", "limits"}
+            or value["schema"] != BINARY_GEOMETRY_POLICY_SCHEMA):
+        raise ValueError("explicit binary-geometry-policy/1 required")
+    return _validate_binary_limits(value["limits"], complete=True)
+
+
+def binary_geometry_binding():
+    return {BINARY_GEOMETRY_POLICY_KEY: _binary_json_digest(current_binary_geometry_limits())}
+
+
+def require_binary_geometry_binding(source):
+    if type(source) is not dict or source.get(BINARY_GEOMETRY_POLICY_KEY) != binary_geometry_binding()[BINARY_GEOMETRY_POLICY_KEY]:
+        raise ValueError("binary geometry policy binding missing or mismatched")
+    return current_binary_geometry_limits()
+
+
+def _binary_limits(limits):
+    # Explicit low-level overrides are host API arguments, not document fields.
+    if limits is None:
+        return current_binary_geometry_limits()
+    if type(limits) is not dict or set(limits) - set(BINARY_GEOMETRY_LIMITS):
+        raise ValueError("unknown binary geometry budget")
+    return _validate_binary_limits({**current_binary_geometry_limits(), **limits}, complete=True)
+
+
+def _binary_cap(observed, maximum, name, stage, entry=None, sample=None):
+    if observed > maximum:
+        raise BinaryGeometryError("GEOMETRY_BUDGET_EXCEEDED", stage=stage, entry=entry,
+                                  sample=sample, **{name: observed, "max_" + name: maximum})
+
+
+def _binary_json_digest(value):
+    digest = hashlib.sha256()
+    for token in json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                                  ensure_ascii=False, allow_nan=False).iterencode(value):
+        digest.update(token.encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _binary_structure(value, limits):
+    """Charge actual descriptors/transform nodes, never hypothetical vertex lists."""
+    nodes = wire = 0
+    def visit(item, depth):
+        nonlocal nodes
+        nodes += 1
+        _binary_cap(nodes, limits["max_nodes"], "nodes", "descriptor_validation")
+        _binary_cap(depth, limits["max_depth"], "depth", "descriptor_validation")
+        if type(item) is dict:
+            if any(type(k) is not str for k in item):
+                raise ValueError("string descriptor keys required")
+            for child in item.values(): visit(child, depth + 1)
+        elif type(item) is list:
+            for child in item: visit(child, depth + 1)
+        elif type(item) not in (str, int, float, bool, type(None)):
+            raise ValueError("plain JSON descriptors required")
+    visit(value, 0)
+    for token in json.JSONEncoder(sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).iterencode(value):
+        wire += len(token.encode("utf-8"))
+        _binary_cap(wire, limits["max_wire_bytes"], "wire_bytes", "descriptor_validation")
+    return nodes, wire
+
+
+def _binary_affine(value):
+    import numpy as np
+    matrix = np.asarray(value, dtype=np.float64)
+    if (matrix.shape != (4, 4) or not np.isfinite(matrix).all()
+            or not np.array_equal(matrix[3], [0, 0, 0, 1])):
+        raise ValueError("finite complete 4x4 affine with homogeneous last row required")
+    # Singular/reflected/sheared transforms are not silently normalized.
+    return matrix
+
+
+def _binary_entry(entry):
+    import numpy as np
+    keys = {"geometry_id", "geometry_source", "source_identity", "shape_type",
+            "local_transform", "arrays", "geometry_hash"}
+    if type(entry) is not dict or set(entry) != keys:
+        raise ValueError("exact current binary geometry entry required")
+    if entry["geometry_source"] not in BINARY_GEOMETRY_SOURCES:
+        raise ValueError("distinct supported geometry source required")
+    if type(entry["source_identity"]) is not dict or not entry["source_identity"]:
+        raise ValueError("explicit source identity required")
+    if type(entry["shape_type"]) is not str or not entry["shape_type"]:
+        raise ValueError("explicit shape type required")
+    _binary_affine(entry["local_transform"])
+    body = {k: v for k, v in entry.items() if k not in ("geometry_id", "geometry_hash")}
+    digest = _binary_json_digest(body)
+    if entry["geometry_id"] != digest or entry["geometry_hash"] != digest:
+        raise ValueError("geometry identity/hash differs")
+    arrays = entry["arrays"]
+    if type(arrays) is not dict or "vertices_local" not in arrays:
+        raise ValueError("local vertices required")
+    if set(arrays) not in ({"vertices_local"}, {"vertices_local", "triangle_indices"},
+                           {"vertices_local", "face_vertex_counts", "face_vertex_indices"}):
+        raise ValueError("explicit unmodified topology representation required")
+    for name, descriptor in arrays.items():
+        if type(descriptor) is not dict or set(descriptor) != {"ref", "dtype", "shape", "nbytes", "file_bytes"}:
+            raise ValueError("exact binary array descriptor required")
+        ref = descriptor["ref"]
+        if (type(ref) is not dict or set(ref) != {"kind", "sha256", "media_type"}
+                or ref["kind"] != "measurement.geometry-array" or ref["media_type"] != BINARY_GEOMETRY_MEDIA
+                or not _digest_ok(ref["sha256"])):
+            raise ValueError("binary array reference invalid")
+        dtype = np.dtype(descriptor["dtype"])
+        shape = descriptor["shape"]
+        if (dtype.hasobject or dtype.kind not in ("f", "i", "u") or dtype.str != descriptor["dtype"]
+                or type(shape) is not list or any(type(n) is not int or n < 0 for n in shape)):
+            raise ValueError("numeric dtype and finite shape required")
+        if name == "vertices_local":
+            if len(shape) != 2 or shape[1] != 3 or shape[0] == 0:
+                raise ValueError("nonempty Nx3 vertices required")
+        elif dtype.kind not in ("i", "u") or len(shape) != 1:
+            raise ValueError("topology requires original one-dimensional integer array")
+        if (type(descriptor["nbytes"]) is not int or descriptor["nbytes"] != math.prod(shape) * dtype.itemsize
+                or type(descriptor["file_bytes"]) is not int or descriptor["file_bytes"] <= descriptor["nbytes"]):
+            raise ValueError("binary array byte count differs")
+    return arrays
+
+
+def publish_binary_geometry(store, *, geometry_source, source_identity, shape_type,
+                            vertices_local, local_transform, topology=None, limits=None):
+    """Publish one immutable static entry; no world coordinates or old fallback.
+
+    Caller supplies already source-captured arrays. Scale must be represented
+    exactly once (in local vertices OR affine). Returns an entry keyed by its ID
+    when inserted into a catalog. Original topology is never triangulated.
+    """
+    import numpy as np
+    import tempfile
+    from pathlib import Path
+    limits = _binary_limits(limits)
+    if geometry_source not in BINARY_GEOMETRY_SOURCES:
+        raise ValueError("distinct supported geometry source required")
+    arrays = {"vertices_local": np.asarray(vertices_local), **(topology or {})}
+    # Validate metadata before publishing any artifacts.
+    descriptors = {}
+    for name, array in arrays.items():
+        if not isinstance(array, np.ndarray) or array.dtype.hasobject or array.dtype.kind not in ("f", "i", "u"):
+            raise ValueError("numeric numpy arrays required")
+        descriptors[name] = {"ref": {"kind": "measurement.geometry-array", "sha256": "0" * 64,
+                                   "media_type": BINARY_GEOMETRY_MEDIA},
+                             "dtype": array.dtype.str, "shape": list(array.shape),
+                             "nbytes": array.nbytes, "file_bytes": array.nbytes + 1}
+    entry = {"geometry_source": geometry_source, "source_identity": source_identity,
+             "shape_type": shape_type, "local_transform": _binary_affine(local_transform).tolist(),
+             "arrays": descriptors}
+    digest = _binary_json_digest(entry)
+    entry.update(geometry_id=digest, geometry_hash=digest)
+    _binary_structure(entry, limits)
+    _binary_entry(entry)
+    _binary_cap(sum(a.nbytes for a in arrays.values()), limits["max_expanded_bytes"],
+                "expanded_bytes", "publish_preflight", entry)
+    _binary_topology(arrays)
+    total = 0
+    with tempfile.TemporaryDirectory(prefix="datafarm-geometry-") as directory:
+        for name, array in arrays.items():
+            path = Path(directory) / (name + ".npy")
+            np.save(path, array, allow_pickle=False)
+            total += path.stat().st_size
+            _binary_cap(total, limits["max_artifact_bytes"], "artifact_bytes", "publish", entry)
+            ref = store.put_file("measurement.geometry-array", path, media_type=BINARY_GEOMETRY_MEDIA)
+            descriptors[name].update(ref=ref.to_dict(), file_bytes=path.stat().st_size)
+    body = {k: v for k, v in entry.items() if k not in ("geometry_id", "geometry_hash")}
+    digest = _binary_json_digest(body)
+    entry.update(geometry_id=digest, geometry_hash=digest)
+    # Detach only the small descriptor; no array tree is constructed.
+    return json.loads(json.dumps(entry, allow_nan=False))
+
+
+def _binary_topology(arrays):
+    import numpy as np
+    vertices = arrays["vertices_local"]
+    if not np.isfinite(vertices).all():
+        raise ValueError("nonfinite local vertices")
+    for key in ("triangle_indices", "face_vertex_indices"):
+        if key in arrays and arrays[key].size and (arrays[key].min() < 0 or arrays[key].max() >= len(vertices)):
+            raise ValueError("topology index outside vertices")
+    if "triangle_indices" in arrays and arrays["triangle_indices"].size % 3:
+        raise ValueError("triangle index count differs")
+    if "face_vertex_counts" in arrays:
+        counts = arrays["face_vertex_counts"]
+        if (np.any(counts < 3) or sum(int(v) for v in counts) != arrays["face_vertex_indices"].size):
+            raise ValueError("polygon topology count differs")
+
+
+def _read_binary_array(store, descriptor, limits, entry, sample=None):
+    """Require hash-bound private file snapshot; never retain full raw bytes."""
+    import numpy as np
+    from datafarm.kernel.artifacts import ArtifactRef
+    _binary_cap(descriptor["nbytes"], limits["max_expanded_bytes"], "expanded_bytes", "array_read", entry, sample)
+    with store.open_verified_file(ArtifactRef.from_dict(descriptor["ref"])) as handle:
+        handle.seek(0, 2)
+        if handle.tell() != descriptor["file_bytes"]:
+            raise ValueError("binary file size differs")
+        handle.seek(0)
+        version = np.lib.format.read_magic(handle)
+        if version == (1, 0):
+            shape, _, dtype = np.lib.format.read_array_header_1_0(handle)
+        elif version == (2, 0):
+            shape, _, dtype = np.lib.format.read_array_header_2_0(handle)
+        else:
+            raise ValueError("unsupported NPY header")
+        if list(shape) != descriptor["shape"] or dtype.str != descriptor["dtype"] or dtype.hasobject:
+            raise ValueError("binary header dtype/shape differs")
+        if handle.tell() + descriptor["nbytes"] != descriptor["file_bytes"]:
+            raise ValueError("binary payload length differs")
+        handle.seek(0)
+        return np.load(handle, allow_pickle=False)
+
+
+def _binary_catalog_metadata(catalog, transforms, *, action_count, substeps, control_dt_s, limits,
+                             coverage="complete", unavailable_reason=None):
+    if type(catalog) is not dict or set(catalog) != {"schema", "entries"} or catalog["schema"] != BINARY_GEOMETRY_SCHEMA:
+        raise ValueError("current binary geometry catalog required")
+    entries = catalog["entries"]
+    if type(entries) is not dict or not entries:
+        raise ValueError("nonempty geometry catalog entries required")
+    _binary_cap(len(entries), limits["max_catalog_entries"], "catalog_entries", "catalog_validation")
+    _binary_structure({"catalog": catalog, "transforms": transforms}, limits)
+    total = 0
+    for key, entry in entries.items():
+        arrays = _binary_entry(entry)
+        if key != entry["geometry_id"]:
+            raise ValueError("catalog key/geometry identity differs")
+        total += sum(d["file_bytes"] for d in arrays.values())
+        _binary_cap(total, limits["max_artifact_bytes"], "artifact_bytes", "catalog_validation", entry)
+    if (type(action_count) is not int or action_count < 0 or type(substeps) is not int or substeps <= 0
+            or type(control_dt_s) not in (int, float) or not math.isfinite(control_dt_s) or control_dt_s <= 0):
+        raise ValueError("explicit finite dynamic clock required")
+    if coverage not in ("complete", "partial"):
+        raise ValueError("explicit complete/partial geometry coverage required")
+    if coverage == "partial" and (type(unavailable_reason) is not str or not unavailable_reason.strip()):
+        raise ValueError("partial geometry requires unavailable_reason")
+    if coverage == "complete" and unavailable_reason is not None:
+        raise ValueError("complete geometry cannot carry unavailable_reason")
+    if (type(transforms) is not list or len(transforms) > action_count * substeps
+            or coverage == "complete" and len(transforms) != action_count * substeps):
+        raise ValueError("complete dynamic substep coverage required")
+    active_identity = {gid: _binary_json_digest({"source": e["geometry_source"],
+                                                   "identity": e["source_identity"]})
+                       for gid, e in entries.items()}
+    identities = set(active_identity.values())
+    previous = -1
+    for index, sample in enumerate(transforms):
+        if type(sample) is not dict or set(sample) != {"control_step", "substep_index", "time_s", "shapes"}:
+            raise ValueError("exact dynamic sample required")
+        step, sub = sample["control_step"], sample["substep_index"]
+        if (type(step) is not int or type(sub) is not int or not 0 <= step < action_count
+                or not 0 <= sub < substeps):
+            raise ValueError("dynamic geometry clock outside range")
+        absolute = step * substeps + sub
+        if absolute <= previous or coverage == "complete" and absolute != index:
+            raise ValueError("dynamic geometry clock differs")
+        previous = absolute
+        if (type(sample["control_step"]) is not int or type(sample["substep_index"]) is not int
+                or sample["control_step"] != step or sample["substep_index"] != sub
+                or type(sample["time_s"]) not in (int, float) or not math.isfinite(sample["time_s"])
+                or abs(sample["time_s"] - (step + (sub + 1) / substeps) * control_dt_s) > 1e-10):
+            raise ValueError("dynamic geometry clock differs")
+        shapes = sample["shapes"]
+        # Catalog retains immutable historical revisions. Each dynamic sample
+        # must select exactly one current revision for every source identity,
+        # not repeat all obsolete revisions at every solver substep.
+        if (type(shapes) is not list or len(shapes) > len(identities)
+                or coverage == "complete" and len(shapes) != len(identities)):
+            raise ValueError("complete per-substep geometry mapping required")
+        seen = set()
+        seen_identities = set()
+        for shape in shapes:
+            if type(shape) is not dict or set(shape) != {"geometry_id", "body_pose", "shape_transform", "source_mapping"}:
+                raise ValueError("exact dynamic shape required")
+            gid = shape["geometry_id"]
+            if gid not in entries or gid in seen:
+                raise ValueError("unresolved/duplicate dynamic geometry")
+            seen.add(gid)
+            identity = active_identity[gid]
+            if identity in seen_identities:
+                raise ValueError("duplicate active source geometry revision")
+            seen_identities.add(identity)
+            _binary_affine(shape["body_pose"])
+            _binary_affine(shape["shape_transform"])
+            if shape["source_mapping"] != entries[gid]["source_identity"]:
+                raise ValueError("dynamic source mapping differs")
+    return total
+
+
+def validate_binary_geometry_metadata(catalog, transforms, *, action_count, substeps,
+                                      control_dt_s, limits=None, coverage="complete",
+                                      unavailable_reason=None):
+    """Validate descriptors, source hashes and clocks WITHOUT reading binary files.
+
+    This receipt proves metadata consistency only, not artifact existence, pixel
+    content, array finiteness/topology, or physical correctness. Use the store
+    validator at binding for actual file verification. Explicit partial records
+    remain partial even if the supplied subset itself is internally consistent.
+    """
+    total = _binary_catalog_metadata(catalog, transforms, action_count=action_count,
+        substeps=substeps, control_dt_s=control_dt_s, limits=_binary_limits(limits),
+        coverage=coverage, unavailable_reason=unavailable_reason)
+    return {"schema": BINARY_GEOMETRY_SCHEMA, "catalog_entries": len(catalog["entries"]),
+            "artifact_bytes": total, "dynamic_samples": len(transforms),
+            "coverage": coverage, "unavailable_reason": unavailable_reason,
+            "binary_verified": False, "world_expanded": False}
+
+
+def validate_binary_geometry_catalog(store, catalog, transforms, *, action_count, substeps,
+                                     control_dt_s, limits=None, coverage="complete",
+                                     unavailable_reason=None):
+    """Verify all static files and clocks, one geometry at a time, never world-expand."""
+    limits = _binary_limits(limits)
+    receipt = validate_binary_geometry_metadata(catalog, transforms, action_count=action_count,
+        substeps=substeps, control_dt_s=control_dt_s, limits=limits, coverage=coverage,
+        unavailable_reason=unavailable_reason)
+    for entry in catalog["entries"].values():
+        descriptors = entry["arrays"]
+        expanded = sum(d["nbytes"] for d in descriptors.values())
+        _binary_cap(expanded, limits["max_expanded_bytes"], "expanded_bytes", "static_validation", entry)
+        arrays = {name: _read_binary_array(store, d, limits, entry) for name, d in descriptors.items()}
+        _binary_topology(arrays)
+        del arrays
+    return {**receipt, "binary_verified": True}
+
+
+def resolve_binary_geometry_world(store, catalog, transforms, geometry_id, *, control_step,
+                                  substep_index, action_count, substeps, control_dt_s, limits=None):
+    """Read only requested geometry; output ndarray, no Python vertex-list copy.
+
+    V_world = body_pose @ shape_transform @ catalog.local_transform @ V_local.
+    shape_transform is the explicitly recorded dynamic residual (identity if
+    none); do not repeat a static shape transform already in local_transform.
+    Complete metadata/clocks are checked; unrelated binary files are NOT read.
+    """
+    import numpy as np
+    limits = _binary_limits(limits)
+    _binary_catalog_metadata(catalog, transforms, action_count=action_count, substeps=substeps,
+                             control_dt_s=control_dt_s, limits=limits)
+    if (type(control_step) is not int or type(substep_index) is not int
+            or not 0 <= control_step < action_count or not 0 <= substep_index < substeps):
+        raise ValueError("requested dynamic sample outside clock")
+    if geometry_id not in catalog["entries"]:
+        raise ValueError("requested geometry is not in current catalog")
+    entry = catalog["entries"][geometry_id]
+    sample = transforms[control_step * substeps + substep_index]
+    shape = next((s for s in sample["shapes"] if s["geometry_id"] == geometry_id), None)
+    if shape is None:
+        raise BinaryGeometryError("GEOMETRY_REVISION_NOT_ACTIVE", stage="world_resolution",
+                                  entry=entry, sample=sample)
+    descriptor = entry["arrays"]["vertices_local"]
+    count = descriptor["shape"][0]
+    # Local input + float64 output + one float64 arithmetic temporary.
+    expanded = sum(d["nbytes"] for d in entry["arrays"].values()) + count * 3 * 8 * 2
+    _binary_cap(expanded, limits["max_expanded_bytes"], "expanded_bytes", "world_resolution", entry, sample)
+    _binary_cap(count * 4 + 1, limits["max_nodes"], "nodes", "world_resolution", entry, sample)
+    arrays = {name: _read_binary_array(store, d, limits, entry, sample)
+              for name, d in entry["arrays"].items()}
+    _binary_topology(arrays)
+    vertices = arrays["vertices_local"]
+    matrix = _binary_affine(shape["body_pose"]) @ _binary_affine(shape["shape_transform"]) @ _binary_affine(entry["local_transform"])
+    world = vertices @ matrix[:3, :3].T
+    world += matrix[:3, 3]
+    if not np.isfinite(world).all():
+        raise ValueError("nonfinite world vertices")
+    return {"geometry_id": geometry_id, "geometry_source": entry["geometry_source"],
+            "control_step": control_step, "substep_index": substep_index, "time_s": sample["time_s"],
+            "vertices_world_m": world, "expanded_bytes": expanded}

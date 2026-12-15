@@ -36,6 +36,30 @@ def _canonical_json_size(value):
     return size
 
 
+def _preserve_measurement_failure(store, measurement_capture, episode, error, *, capture=None):
+    """Persist unsealed evidence before propagating a bind/export failure.
+
+    No producer verdict is issued. File refs remain in the original store even if
+    the Episode cannot be sealed. Do not retry export after export itself failed.
+    """
+    raw = capture if capture is not None else {
+        "geometry_catalog": measurement_capture.geometry_catalog,
+        "hard_substeps": measurement_capture.rows,
+        "source_geometry": measurement_capture.source_geometry,
+        "backend_identity": measurement_capture.backend_identity,
+        "configured_substeps": measurement_capture.count,
+        "unavailable_reason": measurement_capture.reason,
+    }
+    evidence = {"schema": "episode-measurement-failure/1", "status": "failed",
+                "processing_stage": "measurement_binding" if capture is not None else "measurement_capture_or_export",
+                "error_type": type(error).__name__, "capture": raw,
+                "episode": episode, "binary_verified": False}
+    diagnostics = getattr(error, "diagnostics", None)
+    if diagnostics is not None:
+        evidence["diagnostics"] = diagnostics
+    return store.put_json("episode.measurement-binding-failure", evidence)
+
+
 class SceneActions:
     """Narrow expert port, not the host, scene, store, Judge or reset authority."""
     def __init__(self, api, measurements, host):
@@ -252,6 +276,9 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
                    "datafarm.adapters.sandbox.unshare", "datafarm.adapters.sandbox.jobwrapper")}}
     from datafarm.kernel.measurement_transport import binding
     setup.update(binding())
+    if measurement_capture is not None:
+        from datafarm.kernel.measurement_geometry_codec import binary_geometry_binding
+        setup.update(binary_geometry_binding())
     if binding():
         setup["source_sha256"]["datafarm.kernel.measurement_transport"] = sha256_file(
             importlib.import_module("datafarm.kernel.measurement_transport").__file__)
@@ -266,6 +293,11 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
     measurements = SceneMeasurements(scene, resolved["graph"], resolved["records"], api, contact_query=contact_query, rejected_sink=recorder.rejected_measurement)
     measurements.solver_capture = measurement_capture
     if measurement_capture is not None:
+        # Capture and Episode must publish to exactly the same artifact store.
+        if measurement_capture.store is not store:
+            if measurement_capture.geometry_catalog["entries"] or measurement_capture.rows:
+                raise ValueError("measurement capture already contains evidence from another store")
+            measurement_capture.store = store
         setup["source_sha256"]["datafarm.adapters.sim.newton_measurements"] = sha256_file(
             importlib.import_module("datafarm.adapters.sim.newton_measurements").__file__)
         setup["source_sha256"]["datafarm.kernel.episode_measurements"] = sha256_file(
@@ -282,7 +314,7 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         recorder.initial(measurements.snapshot(0, simulation.get_physics_dt()))
         if measurement_capture is not None:
             measurement_capture.capture_source(resolved["graph"])
-    except Exception:
+    except Exception as exc:
         failure = {"episode_id": setup["episode_id"], "task_ref": deepcopy(task_ref),
                    "scene_ref": deepcopy(scene_ref), "reason_code": "INITIALIZATION_OR_STATE_ERROR",
                    "source_sha256": setup["source_sha256"], "trace_complete": False}
@@ -291,6 +323,9 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
             raw = json.dumps(recorder.rejected_measurements, ensure_ascii=False, allow_nan=True).encode("utf-8")
             failure["raw_failure_ref"] = store.put_bytes("episode.rejected-measurements", raw,
                 media_type="application/vnd.datafarm.raw-measurements+json").to_dict()
+        if measurement_capture is not None:
+            failure["measurement_failure_ref"] = _preserve_measurement_failure(
+                store, measurement_capture, None, exc).to_dict()
         reference = store.put_json("episode.initialization-failure", failure)
         return {"episode_ref": None, "failure_ref": reference.to_dict(), "episode_id": setup["episode_id"],
                 "execution_status": "error", "reason_code": failure["reason_code"],
@@ -339,7 +374,13 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
             media_type="application/vnd.datafarm.raw-measurements+json").to_dict()
     if measurement_capture is not None:
         from datafarm.kernel.episode_measurements import bind_measurements
-        result["episode_measurements"] = bind_measurements(result, measurement_capture.export(result), compact_geometry=True)
+        capture = None
+        try:
+            capture = measurement_capture.export(result)
+            result["episode_measurements"] = bind_measurements(result, capture, store=store)
+        except Exception as exc:
+            failure_ref = _preserve_measurement_failure(store, measurement_capture, result, exc, capture=capture)
+            raise ValueError("measured Episode binding failed; evidence sha256=" + failure_ref.sha256) from exc
         if _canonical_json_size(result) > max_bytes + 65536:
             # Preserve the newly measured evidence even when it cannot be admitted
             # as a budget-compliant Episode; do not drop raw failure measurements.
