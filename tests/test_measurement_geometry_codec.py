@@ -441,3 +441,49 @@ def test_terminal_reference_still_validates_shape_and_resolution():
         with pytest.raises(ValueError, match="geometry reference"):
             codec._summary({"source_geometry": ref}, catalog={key: entry}, expand=True,
                            allow_refs=True, limits=limits)
+
+
+@pytest.mark.parametrize("value,observed_nodes", [
+    ([0, 1, 2], 4),
+    ([[0, 1], [2, 3]], 7),
+    ({"a": {"b": 0}, "c": 0}, 4),
+])
+def test_inspect_node_cap_reports_count_and_effective_explicit_limit(
+        monkeypatch, value, observed_nodes):
+    limits = codec.validate_transport_limits()
+    limits["max_nodes"] = observed_nodes - 1
+    # The reported/used limit must be the explicit policy, not the module default.
+    monkeypatch.setattr(codec, "MAX_NODES", 1)
+    before = canonical(value)
+    with pytest.raises(ValueError) as rejected:
+        codec._summary(value, limits=limits)
+    assert str(rejected.value) == (
+        f"geometry codec node cap exceeded: observed_nodes={observed_nodes}, "
+        f"max_nodes={observed_nodes - 1}")
+    assert limits["max_nodes"] == observed_nodes - 1
+    assert canonical(value) == before
+    limits["max_nodes"] = observed_nodes
+    assert codec._summary(value, limits=limits) == (
+        hashlib.sha256(before).hexdigest(), len(before), set())
+
+
+def test_inspect_node_cap_detail_charges_shared_occurrences(monkeypatch):
+    matrix = [[0, 1], [2, 3]]
+    value = {"first": matrix, "second": matrix}
+    assert value["first"] is value["second"]
+    # Root + two occurrences of (matrix + two rows + four scalars).
+    observed_nodes = 1 + 2 * (1 + 2 + 4)
+    limits = codec.validate_transport_limits()
+    limits["max_nodes"] = observed_nodes - 1
+    monkeypatch.setattr(codec, "MAX_NODES", 1)
+    before = canonical(value)
+    with pytest.raises(ValueError) as rejected:
+        codec._summary(value, limits=limits)
+    assert str(rejected.value) == (
+        f"geometry codec node cap exceeded: observed_nodes={observed_nodes}, "
+        f"max_nodes={observed_nodes - 1}")
+    assert value["first"] is value["second"]
+    assert canonical(value) == before
+    limits["max_nodes"] = observed_nodes
+    assert codec._summary(value, limits=limits) == (
+        hashlib.sha256(before).hexdigest(), len(before), set())

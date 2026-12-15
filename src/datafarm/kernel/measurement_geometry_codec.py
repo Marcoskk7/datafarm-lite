@@ -158,7 +158,8 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None,
             count = 1 + len(item) if flat else 1 + len(item) + sum(len(row) for row in item)
             height = 1 if flat else 2
             if count > limits["max_nodes"]:
-                raise ValueError("geometry codec node cap exceeded")
+                raise ValueError(f"geometry codec node cap exceeded: observed_nodes={count}, "
+                                 f"max_nodes={limits['max_nodes']}")
             if depth + height > limits["max_depth"]:
                 raise ValueError("geometry codec depth cap exceeded")
             # allow_nan=False rejects nonfinite values in the C JSON encoder.
@@ -204,7 +205,8 @@ def _summary(value, *, catalog=None, expand=False, allow_refs=False, limit=None,
         # Reference-bearing wire counts are provisional during expansion;
         # walk charges the exact logical replacement nodes below.
         if result[0] > limits["max_nodes"] and not (expand and result[3]):
-            raise ValueError("geometry codec node cap exceeded")
+            raise ValueError(f"geometry codec node cap exceeded: observed_nodes={result[0]}, "
+                             f"max_nodes={limits['max_nodes']}")
         if result[2] > limit and not expand:
             raise ValueError("geometry codec byte cap exceeded")
         return result
