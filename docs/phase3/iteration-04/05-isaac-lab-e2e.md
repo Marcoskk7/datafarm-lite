@@ -748,6 +748,23 @@ Descriptors alone cannot satisfy a rule requiring actual world vertices. Static
 binary data is verified and requested geometry resolved by identity and clock;
 this is not a claim of measured support, force stability or universal containment.
 
+### Independent ingest stage budgets
+
+The trusted Worker separately configures CPU/wall caps for `input_read`,
+`json_parse` and `validation` using `DATAFARM_JUDGE_MAX_<STAGE>_CPU_S` and
+`DATAFARM_JUDGE_MAX_<STAGE>_WALL_S` (stage names uppercase). All six values are
+validated before stdin is read. Omission inherits the effective overall ingest
+caps; independent configuration does not raise or reset the overall budget.
+Metrics record effective caps and elapsed CPU/wall for each stage.
+
+POSIX REAL/PROF timers protect interruptible reads and Python work; cumulative
+`RLIMIT_CPU` remains the overall backstop and Judge runs in its separate COW
+process. Timers are disabled during failure unwinding and handlers restored.
+Python signal handling can be delayed by a C call holding the GIL, including
+JSON parsing: this is not a hard real-time deadline for arbitrary C operations.
+Platforms without POSIX timers use cooperative/end checks plus existing host
+protection. No extra ingest subprocess or full-Episode serialization is added.
+
 ### Policies across CLI boundaries
 
 `--binary-geometry-policy PATH` supplies `binary-geometry-policy/1`, with a
