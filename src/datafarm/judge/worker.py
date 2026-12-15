@@ -493,9 +493,9 @@ class _IngestStages:
             self.stage = stage
             self.stage_cpu, self.stage_wall = time.process_time(), time.monotonic()
             self.diagnostics["processing_stage"] = stage
-            self._arm()
             completed = False
             try:
+                self._arm()
                 yield
                 self.check()
                 completed = True
