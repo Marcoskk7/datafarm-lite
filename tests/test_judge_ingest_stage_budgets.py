@@ -242,3 +242,99 @@ def test_phase_entry_timer_failure_records_metrics_and_clears_stage(monkeypatch,
     assert metrics["processing_stage"] == stage
     assert metrics[stage + "_cpu_time"] >= 0
     assert metrics[stage + "_wall_time"] >= 0
+
+
+@pytest.mark.parametrize("reason", ("VALIDATION_CPU_TIME_EXCEEDED",
+    "VALIDATION_WALL_TIME_EXCEEDED", "INGEST_CPU_TIME_EXCEEDED",
+    "INGEST_WALL_TIME_EXCEEDED"))
+def test_timer_failure_survives_import_wrapping(monkeypatch, reason):
+    clocks = {"cpu": 0., "wall": 0.}
+    monkeypatch.setattr(worker.time, "process_time", lambda: clocks["cpu"])
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clocks["wall"])
+    metrics = {}
+    guard = worker._IngestStages({s: (1., 1.) for s in STAGES}, 5, 5, 0, 0, metrics)
+    monkeypatch.setattr(guard, "_arm", lambda: None)
+    stopped = []
+    monkeypatch.setattr(guard, "_stop_timers", lambda: stopped.append(True))
+    wrapped = ModuleNotFoundError("No module named 'artifacts'")
+    with pytest.raises(TimeoutError, match="^" + reason + "$") as caught:
+        with guard.phase("validation"):
+            try:
+                if reason == "INGEST_CPU_TIME_EXCEEDED":
+                    guard._overall_cpu_expired(None, None)
+                else:
+                    kind = "cpu" if "CPU" in reason else "wall"
+                    clocks[kind] = 6. if reason.startswith("INGEST") else 2.
+                    guard._expired(None, None)
+            except TimeoutError:
+                # Model importlib replacing a handler exception.
+                raise wrapped from None
+    assert caught.value.__cause__ is wrapped
+    assert guard.timer_failure_reason == reason
+    assert guard.stage is None
+    assert stopped
+    assert metrics["processing_stage"] == "validation"
+    assert metrics["validation_cpu_time"] >= 0
+    assert metrics["validation_wall_time"] >= 0
+
+
+def test_import_error_without_timer_is_not_reclassified(monkeypatch):
+    clocks = [0.]
+    monkeypatch.setattr(worker.time, "process_time", lambda: clocks[0])
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clocks[0])
+    guard = worker._IngestStages({s: (1., 1.) for s in STAGES}, 2, 2, 0, 0, {})
+    monkeypatch.setattr(guard, "_arm", lambda: None)
+    monkeypatch.setattr(guard, "_stop_timers", lambda: None)
+    original = ModuleNotFoundError("No module named 'artifacts'")
+    with pytest.raises(ModuleNotFoundError) as caught:
+        with guard.phase("validation"):
+            clocks[0] = 3.  # Exceeded caps alone must not reclassify errors.
+            raise original
+    assert caught.value is original
+    assert guard.timer_failure_reason is None
+    assert guard.stage is None
+
+
+def test_early_timer_without_failure_preserves_original_exception(monkeypatch):
+    guard = worker._IngestStages({s: (120., 180.) for s in STAGES}, 120, 180,
+                                time.process_time(), time.monotonic(), {})
+    armed = []
+    monkeypatch.setattr(guard, "_arm", lambda: armed.append(True))
+    monkeypatch.setattr(guard, "_stop_timers", lambda: None)
+    with pytest.raises(ValueError, match="original"):
+        with guard.phase("validation"):
+            guard._expired(None, None)  # Early timer rearms without failure.
+            raise ValueError("original")
+    assert guard.timer_failure_reason is None
+    assert len(armed) == 2
+
+
+@pytest.mark.parametrize("reason", ("VALIDATION_CPU_TIME_EXCEEDED",
+    "INGEST_CPU_TIME_EXCEEDED"))
+def test_swallowed_timer_failure_cannot_complete_phase(monkeypatch, reason):
+    clocks = [0.]
+    monkeypatch.setattr(worker.time, "process_time", lambda: clocks[0])
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clocks[0])
+    metrics = {}
+    guard = worker._IngestStages({s: (1., 1.) for s in STAGES}, 5, 5, 0, 0, metrics)
+    armed = []
+    monkeypatch.setattr(guard, "_arm", lambda: armed.append(guard.stage))
+    monkeypatch.setattr(guard, "_stop_timers", lambda: None)
+    returned = []
+    with pytest.raises(TimeoutError, match="^" + reason + "$"):
+        with guard.phase("validation"):
+            try:
+                if reason.startswith("INGEST"):
+                    guard._overall_cpu_expired(None, None)
+                else:
+                    clocks[0] = 2.
+                    guard._expired(None, None)
+            except TimeoutError:
+                clocks[0] = 0.  # No elapsed overrun at phase end: use recorded signal only.
+            returned.append(True)
+    assert returned == [True]
+    assert armed == ["validation"]
+    assert guard.stage is None
+    assert metrics["timer_failure_reason"] == reason
+    assert metrics["validation_cpu_time"] >= 0
+    assert metrics["validation_wall_time"] >= 0
