@@ -16,13 +16,14 @@ from datafarm.judge.execution import SAFE_BUILTINS, audit_source, validate_worke
 from datafarm.judge.protocol import result
 
 
-def resource_limits(memory_mb, timeout_s, *, file_bytes=0):
+def resource_limits(memory_mb, timeout_s, *, file_bytes=0, cpu_hard_s=None):
     """POSIX 使用 rlimit，Windows 使用 Job Object；限额不可用时拒绝执行。"""
     if os.name != 'nt':
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (memory_mb*1024**2, memory_mb*1024**2))
         cpu = max(1, math.ceil(timeout_s))
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 1))
+        hard = max(cpu, math.ceil(cpu_hard_s)) if cpu_hard_s is not None else cpu
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu, hard + 1))
         resource.setrlimit(resource.RLIMIT_FSIZE, (file_bytes, file_bytes))
         return
     from ctypes import wintypes as w
@@ -408,8 +409,9 @@ def main(argv=None):
         # On Linux the Judge runs in a fresh fork child. The parent's CPU
         # guard covers only its ingest/supervision work, never child CPU time.
         # Windows uses the phase-local watchdog in this dedicated worker.
-        parent_cpu = ingest_cpu + (math.ceil(timeout_s) if sys.platform != "linux" else 0) + 2
-        resource_limits(memory_mb, parent_cpu, file_bytes=max_input)
+        parent_cpu = ingest_cpu if sys.platform == "linux" else ingest_cpu + math.ceil(timeout_s) + 2
+        resource_limits(memory_mb, parent_cpu, file_bytes=max_input,
+                        cpu_hard_s=max(parent_cpu + 2, timeout_s))
         if sys.platform == "linux":
             def ingest_wall_expired(signum, frame):
                 raise TimeoutError("INGEST_WALL_TIME_EXCEEDED")
@@ -468,6 +470,11 @@ def main(argv=None):
         check(diagnostics["ingest_wall_time"] <= ingest_wall, "INGEST_WALL_TIME_EXCEEDED")
         if sys.platform == "linux":
             signal.setitimer(signal.ITIMER_REAL, 0)
+            # Ingest is finished. Reserve bounded parent supervision CPU without
+            # charging child CPU or trying to raise the inherited hard ceiling.
+            import resource
+            _, hard_cpu = resource.getrlimit(resource.RLIMIT_CPU)
+            resource.setrlimit(resource.RLIMIT_CPU, (min(math.ceil(ingest_cpu + 2), hard_cpu), hard_cpu))
         diagnostics["processing_stage"] = "judge"
         value, judge_metrics = _isolated_judge(payload)
         peak = diagnostics["peak_rss"]

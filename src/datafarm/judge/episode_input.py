@@ -299,7 +299,7 @@ def validate_observation_spec(value):
     canonical_json_bytes(value)
     return deepcopy(value)
 
-def _iter_requested_geometry(store, episode, requests, *, limits):
+def _iter_requested_geometry(store, episode, requests, *, limits, phase_check=None):
     """Trusted host-only, bounded resolution of explicitly requested samples.
 
     Does not mutate the Episode or ship all world geometry to the Worker.
@@ -324,6 +324,8 @@ def _iter_requested_geometry(store, episode, requests, *, limits):
         raise ValueError('complete current binary geometry required')
     total, seen = 0, set()
     for request in requests:
+        if phase_check is not None:
+            phase_check()
         if type(request) is not dict or set(request) != {'geometry_id', 'control_step', 'substep_index'}:
             raise ValueError('exact geometry identity and sample request required')
         identity = tuple(request[k] for k in ('geometry_id', 'control_step', 'substep_index'))
@@ -341,6 +343,8 @@ def _iter_requested_geometry(store, episode, requests, *, limits):
             substep_index=request['substep_index'], action_count=len(episode['actions']),
             substeps=measurement['configured_substeps'], control_dt_s=episode['control_dt_s'],
             limits={**policy, 'max_expanded_bytes': remaining})
+        if phase_check is not None:
+            phase_check()
         total += evidence['expanded_bytes']
         yield evidence
         del evidence
@@ -351,23 +355,104 @@ def resolve_requested_geometry(store, episode, requests, *, limits):
     return list(_iter_requested_geometry(store, episode, requests, limits=limits))
 
 
-def geometry_receipt(store, episode, requests, *, limits=None):
-    """Host-derived numeric evidence, bound to the unchanged source envelope."""
-    from .protocol import sha
+def geometry_receipt(store, episode, requests, *, limits=None,
+                     max_receipt_working_bytes=None, max_receipt_wire_bytes=None,
+                     phase_check=None):
+    """Complete numeric receipt with pre-allocation Python/JSON accounting.
+
+    Conservative incremental bounds include retained Python rows, numbers,
+    request copies and the peak resolver arrays. No vertices are sampled away.
+    These are not total-process RSS guarantees; the caller-owned Episode remains
+    resident. Checks bracket native operations and stream all receipt hashes.
+    """
+    import hashlib
+    from .execution import ingest_budget, worker_limits
+    from .protocol import canonical_chunks, check
+    from datafarm.kernel.measurement_geometry_codec import _binary_limits, current_binary_geometry_limits
+    import time
+    policy = _binary_limits(limits)
+    trusted = current_binary_geometry_limits()
+    if any(policy[k] > trusted[k] for k in trusted):
+        raise ValueError('requested geometry budget exceeds trusted binary policy')
+    working_cap = min(policy['max_expanded_bytes'], max_receipt_working_bytes
+                      if max_receipt_working_bytes is not None else policy['max_expanded_bytes'])
+    wire_cap = min(worker_limits()[0], max_receipt_wire_bytes
+                   if max_receipt_wire_bytes is not None else worker_limits()[0])
+    if type(working_cap) is not int or working_cap <= 0 or type(wire_cap) is not int or wire_cap <= 0:
+        raise ValueError('positive receipt budgets required')
+    cpu, wall = time.process_time(), time.monotonic()
+    cpu_budget, wall_budget = ingest_budget()
+    def guard():
+        check(time.process_time() - cpu <= cpu_budget, 'GEOMETRY_PREPARATION_CPU_TIME_EXCEEDED')
+        check(time.monotonic() - wall <= wall_budget, 'GEOMETRY_PREPARATION_WALL_TIME_EXCEEDED')
+        if phase_check is not None:
+            phase_check()
+    def digest(value):
+        result = hashlib.sha256()
+        for chunk in canonical_chunks(value):
+            guard()
+            result.update(chunk)
+        return result.hexdigest()
+    guard()
+    if type(requests) is not list or not requests or len(requests) > policy['max_catalog_entries']:
+        raise ValueError('explicit bounded nonempty geometry requests required')
+    measurement = episode['episode_measurements']
+    if not is_binary_measurement(measurement) or measurement['coverage'] != 'complete':
+        raise ValueError('complete current binary geometry required')
+    catalog = measurement['geometry_catalog']['entries']
+    # Charge the fixed envelope and request/record dicts generously. float64
+    # tolist gives Python floats; 256 bytes/vertex exceeds list+3 float+slots.
+    retained, wire, nodes, peak_arrays = 4096, 4096, 0, 0
+    seen = set()
+    for request in requests:
+        guard()
+        if type(request) is not dict or set(request) != {'geometry_id', 'control_step', 'substep_index'}:
+            raise ValueError('exact geometry identity and sample request required')
+        gid, step, sub = (request[k] for k in ('geometry_id', 'control_step', 'substep_index'))
+        if type(gid) is not str or type(step) is not int or type(sub) is not int:
+            raise ValueError('exact geometry request types required')
+        identity = (gid, step, sub)
+        if identity in seen:
+            raise ValueError('duplicate geometry evidence request')
+        seen.add(identity)
+        entry = catalog[gid]
+        count = entry['arrays']['vertices_local']['shape'][0]
+        if type(count) is not int or count <= 0:
+            raise ValueError('positive numeric vertex count required')
+        metadata_bytes = 0
+        for chunk in canonical_chunks({'request': request, 'entry': entry}):
+            guard()
+            metadata_bytes += len(chunk)
+            check(metadata_bytes <= wire_cap, 'GEOMETRY_RECEIPT_WIRE_BUDGET_EXCEEDED')
+        retained += count * 256 + metadata_bytes * 16 + 4096
+        # 128 bytes/row covers three finite float64 JSON numbers and punctuation.
+        wire += count * 128 + metadata_bytes * 2 + 4096
+        nodes += count * 4 + 1
+        peak_arrays = max(peak_arrays, sum(d['nbytes'] for d in entry['arrays'].values()) + count * 3 * 8 * 2)
+        check(retained + peak_arrays <= working_cap, 'GEOMETRY_RECEIPT_WORKING_BUDGET_EXCEEDED')
+        check(wire <= wire_cap, 'GEOMETRY_RECEIPT_WIRE_BUDGET_EXCEEDED')
+        check(nodes <= policy['max_nodes'], 'GEOMETRY_RECEIPT_NODE_BUDGET_EXCEEDED')
     records = []
-    catalog = episode['episode_measurements']['geometry_catalog']['entries']
-    for row in _iter_requested_geometry(store, episode, requests, limits=limits):
+    for row in _iter_requested_geometry(store, episode, requests, limits=limits, phase_check=guard):
+        guard()
         numeric = row['vertices_world_m']
         record = {**row, 'vertices_world_m': numeric.tolist()}
+        guard()
         record['geometry_hash'] = catalog[row['geometry_id']]['geometry_hash']
         records.append(record)
-        # Keep complete numeric evidence, but release this request's array
-        # before the generator starts resolving the next request.
         del numeric, row
-    body = {'schema_version': 'judge-derived-geometry/1', 'episode_sha256': sha(episode),
+    body = {'schema_version': 'judge-derived-geometry/1', 'episode_sha256': digest(episode),
             'measurement_sha256': episode['episode_measurements_sha256'],
             'requests': deepcopy(requests), 'records': records}
-    return {**body, 'receipt_sha256': sha(body)}
+    guard()
+    receipt = {**body, 'receipt_sha256': digest(body)}
+    # Conservative preflight must not waive the actual serialized cap.
+    actual = 0
+    for chunk in canonical_chunks(receipt):
+        guard()
+        actual += len(chunk)
+        check(actual <= wire_cap, 'GEOMETRY_RECEIPT_WIRE_BUDGET_EXCEEDED')
+    return receipt
 
 
 def validate_geometry_receipt(receipt, episode):

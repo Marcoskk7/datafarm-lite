@@ -436,8 +436,8 @@ def test_receipt_releases_each_array_before_next_resolution(tmp_path, monkeypatc
                 for i in range(2)]
     before = sha(episode)
     receipt = episode_input.geometry_receipt(store, episode, requests,
-                                           limits={'max_expanded_bytes': 200})
-    assert calls == [200, 100]
+                                           limits={'max_expanded_bytes': 65536})
+    assert calls == [65536, 65436]
     assert all(ref() is None for ref in previous)
     assert len(receipt['records']) == 2
     assert all(record['vertices_world_m'] == vertices.tolist() for record in receipt['records'])
@@ -446,3 +446,109 @@ def test_receipt_releases_each_array_before_next_resolution(tmp_path, monkeypatc
     with pytest.raises(ValueError):
         episode_input.geometry_receipt(store, episode, requests,
                                       limits={'max_expanded_bytes': 100})
+
+
+@pytest.mark.skipif(sys.platform != 'linux', reason='Linux non-root rlimit inheritance')
+def test_small_ingest_budget_allows_larger_judge_budget(monkeypatch):
+    import subprocess
+    import textwrap
+    script = textwrap.dedent(r"""
+        import os
+        from datafarm.judge import execution, worker
+        from datafarm.judge.episode_input import project_episode
+        from test_b_judge_episode import data, contract
+        if os.geteuid() == 0:
+            os.setgroups([])
+            os.setgid(65534)
+            os.setuid(65534)
+        assert os.geteuid() != 0
+        raw = data()
+        source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'measured')"
+        value = execution.run_source(source, project_episode(raw), contract(raw), {},
+                                     timeout_s=10, diagnose_resources=True)
+        assert value['outcome'] == 'success', value
+        assert value['metrics']['resource_diagnostics']['isolation'] == 'linux-fork-cow'
+    """)
+    env = dict(os.environ, DATAFARM_JUDGE_MAX_INGEST_CPU_S='1')
+    completed = subprocess.run([sys.executable, '-c', script], env=env,
+                               capture_output=True, text=True, timeout=30)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+@pytest.mark.parametrize('error', [ValueError('complete current binary geometry required'),
+                                   KeyError('inactive'), OSError('missing artifact'),
+                                   execution.JudgeError('GEOMETRY_RECEIPT_WORKING_BUDGET_EXCEEDED')])
+def test_geometry_preparation_failure_keeps_semantic_failure(monkeypatch, error):
+    raw = data()
+    raw['termination'].update(status='timeout', reason_code='LOCAL_IK_NONCONVERGENCE')
+    seal_fixture(raw)
+    def fail(*args, **kwargs):
+        raise error
+    monkeypatch.setattr(episode_input, 'geometry_receipt', fail)
+    value = execution.run_source(SOURCE, episode_input.project_episode(raw), contract(raw), {},
+        geometry_store=object(), geometry_requests=[{'geometry_id':'g','control_step':0,'substep_index':0}])
+    assert value['reason_code'] == 'EXECUTION_TIMEOUT:LOCAL_IK_NONCONVERGENCE'
+    assert value['metrics']['execution_diagnostics']['task_acceptance'] is False
+    assert type(error).__name__ in value['metrics']['execution_diagnostics']['reason_code']
+
+
+def receipt_budget_fixture(count=1):
+    from datafarm.kernel import measurement_geometry_codec as codec
+    episode = {'actions':[{}], 'control_dt_s':.1, 'episode_measurements': {
+        'coverage':'complete', 'configured_substeps':1,
+        'geometry_catalog':{'schema':codec.BINARY_GEOMETRY_SCHEMA,'entries': {'g': {
+            'geometry_id':'g', 'geometry_hash':'b'*64, 'geometry_source':'cooked_geometry',
+            'arrays':{'vertices_local':{'shape':[count,3], 'nbytes':count*24}}}}},
+        'geometry_transforms':[]}}
+    episode['episode_measurements_sha256'] = 'a'*64
+    return episode, [{'geometry_id':'g','control_step':0,'substep_index':0}]
+
+
+@pytest.mark.parametrize('kwargs,reason', [
+    ({'max_receipt_working_bytes':8192}, 'WORKING_BUDGET'),
+    ({'max_receipt_wire_bytes':8192}, 'WIRE_BUDGET')])
+def test_numeric_receipt_preflight_before_any_array_allocation(monkeypatch, kwargs, reason):
+    from datafarm.kernel import measurement_geometry_codec as codec
+    episode, requests = receipt_budget_fixture(100)
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+                        lambda *a, **kw: pytest.fail('allocation before preflight'))
+    with pytest.raises(execution.JudgeError, match=reason):
+        episode_input.geometry_receipt(object(), episode, requests, **kwargs)
+
+
+def test_receipt_preflight_charges_aggregate_retained_lists(monkeypatch):
+    from datafarm.kernel import measurement_geometry_codec as codec
+    episode, requests = receipt_budget_fixture(100)
+    requests += [{'geometry_id':'g','control_step':0,'substep_index':1}]
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+                        lambda *a, **kw: pytest.fail('allocation before aggregate preflight'))
+    with pytest.raises(execution.JudgeError, match='WORKING_BUDGET'):
+        episode_input.geometry_receipt(object(), episode, requests, max_receipt_working_bytes=50000)
+
+
+@pytest.mark.parametrize('clock,reason', [('process_time','CPU_TIME'), ('monotonic','WALL_TIME')])
+def test_numeric_preparation_checks_phase_clock_before_resolution(monkeypatch, clock, reason):
+    import time
+    from datafarm.kernel import measurement_geometry_codec as codec
+    episode, requests = receipt_budget_fixture()
+    readings = iter([0., 10000.])
+    monkeypatch.setattr(time, clock, lambda: next(readings,10000.))
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+                        lambda *a, **kw: pytest.fail('resolution after expired budget'))
+    with pytest.raises(execution.JudgeError, match=reason):
+        episode_input.geometry_receipt(object(), episode, requests)
+
+
+def test_receipt_phase_guard_runs_before_each_resolver(monkeypatch):
+    from datafarm.kernel import measurement_geometry_codec as codec
+    episode, requests = receipt_budget_fixture()
+    visited = []
+    def expired():
+        visited.append('guard')
+        raise execution.JudgeError('GEOMETRY_PREPARATION_CPU_TIME_EXCEEDED')
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+                        lambda *a, **kw: pytest.fail('resolution after guard failure'))
+    with pytest.raises(execution.JudgeError, match='CPU_TIME'):
+        list(episode_input._iter_requested_geometry(object(), episode, requests,
+                                                   limits=None, phase_check=expired))
+    assert visited == ['guard']

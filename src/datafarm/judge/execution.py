@@ -141,6 +141,7 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
                geometry_store=None, geometry_requests=None, geometry_limits=None,
                resource_diagnostics_sink=None):
     """返回 JudgeResult；执行错误和缺失数据返回 error，不能冒充普通任务失败。"""
+    geometry_preparing = False
     try:
         check(type(diagnose_resources) is bool, "Explicit boolean resource diagnostic mode required")
         check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
@@ -158,7 +159,30 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         if geometry_requests is not None:
             check(geometry_store is not None, "Explicit host geometry store required")
             from .episode_input import geometry_receipt
-            geometry_evidence = geometry_receipt(geometry_store, episode, geometry_requests, limits=geometry_limits)
+            geometry_preparing = True
+            # Account for the unchanged payload before allocating numeric lists.
+            # Geometry preparation owns a separate finite ingest-sized phase.
+            cpu_start, wall_start = time.process_time(), time.monotonic()
+            cpu_budget, wall_budget = ingest_budget()
+            def preparation_check():
+                check(time.process_time() - cpu_start <= cpu_budget, "GEOMETRY_PREPARATION_CPU_TIME_EXCEEDED")
+                check(time.monotonic() - wall_start <= wall_budget, "GEOMETRY_PREPARATION_WALL_TIME_EXCEEDED")
+            from datafarm.kernel.measurement_geometry_codec import current_binary_geometry_limits
+            base = dict(**transport_args, source=source, episode=episode, contract=contract, scene=scene,
+                        timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input,
+                        binary_geometry_limits=current_binary_geometry_limits())
+            base_bytes = 0
+            for chunk in canonical_chunks(base):
+                preparation_check()
+                base_bytes += len(chunk)
+                check(base_bytes < max_input, "GEOMETRY_PREPARATION_INPUT_LIMIT_EXCEEDED")
+            geometry_evidence = geometry_receipt(
+                geometry_store, episode, geometry_requests, limits=geometry_limits,
+                max_receipt_working_bytes=memory_mb * 1024**2,
+                max_receipt_wire_bytes=max_input - base_bytes,
+                phase_check=preparation_check)
+            preparation_check()
+            geometry_preparing = False
         elif geometry_store is not None or geometry_limits is not None:
             check(False, "Geometry store/budget requires explicit requests")
         from datafarm.kernel.measurement_geometry_codec import current_binary_geometry_limits
@@ -180,12 +204,12 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
                 resources.update(encoding)
                 resources["host_total_wall_time"] = time.monotonic() - transport_wall
             return value
-    except (OSError, JudgeError) as exc:
+    except (OSError, JudgeError, ValueError, TypeError, KeyError, AttributeError) as exc:
         # Only validated Episode metadata can supply authoritative execution
         # classification. Spool create/write/seek/close failures are diagnostics,
         # never replacement task outcomes.
         try:
-            if isinstance(exc, JudgeError) and not str(exc).startswith("INPUT_ENCODING_"):
+            if not geometry_preparing and not isinstance(exc, OSError) and not str(exc).startswith("INPUT_ENCODING_"):
                 raise exc
             finite_tree(episode)
             validate_episode(episode, contract)
