@@ -69,3 +69,39 @@ def test_incremental_json_hash_preserves_canonical_digest(monkeypatch):
     expected = hashlib.sha256(io.canonical_json_bytes(value)).hexdigest()
     monkeypatch.setattr(io, "canonical_json_bytes", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("whole JSON buffer")))
     assert io.sha256_json(value) == expected
+
+
+@pytest.mark.parametrize("budget", [0, -1, True, 1.5])
+def test_verified_file_rejects_invalid_budget_before_snapshot(tmp_path, budget):
+    store = ArtifactStore(tmp_path / "store")
+    ref = store.put_bytes("test", b"evidence", media_type="image/png")
+    with pytest.raises(ValueError, match="positive integer"):
+        with store.open_verified_file(ref, max_bytes=budget):
+            pytest.fail("invalid budget yielded")
+
+
+def test_verified_file_refuses_oversized_source_before_payload_read(tmp_path, monkeypatch):
+    store = ArtifactStore(tmp_path / "store")
+    ref = store.put_bytes("test", b"large artifact", media_type="image/png")
+    original_open = Path.open
+    target = store._path(ref.sha256, ref.media_type)
+    class Guard:
+        def __init__(self, stream): self.stream = stream
+        def __enter__(self): return self
+        def __exit__(self, *args): self.stream.close()
+        def fileno(self): return self.stream.fileno()
+        def read(self, *args): pytest.fail("oversized payload read before rejection")
+    def open_guard(path, *args, **kwargs):
+        handle = original_open(path, *args, **kwargs)
+        return Guard(handle) if path == target and args == ("rb",) else handle
+    monkeypatch.setattr(Path, "open", open_guard)
+    with pytest.raises(ArtifactIntegrityError, match="observed_bytes=14 max_bytes=4"):
+        with store.open_verified_file(ref, max_bytes=4):
+            pytest.fail("oversized snapshot yielded")
+
+
+def test_verified_file_exact_budget_preserves_hash_and_bytes(tmp_path):
+    store = ArtifactStore(tmp_path / "store")
+    ref = store.put_bytes("test", b"evidence", media_type="image/png")
+    with store.open_verified_file(ref, max_bytes=8) as handle:
+        assert handle.read() == b"evidence"

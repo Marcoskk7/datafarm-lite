@@ -360,11 +360,13 @@ class ArtifactStore:
             ) from exc
 
     @contextmanager
-    def open_verified_file(self, reference: ArtifactRef):
+    def open_verified_file(self, reference: ArtifactRef, *, max_bytes: int | None = None):
         """Yield a seekable hash-verified snapshot without a full bytes copy.
 
         The handle is valid only inside the context and must not be retained.
         """
+        if max_bytes is not None and (type(max_bytes) is not int or max_bytes <= 0):
+            raise ValueError("positive integer verified-file byte budget required")
         path = self._path(reference.sha256, reference.media_type)
         with tempfile.TemporaryFile(mode="w+b") as snapshot:
             try:
@@ -373,8 +375,16 @@ class ArtifactStore:
                     path_signature = _source_signature(path.stat())
                     if signature[:-1] != path_signature[:-1]:
                         raise ArtifactIntegrityError("artifact source changed during open")
+                    if max_bytes is not None and os.fstat(source.fileno()).st_size > max_bytes:
+                        raise ArtifactIntegrityError("artifact snapshot byte budget exceeded: "
+                            f"observed_bytes={os.fstat(source.fileno()).st_size} max_bytes={max_bytes}")
                     hasher = hashlib.sha256()
+                    copied = 0
                     while chunk := source.read(_JSON_CHUNK_CHARS):
+                        copied += len(chunk)
+                        if max_bytes is not None and copied > max_bytes:
+                            raise ArtifactIntegrityError("artifact snapshot byte budget exceeded: "
+                                f"observed_bytes={copied} max_bytes={max_bytes}")
                         hasher.update(chunk)
                         snapshot.write(chunk)
                     if (signature != _source_signature(os.fstat(source.fileno()))

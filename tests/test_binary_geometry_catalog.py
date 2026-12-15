@@ -1,5 +1,6 @@
 """Current binary catalog contracts only; not evidence of physical Q2/Q3 runs."""
 from copy import deepcopy
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -325,3 +326,33 @@ def test_inactive_geometry_revision_has_structured_failure(tmp_path):
     assert error.value.diagnostics["reason_code"] == "GEOMETRY_REVISION_NOT_ACTIVE"
     assert error.value.diagnostics["control_step"] == 0
     assert error.value.diagnostics["substep"] == 1
+
+
+
+def test_binary_actual_file_budget_rejected_before_snapshot_payload(tmp_path, monkeypatch):
+    store, _, entry, catalog, rows = build(tmp_path)
+    descriptor = entry["arrays"]["vertices_local"]
+    # Hash-valid but oversized content cannot use a small declared descriptor
+    # to force a large disk snapshot before its header/size is checked.
+    ref = store.put_bytes("measurement.geometry-array", b"X" * (descriptor["file_bytes"] + 4096),
+                          media_type=codec.BINARY_GEOMETRY_MEDIA)
+    descriptor["ref"] = ref.to_dict()
+    body = {k:v for k,v in entry.items() if k not in ("geometry_id", "geometry_hash")}
+    digest = codec._binary_json_digest(body)
+    entry.update(geometry_id=digest, geometry_hash=digest)
+    catalog["entries"] = {digest:entry}
+    for sample in rows: sample["shapes"][0]["geometry_id"] = digest
+    original = Path.open
+    target = store._path(ref.sha256, ref.media_type)
+    class Guard:
+        def __init__(self, handle): self.handle = handle
+        def __enter__(self): return self
+        def __exit__(self, *args): self.handle.close()
+        def fileno(self): return self.handle.fileno()
+        def read(self, *args): pytest.fail("oversized binary copied before byte-budget check")
+    def guarded(path, *args, **kwargs):
+        handle = original(path, *args, **kwargs)
+        return Guard(handle) if path == target and args == ("rb",) else handle
+    monkeypatch.setattr(Path, "open", guarded)
+    with pytest.raises(ArtifactIntegrityError, match="snapshot byte budget exceeded"):
+        validate(store, catalog, rows)

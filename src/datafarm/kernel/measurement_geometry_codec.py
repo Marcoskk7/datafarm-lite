@@ -859,7 +859,8 @@ def _read_binary_array(store, descriptor, limits, entry, sample=None):
     import numpy as np
     from datafarm.kernel.artifacts import ArtifactRef
     _binary_cap(descriptor["nbytes"], limits["max_expanded_bytes"], "expanded_bytes", "array_read", entry, sample)
-    with store.open_verified_file(ArtifactRef.from_dict(descriptor["ref"])) as handle:
+    with store.open_verified_file(ArtifactRef.from_dict(descriptor["ref"]),
+                                  max_bytes=descriptor["file_bytes"]) as handle:
         handle.seek(0, 2)
         if handle.tell() != descriptor["file_bytes"]:
             raise ValueError("binary file size differs")
