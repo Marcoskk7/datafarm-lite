@@ -114,9 +114,9 @@ def observation_capture(store, episode, episode_ref, online_manifest, visibility
                         *, views=None):
     """Convert authenticated original online PNGs and object-ID rows into gate input.
 
-    Content-addressed output is additive. An old capture without segmentation yields
-    explicit absent evidence and RGB abstention. Terminal shares a source step with
-    periodic only when identical; prefer fresh terminal and do not duplicate its index.
+    Content-addressed output is additive. Missing segmentation remains absent
+    evidence and yields RGB abstention. Periodic and independent terminal records
+    retain distinct identities even at the same source step; no pixel replacement.
     """
     import numpy as np
     _check(online_manifest["episode_ref"] == episode_ref, "Episode binding differs")
@@ -156,31 +156,32 @@ def observation_capture(store, episode, episode_ref, online_manifest, visibility
         _check(key not in rgb_seen, "duplicate RGB frame")
         rgb_seen.add(key)
         _check(row["status"] == "ok" and row["write_finished"] is True, "invalid RGB frame")
-        # Authenticate even a periodic row superseded by fresh terminal at the same step.
+        # Authenticate both independent observations, including coincident clocks.
         _check(sha256_file(row["image"]["path"]) == row["image"]["sha256"], "RGB changed")
     for camera in camera_rows:
         cid = camera["camera_id"]
         _check(cid not in seen, "duplicate camera")
         seen.add(cid)
         view_id = (views or {}).get(cid, cid)
-        selected = {}
-        for row in online_manifest["frames"]:
-            if row["camera_id"] != cid:
-                continue
-            step = row["control_step"]
-            _check(row["status"] == "ok" and row["write_finished"], "invalid RGB frame")
-            _check(row["state_sha256"] == sha256_json(episode["state_trace"][step]), "RGB state differs")
-            if step in selected:
-                import numpy as np
-                _check(np.allclose(row["T_world_camera_opencv"], selected[step]["T_world_camera_opencv"],
-                                   rtol=0, atol=1e-12), "coincident RGB camera transforms differ")
-            if step not in selected or row["event_kind"] == "terminal":
-                selected[step] = row
+        selected = [r for r in online_manifest["frames"] if r["camera_id"] == cid
+                    and r["event_kind"] == "periodic"]
+        selected.sort(key=lambda r: r["control_step"])
+        terminals = [r for r in online_manifest["frames"] if r["camera_id"] == cid
+                     and r["event_kind"] == "terminal"]
+        _check(len(terminals) == 1, "independent terminal RGB missing or ambiguous")
+        stride = online_manifest["render_request"]["every_n_steps"]
+        _check(type(stride) is int and stride > 0, "invalid periodic capture stride")
+        _check([r["control_step"] for r in selected] == list(range(0, len(states), stride)),
+               "periodic source coverage differs")
+        intrinsic = store.put_json("camera.intrinsics", camera["intrinsics"]).to_dict()
+        terminal_frame = None
         frames, extrinsics = [], []
-        for i, (step, row) in enumerate(sorted(selected.items())):
+        for i, row in enumerate(selected + terminals):
+            step = row["control_step"]
             image = row["image"]; path = Path(image["path"])
             _check(sha256_file(path) == image["sha256"], "RGB changed")
-            rgb_ref = store.put_bytes("capture.rgb", path.read_bytes(), media_type="image/png").to_dict()
+            rgb_ref = store.put_file("capture.rgb", path, media_type="image/png").to_dict()
+            _check(rgb_ref["sha256"] == image["sha256"], "RGB changed during publication")
             frame = {"frame_index": i, "control_step": step, "time_s": episode["state_trace"][step]["time_s"],
                      "state_sha256": row["state_sha256"], "rgb_ref": rgb_ref}
             v = visibility.get((cid, step, row["event_kind"] == "terminal"))
@@ -190,8 +191,9 @@ def observation_capture(store, episode, episode_ref, online_manifest, visibility
                        "segmentation state/file binding differs")
                 _check(np.allclose(v["T_world_camera"], row["T_world_camera_opencv"], rtol=0, atol=1e-12),
                        "RGB and segmentation camera transforms differ")
-                seg_ref = store.put_bytes("capture.internal-segmentation", p.read_bytes(),
+                seg_ref = store.put_file("capture.internal-segmentation", p,
                                           media_type="application/x-npy").to_dict()
+                _check(seg_ref["sha256"] == v["segmentation_sha256"], "segmentation changed during publication")
                 binding = {"schema": "datafarm.segmentation-mapping/1", "episode_ref": deepcopy(episode_ref),
                            "scene_ref": deepcopy(episode["setup"]["scene_ref"]), "camera_id": cid,
                            "view_id": view_id, "variant_id": "raw", "frame_index": i,
@@ -200,12 +202,18 @@ def observation_capture(store, episode, episode_ref, online_manifest, visibility
                               ("method", "reliable", "labels", "background_ids")}}
                 frame["segmentation"] = {"ref": seg_ref,
                     "mapping_ref": store.put_json("capture.segmentation-mapping", binding).to_dict()}
-            frames.append(frame)
             from datafarm.render.plan import matrix_pose
-            extrinsics.append({"frame_index": i, "control_step": step, "time_s": frame["time_s"],
-                               "T_world_camera": matrix_pose(np.array(row["T_world_camera_opencv"]))})
+            transform = matrix_pose(np.array(row["T_world_camera_opencv"]))
+            if row["event_kind"] == "terminal":
+                terminal_frame = {**frame, "event_kind": "terminal", "T_world_camera": transform,
+                    "episode_ref": deepcopy(episode_ref), "scene_ref": deepcopy(episode["setup"]["scene_ref"]),
+                    "intrinsics_ref": intrinsic}
+            else:
+                frames.append(frame)
+                extrinsics.append({"frame_index": i, "control_step": step, "time_s": frame["time_s"],
+                                   "T_world_camera": transform})
         cameras.append({"camera_id": cid, "view_id": view_id, "variant_id": "raw",
-                        "intrinsics_ref": store.put_json("camera.intrinsics", camera["intrinsics"]).to_dict(),
+                        "intrinsics_ref": intrinsic, "terminal_frame": terminal_frame,
                         "extrinsics_ref": store.put_json("camera.extrinsics", {
                             "convention": "opencv", "frames": extrinsics}).to_dict(), "frames": frames})
     result = {"schema": "datafarm.observation-capture/1", "task_id": episode["setup"]["task_id"],

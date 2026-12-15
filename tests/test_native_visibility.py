@@ -8,12 +8,15 @@ import pytest
 from datafarm.adapters.render.native_visibility import segmentation
 
 @pytest.fixture(scope="module", autouse=True)
-def explicit_native_render_backend():
+def explicit_native_render_backend(request):
     """Fail before native GL startup rather than abort the whole test process.
 
     CI uses OSMesa software pixels; qualified local runs may select EGL. Neither
     is evidence of Isaac GPU readiness. No renderer/assertion is mocked or skipped.
     """
+    if request.node.name == "test_native_visibility.py" and all(
+            item.name.startswith("test_conversion_cpu_") for item in request.session.items):
+        return  # Pure artifact conversion tests never construct a renderer.
     if os.environ.get("MUJOCO_GL") not in ("egl", "osmesa"):
         pytest.fail("Native visibility integration requires explicit MUJOCO_GL=egl "
                     "or MUJOCO_GL=osmesa with the corresponding GL runtime installed",
@@ -202,13 +205,24 @@ def _small_same_data_capture(tmp_path, *, steps, visibility_first=False):
     capture_ref = observation_capture(store, episode, er, online, visibility, views=views)
     capture = store.load(ArtifactRef.from_dict(capture_ref))
     expected = list(range(0, steps+1, 2))
-    if expected[-1] != steps:
-        expected.append(steps)
     for c in capture['cameras']:
         assert [f['control_step'] for f in c['frames']] == expected
         assert [f['frame_index'] for f in c['frames']] == list(range(len(expected)))
         assert all('segmentation' in f for f in c['frames'])
-        assert c['frames'][-1]['state_sha256'] == event['state_sha256']
+        terminal = c['terminal_frame']
+        assert terminal['event_kind'] == 'terminal' and terminal['control_step'] == steps
+        assert terminal['frame_index'] == len(expected)
+        assert terminal['state_sha256'] == event['state_sha256']
+        assert terminal['episode_ref'] == er and terminal['scene_ref'] == setup['scene_ref']
+        assert terminal['intrinsics_ref'] == c['intrinsics_ref']
+        assert 'segmentation' in terminal
+        mapping = store.load(ArtifactRef.from_dict(terminal['segmentation']['mapping_ref']))
+        assert mapping['frame_index'] == len(expected) and mapping['control_step'] == steps
+        assert mapping['state_sha256'] == event['state_sha256']
+        periodic = [r for r in online['frames'] if r['camera_id'] == c['camera_id'] and r['event_kind'] == 'periodic']
+        assert [f['rgb_ref']['sha256'] for f in c['frames']] == [r['image']['sha256'] for r in periodic]
+        original_terminal = next(r for r in online['frames'] if r['camera_id'] == c['camera_id'] and r['event_kind'] == 'terminal')
+        assert terminal['rgb_ref']['sha256'] == original_terminal['image']['sha256']
     source = {'ref': store.put_json('threshold-source', {'scope': 'task.a', 'model_sha256': setup['source_sha256']['small_model.xml']}).to_dict(),
               'scope': 'task.a', 'basis': 'small XML motor range and explicit software thresholds, not AIRBOT facts'}
     t = lambda value: {'value': value, 'source': deepcopy(source)}
@@ -305,7 +319,7 @@ def test_real_capture_conversion_rejects_ambiguous_or_wrong_clock_evidence(tmp_p
                 {**visibility, 'frames': [], 'status': 'abstain'},
                 views={'sensor.blocked': 'view.blocked', 'sensor.clear': 'view.clear'})
             cameras = store.load(ArtifactRef.from_dict(missing_ref))['cameras']
-            assert all('segmentation' not in f for c in cameras for f in c['frames'])
+            assert all('segmentation' not in f for c in cameras for f in c['frames'] + [c['terminal_frame']])
         cr = store.put_json('observation-capture', {**capture, 'cameras': cameras}).to_dict()
         sr = store.put_json('task-quality-spec', negative_spec).to_dict()
         gate = evaluate_observation_quality(store, er, sr, cr)
@@ -322,3 +336,63 @@ def test_real_capture_conversion_rejects_ambiguous_or_wrong_clock_evidence(tmp_p
     summary.update(negative_binding_controls=rejected, negative_gate_controls=controls,
                    raw_rgb_and_episode_unchanged=True)
     (Path(summary['root']) / 'integration-case.json').write_text(json.dumps(summary, indent=2))
+
+
+@pytest.mark.parametrize("last", [4, 5])
+def test_conversion_cpu_preserves_periodic_and_terminal_files(tmp_path, monkeypatch, last):
+    """Artifact conversion only; no renderer, physics, or invented real evidence."""
+    from pathlib import Path
+    from PIL import Image
+    from datafarm.adapters.render.native_visibility import observation_capture
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.kernel.io import sha256_file, sha256_json
+    from datafarm.kernel.store import ArtifactStore
+    from datafarm.render.plan import matrix_pose
+    store = ArtifactStore(tmp_path / "store")
+    states = [{"control_step": i, "time_s": i / 120} for i in range(last + 1)]
+    er = {"kind": "episode-ir", "sha256": "a" * 64, "media_type": "application/json"}
+    sr = {"kind": "ir.scene-graph", "sha256": "b" * 64, "media_type": "application/json"}
+    episode = {"setup": {"scene_ref": sr, "task_id": "cpu"}, "state_trace": states}
+    k = {"width": 4, "height": 4, "fx": 3., "fy": 3., "cx": 2., "cy": 2.}
+    online = {"episode_ref": er, "status": "complete", "write_finished": True,
+        "render_request": {"every_n_steps": 2, "cameras": [{"camera_id": "camera.cpu", "intrinsics": k}]},
+        "frames": []}
+    visibility = {"frames": []}
+    for index, (step, terminal) in enumerate([(i, False) for i in range(0, last + 1, 2)] + [(last, True)]):
+        path = tmp_path / f"rgb-{index}.png"
+        Image.new("RGB", (4, 4), (42 if terminal else 12, 2, 3)).save(path)
+        seg = tmp_path / f"seg-{index}.npy"
+        np.save(seg, np.ones((4, 4), dtype=np.uint32), allow_pickle=False)
+        transform = np.eye(4); transform[2, 3] = 2 if terminal else 1
+        clock = {"camera_id": "camera.cpu", "control_step": step, "time_s": states[step]["time_s"],
+                 "state_sha256": sha256_json(states[step])}
+        online["frames"].append({**clock, "event_kind": "terminal" if terminal else "periodic",
+            "status": "ok", "write_finished": True, "T_world_camera_opencv": transform.tolist(),
+            "image": {"path": str(path), "sha256": sha256_file(path)}})
+        visibility["frames"].append({**clock, "terminal": terminal, "status": "pass",
+            "T_world_camera": transform.tolist(), "segmentation_path": str(seg),
+            "segmentation_sha256": sha256_file(seg), "mapping": {"method": "native_object_id",
+                "reliable": True, "labels": [{"object_id": 1, "entity_id": "object"}], "background_ids": [0]}})
+    original = Path.read_bytes
+    def bounded(self):
+        if self.suffix in (".png", ".npy"):
+            pytest.fail("raw image/labels must use file publisher")
+        return original(self)
+    monkeypatch.setattr(Path, "read_bytes", bounded)
+    ref = observation_capture(store, episode, er, online, visibility, views={"camera.cpu": "view.cpu"})
+    camera = store.load(ArtifactRef.from_dict(ref))["cameras"][0]
+    periodic = [r for r in online["frames"] if r["event_kind"] == "periodic"]
+    assert [f["rgb_ref"]["sha256"] for f in camera["frames"]] == [r["image"]["sha256"] for r in periodic]
+    assert [f["control_step"] for f in camera["frames"]] == list(range(0, last + 1, 2))
+    terminal = camera["terminal_frame"]
+    assert terminal["frame_index"] == len(periodic) and terminal["control_step"] == last
+    assert terminal["rgb_ref"]["sha256"] == online["frames"][-1]["image"]["sha256"]
+    assert terminal["T_world_camera"] == matrix_pose(np.array(online["frames"][-1]["T_world_camera_opencv"]))
+    assert terminal["episode_ref"] == er and terminal["scene_ref"] == sr
+    mapping = store.load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+    assert mapping["frame_index"] == len(periodic) and mapping["control_step"] == last
+    assert mapping["state_sha256"] == terminal["state_sha256"]
+    assert len(store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))["frames"]) == len(periodic)
+    online["frames"] = periodic
+    with pytest.raises(ValueError, match="independent terminal"):
+        observation_capture(store, episode, er, online, visibility)
