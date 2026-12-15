@@ -89,9 +89,16 @@ def test_fork_cpu_budget_starts_after_ingestion():
 
 
 @pytest.mark.skipif(sys.platform != 'linux', reason='Linux signal accounting')
-def test_fork_busy_judge_reports_cpu_signal():
+def test_fork_busy_judge_reports_cpu_signal(monkeypatch):
+    # A loaded CI worker can receive less than one CPU second within the normal
+    # two-second wall guard. Isolate the CPU signal test with a larger wall
+    # window while installing the same real one-second RLIMIT_CPU in the child.
+    # Wall-time supervision has its own regression; production limits unchanged.
+    original_limits = worker.resource_limits
+    monkeypatch.setattr(worker, 'resource_limits',
+                        lambda memory_mb, timeout_s: original_limits(memory_mb, 1))
     payload = {'source': 'def evaluate(episode, task_contract, scene_metadata):\n    while True:\n        pass',
-               'episode': {}, 'contract': {}, 'scene': {}, 'timeout_s': 1, 'memory_mb': 512}
+               'episode': {}, 'contract': {}, 'scene': {}, 'timeout_s': 10, 'memory_mb': 512}
     value, metrics = worker._isolated_judge(payload)
     assert value is None
     assert metrics['termination_cause'] == 'RLIMIT_CPU_SIGXCPU'
