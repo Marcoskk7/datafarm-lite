@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from datafarm.judge.execution import SAFE_BUILTINS, audit_source
+from datafarm.judge.execution import SAFE_BUILTINS, audit_source, validate_worker_resources
 from datafarm.judge.protocol import result
 
 
@@ -83,15 +83,11 @@ def main(argv=None):
     their existing resource-limit behavior.
     """
     try:
-        from datafarm.judge.execution import worker_limits
         from datafarm.judge.protocol import check
         args = sys.argv[1:] if argv is None else argv
         check(len(args) == 3, 'Expected trusted worker bootstrap limits')
         max_input, memory_mb, timeout_s = int(args[0]), int(args[1]), float(args[2])
-        configured_input, _ = worker_limits()
-        check(max_input == configured_input, 'Worker bootstrap input limit mismatch')
-        check(64 <= memory_mb <= 8192, 'Invalid worker memory limit')
-        check(math.isfinite(timeout_s) and 0 < timeout_s <= 60, 'Invalid worker timeout')
+        validate_worker_resources(max_input, memory_mb, timeout_s)
         resource_limits(memory_mb, timeout_s)
         raw = sys.stdin.buffer.read(max_input + 1)
         if len(raw) > max_input:

@@ -78,13 +78,31 @@ MEMORY_MIB = 3072
 
 
 def worker_limits():
-    """(max input bytes, memory MiB) for the judge worker, bounded so a typo cannot lift them."""
+    """Configured input/memory budgets; large capacities require explicit opt-in."""
     import os
     max_input = int(os.environ.get('DATAFARM_JUDGE_MAX_INPUT_MIB', MAX_INPUT_MIB))
     memory = int(os.environ.get('DATAFARM_JUDGE_MEMORY_MIB', MEMORY_MIB))
-    check(16 <= max_input <= 1024, 'Invalid judge worker input limit')
-    check(256 <= memory <= 8192 and memory >= 4 * max_input, 'Invalid judge worker memory limit')
+    check(16 <= max_input <= 4096, 'Invalid judge worker input limit')
+    check(256 <= memory <= 32768 and memory >= 4 * max_input, 'Invalid judge worker memory limit')
     return max_input * 1024 * 1024, memory
+
+
+def validate_worker_resources(max_input, memory_mb, timeout_s):
+    """One host/bootstrap policy, checked before spawning or reading input.
+
+    Defaults remain 256 MiB/3072 MiB and a 10 s call timeout. Explicit memory
+    overrides retain the legacy 8192 MiB ceiling unless the environment opts in
+    to more memory. The environment retains its 4x sizing minimum; explicit
+    callers retain the legacy 64 MiB minimum and 60 s timeout ceiling.
+    """
+    import math
+    configured_input, configured_memory = worker_limits()
+    check(type(max_input) is int and max_input == configured_input,
+          'Worker bootstrap input limit mismatch')
+    check(type(memory_mb) is int and 64 <= memory_mb <= max(8192, configured_memory),
+          'Invalid worker memory limit')
+    check(type(timeout_s) in (int, float) and math.isfinite(timeout_s)
+          and 0 < timeout_s <= 60, 'Invalid worker timeout')
 
 
 def _spool_payload(payload, stream, max_input):
@@ -111,6 +129,7 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         # Enforce the complete transport cap before logical geometry expansion.
         max_input, default_memory = worker_limits()
         memory_mb = default_memory if memory_mb is None else memory_mb
+        validate_worker_resources(max_input, memory_mb, timeout_s)
         from datafarm.kernel.measurement_transport import current_limits
         transport = current_limits()
         transport_args = {} if transport is None else {"measurement_transport_limits": transport}
@@ -177,8 +196,7 @@ def _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
             if not diagnose_execution:
                 return value
             execution_error = value
-        check(type(timeout_s) in (int, float) and 0 < timeout_s <= 60, 'Invalid worker timeout')
-        check(type(memory_mb) is int and 64 <= memory_mb <= 8192, 'Invalid worker memory limit')
+        validate_worker_resources(max_input, memory_mb, timeout_s)
         proc = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('worker.py')),
                                str(max_input), str(memory_mb), str(timeout_s)],
                               stdin=input_stream, capture_output=True, timeout=timeout_s+1)

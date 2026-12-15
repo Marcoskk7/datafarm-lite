@@ -121,7 +121,7 @@ def test_worker_input_limit_is_configurable_and_enforced(monkeypatch):
     monkeypatch.setenv("DATAFARM_JUDGE_MEMORY_MIB", "256")
     refused = run_source(source, big, c, {})
     assert refused["outcome"] == "error" and "16 MiB worker input limit" in refused["reason_code"]
-    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "4096")  # out of range is refused, not applied
+    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "4097")  # out of range is refused, not applied
     assert "Invalid judge worker input limit" in run_source(source, episode, c, {})["reason_code"]
 
 
