@@ -209,8 +209,8 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
         _need(provenance.get("descriptor_sha256") == sha256_json(descriptor), "original descriptor binding mismatch")
     paths = entity_prim_paths(graph)
     n = len(episode["actions"])
-    expected = [sorted(set(range(0, n + 1, 120 // v["fps"])) | {n}) for v in spec["views"]]
-    _need(sum(map(len, expected)) <= max_frames, "recovery frame budget exhausted")
+    expected = [list(range(0, n + 1, 120 // v["fps"])) for v in spec["views"]]
+    _need(sum(map(len, expected)) + len(bindings) <= max_frames, "recovery frame budget exhausted")
     pins = provenance.get("journal_sha256")
     _need(isinstance(pins, dict) and bool(pins), "original journal hash pins required; legacy identity is not self-authenticating")
     files = {}
@@ -219,22 +219,26 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
         if not path.name.startswith("frame-"):
             continue
         _need(len(files) < max_frames, "recovery frame budget exhausted")
-        match = re.fullmatch(r"frame-(0|[1-9][0-9]*)-(0|[1-9][0-9]*)\.json", path.name)
+        match = re.fullmatch(r"frame-(0|[1-9][0-9]*)-(0|[1-9][0-9]*)(-terminal)?\.json", path.name)
         _need(match is not None, "foreign or duplicate journal filename")
-        key = tuple(map(int, match.groups()))
-        _need(key[0] < len(bindings) and key[1] in expected[key[0]], "foreign journal or unexpected terminal/tail step")
+        key = (int(match[1]), int(match[2]), bool(match[3]))
+        _need(key[0] < len(bindings) and (key[1] == n if key[2] else key[1] in expected[key[0]]), "foreign journal or unexpected terminal/tail step")
         files[path.name] = (path, key)
     names = {f"frame-{vi}-{step}.json" for vi, steps in enumerate(expected) for step in steps}
+    names.update(f"frame-{vi}-{n}-terminal.json" for vi in range(len(bindings)))
     _need(set(files) == names == set(pins), "journal coverage mismatch: gap, missing terminal, foreign journal or changed pins")
     rows = [[] for _ in bindings]
+    terminals = {}
     journal_hashes = {}
-    for name, (path, (vi, step)) in sorted(files.items(), key=lambda item: item[1][1]):
+    for name, (path, (vi, step, terminal)) in sorted(files.items(), key=lambda item: item[1][1]):
         raw = read_file(path, max_journal_bytes)
         digest = hashlib.sha256(raw).hexdigest()
         _need(pins[name] == digest, "original journal hash mismatch")
         journal_hashes[name] = digest
         row = _json(raw)
-        index = len(rows[vi])
+        index = len(expected[vi]) if terminal else len(rows[vi])
+        _need(row.get("event_kind") == ("terminal" if terminal else "periodic"),
+              "journal event kind/filename mismatch")
         _need(type(row.get("control_step")) is int and row["control_step"] == step
               and type(row.get("frame_index")) is int and row["frame_index"] == index,
               "duplicate clock or frame index/filename mismatch")
@@ -273,7 +277,10 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
         _need(not reasons and row.get("native_mapping") == {"labels": mapping, "background_ids": background,
               "reliable": True, "reason_codes": []}, "native mapping integrity mismatch")
         _need("raw_invalid_segmentation_ref" not in row, "invalid native buffer recorded")
-        rows[vi].append(row)
+        if terminal:
+            terminals[vi] = row
+        else:
+            rows[vi].append(row)
     # Detect changes during validation, before any output artifact is published.
     _need({p.name for p in source.iterdir() if p.name.startswith("frame-")} == names,
           "original journal set changed during recovery")
@@ -282,7 +289,7 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
     recovery = {"schema": RECOVERY_SCHEMA, "original_run": original_run, "source_provenance": provenance,
                 "helper_code_sha256": sha256_file(__file__), "mode": "immutable_original_journals_no_render",
                 "original_capture_code": {"status": "unknown"}, "original_renderer_metadata": {"status": "unknown"},
-                "bytes_validated": used, "frame_count": sum(map(len, rows)),
+                "bytes_validated": used, "frame_count": sum(map(len, rows)) + len(terminals),
                 "limits": {"max_bytes": max_bytes, "max_frames": max_frames, "max_steps": max_steps,
                            "max_journal_bytes": max_journal_bytes},
                 "qualification": "unverified_independent_quality_and_export_required"}
@@ -319,22 +326,28 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
               "original artifact hash/metadata changed during recovery")
     output.mkdir(parents=True, exist_ok=False)
     cameras = []
-    for view, binding, frames in zip(spec["views"], bindings, rows, strict=True):
+    for vi, (view, binding, frames) in enumerate(zip(spec["views"], bindings, rows, strict=True)):
         vid = binding["view_id"]
         intrinsic = store.put_json("camera.intrinsics", plan.view_intrinsics(spec, graph, vid)).to_dict()
         extrinsic = store.put_json("camera.extrinsics", {"convention": "opencv", "frames": [
             {key: row[key] for key in (*_CLOCK_KEYS[:3], "T_world_camera")} for row in frames]}).to_dict()
         sidecars = []
-        for row in frames:
+        for row in frames + [terminals[vi]]:
             metadata = {"schema": MAPPING_SCHEMA, "episode_ref": er, "scene_ref": sr, **binding,
                         **{key: row[key] for key in _CLOCK_KEYS}, "method": "instance_segmentation",
                         **row["native_mapping"], "native_info": row["native_info"],
                         "recovery": {"schema": RECOVERY_SCHEMA, "original_run": original_run,
                                      "source_provenance_sha256": sha256_json(provenance)}}
             mapping_ref = store.put_json("segmentation-mapping", metadata).to_dict()
-            sidecars.append({**{key: row[key] for key in (*_CLOCK_KEYS, "rgb_ref")},
-                             "segmentation": {**row["segmentation"], "mapping_ref": mapping_ref}})
-        cameras.append({**binding, "intrinsics_ref": intrinsic, "extrinsics_ref": extrinsic, "frames": sidecars,
+            bound = {**{key: row[key] for key in (*_CLOCK_KEYS, "rgb_ref")},
+                     "segmentation": {**row["segmentation"], "mapping_ref": mapping_ref}}
+            if row is terminals[vi]:
+                terminal_bound = {**bound, "event_kind": "terminal",
+                    "T_world_camera": deepcopy(row["T_world_camera"]),
+                    "intrinsics_ref": intrinsic, "episode_ref": er, "scene_ref": sr}
+            else:
+                sidecars.append(bound)
+        cameras.append({**binding, "intrinsics_ref": intrinsic, "extrinsics_ref": extrinsic, "frames": sidecars, "terminal_frame": terminal_bound,
                         **({"sync_group": view["sync_group"]} if "sync_group" in view else {})})
     derived_spec_ref = None
     if rebound:

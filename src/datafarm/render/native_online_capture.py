@@ -10,15 +10,15 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import math
 import os
+import tempfile
 import time
 from pathlib import Path
 from uuid import uuid4
 
-from datafarm.kernel.io import (atomic_write_bytes, atomic_write_json,
-                               canonical_json_bytes, is_finite_number, sha256_bytes,
+from datafarm.kernel.io import (atomic_write_json,
+                               canonical_json_bytes, is_finite_number,
                                sha256_file, sha256_json, utc_now)
 from datafarm.render import plan
-from datafarm.render.terminal_capture import image_bytes
 
 REQUEST_SCHEMA = "datafarm.native-online-capture-request/1"
 SCHEMA = "datafarm.native-online-capture/1"
@@ -55,11 +55,72 @@ def timed(timings, stage):
         timings[stage] = {**host_interval(start, host_stamp()), "status": status}
 
 
+def capture_memory():
+    """Process RSS and lifetime high-water mark; never imply cgroup/GPU usage."""
+    result = {"rss_bytes": None, "peak_rss_bytes": None,
+              "scope": "capture_process_not_gpu_or_cgroup"}
+    try:
+        import resource
+        import sys
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        result["peak_rss_bytes"] = int(peak if sys.platform == "darwin" else peak * 1024)
+        with open("/proc/self/statm", encoding="ascii") as stream:
+            result["rss_bytes"] = int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (ImportError, OSError, ValueError):
+        pass
+    return result
+
+
+def capture_estimate(intrinsics, *, segmentation=False):
+    """Conservative incremental readback/encoding estimate, not observed RSS.
+
+    Segmentation reserves uint64 IDs and a second CPU view/copy. PNG worst-case
+    allowance includes filter bytes and zlib/PNG overhead; no compression ratio
+    is assumed. Renderer resident GPU allocation is reported separately.
+    """
+    pixels = intrinsics["width"] * intrinsics["height"]
+    rgb = pixels * 3
+    ids = pixels * 8 if segmentation else 0
+    png = rgb + intrinsics["height"] + (rgb // 16384 + 1) * 5 + 65536
+    npy = ids + 65536 if segmentation else 0
+    return {"rgb_raw_bytes": rgb, "segmentation_raw_bytes": ids,
+            "artifact_bytes": png + npy,
+            "working_set_bytes": max(rgb * 3 + png, ids * 3 + npy) + 1048576,
+            "scope": "incremental_cpu_readback_and_encoding_estimate",
+            "gpu_resident_bytes_estimate": rgb + ids}
+
+
+def encode_capture_file(array, path, *, modality):
+    """Encode directly to a file, never a full BytesIO/getvalue duplicate."""
+    if modality == "rgb":
+        from PIL import Image
+        import numpy as np
+        if array.dtype != np.uint8 or array.ndim != 3 or array.shape[-1] != 3:
+            raise ValueError("renderer RGB is not raw uint8 HxWx3")
+        Image.fromarray(array).save(path, format="PNG")
+    else:
+        import numpy as np
+        with open(path, "wb") as stream:
+            np.save(stream, array, allow_pickle=False)
+
+
+def capture_budget_check(*, estimate, written, max_artifact_bytes,
+                         max_working_set_bytes, terminal_reserve=0):
+    for resource, observed, maximum in (
+        ("working_set", estimate["working_set_bytes"], max_working_set_bytes),
+        ("artifact", written + estimate["artifact_bytes"] + terminal_reserve,
+         max_artifact_bytes)):
+        if observed > maximum:
+            raise ValueError(f"CAPTURE_{resource.upper()}_BUDGET_EXHAUSTED "
+                             f"processing_stage=pre_readback observed_bytes={observed} "
+                             f"max_bytes={maximum} terminal_reserve_bytes={terminal_reserve}")
+
+
 def validate_request(request):
     """Validate the opt-in before creating files or loading a renderer."""
     if not isinstance(request, dict) or request.get("schema") != REQUEST_SCHEMA:
         raise ValueError("native online capture request schema required")
-    allowed = {"schema", "output", "cameras", "every_n_steps", "max_frames", "max_bytes"}
+    allowed = {"schema", "output", "cameras", "every_n_steps", "max_frames", "max_artifact_bytes", "max_working_set_bytes"}
     if set(request) - allowed:
         raise ValueError("unsupported native online capture setting")
     if not isinstance(request.get("output"), str) or not request["output"]:
@@ -108,7 +169,8 @@ def validate_request(request):
     result = deepcopy(request)
     for key, default, maximum in (("every_n_steps", 4, 1000000),
                                   ("max_frames", 10000, 100000),
-                                  ("max_bytes", 1073741824, 1099511627776)):
+                                  ("max_artifact_bytes", 1073741824, 1099511627776),
+                                  ("max_working_set_bytes", 268435456, 1099511627776)):
         value = request.get(key, default)
         if type(value) is not int or not 1 <= value <= maximum:
             raise ValueError("positive bounded capture " + key + " required")
@@ -211,6 +273,9 @@ class NativeOnlineCapture:
         self.output.mkdir(parents=True, exist_ok=False)
         self.closed = False
         self.sequence, self.bytes_written = 0, 0
+        self.resource_samples = []
+        self.terminal_reserve_bytes = sum(capture_estimate(c["intrinsics"])["artifact_bytes"]
+                                          for c in self.cameras)
         self.frames, self.callbacks, self.errors = [], [], []
         self.renderers, self.renderer_factory = {}, renderer_factory
         self.terminal, self.episode_ref = None, None
@@ -290,32 +355,62 @@ class NativeOnlineCapture:
                        "frustum_width_semantics": "half_width", "resampling": "none"}, "T_world_camera_opencv": None,
                    "image": None, "status": "error", "reason": "", "write_finished": False}
             self.sequence += 1
+            pixels = None
             try:
                 if not live_ok:
                     raise ValueError("ONLINE_SOURCE_STATE_MISMATCH")
-                if len(self.frames) >= self.request["max_frames"]:
-                    raise ValueError("ONLINE_FRAME_BUDGET_EXHAUSTED")
+                estimate = capture_estimate(camera["intrinsics"])
+                reserve = (self.terminal_reserve_bytes if kind != "terminal" else
+                           sum(capture_estimate(c["intrinsics"])["artifact_bytes"]
+                               for c in self.cameras[self.cameras.index(camera) + 1:]))
+                reserved_frames = (len(self.cameras) if kind != "terminal" else
+                                   len(self.cameras) - self.cameras.index(camera) - 1)
+                if len(self.frames) + 1 + reserved_frames > self.request["max_frames"]:
+                    raise ValueError("ONLINE_FRAME_BUDGET_EXHAUSTED processing_stage=pre_readback "
+                                     f"observed_frames={len(self.frames) + 1 + reserved_frames} "
+                                     f"max_frames={self.request['max_frames']}")
+                capture_budget_check(estimate=estimate, written=self.bytes_written,
+                    max_artifact_bytes=self.request["max_artifact_bytes"],
+                    max_working_set_bytes=self.request["max_working_set_bytes"],
+                    terminal_reserve=reserve)
+                row["resource_preflight"] = estimate
+                self.resource_samples.append(capture_memory())
                 with timed(frame_timing, "render"):
                     pixels, transform = render_rgb(self.host, camera, state, self._renderer(camera))
                 if live_state(self.host) != before:
                     raise ValueError("ONLINE_RENDER_MUTATED_PHYSICS_STATE")
                 if pixels.shape[:2] != (camera["intrinsics"]["height"], camera["intrinsics"]["width"]):
                     raise ValueError("ONLINE_RGB_RESOLUTION_MISMATCH")
-                with timed(frame_timing, "png_encode"):
-                    png, media, _ = image_bytes(pixels, "rgb")
-                if self.bytes_written + len(png) > self.request["max_bytes"]:
-                    raise ValueError("ONLINE_IMAGE_BYTE_BUDGET_EXHAUSTED")
-                path = self.output / f"rgb-{row['sequence']:08d}.png"
-                with timed(frame_timing, "image_write"):
-                    atomic_write_bytes(path, png, fsync_dir=True)
-                    if sha256_file(path) != sha256_bytes(png):
-                        raise ValueError("ONLINE_IMAGE_WRITE_HASH_MISMATCH")
-                self.bytes_written += len(png)
-                row.update(status="ok", write_finished=True, T_world_camera_opencv=transform,
-                           image={"path": str(path), "sha256": sha256_bytes(png),
-                                  "bytes": len(png), "media_type": media})
+                descriptor, temporary = tempfile.mkstemp(prefix=".capture-", suffix=".png", dir=self.output)
+                os.close(descriptor)
+                try:
+                    with timed(frame_timing, "png_encode"):
+                        encode_capture_file(pixels, temporary, modality="rgb")
+                    del pixels
+                    size = Path(temporary).stat().st_size
+                    if self.bytes_written + size + reserve > self.request["max_artifact_bytes"]:
+                        raise ValueError("ONLINE_IMAGE_BYTE_BUDGET_EXHAUSTED "
+                                         f"observed_bytes={self.bytes_written + size + reserve} "
+                                         f"max_bytes={self.request['max_artifact_bytes']}")
+                    path = self.output / f"rgb-{row['sequence']:08d}.png"
+                    with timed(frame_timing, "image_write"):
+                        with open(temporary, "r+b") as stream:
+                            os.fsync(stream.fileno())
+                        digest = sha256_file(temporary)
+                        os.replace(temporary, path)
+                        if sha256_file(path) != digest:
+                            raise ValueError("ONLINE_IMAGE_WRITE_HASH_MISMATCH")
+                    self.bytes_written += size
+                    row.update(status="ok", write_finished=True, T_world_camera_opencv=transform,
+                               image={"path": str(path), "sha256": digest,
+                                      "bytes": size, "media_type": "image/png"})
+                finally:
+                    Path(temporary).unlink(missing_ok=True)
+                    self.resource_samples.append(capture_memory())
             except Exception as error:
                 row["reason"] = f"{type(error).__name__}: {error}"
+            finally:
+                pixels = None
             frame_timing["capture"] = host_interval(frame_start, host_stamp())
             self.frames.append(row)
             # End of a write cannot occur inside the very bytes being written.
@@ -473,7 +568,17 @@ class NativeOnlineCapture:
                          "render_request_id": self.request_id, "render_request": self.render_request,
                          "source_sha256": self.sources, "terminal_event": self.terminal,
                          "callbacks": self.callbacks, "frames": self.frames, "errors": self.errors,
-                         "status": "complete" if complete else "failed", "write_finished": True,
+                         "status": "complete" if complete else "failed",
+                         "completion_status": "complete" if complete else ("partial" if any(f["image"] for f in self.frames) else "failed"),
+                         "write_finished": True,
+                         "resources": {"max_artifact_bytes": self.request["max_artifact_bytes"],
+                             "max_working_set_bytes": self.request["max_working_set_bytes"],
+                             "artifact_bytes": self.bytes_written,
+                             "terminal_reserve_bytes": self.terminal_reserve_bytes,
+                             "memory_samples": self.resource_samples},
+                         "missing_frames": [{"sequence": f["sequence"], "camera_id": f["camera_id"],
+                             "event_kind": f["event_kind"], "reason": f["reason"]}
+                             for f in self.frames if f["status"] != "ok"],
                          "render_closed": not any(e["stage"] == "renderer_close" for e in self.errors),
                          "created_at": utc_now(), "same_host": True,
                          "model_time_offset_s": self.model_time_offset,

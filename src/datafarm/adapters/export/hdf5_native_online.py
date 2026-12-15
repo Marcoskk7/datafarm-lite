@@ -165,7 +165,7 @@ def _validate(payload, episode_ref, store, path, digest):
     if capture_key in setup["source_sha256"]:
         _check(sources[capture_key] == setup["source_sha256"][capture_key], "capture source differs from Episode")
     request = manifest["render_request"]
-    settings = {k: request[k] for k in ("schema", "output", "cameras", "every_n_steps", "max_frames", "max_bytes")}
+    settings = {k: request[k] for k in ("schema", "output", "cameras", "every_n_steps", "max_frames", "max_artifact_bytes", "max_working_set_bytes")}
     _same(validate_request(settings), settings, "capture request")
     _check(all(isinstance(c, dict) for c in settings["cameras"]), "resolved camera calibration required")
     for key in ("episode_id", "scene_ref", "runtime_ref", "source_sha256"):
@@ -292,7 +292,7 @@ def _validate(payload, episode_ref, store, path, digest):
         pixels = _decode_rgb(files, row["image"], camera)
         image_bytes_total += row["image"]["bytes"]
         del pixels  # Validation retains hashes/metadata, never the RGB cohort.
-    _check(image_bytes_total <= settings["max_bytes"], "image byte budget")
+    _check(image_bytes_total <= settings["max_artifact_bytes"], "image byte budget")
     for cid, (_, _, completion) in callback_map.items():
         _same(completion["frames"], [{"sequence": r["sequence"], "status": r["status"], "host_timing": r["host_timing"]}
                                    for r in frames if r["callback_id"] == cid], "callback completed frames")

@@ -295,13 +295,23 @@ def _capture_camera(store: ArtifactStore, camera: dict, declared: dict, episode:
         extrinsics = _load(store, camera["extrinsics_ref"])["frames"]
         n = len(episode["actions"])
         expected = list(range(0, n + 1, declared["sample_stride_steps"]))
-        if expected[-1] != n:
-            expected.append(n)
-        frames = camera["frames"]
+        frames = list(camera["frames"])
+        terminal = camera.get("terminal_frame")
+        _need(isinstance(terminal, dict), "FRAME_MAPPING_INVALID", "explicit independent terminal required")
         _need([f["control_step"] for f in frames] == expected and
               [f["frame_index"] for f in frames] == list(range(len(frames)))
               and len(extrinsics) == len(frames), "FRAME_MAPPING_INVALID", "stride/index/terminal coverage mismatch")
-        for f, e in zip(frames, extrinsics, strict=True):
+        _need(terminal.get("event_kind") == "terminal"
+              and type(terminal.get("control_step")) is int and terminal["control_step"] == n
+              and type(terminal.get("frame_index")) is int and terminal["frame_index"] == len(frames)
+              and terminal.get("episode_ref") == episode_ref
+              and terminal.get("scene_ref") == episode["setup"]["scene_ref"]
+              and terminal.get("intrinsics_ref") == camera["intrinsics_ref"],
+              "FRAME_MAPPING_INVALID", "terminal identity/source binding mismatch")
+        pairs = list(zip(frames, extrinsics, strict=True))
+        pairs.append((terminal, {**{k: terminal[k] for k in ("frame_index", "control_step", "time_s")},
+                                "T_world_camera": terminal["T_world_camera"]}))
+        for f, e in pairs:
             step = f["control_step"]
             _need(type(step) is int and type(f["frame_index"]) is int,
                   "FRAME_MAPPING_INVALID", "integer indices required")
@@ -323,8 +333,15 @@ def _capture_camera(store: ArtifactStore, camera: dict, declared: dict, episode:
                 image.load()
                 _need(image.mode == "RGB" and (image.height, image.width) == size,
                       "RGB_ARTIFACT_INVALID", "raw RGB dimensions/mode mismatch")
-            output["frames"].append({**{k: f[k] for k in ("frame_index", "control_step", "time_s", "state_sha256", "rgb_ref")},
-                "role_visibility": _frame_visibility(store, f, camera, episode, episode_ref, roles, spec["visibility"], size)})
+            observation = {**{k: f[k] for k in ("frame_index", "control_step", "time_s", "state_sha256", "rgb_ref")},
+                "event_kind": "terminal" if f is terminal else "periodic",
+                "role_visibility": _frame_visibility(store, f, camera, episode, episode_ref, roles, spec["visibility"], size)}
+            if f is terminal:
+                output["terminal_frame"] = observation
+                if terminal["control_step"] not in expected:
+                    output["frames"].append(observation)
+            else:
+                output["frames"].append(observation)
         output["intrinsics_ref"], output["extrinsics_ref"] = camera["intrinsics_ref"], camera["extrinsics_ref"]
     except QualityError as exc:
         output["alignment"] = _decision("fail", exc.code, detail=str(exc))

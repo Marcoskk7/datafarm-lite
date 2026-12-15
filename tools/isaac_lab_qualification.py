@@ -100,9 +100,9 @@ def validate_config(config):
     if type(budget["timeout_s"]) not in (float, int) or not math.isfinite(budget["timeout_s"]) or not 0 < budget["timeout_s"] <= 3600:
         raise ValueError("invalid expert wall cap")
     budget = config["capture_budget"]
-    if not isinstance(budget, dict) or set(budget) != {"max_frames", "max_bytes", "passes"}:
-        raise ValueError("capture_budget requires max_frames/max_bytes/passes")
-    for key, maximum in (("max_frames", 100000), ("max_bytes", 1099511627776), ("passes", 120)):
+    if not isinstance(budget, dict) or set(budget) != {"max_frames", "max_artifact_bytes", "max_working_set_bytes", "passes"}:
+        raise ValueError("capture_budget requires max_frames/max_artifact_bytes/max_working_set_bytes/passes")
+    for key, maximum in (("max_frames", 100000), ("max_artifact_bytes", 1099511627776), ("max_working_set_bytes", 1099511627776), ("passes", 120)):
         if type(budget[key]) is not int or not 1 <= budget[key] <= maximum:
             raise ValueError("invalid capture budget " + key)
     strategy = config["strategy_provenance"]
@@ -629,8 +629,8 @@ def record_online(resources, capture, config, *, diagnostic_output=None):
             # Private diagnostics only: actual module bindings, restored by ExitStack.
             # At most four call pairs per target (one for hot scalar/copy helpers).
             for module, names, prefix in (
-                    (measurement_geometry_codec, ("compress_geometry", "_summary", "_prepare", "_canonical", "deepcopy"), "codec"),
-                    (episode_measurements, ("_validate_measurements", "validate_sample_clock", "canonical_json_bytes",
+                    (measurement_geometry_codec, ("validate_binary_geometry_catalog", "validate_binary_geometry_metadata", "_binary_catalog_metadata", "_binary_json_digest", "deepcopy"), "codec"),
+                    (episode_measurements, ("_validate_measurements", "validate_sample_clock", "_consume_canonical_json",
                                             "episode_digest", "trace_digest", "sha256_json"), "measurement")):
                 for name in names:
                     limit = 1 if name in ("_canonical", "deepcopy") else 4
@@ -835,6 +835,7 @@ def execute_request(config, ready, args):
         raise ValueError(f"RTX child timeout must be an integer in [1, {MAX_RTX_CHILD_TIMEOUT_S}] seconds")
     config, _, _, _, spec = resolve_inputs(config)
     from datafarm.kernel.measurement_transport import binding as transport_binding
+    from datafarm.kernel.measurement_geometry_codec import binary_geometry_binding
     worker_path = args.rtx_worker_binding
     if spec["engine"] != "isaac_rtx":
         if worker_path is not None:
@@ -845,6 +846,8 @@ def execute_request(config, ready, args):
         binding = read_json(worker_path)
         if binding.get("measurement_transport_binding", {}) != transport_binding():
             raise ValueError("RTX_WORKER_TRANSPORT_BINDING_MISMATCH")
+        if binding.get("binary_geometry_binding") != binary_geometry_binding():
+            raise ValueError("RTX_WORKER_BINARY_GEOMETRY_BINDING_MISMATCH")
         bound_timeout = binding.get("timeout_s", RTX_CHILD_TIMEOUT_S)
         if type(bound_timeout) is not int or bound_timeout != timeout_s:
             raise ValueError("RTX_WORKER_TIMEOUT_BINDING_MISMATCH")
@@ -857,6 +860,7 @@ def execute_request(config, ready, args):
     binding = {"schema": "datafarm.isaac-rtx-process-binding/1", "selected": selected,
                "parent_pid": os.getpid(), "runner_sha256": sha256_file(__file__),
                "timeout_s": timeout_s, "measurement_transport_binding": transport_binding(),
+               "binary_geometry_binding": binary_geometry_binding(),
                "config_sha256": sha256_json(config), "server_ready": ready,
                "original_ld_library_path": original, "child_ld_library_path": env["LD_LIBRARY_PATH"],
                "scope": "child process only; not readiness or GPU qualification"}
@@ -868,6 +872,8 @@ def execute_request(config, ready, args):
                "--rtx-child-timeout-s", str(timeout_s)]
     if getattr(args, "measurement_transport_policy", None) is not None:
         command += ["--measurement-transport-policy", str(args.measurement_transport_policy.resolve())]
+    if getattr(args, "binary_geometry_policy", None) is not None:
+        command += ["--binary-geometry-policy", str(args.binary_geometry_policy.resolve())]
     if getattr(args, "dependency_exception_policy", None) is not None:
         command += ["--dependency-exception-policy", str(args.dependency_exception_policy.resolve())]
     with (args.output / "rtx-worker.stdout.log").open("w", encoding="utf-8") as out, \
@@ -981,7 +987,7 @@ def live_run(config, ready, output, *, rtx_process=None):
                 "settle_steps": config["settle_steps"], "max_bytes": config["max_bytes"],
                 "task_contract_ref": config.get("task_contract_ref"),
                 "execution_runtime": _expert_runtime_record(config),
-                "measurement_capture": NewtonMeasurementCapture([n["node_id"] for n in graph["nodes"]])
+                "measurement_capture": NewtonMeasurementCapture([n["node_id"] for n in graph["nodes"]], store=store)
                     if config.get("measurement_capture", True) else None}
             outcome = record_online(resources, capture, config, diagnostic_output=output)
             report["recording"] = outcome
@@ -1061,6 +1067,12 @@ def _finish_pipeline_timed(report, config, store, output, timing):
         policy_path = output / "measurement-transport-policy.json"
         atomic_write_json(policy_path, {"schema": "measurement-transport-limits/1", "limits": current_limits()})
         policy_args = ["--measurement-transport-policy", str(policy_path)]
+    from datafarm.kernel.measurement_geometry_codec import (
+        BINARY_GEOMETRY_POLICY_SCHEMA, current_binary_geometry_limits)
+    binary_policy_path = output / "binary-geometry-policy.json"
+    atomic_write_json(binary_policy_path, {"schema": BINARY_GEOMETRY_POLICY_SCHEMA,
+                                          "limits": current_binary_geometry_limits()})
+    policy_args += ["--binary-geometry-policy", str(binary_policy_path)]
     # Separate deterministic evaluator execution. Not independent visual/task self-certification.
     timing.wrap("pipeline.quality_review", subprocess.run)(
         [sys.executable, str(Path(__file__).resolve()), *policy_args, "--review", str(output / "quality-input.json"),
@@ -1208,7 +1220,7 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
                 raise ValueError("HDF5 ambiguous source camera")
             camera = matches[0]
             frames = [f for f in camera["frames"] if context_start <= f["control_step"] <= context_end]
-            if len(frames) < 2 or frames[0]["control_step"] != context_start or frames[-1]["control_step"] != context_end:
+            if not frames or frames[0]["control_step"] != context_start or (frames[-1]["control_step"] != context_end and context_end != len(source["actions"])):
                 raise ValueError("HDF5 source endpoint observations missing")
             selected.append((camera, frames))
 
@@ -1218,6 +1230,14 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
     expected_paths = set(arrays["datasets"]) | {"action/training_mask"}
     expected_paths.update(f"frames/{c['camera_id']}/{c['variant_id']}/{k}"
                           for c, _ in selected for k in frame_fields)
+    if context_end == len(source["actions"]):
+        for camera, _ in selected:
+            base = f"frames/{camera['camera_id']}/{camera['variant_id']}"
+            expected_paths.update(base + "/terminal/" + k for k in
+                                  ("frame_index", "control_step", "time_s", "T_world_camera", "rgb"))
+            expected_paths.update(base + "/observation_intervals/" + k for k in
+                                  ("start_step", "end_step", "start_index", "end_index", "start_kind", "end_kind",
+                                   "start_time_s", "end_time_s"))
     expected_groups = {"meta"} | {p.rsplit("/", 1)[0] for p in expected_paths}
     expected_groups |= {p[:i] for p in expected_groups.copy()
                         for i, char in enumerate(p) if char == "/"}
@@ -1289,7 +1309,7 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
             expected = np.asarray(rows, dtype=str if dtype == "utf8" else dtype)
             if dataset.shape != expected.shape or (dtype != "utf8" and dataset.dtype != expected.dtype):
                 raise ValueError("HDF5 source dataset shape/dtype mismatch: " + key)
-            actual = dataset.asstr()[:] if dtype == "utf8" else dataset[:]
+            actual = dataset.asstr()[()] if dtype == "utf8" else dataset[()]
             equal = np.array_equal(actual, expected) if dtype == "utf8" else np.array_equal(actual, expected, equal_nan=True)
             if not equal:
                 raise ValueError("HDF5 source dataset mismatch: " + key)
@@ -1349,7 +1369,7 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
             compare(base + "/T_world_camera", [poses[f["control_step"]]["position_m"]
                 + poses[f["control_step"]]["quaternion_xyzw"] for f in frames], "float64")
             intervals = [[a["control_step"], b["control_step"]] for a, b in zip(frames, frames[1:])]
-            compare(base + "/action_interval_steps", intervals, "int64")
+            compare(base + "/action_interval_steps", np.asarray(intervals, dtype=np.int64).reshape(-1, 2), "int64")
             rgb = group["rgb"]
             if rgb.shape != (len(frames), calibration["height"], calibration["width"], 3) or rgb.dtype != np.uint8:
                 raise ValueError("HDF5 RGB shape/dtype coverage mismatch: " + base)
@@ -1357,6 +1377,36 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
                 if not np.array_equal(rgb[i], decode_image(store, frame["rgb_ref"], "rgb", calibration)):
                     raise ValueError("HDF5 raw PNG pixel mismatch: " + base)
                 count += 1
+            if context_end == len(source["actions"]):
+                # Independent online terminal: no periodic pixel substitution.
+                from datafarm.adapters.export.quality_hdf5 import _terminal_source
+                from datafarm.render.terminal_capture import observation_intervals
+                row = _terminal_source(store, camera, source, episode_ref)
+                terminal = group["terminal"]
+                if group.attrs.get("terminal_coverage") != "complete":
+                    raise ValueError("HDF5 independent terminal coverage missing")
+                for key in ("state_sha256", "mode", "rgb_ref", "segmentation"):
+                    expected = {"state_sha256": row["state_sha256"], "mode": "independent_online_terminal",
+                                "rgb_ref": json.dumps(row["rgb_ref"]), "segmentation": json.dumps(row["segmentation"])}[key]
+                    if terminal.attrs.get(key) != expected:
+                        raise ValueError("HDF5 terminal metadata mismatch: " + key)
+                for key, dtype in (("frame_index", "int64"), ("control_step", "int64"), ("time_s", "float64")):
+                    compare(base + "/terminal/" + key, row[key], dtype)
+                compare(base + "/terminal/T_world_camera", row["T_world_camera"]["position_m"]
+                        + row["T_world_camera"]["quaternion_xyzw"], "float64")
+                compare(base + "/terminal/rgb", decode_image(store, row["rgb_ref"], "rgb", calibration), "uint8")
+                count += 1
+                offset = frames[0]["control_step"]
+                tail = observation_intervals([f["control_step"] - offset for f in frames], row["control_step"] - offset)
+                for item in tail:
+                    item["start_step"] += offset
+                    item["end_step"] += offset
+                for key in ("start_step", "end_step", "start_index", "end_index", "start_kind", "end_kind"):
+                    compare(base + "/observation_intervals/" + key, [i[key] for i in tail],
+                            "utf8" if key.endswith("kind") else "int64")
+                for key, step_key in (("start_time_s", "start_step"), ("end_time_s", "end_step")):
+                    compare(base + "/observation_intervals/" + key,
+                            [source["state_trace"][i[step_key]]["time_s"] for i in tail], "float64")
             if "sync_group" in camera and camera["sync_group"] != (sync or None):
                 raise ValueError("HDF5 capture/spec sync group mismatch")
             steps = [f["control_step"] for f in frames]
@@ -1369,7 +1419,9 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
                 sync_clocks[sync] = (steps, times)
             streams.append({"camera_id": camera["camera_id"], "variant_id": camera["variant_id"],
                 "frames": len(frames), "first_step": steps[0], "last_step": steps[-1],
-                "last_action_interval": intervals[-1], "sync_group": sync})
+                "last_action_interval": ([tail[-1]["start_step"], tail[-1]["end_step"]]
+                                         if context_end == len(source["actions"]) and tail else intervals[-1]),
+                "sync_group": sync})
     return {"status": "READ_BACK", "sha256": sha256_file(path), "episode_ref": episode_ref,
             "quality_receipt_ref": receipt_ref, "capture_ref": capture_ref,
             "source_action_interval": [start, end], "source_context_interval": [context_start, context_end],
@@ -1381,6 +1433,8 @@ def readback(path, episode, *, store, episode_ref, receipt_ref, capture_ref,
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--binary-geometry-policy", type=Path,
+                        help="explicit current binary geometry resource policy")
     parser.add_argument("--measurement-transport-policy", type=Path,
                         help="trusted explicit finite transport resource policy; never read from Episode")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -1396,8 +1450,10 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     from datafarm.kernel.measurement_transport import read_policy, transport_scope
+    from datafarm.kernel.measurement_geometry_codec import read_binary_geometry_policy, binary_geometry_scope
     with transport_scope(read_policy(args.measurement_transport_policy) if args.measurement_transport_policy else None):
-        return _main_scoped(args, parser)
+        with binary_geometry_scope(read_binary_geometry_policy(args.binary_geometry_policy) if args.binary_geometry_policy else None):
+            return _main_scoped(args, parser)
 
 
 def _main_scoped(args, parser):

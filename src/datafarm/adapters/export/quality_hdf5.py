@@ -50,6 +50,93 @@ def _passed(decision, name):
         raise ValueError(f"{name} not admitted: {decision.get('status')} {decision.get('reason_codes')}")
 
 
+
+def _terminal_source(store, camera, episode, episode_ref):
+    """Validate the independent endpoint; never substitute a periodic frame."""
+    import math
+    import numpy as np
+    row = camera.get("terminal_frame")
+    if not isinstance(row, dict):
+        raise ValueError("independent terminal_frame missing")
+    n = len(episode["actions"])
+    state = episode["state_trace"][-1]
+    if (episode["termination"].get("trace_complete") is not True
+            or type(row.get("control_step")) is not int or row["control_step"] != n
+            or type(row.get("frame_index")) is not int
+            or row["frame_index"] != len(camera["frames"])
+            or row.get("time_s") != state["time_s"]
+            or row.get("state_sha256") != sha256_json(state)):
+        raise ValueError("terminal source clock/state/index mismatch")
+    pose = row.get("T_world_camera", {})
+    values = pose.get("position_m", []) + pose.get("quaternion_xyzw", [])
+    if (len(pose.get("position_m", [])) != 3 or len(pose.get("quaternion_xyzw", [])) != 4
+            or not all(type(v) in (int, float) and math.isfinite(v) for v in values)
+            or not math.isclose(math.hypot(*pose["quaternion_xyzw"]), 1., abs_tol=1e-6)):
+        raise ValueError("terminal extrinsic invalid")
+    for key, expected in (("episode_ref", episode_ref), ("scene_ref", episode["setup"]["scene_ref"]),
+                          ("intrinsics_ref", camera["intrinsics_ref"]), ("event_kind", "terminal")):
+        if row.get(key) != expected:
+            raise ValueError("terminal binding mismatch: " + key)
+    seg = row.get("segmentation", {})
+    if set(seg) != {"ref", "mapping_ref"}:
+        raise ValueError("terminal segmentation binding missing")
+    mapping = store.load(ArtifactRef.from_dict(seg["mapping_ref"]))
+    for key in ("frame_index", "control_step", "time_s", "state_sha256"):
+        if mapping.get(key) != row[key]:
+            raise ValueError("terminal segmentation clock mismatch")
+    for key, expected in (("episode_ref", episode_ref), ("scene_ref", episode["setup"]["scene_ref"])):
+        if mapping.get(key) != expected:
+            raise ValueError("terminal segmentation source mismatch")
+    for key in ("camera_id", "view_id", "variant_id"):
+        if mapping.get(key) != camera[key]:
+            raise ValueError("terminal segmentation camera mismatch")
+    from io import BytesIO
+    labels = np.load(BytesIO(store.load_bytes(ArtifactRef.from_dict(seg["ref"]))), allow_pickle=False)
+    calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
+    if labels.shape != (calibration["height"], calibration["width"]) or labels.dtype.kind not in "iu" or (labels < 0).any():
+        raise ValueError("terminal segmentation shape/dtype mismatch")
+    if mapping.get("reliable") is not True:
+        raise ValueError("terminal segmentation mapping unreliable")
+    known = {r["object_id"] for r in mapping.get("labels", [])} | set(mapping.get("background_ids", []))
+    if set(np.unique(labels).tolist()) - known:
+        raise ValueError("terminal segmentation IDs unmapped")
+    decode_image(store, row["rgb_ref"], "rgb", calibration)
+    return row
+
+
+def _write_terminal(group, store, row, calibration, frames, episode):
+    import h5py
+    import numpy as np
+    terminal = group.create_group("terminal")
+    group.attrs["terminal_coverage"] = "complete"
+    for key in ("frame_index", "control_step", "time_s"):
+        terminal.create_dataset(key, data=row[key])
+    terminal.attrs["state_sha256"] = row["state_sha256"]
+    terminal.attrs["rgb_ref"] = json.dumps(row["rgb_ref"])
+    terminal.attrs["segmentation"] = json.dumps(row["segmentation"])
+    terminal.attrs["mode"] = "independent_online_terminal"
+    terminal.create_dataset("T_world_camera", data=np.asarray(
+        row["T_world_camera"]["position_m"] + row["T_world_camera"]["quaternion_xyzw"], dtype=np.float64))
+    terminal.create_dataset("rgb", data=decode_image(store, row["rgb_ref"], "rgb", calibration), compression="lzf")
+    # Periodic pixels stay intact, even when the terminal clock coincides.
+    # Reuse the existing tail interval semantics; endpoint kind records which
+    # independently captured observation closes the last nonempty interval.
+    from datafarm.render.terminal_capture import observation_intervals
+    steps = [f["control_step"] for f in frames]
+    offset = steps[0]
+    intervals = observation_intervals([s - offset for s in steps], row["control_step"] - offset)
+    for interval in intervals:
+        interval["start_step"] += offset
+        interval["end_step"] += offset
+    mapping = group.create_group("observation_intervals")
+    for key in ("start_step", "end_step", "start_index", "end_index"):
+        mapping.create_dataset(key, data=np.asarray([r[key] for r in intervals], dtype=np.int64))
+    for key in ("start_kind", "end_kind"):
+        mapping.create_dataset(key, data=np.asarray([r[key] for r in intervals], dtype=h5py.string_dtype("utf-8")))
+    for key, step in (("start_time_s", "start_step"), ("end_time_s", "end_step")):
+        mapping.create_dataset(key, data=np.asarray([episode["state_trace"][r[step]]["time_s"] for r in intervals], dtype=np.float64))
+
+
 def write_training_sample(store, episode_ref, receipt_ref, output, *, modalities=("state_action", "rgb"),
                           camera_ids=(), segment=None):
     """Write only an explicitly admitted full Episode or one contiguous segment.
@@ -126,8 +213,9 @@ def write_training_sample(store, episode_ref, receipt_ref, output, *, modalities
             # never the optional producer echo. Selection has already excluded
             # every member of a broken group, even if just one was requested.
             camera = {**matches[0], "sync_group": c.get("sync_group", "")}
+            _terminal_source(store, camera, episode, episode_ref)
             frames = [f for f in camera["frames"] if context_start <= f["control_step"] <= context_end]
-            if not frames or frames[0]["control_step"] != context_start or frames[-1]["control_step"] != context_end:
+            if not frames or frames[0]["control_step"] != context_start or (frames[-1]["control_step"] != context_end and context_end != n):
                 raise ValueError("segment endpoint observations missing; no copied frames")
             selected.append((camera, frames))
     arrays = episode_arrays(episode)
@@ -192,6 +280,8 @@ def write_training_sample(store, episode_ref, receipt_ref, output, *, modalities
                     rgb[i] = decode_image(store, frame["rgb_ref"], "rgb", calibration)
                 group.create_dataset("action_interval_steps", data=np.asarray([
                     [a["control_step"], b["control_step"]] for a, b in zip(frames, frames[1:])], dtype=np.int64).reshape(-1, 2))
+                if context_end == n:
+                    _write_terminal(group, store, camera["terminal_frame"], calibration, frames, episode)
                 shapes[base + "/rgb"] = list(rgb.shape)
             handle.flush()
         report = {"schema": SCHEMA, "path": str(output.resolve()), "sha256": sha256_file(temporary),

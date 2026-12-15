@@ -10,7 +10,9 @@ quaternion component reorder.
 from __future__ import annotations
 
 from copy import deepcopy
-from io import BytesIO
+import os
+import json
+import tempfile
 import math
 from pathlib import Path
 from typing import Mapping
@@ -19,21 +21,25 @@ import numpy as np
 
 from datafarm.adapters.sim.isaac_scene import PRIM_ROOT, prim_name
 from datafarm.ir import render_spec
-from datafarm.kernel.io import atomic_write_json, canonical_json_bytes, sha256_file, sha256_json
+from datafarm.kernel.io import atomic_write_json, sha256_file, sha256_json
 from datafarm.render import plan
-from datafarm.render.terminal_capture import flush_encoder, image_bytes
+from datafarm.render.native_online_capture import (capture_estimate, capture_budget_check,
+    capture_memory, encode_capture_file)
 
 SCHEMA = "datafarm.observation-capture/1"
 MAPPING_SCHEMA = "datafarm.segmentation-mapping/1"
 MODE = "isaac_online_same_host_post_physics_step"
 SEGMENTATION = "instance_segmentation"
+MAX_METADATA_BYTES = 1048576
+VIDEO_FRAME_OVERHEAD_BYTES = 65536
+VIDEO_CONTAINER_RESERVE_BYTES = 1048576
 OFFICIAL_COMMIT = "e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4"
 
 
 def _array(value):
     value = value.torch if hasattr(value, "torch") else value
     value = value.detach().cpu().numpy() if hasattr(value, "detach") else value
-    return np.array(value, copy=True)
+    return np.asarray(value)
 
 
 def native_labels(value, height, width):
@@ -248,11 +254,12 @@ class IsaacOnlineCapture:
     Terminal off-stride RGB is a sidecar, NOT a fictitious CFR video frame.
     """
     def __init__(self, *, store, sim, graph, scene_ref, spec, cameras, output,
-                 descriptor=None, max_frames=10000, max_bytes=1073741824, passes=1, renderer_settings=None):
+                 descriptor=None, max_frames=10000, max_artifact_bytes=1073741824,
+                 max_working_set_bytes=268435456, passes=1, renderer_settings=None):
         validate_capture_spec(spec, graph)
         if set(cameras) != {v["view_id"] for v in spec["views"]}:
             raise ValueError("live camera set differs from RenderSpec")
-        if any(type(v) is not int or v <= 0 for v in (max_frames, max_bytes, passes)):
+        if any(type(v) is not int or v <= 0 for v in (max_frames, max_artifact_bytes, max_working_set_bytes, passes)):
             raise ValueError("positive explicit capture budgets required")
         self.renderer_settings = validate_renderer_settings(spec, renderer_settings)
         self.renderer_config_readback = camera_renderer_settings(cameras, self.renderer_settings)
@@ -262,20 +269,137 @@ class IsaacOnlineCapture:
         if self.output.exists() and any(self.output.iterdir()):
             raise FileExistsError("fresh capture media directory required; no overwrite of prior attempts")
         self.output.mkdir(parents=True, exist_ok=True)
-        self.max_frames, self.max_bytes, self.passes = max_frames, max_bytes, passes
+        self.max_frames, self.max_artifact_bytes, self.passes = max_frames, max_artifact_bytes, passes
+        self.max_working_set_bytes = max_working_set_bytes
+        self.resource_samples = []
+        self.terminal_frames = {}
+        self._terminal = False
+        self.terminal_reserve_bytes = sum(self._estimate(v, terminal=True)["artifact_bytes"]
+            for v in spec["views"])
         self.paths = entity_prim_paths(graph)
         self.frames = {v["view_id"]: [] for v in spec["views"]}
         self.encoders, self.intrinsics = {}, {}
+        self.video_refs = {}
+        self.video_reservations = {}
+        self.requested_frames = {}
         self.bytes_written, self.last_step, self.last_state = 0, -1, None
         self.closed = False
         self.errors = []
 
+    def _estimate(self, view, *, terminal):
+        estimate = capture_estimate(plan.view_intrinsics(self.spec, self.graph, view["view_id"]),
+                                    segmentation=True)
+        # Two explicitly bounded JSON artifacts: native info and source mapping.
+        estimate["artifact_bytes"] += 2 * MAX_METADATA_BYTES
+        estimate["working_set_bytes"] += 2 * MAX_METADATA_BYTES
+        if not terminal:
+            estimate["artifact_bytes"] += estimate["rgb_raw_bytes"] + VIDEO_FRAME_OVERHEAD_BYTES
+            if view["view_id"] not in getattr(self, "video_reservations", {}):
+                estimate["artifact_bytes"] += VIDEO_CONTAINER_RESERVE_BYTES
+        return estimate
+
+    def _reserve_bytes(self):
+        remaining_terminal = sum(self._estimate(v, terminal=True)["artifact_bytes"]
+            for v in self.spec["views"] if v["view_id"] not in self.terminal_frames)
+        return remaining_terminal + sum(self.video_reservations.values())
+
+    def _metadata_file(self, value):
+        descriptor, path = tempfile.mkstemp(prefix=".capture-metadata-", dir=self.output)
+        count = 0
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                for token in json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                        ensure_ascii=False, allow_nan=False).iterencode(value):
+                    chunk = token.encode("utf-8")
+                    count += len(chunk)
+                    if count > MAX_METADATA_BYTES:
+                        raise ValueError("CAPTURE_METADATA_BUDGET_EXHAUSTED "
+                            f"observed_bytes={count} max_bytes={MAX_METADATA_BYTES}")
+                    stream.write(chunk)
+            return Path(path)
+        except BaseException:
+            Path(path).unlink(missing_ok=True)
+            raise
+
+    def _put_metadata(self, kind, value, *, media=None):
+        path = self._metadata_file(value)
+        try:
+            if media is not None:
+                return self._put_file(kind, path, media)
+            size = path.stat().st_size
+            self._check_artifact(size)
+            ref = self.store.put_json(kind, value).to_dict()
+            self.bytes_written += size
+            return ref
+        finally:
+            path.unlink(missing_ok=True)
+
+    def _check_artifact(self, size, *, release_video=None):
+        reserve = self._reserve_bytes()
+        if release_video is not None:
+            reserve -= self.video_reservations.get(release_video, 0)
+        if self.bytes_written + size + reserve > self.max_artifact_bytes:
+            raise ValueError("CAPTURE_ARTIFACT_BUDGET_EXHAUSTED "
+                f"observed_bytes={self.bytes_written + size + reserve} "
+                f"max_bytes={self.max_artifact_bytes} reserved_finish_bytes={reserve}")
+
     def _put(self, kind, blob, media):
-        if self.bytes_written + len(blob) > self.max_bytes:
-            raise ValueError("CAPTURE_BYTE_BUDGET_EXHAUSTED")
+        # Small native metadata only; image/video arrays use the file publisher.
+        self._check_artifact(len(blob))
         ref = self.store.put_bytes(kind, blob, media_type=media).to_dict()
         self.bytes_written += len(blob)
         return ref
+
+    def _put_file(self, kind, path, media, *, release_video=None):
+        size = Path(path).stat().st_size
+        self._check_artifact(size, release_video=release_video)
+        ref = self.store.put_file(kind, path, media_type=media).to_dict()
+        self.bytes_written += size
+        return ref
+
+    def _array_file(self, kind, array, media, modality):
+        descriptor, path = tempfile.mkstemp(prefix=".capture-", dir=self.output)
+        os.close(descriptor)
+        try:
+            encode_capture_file(array, path, modality=modality)
+            return self._put_file(kind, path, media)
+        finally:
+            Path(path).unlink(missing_ok=True)
+
+    def _journal(self, view_id, row):
+        index = next(i for i, v in enumerate(self.spec["views"]) if v["view_id"] == view_id)
+        suffix = "-terminal" if self._terminal else ""
+        atomic_write_json(self.output / f"frame-{index}-{row['control_step']}{suffix}.json", row)
+
+    def _partial(self, error, *, stage, step=None):
+        receipt = {"schema": "datafarm.capture-resource-receipt/1", "status": "partial",
+            "not_admissible": True, "budget_scope": "incremental_cpu_readback_encoding_not_total_kit_gpu",
+            "stage": stage, "control_step": step,
+            "reason": f"{type(error).__name__}: {error}", "frames": self.frames,
+            "terminal_frames": self.terminal_frames, "errors": self.errors,
+            "video_refs": self.video_refs,
+            "missing_video_views": sorted(set(self.cameras) - set(self.video_refs)),
+            "resources": {"artifact_bytes": self.bytes_written,
+                "max_artifact_bytes": self.max_artifact_bytes,
+                "max_working_set_bytes": self.max_working_set_bytes,
+                "terminal_reserve_bytes": self.terminal_reserve_bytes,
+                "memory_samples": self.resource_samples,
+                "metadata_max_bytes_per_artifact": MAX_METADATA_BYTES,
+                "video_reservations": self.video_reservations,
+                "video_reservation_policy": "raw_rgb_plus_bounded_overhead_actual_encoded_size_checked"},
+            "missing_modalities": [{"view_id": vid, "control_step": step,
+                "event_kind": kind, "modalities": [m for m, present in (
+                    ("rgb", row.get("rgb_ref")),
+                    ("segmentation", row.get("segmentation", {}).get("ref")),
+                    ("native_info", row.get("native_info"))) if not present]}
+                for (vid, step, kind), binding in self.requested_frames.items()
+                for row in [next((r for r in (list(self.frames[vid]) if kind == "periodic" else
+                    [self.terminal_frames.get(vid, {})]) if r.get("control_step") == step), binding)]
+                if not row.get("rgb_ref") or not row.get("segmentation", {}).get("ref") or not row.get("native_info")],
+            "missing_terminal_views": sorted(vid for vid in self.cameras
+                if self.terminal_frames.get(vid, {}).get("status") != "complete")}
+        atomic_write_json(self.output / "partial-receipt.json", receipt)
+        return receipt
 
     def on_state(self, state, *, terminal=False):
         if self.closed:
@@ -287,14 +411,36 @@ class IsaacOnlineCapture:
             raise ValueError("capture timestamp differs from 120Hz measured source clock")
         if not terminal and step != self.last_step + 1:
             raise ValueError("capture callback must observe every measured control step")
-        if terminal and self.last_state != state:
+        if terminal and self.last_state != {"control_step": step, "time_s": state["time_s"],
+                                            "state_sha256": sha256_json(state)}:
             raise ValueError("terminal capture differs from last actual measured state")
-        self.last_step, self.last_state = step, deepcopy(state)
+        self.last_step, self.last_state = step, {"control_step": step, "time_s": state["time_s"],
+                                                   "state_sha256": sha256_json(state)}
+        self._terminal = terminal
         wanted = [v for v in self.spec["views"] if (step % (120 // v["fps"]) == 0 or terminal)
-                  and not any(f["control_step"] == step for f in self.frames[v["view_id"]])]
+                  and (terminal or not any(f["control_step"] == step for f in self.frames[v["view_id"]]))]
         if not wanted:
             return
+        for v in wanted:
+            self.requested_frames[(v["view_id"], step, "terminal" if terminal else "periodic")] = {
+                "control_step": step, "time_s": state["time_s"], "state_sha256": sha256_json(state)}
         try:
+            # Check every requested view before any camera.update/GPU readback.
+            count = sum(len(rows) for rows in self.frames.values()) + len(self.terminal_frames)
+            required = count + len(wanted) + (0 if terminal else len(self.cameras))
+            if required > self.max_frames:
+                raise ValueError(f"CAPTURE_FRAME_BUDGET_EXHAUSTED processing_stage=pre_readback "
+                                 f"observed_frames={required} max_frames={self.max_frames}")
+            estimates = [self._estimate(v, terminal=terminal) for v in wanted]
+            # Publication is sequential, but all requested outputs and the fresh
+            # terminal must fit, even if an early camera compresses very well.
+            aggregate = {"working_set_bytes": max(e["working_set_bytes"] for e in estimates),
+                         "artifact_bytes": sum(e["artifact_bytes"] for e in estimates)}
+            capture_budget_check(estimate=aggregate, written=self.bytes_written,
+                max_artifact_bytes=self.max_artifact_bytes,
+                max_working_set_bytes=self.max_working_set_bytes,
+                terminal_reserve=self._reserve_bytes())
+            self.resource_samples.append(capture_memory())
             import torch
             # Renderer initialization may need a first render after reset.
             for view in wanted:
@@ -312,15 +458,30 @@ class IsaacOnlineCapture:
             for view in wanted:
                 self._capture(view, state)
         except Exception as exc:
-            self.errors.append({"control_step": step, "stage": "online_capture", "reason_code": type(exc).__name__})
-            atomic_write_json(self.output / f"capture-failure-{step}.json", {"errors": self.errors,
-                                                                          "not_admissible": True})
+            self.errors.append({"control_step": step, "stage": "online_capture", "reason_code": type(exc).__name__, "reason": str(exc)})
+            self._partial(exc, stage="online_capture", step=step)
             raise
 
     def _capture(self, view, state):
         view_id = view["view_id"]
-        if sum(len(f) for f in self.frames.values()) >= self.max_frames:
-            raise ValueError("CAPTURE_FRAME_BUDGET_EXHAUSTED")
+        self.requested_frames[(view_id, state["control_step"], "terminal" if self._terminal else "periodic")] = {
+            "control_step": state["control_step"], "time_s": state["time_s"],
+            "state_sha256": sha256_json(state)}
+        count = sum(len(f) for f in self.frames.values()) + len(self.terminal_frames)
+        required = count + 1 + (0 if self._terminal else len(self.cameras))
+        if required > self.max_frames:
+            raise ValueError("CAPTURE_FRAME_BUDGET_EXHAUSTED processing_stage=pre_readback "
+                             f"observed_frames={required} max_frames={self.max_frames}")
+        self.requested_frames[(view_id, state["control_step"], "terminal" if self._terminal else "periodic")] = {
+            "control_step": state["control_step"], "time_s": state["time_s"],
+            "state_sha256": sha256_json(state)}
+        estimate = self._estimate(view, terminal=self._terminal)
+        capture_budget_check(estimate=estimate, written=self.bytes_written,
+            max_artifact_bytes=self.max_artifact_bytes, max_working_set_bytes=self.max_working_set_bytes,
+            terminal_reserve=self._reserve_bytes())
+        if not self._terminal:
+            self.video_reservations[view_id] = self.video_reservations.get(view_id, VIDEO_CONTAINER_RESERVE_BYTES) + (
+                estimate["rgb_raw_bytes"] + VIDEO_FRAME_OVERHEAD_BYTES)
         camera = self.cameras[view_id]
         camera.update(0., force_recompute=True)
         k = plan.view_intrinsics(self.spec, self.graph, view_id)
@@ -340,50 +501,76 @@ class IsaacOnlineCapture:
         target = measured_camera_world(view, self.graph, state, self.descriptor)
         if not np.allclose(actual, target, rtol=0, atol=1e-3):
             raise ValueError("camera pose readback differs from measured mount")
-        blob, media, _ = image_bytes(rgb, "rgb")
         row = {"frame_index": len(self.frames[view_id]), "control_step": state["control_step"],
                "time_s": state["time_s"], "state_sha256": sha256_json(state),
-               "rgb_ref": self._put("render.rgb", blob, media), "T_world_camera": plan.matrix_pose(actual),
+               "rgb_ref": self._array_file("render.rgb", rgb, "image/png", "rgb"), "T_world_camera": plan.matrix_pose(actual),
                "native_info": None, "native_mapping": None, "segmentation": {}}
-        raw_ids = camera.data.output.get(SEGMENTATION)
-        if raw_ids is not None:
+        row["event_kind"] = "terminal" if self._terminal else "periodic"
+        # Persist RGB binding before segmentation conversion or video can fail.
+        if self._terminal:
+            self.terminal_frames[view_id] = row
+        else:
+            self.frames[view_id].append(row)
+        self._journal(view_id, row)
+        try:
+            if not self._terminal and state["control_step"] % (120 // view["fps"]) == 0:
+                from datafarm.adapters.render.isaac.video import Encoder
+                if view_id not in self.encoders:
+                    self.encoders[view_id] = Encoder(self.output / f"stream-{len(self.encoders)}.mp4",
+                        width=k["width"], height=k["height"], fps=view["fps"], crf=self.spec["output"]["crf"])
+                self.encoders[view_id].write(rgb)
+            del rgb, raw
+            raw_ids = camera.data.output.get(SEGMENTATION)
+            if raw_ids is None:
+                row["native_mapping"] = {"labels": [], "background_ids": [], "reliable": False,
+                                         "reason_codes": ["NATIVE_SEGMENTATION_UNAVAILABLE"]}
+                raise ValueError("NATIVE_SEGMENTATION_UNAVAILABLE")
             try:
                 labels = native_labels(raw_ids, k["height"], k["width"])
-                info = deepcopy(camera.data.info.get(SEGMENTATION))
-                mapping, background, reasons = native_mapping(info, self.paths, labels)
-                buffer = BytesIO()
-                np.save(buffer, labels, allow_pickle=False)
-                row["segmentation"]["ref"] = self._put("render.instance-labels", buffer.getvalue(), "application/x-npy")
-                row["native_mapping"] = {"labels": mapping, "background_ids": background,
-                                         "reliable": not reasons, "reason_codes": reasons}
-                # Preserve exact returned metadata as JSON; tuple/color keys cannot become reliable IDs.
-                row["native_info"] = self._put("render.native-segmentation-info", canonical_json_bytes(info or {}),
-                                               "application/vnd.datafarm.native-renderer-info+json")
             except (ValueError, TypeError):
                 row["native_mapping"] = {"labels": [], "background_ids": [], "reliable": False,
                                          "reason_codes": ["NATIVE_SEGMENTATION_INVALID"]}
                 raw = _array(raw_ids)
                 if raw.dtype.kind in "iufb":
-                    buffer = BytesIO()
-                    np.save(buffer, raw, allow_pickle=False)
-                    row["raw_invalid_segmentation_ref"] = self._put("render.invalid-native-buffer", buffer.getvalue(),
-                                                                   "application/x-npy")
-        else:
-            row["native_mapping"] = {"labels": [], "background_ids": [], "reliable": False,
-                                     "reason_codes": ["NATIVE_SEGMENTATION_UNAVAILABLE"]}
-        self.frames[view_id].append(row)
-        # Durable frame index BEFORE encoding; a killed Kit process cannot erase
-        # the connection between already saved raw RGB/ID bytes and their source.
-        index = next(i for i, v in enumerate(self.spec["views"]) if v["view_id"] == view_id)
-        atomic_write_json(self.output / f"frame-{index}-{row['control_step']}.json", row)
-        if state["control_step"] % (120 // view["fps"]) == 0:
-            from datafarm.adapters.render.isaac.video import Encoder
-            if view_id not in self.encoders:
-                self.encoders[view_id] = Encoder(self.output / f"stream-{len(self.encoders)}.mp4",
-                    width=k["width"], height=k["height"], fps=view["fps"], crf=self.spec["output"]["crf"])
-            self.encoders[view_id].write(rgb)
+                    row["raw_invalid_segmentation_ref"] = self._array_file(
+                        "render.invalid-native-buffer", raw, "application/x-npy", "segmentation")
+                raise
+            info = camera.data.info.get(SEGMENTATION)
+            checked_metadata = self._metadata_file(info or {})
+            checked_metadata.unlink()
+            mapping, background, reasons = native_mapping(info, self.paths, labels)
+            row["segmentation"]["ref"] = self._array_file(
+                "render.instance-labels", labels, "application/x-npy", "segmentation")
+            del labels, raw_ids
+            row["native_mapping"] = {"labels": mapping, "background_ids": background,
+                                     "reliable": not reasons, "reason_codes": reasons}
+            self._journal(view_id, row)
+            row["native_info"] = self._put_metadata("render.native-segmentation-info", info or {},
+                media="application/vnd.datafarm.native-renderer-info+json")
+            row["status"] = "complete"
+        except Exception as exc:
+            row.update(status="partial", reason=f"{type(exc).__name__}: {exc}")
+            self._journal(view_id, row)
+            self._partial(exc, stage="modality_write", step=state["control_step"])
+            raise
+        finally:
+            self.resource_samples.append(capture_memory())
+        self._journal(view_id, row)
 
     def finish(self, *, episode_ref, episode, engine):
+        if episode.get("state_trace"):
+            state = episode["state_trace"][-1]
+            for vid in self.cameras:
+                self.requested_frames[(vid, state["control_step"], "terminal")] = {
+                    "control_step": state["control_step"], "time_s": state["time_s"],
+                    "state_sha256": sha256_json(state)}
+        try:
+            return self._finish(episode_ref=episode_ref, episode=episode, engine=engine)
+        except Exception as exc:
+            self._partial(exc, stage="finish")
+            raise
+
+    def _finish(self, *, episode_ref, episode, engine):
         """Bind sealed Episode only after capture, then common RenderManifest/video."""
         if self.closed:
             raise ValueError("capture already sealed")
@@ -391,10 +578,15 @@ class IsaacOnlineCapture:
             raise ValueError("captured scene differs from Episode")
         if not episode["termination"]["trace_complete"]:
             raise ValueError("partial Episode requires independent recovery; cannot seal complete capture")
+        if self.errors or any(r.get("status") != "complete"
+                              for rows in self.frames.values() for r in rows):
+            raise ValueError("incomplete modality capture cannot seal complete capture")
         final_renderer_config = camera_renderer_settings(self.cameras, self.renderer_settings)
         if final_renderer_config != self.renderer_config_readback:
             raise ValueError("renderer config changed during capture")
         self.on_state(episode["state_trace"][-1], terminal=True)
+        if any(self.terminal_frames.get(vid, {}).get("status") != "complete" for vid in self.cameras):
+            raise ValueError("independent terminal capture incomplete")
         self.spec["episode"] = deepcopy(episode_ref)
         spec_ref = self.store.put_json("ir.render-spec", self.spec).to_dict()
         streams, frame_maps, capture_cameras = [], {}, []
@@ -404,33 +596,58 @@ class IsaacOnlineCapture:
             cid = plan.stream_camera_id(self.spec, vid)
             intrinsic = plan.view_intrinsics(self.spec, self.graph, vid)
             intrinsic_ref = self.store.put_json("camera.intrinsics", intrinsic).to_dict()
-            rows = self.frames[vid]
-            for row in rows:
+            rows = list(self.frames[vid])
+            terminal_row = self.terminal_frames[vid]
+            for i, row in enumerate(rows):
+                row = dict(row)
+                row["frame_index"] = i
+                rows[i] = row
+            for row in rows + [terminal_row]:
                 source = episode["state_trace"][row["control_step"]]
                 if row["state_sha256"] != sha256_json(source) or row["time_s"] != source["time_s"]:
                     raise ValueError("captured frame is not bound to sealed source state")
             poses = [{key: row[key] for key in ("frame_index", "control_step", "time_s", "T_world_camera")} for row in rows]
             ext_ref = self.store.put_json("camera.extrinsics", {"convention": "opencv", "frames": poses}).to_dict()
             sidecars = []
-            for row in rows:
+            for row in rows + [terminal_row]:
                 bound = deepcopy({key: row[key] for key in ("frame_index", "control_step", "time_s", "state_sha256", "rgb_ref", "segmentation")})
                 if row["segmentation"]:
                     metadata = {"schema": MAPPING_SCHEMA, "episode_ref": episode_ref, "scene_ref": self.scene_ref,
                         "camera_id": cid, "view_id": vid, "variant_id": variant,
                         **{key: row[key] for key in ("frame_index", "control_step", "time_s", "state_sha256")},
-                        "method": "instance_segmentation", **row["native_mapping"], "native_info": row["native_info"]}
-                    bound["segmentation"]["mapping_ref"] = self.store.put_json("segmentation-mapping", metadata).to_dict()
-                sidecars.append(deepcopy(bound))
+                        "method": "instance_segmentation", "event_kind": row["event_kind"],
+                        **row["native_mapping"], "native_info": row["native_info"]}
+                    bound["segmentation"]["mapping_ref"] = self._put_metadata("segmentation-mapping", metadata)
+                if row is terminal_row:
+                    terminal_bound = {**deepcopy(bound), "event_kind": "terminal",
+                        "T_world_camera": deepcopy(row["T_world_camera"]),
+                        "intrinsics_ref": intrinsic_ref, "episode_ref": deepcopy(episode_ref),
+                        "scene_ref": deepcopy(self.scene_ref)}
+                else:
+                    sidecars.append(deepcopy(bound))
             expected_steps = list(range(0, len(episode["state_trace"]), 120 // view["fps"]))
-            sidecar_steps = sorted(set(expected_steps + [episode["state_trace"][-1]["control_step"]]))
+            sidecar_steps = expected_steps
             if [r["control_step"] for r in rows] != sidecar_steps:
-                raise ValueError("captured frames missing expected periodic/terminal source steps")
-            periodic = [r for r in rows if r["control_step"] % (120 // view["fps"]) == 0]
+                raise ValueError("captured frames missing expected periodic source steps")
+            if terminal_row["control_step"] != episode["state_trace"][-1]["control_step"]:
+                raise ValueError("terminal sidecar differs from final source step")
+            periodic = self.frames[vid]
             periodic_poses = [{key: row[key] for key in ("frame_index", "control_step", "time_s", "T_world_camera")}
                               for row in periodic]
             periodic_ext_ref = self.store.put_json("camera.extrinsics", {
                 "convention": "opencv", "frames": periodic_poses}).to_dict()
-            video = self._put("render.video", flush_encoder(self.encoders[vid]), "video/mp4")
+            encoder = self.encoders[vid]
+            encoder.process.stdin.close()
+            if encoder.process.wait(timeout=120) != 0:
+                raise RuntimeError(f"ffmpeg failed writing {encoder.path}")
+            video_size = Path(encoder.path).stat().st_size
+            if video_size > self.video_reservations[vid]:
+                raise ValueError("CAPTURE_VIDEO_BUDGET_EXHAUSTED "
+                    f"observed_bytes={video_size} max_bytes={self.video_reservations[vid]} "
+                    "processing_stage=finish_encoded_video")
+            video = self._put_file("render.video", encoder.path, "video/mp4", release_video=vid)
+            self.video_reservations.pop(vid)
+            self.video_refs[vid] = video
             streams.append({"camera_id": cid, "view_id": vid, "variant_id": variant, "video": video,
                 "intrinsics": intrinsic_ref, "extrinsics": periodic_ext_ref, "frame_count": len(periodic),
                 "rgb_frames": [r["rgb_ref"] for r in periodic],
@@ -438,11 +655,21 @@ class IsaacOnlineCapture:
             frame_maps[variant] = [{"frame_index": i, "control_step": r["control_step"], "status": "ok", "reason": ""}
                                    for i, r in enumerate(periodic)]
             capture_cameras.append({"camera_id": cid, "view_id": vid, "variant_id": variant,
-                "intrinsics_ref": intrinsic_ref, "extrinsics_ref": ext_ref, "frames": sidecars})
+                "intrinsics_ref": intrinsic_ref, "extrinsics_ref": ext_ref, "frames": sidecars,
+                "terminal_frame": terminal_bound})
         capture = {"schema": SCHEMA, "task_id": episode["setup"]["task_id"], "episode_ref": episode_ref,
                    "scene_ref": self.scene_ref, "cameras": capture_cameras, "mode": MODE,
                    "segmentation_scope": "internal_quality_sidecar_not_training_modality", "errors": self.errors, "raw_scope": "unmodified_renderer_rgb_and_native_integer_IDs",
                    "capture_code_sha256": sha256_file(__file__),
+                   "terminal_frames": self.terminal_frames,
+                   "resources": {"artifact_bytes": self.bytes_written,
+                       "max_artifact_bytes": self.max_artifact_bytes,
+                       "max_working_set_bytes": self.max_working_set_bytes,
+                       "terminal_reserve_bytes": self.terminal_reserve_bytes,
+                       "memory_samples": self.resource_samples,
+                "metadata_max_bytes_per_artifact": MAX_METADATA_BYTES,
+                "video_reservations": self.video_reservations,
+                "video_reservation_policy": "raw_rgb_plus_bounded_overhead_actual_encoded_size_checked"},
                    "renderer_settings": deepcopy(self.renderer_settings),
                    "renderer_config_readback": deepcopy(final_renderer_config)}
         capture_ref = self.store.put_json("observation-capture", capture).to_dict()
@@ -468,5 +695,6 @@ class IsaacOnlineCapture:
                     process.wait(timeout=10)
                 except Exception as exc:
                     failures.append({"view_id": view, "reason_code": type(exc).__name__})
+        self._partial(RuntimeError("capture aborted"), stage="abort")
         self.closed = True
         return failures
