@@ -717,8 +717,8 @@ remain necessary before qualifying this change for the complete Isaac pipeline.
 
 ## Resource reliability repair — current implementation, qualification pending
 
-New measurements use `episode-measurements/2` and the
-`binary-geometry-catalog/1` descriptor contract. See
+New measurements use `episode-measurements/3` and the
+`binary-geometry-catalog/2` descriptor contract. See
 [measurement transport](../../reference/episode-measurements-v1.md) for geometry
 sources and limitations. The historical filename is an index location, not an
 old-format compatibility promise. Historical Episodes and failed experiments

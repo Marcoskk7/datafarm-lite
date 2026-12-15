@@ -60,7 +60,7 @@ def test_bind_verifies_static_once_assert_only_metadata(tmp_path, monkeypatch):
     monkeypatch.setattr(codec, "compress_geometry", lambda *_a, **_k: pytest.fail("JSON compression"))
     monkeypatch.setattr(codec, "resolve_binary_geometry_world", lambda *_a, **_k: pytest.fail("world expansion"))
     bound = measurements.bind_measurements(ep, raw, store=store)
-    assert bound["profile"] == "episode-measurements/2"
+    assert bound["profile"] == "episode-measurements/3"
     assert len(opened) == 6  # three distinct source entries, two static arrays each
     monkeypatch.setattr(store, "open_verified_file", lambda *_: pytest.fail("assert read binary"))
     ep["episode_measurements"] = bound
@@ -312,7 +312,7 @@ def test_binary_fixture_current_hashes_are_content_bound(tmp_path):
     assert raw == before
     assert bound["source_episode_sha256"] == measurements.episode_digest(ep)
     assert bound["trace_sha256"] == measurements.trace_digest(ep)
-    assert sha256_json(bound) == "afe8aec6de1a6c7c57de698ba64599d7bb307f42a7e3ee3cad7e6fc7968157bd"
+    assert sha256_json(bound) == "980804b121e8b1287b82be429b46e3c85b4408f1b83b869f291a7e78da3dbc19"
 
 
 def test_bound_top_level_policy_hash_tamper_rejected(tmp_path):

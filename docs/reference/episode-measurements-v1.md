@@ -1,6 +1,6 @@
-# Current Episode measurements — v2 binary geometry
+# Current Episode measurements — v3 binary geometry
 
-This document describes `episode-measurements/2`. The filename is retained for
+This document describes `episode-measurements/3`. The filename is retained for
 existing documentation links; it does **not** imply v1 data compatibility. Current
 production uses a static binary geometry catalog and a complete dynamic transform
 stream, not JSON subtree compression or a legacy geometry expansion adapter.
@@ -30,7 +30,7 @@ The envelope retains:
 - `configured_substeps`, backend versions/module hashes and capture configuration;
 - `hard_substeps`: ordered control/substep clocks, post-solver sampling, contacts,
   raw joint q/qd and distinct address maps, body COM and geometry source channels;
-- `geometry_catalog`: `{schema: "binary-geometry-catalog/1", entries: {...}}`;
+- `geometry_catalog`: `{schema: "binary-geometry-catalog/2", entries: {...}}`;
 - `geometry_transforms`: each recorded substep's timestamp and active shape mappings;
 - `geometry_unavailable`: missing-source/shape diagnostics with source mapping,
   clock, availability and reason;
@@ -40,8 +40,9 @@ The envelope retains:
 ### Static catalog
 
 Each immutable entry contains `geometry_id`, `geometry_source`, `source_identity`,
-`shape_type`, a complete 4×4 `local_transform`, array descriptors and
-`geometry_hash`. Vertices are local, not duplicated world-coordinate lists.
+`shape_type`, a complete 4×4 `local_transform` and `geometry_hash`. Mesh entries
+contain array descriptors; analytic plane entries instead contain mutually
+exclusive `analytic-plane/1` normal, offset and unbounded extent. Vertices are local, not duplicated world-coordinate lists.
 Array descriptors contain ArtifactRef, original dtype, shape, payload `nbytes`
 and NPY `file_bytes`. Static arrays are published through `ArtifactStore.put_file`
 and read through `open_verified_file`; NPY uses no pickle.
@@ -73,10 +74,17 @@ V_world(t) = T_world_body(t) × T_shape(t) × T_local × V_local
 | `source_geometry` | Composed USD local points and original topology, with body-relative affine. USD/physics body-frame equivalence and time-sampled authoring require qualification. |
 | `backend_source_geometry` | Newton retained imported shape source, topology and scale. Distinct from both USD authoring data and cooked collision geometry. |
 
+Analytic infinite collision planes retain their native plane equation and unbounded extent,
+without invented finite vertices or AABBs. They remain separate from the finite USD
+ground display mesh. Vertex-only Judge receipts reject analytic planes explicitly;
+use the explicit plane resolver when numeric plane evidence is required.
+
 Equal arrays do not make these sources semantically interchangeable. Unsupported
 shapes and missing body mappings remain explicit unavailable evidence. An
-unmapped USD mesh is not automatically a static world-body mesh; current source
-coverage must be reported from actual capture diagnostics.
+unmapped USD mesh is not automatically a static world-body mesh. A static-world
+binding requires explicit absence of rigid/articulation ancestors and time samples;
+its complete USD world affine is retained. Other missing mappings remain unavailable.
+Current source coverage must be reported from actual capture diagnostics.
 
 ## Binding, integrity and partial evidence
 

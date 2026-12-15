@@ -198,7 +198,7 @@ def test_judge_phase_has_no_episode_validation(monkeypatch):
 def test_current_partial_measurement_paths_are_unavailable():
     from datafarm.kernel.episode_measurements import PROFILE
     value = {'episode_measurements': {'profile': PROFILE, 'coverage': 'partial',
-                                      'geometry_catalog': {'schema': 'binary-geometry-catalog/1',
+                                      'geometry_catalog': {'schema': 'binary-geometry-catalog/2',
                                                            'entries': {'g': {'geometry_hash': 'hash'}}}}}
     assert not episode_input.path_exists(value, json.dumps(['episode_measurements', 'geometry_catalog',
                                                            'entries', 'g', 'geometry_hash']),
