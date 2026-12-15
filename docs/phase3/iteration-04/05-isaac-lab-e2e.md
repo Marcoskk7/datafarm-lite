@@ -836,8 +836,8 @@ migration layer. No Phase 4 work is authorized by this resource-fix verification
 | New Q6 checkpoint540 |73states/72actions;two cameras, each19 periodic frames plus one independent terminal;40 RGB/native Instance Segmentation pairs;independent HDF5 pixel, clock, geometry and tail-action readback PASS | Segmentation is a hash-bound sidecar, not an HDF5 segmentation dataset. Original `LOCAL_IK_NONCONVERGENCE` remains task failure. |
 | Capture resources |12,942,891 artifact bytes within268,435,456;terminal reserve6,146,678bytes;whole capture-process peak RSS7,189,069,824bytes |16MiB is incremental readback/encoding estimation, not a whole-Isaac hard memory cap. Historical SIGKILL causes remain UNKNOWN. |
 | Historical software |Source `cafa2c1`:4655passed,29skipped,161subtests;both GitHub test workflows PASS. Current-scheme targeted recheck548:374passed in42.61s |These results do not cover later timer fixes. Skipped backends/tests are not qualified. |
-| Stage-budget software |Source snapshot `5d6c680`:4725passed,29skipped,161subtests,3warnings in1385.64s;fullsoftware561. Latest timer-cause regressions566:124passed in4.02s |Full final-source validation at `e2ca15b` is running separately as fullsoftware567; no final-source full PASS yet. |
-| Latest production Judge readback |Source `e2ca15b`:saved Native Episode evaluated through production `evaluate_episode`;ingest CPU0.22922s,Judge CPU0.01975s,peak RSS26,714,112bytes,normal exit0;formal-bound-resources568 |Original `TCP_DISPLACEMENT_MET` preserved;no physics/render recapture. Formal task Judge for540 is NOT EXECUTED and is not a resource-repair acceptance gate. |
+| Stage-budget software |Source snapshot `5d6c680`:4725passed,29skipped,161subtests,3warnings in1385.64s;fullsoftware561. Latest timer-cause regressions566:124passed in4.02s |Final production/test source `e2ca15b` passed fullsoftware567:4736passed,29skipped,161subtests,3warnings in1380.45s. Docs-only HEAD `49756ed` passed both GitHub workflows:4728passed,37skipped,161subtests in744.76s. Skips remain unqualified. |
+| Latest production Judge readback |Source `e2ca15b`:saved Native Episode evaluated through production `evaluate_episode`;ingest CPU0.22922s,Judge CPU0.01975s,peak RSS26,714,112bytes,normal exit0;formal-bound-resources568 |Original `TCP_DISPLACEMENT_MET` preserved;no physics/render recapture. Formal task Judge for540 is NOT EXECUTED and is not a resource-repair acceptance gate. Current540 numeric consumption569 separately passed9requests across3sources/first-middle-last:ingest CPU14.50559s,Judge CPU0.012117s,peak RSS155,353,088bytes;original timeout unchanged. |
 
 The new Q6 run is `PRUN-20261216-0150-q6-current540`. Receipts are
 `q6-current-checkpoint540/independent-readback.json`, `camera-audit542.json`,
@@ -882,3 +882,23 @@ Partial geometry coverage learns identities chronologically, preserves whole-sou
 read failures as unknown, and still rejects unexplained known-shape loss.
 Current local Judge/binary/Newton/codec integration:204passed,5skipped.
 These are software regressions, not retained Q2/Q3 full-geometry acceptance.
+
+
+Final resource-repair validation (2026-12-16): fullsoftware567 SHA256
+`35dc38a5f64beb2f9cd5a2b30ca0406fa74ffa418c9ee41cd3c64bbe486a1b157`.
+The server tested the latest production/test content, not merely an earlier
+passing snapshot. CI on49756ed also passed both workflows
+[push](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49632008261) and
+[PR preview](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49632019818).
+The different skip counts reflect different environments; neither result
+qualifies skipped runtime tests. The three server warnings concern fork from a
+multithreaded process; no failure/deadlock occurred in these tests, but this is
+not proof of safety for every caller. Independent resource-scope review found
+no new substantive production-code gap. Two cooked-geometry tests unavailable
+on Windows passed on the qualified Linux environment (cooked-linux570).
+
+Final evidence is retained in final-software571 with its source hashes and
+original failures. This closes the tested current-scheme resource repair only:
+it does not retroactively pass historical Q2/Q3, establish grasp success,
+freeze all Phase3 gates, or authorize Phase4. No legacy migration or new
+compatibility layer was added.
