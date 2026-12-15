@@ -114,3 +114,74 @@ def test_actual_newton_plane_enum_zero_extent(tmp_path):
     np.testing.assert_array_equal(entry['local_transform'],np.eye(4))
     assert entry['analytic']['normal_local']==[0.,0.,1.]
     assert entry['source_identity']['native_shape_scale']==[0.,0.,0.]
+
+@pytest.mark.parametrize("source", ["cooked_geometry", "source_geometry", "backend_source_geometry"])
+def test_mesh_publication_after_analytic_plane(tmp_path, source):
+    """Ground may precede mesh publication in the shared runtime catalog."""
+    c = NewtonMeasurementCapture([], store=ArtifactStore(tmp_path))
+    plane = c._publish_plane(("backend_source_geometry", 0), {"id": "ground"}, np.eye(4))
+    vertices = np.eye(3, dtype=np.float32)
+    mesh = c._publish((source, 1), {"id": "mesh"}, "mesh", vertices, np.eye(4))
+    assert c.geometry_catalog["entries"] == {
+        plane["geometry_id"]: plane, mesh["geometry_id"]: mesh,
+    }
+    assert "arrays" not in plane and "analytic" not in mesh
+    assert mesh["arrays"]["vertices_local"]["nbytes"] == vertices.nbytes
+    # Repeated publication must reuse the exact catalog entry.
+    assert c._publish((source, 1), {"id": "mesh"}, "mesh", vertices, np.eye(4)) == mesh
+
+
+def test_mixed_plane_mesh_catalog_preserves_artifact_budget(tmp_path, monkeypatch):
+    """Planes cost no array bytes; all retained mesh revisions still count."""
+    from datafarm.kernel import measurement_geometry_codec as codec
+    vertices = np.eye(3, dtype=np.float32)
+    limits = codec.current_binary_geometry_limits()
+    limits["max_artifact_bytes"] = vertices.nbytes + 128
+    with codec.binary_geometry_scope(limits):
+        c = NewtonMeasurementCapture([], store=ArtifactStore(tmp_path))
+        plane = c._publish_plane(("cooked_geometry", 0), {"id": "ground"}, np.eye(4))
+        mesh = c._publish(("source_geometry", 1), {"id": "mesh"}, "mesh", vertices, np.eye(4))
+        before = c.geometry_catalog["entries"].copy()
+        monkeypatch.setattr(c.store, "put_file", lambda *a, **kw: pytest.fail("write before aggregate cap"))
+        with pytest.raises(codec.BinaryGeometryError) as error:
+            c._publish(("source_geometry", 2), {"id": "another mesh"}, "mesh", vertices, np.eye(4))
+        diagnostics = error.value.diagnostics
+        assert diagnostics["processing_stage"] == "aggregate_publication_preflight"
+        assert diagnostics["artifact_bytes"] == 2 * limits["max_artifact_bytes"]
+        assert diagnostics["max_artifact_bytes"] == limits["max_artifact_bytes"]
+        assert c.geometry_catalog["entries"] == before
+        assert c.geometry_catalog["entries"][plane["geometry_id"]] == plane
+        assert c.geometry_catalog["entries"][mesh["geometry_id"]] == mesh
+
+@pytest.mark.parametrize("budget,resource", [
+    ("max_catalog_entries", "catalog_entries"),
+    ("max_nodes", "nodes"),
+    ("max_wire_bytes", "wire_bytes"),
+])
+def test_analytic_plane_counts_toward_catalog_metadata_budget(tmp_path, monkeypatch, budget, resource):
+    from datafarm.kernel import measurement_geometry_codec as codec
+    vertices = np.eye(3, dtype=np.float32)
+    probe = NewtonMeasurementCapture([], store=ArtifactStore(tmp_path / "probe"))
+    plane = probe._publish_plane(("cooked_geometry", 0), {"id": "ground"}, np.eye(4))
+    mesh = probe._publication_preflight(("source_geometry", 1), {"id": "mesh"}, "mesh", vertices, np.eye(4), None)
+    limits = codec.current_binary_geometry_limits()
+    if budget == "max_catalog_entries":
+        limits[budget] = 1
+    else:
+        index = 0 if budget == "max_nodes" else 1
+        # Both entries and either singleton catalog fit, but their combined
+        # catalog must charge the plane's analytic coefficients and metadata.
+        limits[budget] = max(codec._binary_structure(value, limits)[index] for value in (
+            plane, mesh,
+            {"schema": probe.geometry_catalog["schema"], "entries": {plane["geometry_id"]: plane}},
+            {"schema": probe.geometry_catalog["schema"], "entries": {mesh["geometry_id"]: mesh}},
+        ))
+    with codec.binary_geometry_scope(limits):
+        c = NewtonMeasurementCapture([], store=ArtifactStore(tmp_path / "bounded"))
+        retained = c._publish_plane(("cooked_geometry", 0), {"id": "ground"}, np.eye(4))
+        monkeypatch.setattr(c.store, "put_file", lambda *a, **kw: pytest.fail("write before metadata cap"))
+        with pytest.raises(codec.BinaryGeometryError) as error:
+            c._publish(("source_geometry", 1), {"id": "mesh"}, "mesh", vertices, np.eye(4))
+        assert error.value.diagnostics[resource] > limits[budget]
+        assert c.geometry_catalog["entries"] == {retained["geometry_id"]: retained}
+        assert not list(c.store.root.rglob("*.npy"))
