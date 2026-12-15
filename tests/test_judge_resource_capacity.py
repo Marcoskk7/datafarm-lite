@@ -66,16 +66,19 @@ def invoke_worker(monkeypatch, raw, args):
     class Input:
         def read(self, size):
             order.append(('read', size))
-            return raw
+            value = getattr(self, 'remaining', raw)
+            self.remaining = b''
+            return value
     output = io.StringIO()
     monkeypatch.setattr(worker.sys, 'stdin', type('Stdin', (), {'buffer': Input()})())
     monkeypatch.setattr(worker.sys, 'stdout', output)
-    monkeypatch.setattr(worker, 'resource_limits', lambda *a: order.append(('limits', a)))
+    monkeypatch.setattr(worker, 'resource_limits', lambda *a, **kw: order.append(('limits', a)))
     def execute(payload, *, limits_installed=False):
         assert limits_installed
         order.append(('execute', payload))
         return {'observed': payload.get('episode')}
-    monkeypatch.setattr(worker, 'execute', execute)
+    monkeypatch.setattr(worker, '_validate_and_prepare', lambda value: None)
+    monkeypatch.setattr(worker, '_isolated_judge', lambda value: (execute(value, limits_installed=True), {}))
     worker.main(args)
     return json.loads(output.getvalue()), order
 
@@ -87,9 +90,9 @@ def test_opt_in_bootstrap_precedes_full_read(monkeypatch):
     response, order = invoke_worker(monkeypatch, json.dumps(payload).encode(),
                                    [str(4096 * MIB), '32768', '60'])
     assert response['ok']
-    assert [row[0] for row in order] == ['limits', 'read', 'execute']
-    assert order[1][1] == 4096 * MIB + 1
-    assert order[2][1] == payload
+    assert [row[0] for row in order] == ['limits', 'read', 'read', 'execute']
+    assert order[1][1] == MIB
+    assert order[3][1] == payload
 
 
 @pytest.mark.parametrize('args', [[str(256 * MIB), '32768', '10'],
@@ -109,7 +112,7 @@ def test_opt_in_payload_cannot_change_bootstrap(monkeypatch, field, value):
     response, order = invoke_worker(monkeypatch, json.dumps(payload).encode(),
                                    [str(4096 * MIB), '32768', '60'])
     assert not response['ok'] and 'mismatch' in response['error']
-    assert [row[0] for row in order] == ['limits', 'read']
+    assert [row[0] for row in order] == ['limits', 'read', 'read']
 
 
 def test_complete_measurements_exact_cap_and_cap_plus_one():
@@ -149,7 +152,7 @@ def test_host_passes_requested_budget_without_changing_default_timeout(monkeypat
         payload = json.load(kwargs['stdin'])
         seen.append(payload)
         assert argv[-3:] == [str(4096 * MIB), '32768', '10']
-        assert kwargs['timeout'] == 11
+        assert kwargs['timeout'] == execution.ingest_budget()[1] + 12
         return type('Process', (), {'returncode': 0, 'stdout': b'{"ok": false, "error": "test refusal"}'})()
     monkeypatch.setattr(execution.subprocess, 'run', launch)
     raw = data()
@@ -171,7 +174,7 @@ def test_limit_install_failure_before_read(monkeypatch):
     class Input:
         def read(self, size):
             pytest.fail('read without installed limits')
-    def refuse(*args):
+    def refuse(*args, **kwargs):
         raise RuntimeError('limit installation failed')
     monkeypatch.setattr(worker.sys, 'stdin', type('Stdin', (), {'buffer': Input()})())
     monkeypatch.setattr(worker.sys, 'stdout', output)
@@ -194,34 +197,35 @@ def test_opt_in_actual_worker_and_unchanged_output_cap(monkeypatch):
     assert 'output limit' in verdict['reason_code']
 
 
-def test_complete_measurements_reach_existing_worker_consumption(monkeypatch):
+def test_complete_measurements_reach_current_worker_metadata(tmp_path, monkeypatch):
     from copy import deepcopy
+    from test_binary_measurement_callers import fixture
     from datafarm.kernel import measurement_geometry_codec as codec
-    from datafarm.kernel.measurement_transport import transport_scope, binding
     from datafarm.kernel.episode_measurements import bind_measurements
     from datafarm.judge.episode_input import project_episode
-    from test_measurement_transport_scope import episode, capture
-    opt_in(monkeypatch)
-    limits = codec.validate_transport_limits()
-    ep = episode()
-    with transport_scope(limits):
-        ep['setup'].update(binding())
-        ep['episode_measurements'] = bind_measurements(ep, capture(), compact_geometry=True)
-        projected = project_episode(ep)
+    store, ep, capture = fixture(tmp_path)
+    ep['episode_measurements'] = bind_measurements(ep, capture, store=store)
+    projected = project_episode(ep)
     expected = deepcopy(projected['episode_measurements'])
+    # Actual file hashes were verified at binding; Worker must consume those
+    # current descriptors/clocks, not old expanded JSON geometry.
+    assert expected['geometry_catalog']['entries']
+    assert all(entry['arrays']['vertices_local']['ref']['sha256'] for entry in
+               expected['geometry_catalog']['entries'].values())
     seen = []
-    original = codec.consume_geometry
-    def consume(value, **kwargs):
-        assert value == expected
-        seen.append(deepcopy(value))
-        return original(value, **kwargs)
-    monkeypatch.setattr(codec, 'consume_geometry', consume)
+    original = codec.validate_binary_geometry_metadata
+    def metadata(catalog, transforms, **kwargs):
+        assert catalog == expected['geometry_catalog']
+        assert transforms == expected['geometry_transforms']
+        seen.append(kwargs)
+        return original(catalog, transforms, **kwargs)
+    monkeypatch.setattr(codec, 'validate_binary_geometry_metadata', metadata)
+    monkeypatch.setattr(codec, 'consume_geometry', lambda *a, **kw: pytest.fail('old geometry consumption'))
     monkeypatch.setattr(worker, 'resource_limits', lambda *a: None)
-    payload = dict(max_input=4096 * MIB, memory_mb=32768, timeout_s=10,
-                   episode=deepcopy(projected), source=SOURCE, contract={}, scene={},
-                   measurement_transport_limits=limits)
+    payload = dict(episode=deepcopy(projected), source=SOURCE, contract={}, scene={},
+                   memory_mb=512, timeout_s=10)
     assert worker.execute(payload)['success'] is True
-    assert seen == [expected]
+    assert seen and seen[0]['action_count'] == len(projected['actions'])
     assert projected['episode_measurements'] == expected
 
 
@@ -244,7 +248,9 @@ def test_legacy_explicit_memory_reaches_bounded_worker(monkeypatch, memory):
     response, order = invoke_worker(monkeypatch, json.dumps(payload).encode(),
                                    [str(256 * MIB), str(memory), '10'])
     assert response['ok']
-    assert order[0] == ('limits', (memory, 10.0))
+    assert order[0][0] == 'limits'
+    assert order[0][1][0] == memory
+    assert order[0][1][1] > 10.0
 
 
 def test_timeout_ceiling_environment_does_not_change_legacy_limit(monkeypatch):

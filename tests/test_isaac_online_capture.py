@@ -85,7 +85,8 @@ def test_capture_reads_xyzw_independently_and_keeps_extrinsics(tmp_path, sign, p
         camera.data.quat_w_ros = SimpleNamespace(torch=camera.data.quat_w_ros)
         camera.data.pos_w = SimpleNamespace(torch=camera.data.pos_w)
     # No set_world_poses call: readback is an independent fixture of the Lab3 API.
-    online._capture(view, state)
+    with pytest.raises(ValueError, match="NATIVE_SEGMENTATION_UNAVAILABLE"):
+        online._capture(view, state)
     row = online.frames["top"][0]
     np.testing.assert_allclose(plan.pose_matrix(row["T_world_camera"]), target, rtol=0, atol=2e-6)
     assert row["control_step"] == 1 and row["time_s"] == 1 / 120

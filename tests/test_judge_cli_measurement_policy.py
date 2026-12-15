@@ -220,3 +220,40 @@ def test_cli_real_codec_same_unbound_input_default_rejects_policy_passes(tmp_pat
             assert 'node cap' in capsys.readouterr().err
         assert current_limits() is None
         assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize('command', COMMANDS)
+def test_binary_policy_scope_covers_dispatch(invocation, command, monkeypatch, tmp_path):
+    from datafarm.kernel.measurement_geometry_codec import (
+        current_binary_geometry_limits, binary_geometry_scope, BINARY_GEOMETRY_POLICY_SCHEMA)
+    selected=current_binary_geometry_limits(); selected['max_nodes']=765432
+    policy=tmp_path/'binary.json'
+    policy.write_text(json.dumps({'schema':BINARY_GEOMETRY_POLICY_SCHEMA,'limits':selected}))
+    observed=[]
+    original=cli.write_json
+    original_input=cli.build_input
+    original_verify=cli.verify_bundle
+    def record_call(fn):
+        def invoke(*args, **kw):
+            observed.append(current_binary_geometry_limits())
+            return fn(*args, **kw)
+        return invoke
+    monkeypatch.setattr(cli, "build_input", record_call(original_input))
+    monkeypatch.setattr(cli, "verify_bundle", record_call(original_verify))
+    def write(*args, **kw):
+        observed.append(current_binary_geometry_limits()); return original(*args,**kw)
+    monkeypatch.setattr(cli,'write_json',write)
+    parent=current_binary_geometry_limits();parent['max_nodes']=234567
+    with binary_geometry_scope(parent):
+        assert cli.main(invocation.args(command)+['--binary-geometry-policy',str(policy)])==0
+        assert current_binary_geometry_limits()==parent
+    assert observed and all(v==selected for v in observed)
+
+
+@pytest.mark.parametrize('command', COMMANDS)
+def test_invalid_binary_policy_refuses_before_dispatch(invocation,command,tmp_path):
+    policy=tmp_path/'invalid-binary.json';policy.write_text('{"schema":"wrong","limits":{}}')
+    with pytest.raises(SystemExit) as error:
+        cli.main(invocation.args(command)+['--binary-geometry-policy',str(policy)])
+    assert error.value.code==2
+    assert not invocation.seen

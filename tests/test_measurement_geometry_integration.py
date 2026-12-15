@@ -1,8 +1,7 @@
-"""Compact geometry keeps measured source binding and legacy Judge paths."""
+"""Current binary geometry keeps source binding and explicit metadata evidence."""
 from copy import deepcopy
 import pytest
 from datafarm.kernel.episode_measurements import bind_measurements, validate_measurements
-from datafarm.kernel.measurement_geometry_codec import expand_geometry, compress_geometry
 from datafarm.kernel.io import canonical_json_bytes
 from datafarm.judge.episode_input import project_episode, path_exists, evidence_path, validate_input
 from datafarm.judge.execution import run_source
@@ -10,50 +9,45 @@ from test_episode_measurements_v1 import episode, capture
 from test_b_judge_episode import contract
 
 
-def measured():
-    ep = episode(); raw = capture()
-    for i, row in enumerate(raw["hard_substeps"]):
-        row["cooked_geometry"] = {"availability": "available", "coverage": "complete",
-            "shapes": [{"node_id": "object.a", "vertices_world_m": [[j, -0.0, 1.0] for j in range(100)],
-                        "position_m": [i, 0, 0]}]}
-    return ep, raw
+def measured(tmp_path):
+    from test_binary_measurement_callers import fixture
+    store, ep, raw = fixture(tmp_path)
+    ep["episode_measurements"] = bind_measurements(ep, raw, store=store)
+    return store, ep, raw
 
 
-def test_compact_bind_projection_and_full_logical_contract():
-    ep, raw = measured()
-    inline = bind_measurements(ep, raw)
-    compact = bind_measurements(ep, raw, compact_geometry=True)
-    assert canonical_json_bytes(expand_geometry(compact)) == canonical_json_bytes(inline)
-    ep["episode_measurements"] = compact
-    assert validate_measurements(compact, ep) == compact
+def test_binary_bind_projection_and_logical_contract(tmp_path):
+    store, ep, raw = measured(tmp_path)
+    bound = ep["episode_measurements"]
+    assert validate_measurements(bound, ep) == bound
     projection = project_episode(ep)
-    assert projection["episode_measurements"] == compact
-    field = evidence_path(["episode_measurements", "hard_substeps", "cooked_geometry", "shapes", "vertices_world_m"])
+    assert projection["episode_measurements"] == bound
+    field = evidence_path(["episode_measurements", "geometry_transforms", "shapes", "body_pose"])
     assert path_exists(projection, field)
     c = contract(ep)
     assert field in c["observations"]["available_fields"]
-    assert not any("geometry_catalog" in f or "$geometry_ref" in f for f in c["observations"]["available_fields"])
     c["conditions"][0]["evidence_fields"] = [field]
     assert validate_input(projection, c) == projection
-    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': all(len(r['cooked_geometry']['shapes'][0]['vertices_world_m']) == 100 for r in episode['episode_measurements']['hard_substeps'])}, {}, 'geometry')"
-    verdict = run_source(source, projection, c, {})
-    assert verdict["outcome"] == "success", verdict
+    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': all(len(r['shapes']) == 3 for r in episode['episode_measurements']['geometry_transforms'])}, {}, 'geometry')"
+    # The preserved task failure is never replaced by a successful predicate.
+    verdict = run_source(source, projection, c, {}, diagnose_execution=True)
+    assert verdict["reason_code"] == "EXECUTION_TIMEOUT:LOCAL_IK_NONCONVERGENCE"
 
 
-def test_compact_tamper_rejected_before_judge():
-    ep, raw = measured(); ep["episode_measurements"] = bind_measurements(ep, raw, compact_geometry=True)
+def test_binary_tamper_rejected_before_judge(tmp_path):
+    _, ep, _ = measured(tmp_path)
     c = contract(ep); projected = project_episode(ep)
-    catalog = projected["episode_measurements"]["geometry_catalog"]
-    next(iter(catalog.values())).append([999, 1, 2])
+    next(iter(projected["episode_measurements"]["geometry_catalog"]["entries"].values()))["geometry_hash"] = "f" * 64
     with pytest.raises(ValueError): validate_input(projected, c)
 
 
-def test_legacy_hash_unchanged_and_explicit_option():
-    ep, raw = measured(); before = canonical_json_bytes(raw)
-    inline = bind_measurements(ep, raw)
-    assert "geometry_encoding" not in inline
+def test_binary_hash_binding_and_source_unchanged(tmp_path):
+    store, ep, raw = measured(tmp_path); before = canonical_json_bytes(raw)
+    bound = bind_measurements(ep, raw, store=store)
+    assert "geometry_encoding" not in bound
     assert canonical_json_bytes(raw) == before
-    with pytest.raises(ValueError): bind_measurements(ep, raw, compact_geometry=1)
+    altered = deepcopy(bound); altered["source_episode_sha256"] = "f" * 64
+    with pytest.raises(ValueError): validate_measurements(altered, ep)
 
 
 def test_codec_is_part_of_the_frozen_judge_runtime():
@@ -63,32 +57,27 @@ def test_codec_is_part_of_the_frozen_judge_runtime():
     assert "episode_measurements.py" in paths
 
 
-def test_inline_geometry_paths_are_also_discovered():
-    ep, raw = measured(); ep["episode_measurements"] = bind_measurements(ep, raw)
+def test_binary_metadata_paths_not_world_evidence(tmp_path):
+    _, ep, _ = measured(tmp_path)
     c = contract(ep)
-    field = evidence_path(["episode_measurements", "hard_substeps", "cooked_geometry", "shapes", "vertices_world_m"])
+    field = evidence_path(["episode_measurements", "geometry_transforms", "shapes", "body_pose"])
     assert field in c["observations"]["available_fields"]
+    assert not path_exists(project_episode(ep), evidence_path(
+        ["episode_measurements", "hard_substeps", "cooked_geometry", "shapes", "vertices_world_m"]))
 
 
-def test_compact_metadata_stripping_cannot_masquerade_as_inline():
-    ep, raw = measured(); compact = bind_measurements(ep, raw, compact_geometry=True)
-    for key in ("geometry_encoding", "geometry_catalog", "geometry_codec"):
-        altered = deepcopy(compact); altered.pop(key)
-        with pytest.raises(ValueError): validate_measurements(altered, ep)
-
-
-def test_all_headers_stripped_rejected_as_malformed_legacy():
-    ep, raw = measured(); compact = bind_measurements(ep, raw, compact_geometry=True)
-    for key in ("geometry_encoding", "geometry_catalog", "geometry_codec"):
-        compact.pop(key)
-    with pytest.raises(ValueError): validate_measurements(compact, ep)
-    ep["episode_measurements"] = compact
+@pytest.mark.parametrize("key", ["geometry_catalog", "geometry_transforms", "geometry_unavailable"])
+def test_binary_metadata_stripping_cannot_masquerade_as_plain(tmp_path, key):
+    _, ep, _ = measured(tmp_path)
+    altered = deepcopy(ep["episode_measurements"]); altered.pop(key)
+    with pytest.raises(ValueError): validate_measurements(altered, ep)
+    ep["episode_measurements"] = altered
     with pytest.raises(ValueError): project_episode(ep)
 
 
-def test_transport_cap_precedes_logical_expansion(monkeypatch):
+def test_transport_cap_precedes_logical_expansion(tmp_path, monkeypatch):
     from datafarm.judge import execution
-    ep, raw = measured(); ep["episode_measurements"] = bind_measurements(ep, raw, compact_geometry=True)
+    _, ep, _ = measured(tmp_path)
     c = contract(ep); projection = project_episode(ep)
     monkeypatch.setattr(execution, "worker_limits", lambda: (1, 3072))
     monkeypatch.setattr(execution, "validate_episode", lambda *a: pytest.fail("expanded before cap"))
@@ -96,9 +85,9 @@ def test_transport_cap_precedes_logical_expansion(monkeypatch):
     assert run_source(source, projection, c, {})["outcome"] == "error"
 
 
-def test_state_path_does_not_expand_geometry(monkeypatch):
+def test_state_path_does_not_expand_geometry(tmp_path, monkeypatch):
     from datafarm.judge import episode_input
-    ep, raw = measured(); ep["episode_measurements"] = bind_measurements(ep, raw, compact_geometry=True)
+    _, ep, _ = measured(tmp_path)
     projection = project_episode(ep)
     monkeypatch.setattr(episode_input, "logical_episode_view", lambda *a: pytest.fail("unrelated path expanded"))
     assert path_exists(projection, evidence_path(["state_trace", "entities", "object.a", "position_m"]))

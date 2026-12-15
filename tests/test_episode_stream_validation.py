@@ -9,9 +9,9 @@ from test_episode_measurement_assertion import measured_episode
 from b_contract_fixtures import recorder
 
 
-@pytest.mark.parametrize("compact", [False, True])
-def test_public_validation_exact_detached_and_no_tail_bytes(monkeypatch, compact):
-    value = measured_episode(compact)
+@pytest.mark.parametrize("binary", [False, True])
+def test_public_validation_exact_detached_and_no_tail_bytes(tmp_path, monkeypatch, binary):
+    value = measured_episode(tmp_path, binary=binary)
     before = canonical_json_bytes(value); digest = sha256_json(value)
     calls = []; copies = []
     consume = episodes._consume_canonical_json; copy = episodes.deepcopy
@@ -36,9 +36,9 @@ def test_public_validation_exact_detached_and_no_tail_bytes(monkeypatch, compact
     assert canonical_json_bytes(result) == saved
 
 
-@pytest.mark.parametrize("compact", [False, True])
-def test_document_retains_detached_snapshot(monkeypatch, compact):
-    value = measured_episode(compact); before = canonical_json_bytes(value)
+@pytest.mark.parametrize("binary", [False, True])
+def test_document_retains_detached_snapshot(tmp_path, monkeypatch, binary):
+    value = measured_episode(tmp_path, binary=binary); before = canonical_json_bytes(value)
     r = recorder()
     monkeypatch.setattr(episodes, "canonical_json_bytes", lambda *_: pytest.fail("tail encoding"))
     document = r.document(value, created_at="2026-11-17T00:00:00Z")
@@ -72,14 +72,14 @@ def test_stream_tokens_match_byte_api(monkeypatch):
 @pytest.mark.parametrize("extra", [{"extra": float("nan")}, {"extra": float("inf")},
     {"extra": object()}, {2: 1}, {"password": "x"}, {"extra": "C:/private/x"},
     {"extra": "\ud800"}])
-def test_invalid_episode_still_rejected(extra):
-    value = measured_episode(); value.pop("episode_measurements"); value.update(extra)
+def test_invalid_episode_still_rejected(tmp_path, extra):
+    value = measured_episode(tmp_path); value.pop("episode_measurements"); value.update(extra)
     with pytest.raises(SchemaError): episodes.validate_episode(value)
 
 
 @pytest.mark.parametrize("field", ["source", "clock", "termination"])
-def test_validation_order_before_stream(monkeypatch, field):
-    value = measured_episode()
+def test_validation_order_before_stream(tmp_path, monkeypatch, field):
+    value = measured_episode(tmp_path)
     if field == "source": value["episode_measurements"]["source_episode_sha256"] = "wrong"
     elif field == "clock": value["actions"][0]["control_step"] = 9
     else: value["termination"]["status"] = "invalid"

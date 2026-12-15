@@ -7,7 +7,6 @@ from datafarm.adapters.export.hdf5_episode import episode_arrays
 from datafarm.expert import episode as episodes
 from datafarm.ir import episode_state as states
 from datafarm.kernel import episode_measurements as measurements
-from datafarm.kernel import measurement_geometry_codec as codec
 from datafarm.kernel.schema import canonical_json_bytes
 from test_b_episode_state import state
 from test_episode_measurement_assertion import measured_episode
@@ -41,9 +40,9 @@ def test_state_assertion_no_copy_and_full_validation(monkeypatch):
         states.assert_state_valid(source)
 
 
-@pytest.mark.parametrize("compact", [False, True])
-def test_episode_assertion_and_arrays_no_measurement_copy(monkeypatch, compact):
-    source = measured_episode(compact)
+@pytest.mark.parametrize("binary", [False, True])
+def test_episode_assertion_and_arrays_no_measurement_copy(tmp_path, monkeypatch, binary):
+    source = measured_episode(tmp_path, binary=binary)
     before = canonical_json_bytes(source)
     expected = episode_arrays(deepcopy(source))
     calls = []
@@ -64,10 +63,10 @@ def test_episode_assertion_and_arrays_no_measurement_copy(monkeypatch, compact):
     assert canonical_json_bytes(source) == before
 
 
-@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("binary", [False, True])
 @pytest.mark.parametrize("mutation", ["state_tail", "action_tail", "canonical_tail", "measurement_tail", "geometry"])
-def test_invalid_tail_rejected_identically_before_copy(monkeypatch, compact, mutation):
-    source = measured_episode(compact)
+def test_invalid_tail_rejected_identically_before_copy(tmp_path, monkeypatch, binary, mutation):
+    source = measured_episode(tmp_path, binary=binary)
     if mutation == "state_tail":
         source["state_trace"][-1]["time_s"] = 99
     elif mutation == "action_tail":
@@ -77,10 +76,10 @@ def test_invalid_tail_rejected_identically_before_copy(monkeypatch, compact, mut
         source["extra_tail"] = {"value": object()}
     elif mutation == "measurement_tail":
         source["episode_measurements"]["hard_substeps"][-1]["time_s"] = 99
-    elif compact:
-        source["episode_measurements"][codec.SEAL_KEY]["expanded_sha256"] = "f" * 64
+    elif binary:
+        source["episode_measurements"]["geometry_transforms"][-1]["shapes"][0]["geometry_id"] = "f" * 64
     else:
-        source["episode_measurements"]["hard_substeps"][-1]["cooked_geometry"]["vertices_world_m"][-1][0] = float("inf")
+        source["episode_measurements"]["hard_substeps"][-1]["cooked_geometry"]["invalid_tail"] = float("inf")
     monkeypatch.setattr(episodes, "deepcopy", no_copy)
     monkeypatch.setattr(states, "deepcopy", no_copy)
     messages = []
@@ -91,10 +90,10 @@ def test_invalid_tail_rejected_identically_before_copy(monkeypatch, compact, mut
     assert messages[0] == messages[1] == messages[2]
 
 
-@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("binary", [False, True])
 @pytest.mark.parametrize("field", ["linear_velocity_m_s", "angular_velocity_rad_s"])
-def test_arrays_velocity_vectors_are_detached_in_both_directions(monkeypatch, compact, field):
-    source = measured_episode(compact)
+def test_arrays_velocity_vectors_are_detached_in_both_directions(tmp_path, monkeypatch, binary, field):
+    source = measured_episode(tmp_path, binary=binary)
     before = canonical_json_bytes(source)
     for module in (episodes, states, measurements):
         monkeypatch.setattr(module, "deepcopy", no_copy)

@@ -26,8 +26,8 @@ def test_recursive_module_copy_logs_only_outer_call(tmp_path, monkeypatch):
 def test_record_bind_targets_restore_and_preserve_results(tmp_path, monkeypatch, failure):
     from datafarm.entry import scene_rollout
     from datafarm.kernel import episode_measurements as m, measurement_geometry_codec as c
-    targets = [(c, n) for n in ("compress_geometry", "_summary", "_prepare", "_canonical", "deepcopy")]
-    targets += [(m, n) for n in ("_validate_measurements", "validate_sample_clock", "canonical_json_bytes",
+    targets = [(c, n) for n in ("validate_binary_geometry_catalog", "validate_binary_geometry_metadata", "_binary_catalog_metadata", "_binary_json_digest", "deepcopy")]
+    targets += [(m, n) for n in ("_validate_measurements", "validate_sample_clock", "_consume_canonical_json",
                                 "episode_digest", "trace_digest", "sha256_json")]
     sentinel = object(); error = RuntimeError("SECRET_NOT_LOGGED")
     originals = {}
@@ -75,22 +75,20 @@ def test_outer_exception_depth_recovers_and_failed_logging_is_inert(monkeypatch)
 def test_actual_codec_and_binding_preserve_wire_and_caps(tmp_path, monkeypatch):
     from datafarm.entry import scene_rollout
     from datafarm.kernel import episode_measurements as m, measurement_geometry_codec as c
-    from test_episode_measurements_v1 import episode, capture
+    from test_binary_measurement_callers import fixture
     from datafarm.kernel.io import canonical_json_bytes
-    ep, raw = episode(), capture()
-    for row in raw["hard_substeps"]:
-        row["cooked_geometry"] = {"vertices_world_m": [[i, -0.0, 1.0] for i in range(32)]}
-    expected = m.bind_measurements(ep, raw, compact_geometry=True)
+    store, ep, raw = fixture(tmp_path)
+    expected = m.bind_measurements(ep, raw, store=store)
     before = canonical_json_bytes(raw)
     def record(**kwargs):
-        result = m.bind_measurements(ep, raw, compact_geometry=True)
+        result = m.bind_measurements(ep, raw, store=store)
         assert canonical_json_bytes(result) == canonical_json_bytes(expected)
         assert canonical_json_bytes(raw) == before
         assert result is not raw
         return result
     monkeypatch.setattr(scene_rollout, "record_scene_episode", record)
     runner.record_online({}, None, {"attempt_id": "test"}, diagnostic_output=tmp_path)
-    monkeypatch.setattr(c, "MAX_INPUT_BYTES", 1)
+    monkeypatch.setitem(c.BINARY_GEOMETRY_LIMITS, "max_wire_bytes", 1)
     with pytest.raises(ValueError):
         runner.record_online({}, None, {"attempt_id": "test"}, diagnostic_output=tmp_path)
     assert canonical_json_bytes(raw) == before

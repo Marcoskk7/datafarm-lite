@@ -76,10 +76,10 @@ def test_circular_input_matches_original_rejection():
 
 
 @pytest.mark.parametrize("compact", [False, True])
-def test_measurement_payload_mutations_change_exact_digest(compact):
+def test_measurement_payload_mutations_change_exact_digest(tmp_path, compact):
     # Actual repository measurement envelope fixtures, not a physical run.
     from test_episode_measurement_assertion import measured_episode
-    value = measured_episode(compact)
+    value = measured_episode(tmp_path, binary=compact)
     before = sha256_json(value)
     assert runner._stream_episode_digest(value) == before
     altered = deepcopy(value)

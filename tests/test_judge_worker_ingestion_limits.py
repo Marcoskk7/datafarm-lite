@@ -20,18 +20,22 @@ def invoke(monkeypatch, payload, args=None):
         def read(self, size):
             order.append("read")
             assert order[0] == "limits"
-            return json.dumps(payload).encode()
+            raw = getattr(self, "raw", json.dumps(payload).encode())
+            self.raw = b""
+            value = getattr(self, 'remaining', raw)
+            self.remaining = b''
+            return value
 
     output = io.StringIO()
     monkeypatch.setattr(worker.sys, "stdin", type("Stdin", (), {"buffer": Input()})())
     monkeypatch.setattr(worker.sys, "stdout", output)
-    monkeypatch.setattr(worker, "resource_limits", lambda *a: order.append("limits"))
+    monkeypatch.setattr(worker, "resource_limits", lambda *a, **kw: order.append("limits"))
     original = worker.json.loads
 
-    def parse(raw):
+    def parse(raw, **kwargs):
         order.append("parse")
         assert order[:2] == ["limits", "read"]
-        return original(raw)
+        return original(raw, **kwargs)
 
     monkeypatch.setattr(worker.json, "loads", parse)
 
@@ -41,7 +45,8 @@ def invoke(monkeypatch, payload, args=None):
         order.append("execute")
         return {"complete": True}
 
-    monkeypatch.setattr(worker, "execute", execute)
+    monkeypatch.setattr(worker, "_validate_and_prepare", lambda value: None)
+    monkeypatch.setattr(worker, "_isolated_judge", lambda value: (execute(value, limits_installed=True), {}))
     worker.main(args if args is not None else [str(256 * 2**20), "3072", "10"])
     return original(output.getvalue()), order
 
@@ -51,7 +56,7 @@ def test_limits_precede_read_and_parse(monkeypatch):
                "episode": {"measurements": [1, 2, 3]}}
     response, order = invoke(monkeypatch, payload)
     assert response["ok"] is True
-    assert order == ["limits", "read", "parse", "execute"]
+    assert order == ["limits", "read", "read", "parse", "execute"]
 
 
 @pytest.mark.parametrize("field,value", [("max_input", 1), ("memory_mb", 64),
@@ -79,7 +84,7 @@ def test_installation_failure_does_not_consume_input(monkeypatch):
     output = io.StringIO()
     monkeypatch.setattr(worker.sys, "stdout", output)
 
-    def refuse(*args):
+    def refuse(*args, **kwargs):
         raise RuntimeError("limit unavailable")
 
     class Input:
@@ -99,7 +104,7 @@ def test_ingestion_refusal_never_executes(monkeypatch, raw, expected):
     output = io.StringIO()
     order = []
     monkeypatch.setattr(execution, "worker_limits", lambda: (64, 256))
-    monkeypatch.setattr(worker, "resource_limits", lambda *args: order.append("limits"))
+    monkeypatch.setattr(worker, "resource_limits", lambda *args, **kwargs: order.append("limits"))
     monkeypatch.setattr(worker.sys, "stdin", type("Stdin", (), {"buffer": io.BytesIO(raw)})())
     monkeypatch.setattr(worker.sys, "stdout", output)
     monkeypatch.setattr(worker, "execute", lambda *args, **kwargs: pytest.fail("executed invalid input"))

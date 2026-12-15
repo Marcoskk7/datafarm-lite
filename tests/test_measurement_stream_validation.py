@@ -4,16 +4,17 @@ import json
 import pytest
 from datafarm.kernel import episode_measurements as measurements
 from datafarm.kernel.schema import canonical_json_bytes, SchemaError
-from test_episode_measurements_v1 import episode, capture
+from test_binary_measurement_callers import fixture
 
 
-@pytest.mark.parametrize("compact", [False, True])
-def test_measurement_consumer_no_whole_bytes_and_unchanged_content(monkeypatch, compact):
-    ep = episode()
-    value = measurements.bind_measurements(ep, capture(), compact_geometry=compact)
+@pytest.mark.parametrize("binary", [False, True])
+def test_measurement_consumer_no_whole_bytes_and_unchanged_content(tmp_path, monkeypatch, binary):
+    store, ep, raw = fixture(tmp_path, binary=binary)
+    value = measurements.bind_measurements(ep, raw, store=store)
     before = canonical_json_bytes(value)
-    monkeypatch.setattr(measurements, "canonical_json_bytes", lambda *_: pytest.fail("whole-envelope bytes"))
-    assert measurements.assert_measurements_valid(value, ep) is None
+    with monkeypatch.context() as scoped:
+        scoped.setattr(json.JSONEncoder, "encode", lambda *_: pytest.fail("whole-envelope bytes"))
+        assert measurements.assert_measurements_valid(value, ep) is None
     assert canonical_json_bytes(value) == before
 
 
@@ -48,14 +49,16 @@ def test_utf8_surrogate_rejected_like_byte_api():
 
 @pytest.mark.parametrize("extra", [{"extra": float("nan")}, {"password": "x"},
                                       {"extra": "C:/private/x"}, {"extra": {2: 1}}])
-def test_portable_rules_not_bypassed(extra):
-    ep = episode(); value = measurements.bind_measurements(ep, capture())
+def test_portable_rules_not_bypassed(tmp_path, extra):
+    store, ep, raw = fixture(tmp_path)
+    value = measurements.bind_measurements(ep, raw, store=store)
     value.update(extra)
     with pytest.raises(SchemaError): measurements.assert_measurements_valid(value, ep)
 
 
-def test_clock_and_source_checks_still_precede_encoding(monkeypatch):
-    ep = episode(); value = measurements.bind_measurements(ep, capture())
+def test_clock_and_source_checks_still_precede_encoding(tmp_path, monkeypatch):
+    store, ep, raw = fixture(tmp_path)
+    value = measurements.bind_measurements(ep, raw, store=store)
     monkeypatch.setattr(measurements, "_consume_canonical_json", lambda *_: pytest.fail("encoding before checks"))
     changed = deepcopy(value); changed["hard_substeps"][0]["time_s"] = 9
     with pytest.raises(ValueError, match="substep time"):

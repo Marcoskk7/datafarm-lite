@@ -94,6 +94,19 @@ def fixture(tmp_path, *, values=None, masks=None, events=None, cameras=1, stride
             frames.append(f)
             extrinsics.append({"frame_index": index, "control_step": step, "time_s": f["time_s"],
                 "T_world_camera": {"position_m": [0, 0, 1], "quaternion_xyzw": [0, 0, 0, 1]}})
+        terminal = deepcopy(frames[-1])
+        terminal.update(frame_index=len(frames), event_kind="terminal", episode_ref=er,
+                        scene_ref=setup["scene_ref"], intrinsics_ref=camera["intrinsics_ref"],
+                        T_world_camera=deepcopy(extrinsics[-1]["T_world_camera"]))
+        terminal_mapping = store.load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+        terminal_mapping["frame_index"] = len(frames)
+        terminal["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", terminal_mapping).to_dict()
+        if steps[-1] % stride:
+            frames.pop(); extrinsics.pop()
+            terminal["frame_index"] = len(frames)
+            terminal_mapping["frame_index"] = len(frames)
+            terminal["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", terminal_mapping).to_dict()
+        camera["terminal_frame"] = terminal
         camera.update(frames=frames, extrinsics_ref=store.put_json("camera.extrinsics", {"frames": extrinsics}).to_dict())
         capture["cameras"].append(camera)
     return store, er, spec, capture
@@ -297,6 +310,11 @@ def test_mixed_joint_units_are_per_joint_range_normalized(tmp_path):
     for i, f in enumerate(case[3]["cameras"][0]["frames"]):
         f["state_sha256"] = sha256_json(doc["payload"]["state_trace"][i])
         revise_mapping(case, 0, i, lambda m, f=f: m.update(episode_ref=new_er, state_sha256=f["state_sha256"]))
+    terminal = case[3]["cameras"][0]["terminal_frame"]
+    terminal.update(episode_ref=new_er, state_sha256=sha256_json(doc["payload"]["state_trace"][-1]))
+    mapping = case[0].load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+    mapping.update(episode_ref=new_er, state_sha256=terminal["state_sha256"])
+    terminal["segmentation"]["mapping_ref"] = case[0].put_json("capture.mapping", mapping).to_dict()
     case[2]["motion"]["joints"].append({**case[2]["motion"]["joints"][0],
                                       "name": "slide", "unit": "m", "range": [-.01, .01]})
     r = evaluate(case)
@@ -405,6 +423,11 @@ def test_no_progress_joint_wandering_is_not_a_task_attempt(tmp_path):
     for i, f in enumerate(case[3]["cameras"][0]["frames"]):
         f["state_sha256"] = sha256_json(doc["payload"]["state_trace"][i])
         revise_mapping(case, 0, i, lambda m, f=f: m.update(episode_ref=er, state_sha256=f["state_sha256"]))
+    terminal = case[3]["cameras"][0]["terminal_frame"]
+    terminal.update(episode_ref=er, state_sha256=sha256_json(doc["payload"]["state_trace"][-1]))
+    mapping = case[0].load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+    mapping.update(episode_ref=er, state_sha256=terminal["state_sha256"])
+    terminal["segmentation"]["mapping_ref"] = case[0].put_json("capture.mapping", mapping).to_dict()
     r = evaluate(case)
     assert "NO_TASK_PROGRESS" in r["state_action_eligibility"]["reason_codes"]
     case[2]["motion"]["require_task_progress"] = False
@@ -445,6 +468,11 @@ def test_actual_gripper_progress_is_range_normalized(tmp_path):
     for i, f in enumerate(case[3]["cameras"][0]["frames"]):
         f["state_sha256"] = sha256_json(doc["payload"]["state_trace"][i])
         revise_mapping(case, 0, i, lambda m, f=f: m.update(episode_ref=er, state_sha256=f["state_sha256"]))
+    terminal = case[3]["cameras"][0]["terminal_frame"]
+    terminal.update(episode_ref=er, state_sha256=sha256_json(doc["payload"]["state_trace"][-1]))
+    mapping = case[0].load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+    mapping.update(episode_ref=er, state_sha256=terminal["state_sha256"])
+    terminal["segmentation"]["mapping_ref"] = case[0].put_json("capture.mapping", mapping).to_dict()
     case[2]["motion"]["gripper"] = {"range_m": [0, .08], "min_delta_normalized": .01,
                                      "source": case[2]["motion"]["joints"][0]["source"]}
     r = evaluate(case)
@@ -691,7 +719,7 @@ def sync_case(case, groups, *, echo=True, strides=None, time_offsets=None):
         stride = strides[i] if strides else declared["sample_stride_steps"]
         declared["sample_stride_steps"] = stride
         last = camera["frames"][-1]["control_step"]
-        keep = set(range(0, last + 1, stride)) | {last}
+        keep = set(range(0, last + 1, stride))
         ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))["frames"]
         pairs = [(f, e) for f, e in zip(camera["frames"], ext) if f["control_step"] in keep]
         for index, (frame, pose) in enumerate(pairs):
@@ -702,6 +730,12 @@ def sync_case(case, groups, *, echo=True, strides=None, time_offsets=None):
             mapping = store.load(ArtifactRef.from_dict(frame["segmentation"]["mapping_ref"]))
             mapping.update(frame_index=index, time_s=frame["time_s"])
             frame["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
+        terminal = camera["terminal_frame"]
+        terminal["frame_index"] = len(pairs)
+        terminal["time_s"] += time_offsets[i] if time_offsets else 0
+        mapping = store.load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+        mapping.update(frame_index=terminal["frame_index"], time_s=terminal["time_s"])
+        terminal["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
         camera["frames"] = [f for f, _ in pairs]
         camera["extrinsics_ref"] = store.put_json("camera.extrinsics", {"frames": [e for _, e in pairs]}).to_dict()
     return case
@@ -773,7 +807,8 @@ def test_sync_group_independent_dimensions_preserved(tmp_path):
     calibration = store.load(ArtifactRef.from_dict(camera["intrinsics_ref"]))
     calibration.update(width=8)
     camera["intrinsics_ref"] = store.put_json("camera.intrinsics", calibration).to_dict()
-    for frame in camera["frames"]:
+    camera["terminal_frame"]["intrinsics_ref"] = camera["intrinsics_ref"]
+    for frame in camera["frames"] + [camera["terminal_frame"]]:
         buf = BytesIO(); Image.new("RGB", (8, 4), (120, 60, 20)).save(buf, format="PNG")
         frame["rgb_ref"] = store.put_bytes("capture.rgb", buf.getvalue(), media_type="image/png").to_dict()
         labels = np.zeros((4, 8), dtype=np.int32); labels[0, :4] = 1

@@ -75,13 +75,16 @@ def fixture(tmp_path, *, views=1, mounted=False, terminal=5):
         media_type="application/vnd.datafarm.native-renderer-info+json").to_dict()
     mapping = {"labels": [{"object_id": 1, "entity_id": "robot"}, {"object_id": 2, "entity_id": "object.a"}],
                "background_ids": [0], "reliable": True, "reason_codes": []}
-    steps = sorted(set(range(0, terminal + 1, 4)) | {terminal})
+    steps = list(range(0, terminal + 1, 4))
     for vi in range(views):
-        for index, step in enumerate(steps):
+        for index, step in enumerate(steps + [terminal]):
             row = {"frame_index": index, "control_step": step, "time_s": states[step]["time_s"],
                    "state_sha256": sha256_json(states[step]), "rgb_ref": rgb, "T_world_camera": transform,
                    "native_info": info_ref, "native_mapping": mapping, "segmentation": {"ref": seg}}
-            (journal / f"frame-{vi}-{step}.json").write_text(json.dumps(row), encoding="utf-8")
+            is_terminal = index == len(steps)
+            row["event_kind"] = "terminal" if is_terminal else "periodic"
+            suffix = "-terminal" if is_terminal else ""
+            (journal / f"frame-{vi}-{step}{suffix}.json").write_text(json.dumps(row), encoding="utf-8")
     provenance = {"episode_ref": er, "scene_ref": sr, "render_spec_sha256": sha256_json(spec),
                   "source_sha256": setup["source_sha256"], "journal_sha256": {},
                   "cameras": [{"camera_id": f"camera.{vi}" if mounted else f"virtual:view.{vi}",
@@ -141,9 +144,10 @@ def test_raw_recovery_preserves_sources_and_standard_quality(tmp_path):
     assert list(p.name for p in args["output_dir"].iterdir()) == ["capture-refs.json"]
     for camera in capture["cameras"]:
         assert camera["sync_group"] == "original.sync"
-        assert [f["control_step"] for f in camera["frames"]] == [0, 4, 5]
+        assert [f["control_step"] for f in camera["frames"]] == [0, 4]
         ext = load(args, camera["extrinsics_ref"])
-        assert len(ext["frames"]) == 3
+        assert len(ext["frames"]) == 2
+        assert camera["terminal_frame"]["control_step"] == 5
         for row, extrinsic in zip(camera["frames"], ext["frames"], strict=True):
             original = json.loads(before[f"frame-{capture['cameras'].index(camera)}-{row['control_step']}.json"])
             assert row["rgb_ref"] == original["rgb_ref"]
@@ -182,7 +186,7 @@ def test_raw_recovery_preserves_sources_and_standard_quality(tmp_path):
 def test_reject_before_publication(tmp_path, case, reason):
     args = fixture(tmp_path)
     if case in ("missing_terminal", "gap"):
-        (args["journal_dir"] / ("frame-0-5.json" if case == "missing_terminal" else "frame-0-4.json")).unlink()
+        (args["journal_dir"] / ("frame-0-5-terminal.json" if case == "missing_terminal" else "frame-0-4.json")).unlink()
     elif case == "foreign":
         (args["journal_dir"] / "frame-1-0.json").write_text("{}")
     elif case == "tail":

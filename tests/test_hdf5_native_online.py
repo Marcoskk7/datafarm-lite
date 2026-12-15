@@ -60,7 +60,8 @@ def make_case(tmp_path, monkeypatch, last=4, termination="completed"):
         return array, capture.camera_world(cam, graph, current).tolist()
     monkeypatch.setattr(capture, "render_rgb", render)
     request = {"schema": capture.REQUEST_SCHEMA, "output": str(tmp_path / "rgb"), "every_n_steps": 2,
-               "cameras": [camera("camera.head"), camera("camera.wrist", "robot.arm", "wrist")]}
+               "cameras": [camera("camera.head"), camera("camera.wrist", "robot.arm", "wrist")],
+               "max_artifact_bytes": 1048576, "max_working_set_bytes": 2097152}
     online = capture.NativeOnlineCapture(host, request, episode_id=setup["episode_id"], scene_ref=scene_ref,
         runtime_ref=runtime_ref, expert_ref=setup["expert_ref"], source_sha256=setup["source_sha256"],
         renderer_factory=lambda *a, **kw: SimpleNamespace(close=lambda: None))

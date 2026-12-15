@@ -23,7 +23,8 @@ def sources(tmp_path, *, revise_spec=None, **kwargs):
     er = store.put_document(replace(document, payload=payload)).to_dict()
     capture['episode_ref'] = er
     for camera in capture['cameras']:
-        for f in camera['frames']:
+        camera['terminal_frame']['episode_ref'] = er
+        for f in camera['frames'] + [camera['terminal_frame']]:
             if 'segmentation' in f:
                 mapping = store.load(ArtifactRef.from_dict(f['segmentation']['mapping_ref']))
                 mapping['episode_ref'] = er
@@ -184,7 +185,7 @@ def test_exporter_partitioned_roles_requires_both_authorized_views(tmp_path, seg
     spec['critical_roles'] = [
         {'role': 'interaction', 'entity_id': 'object.a', 'views': ['view.0']},
         {'role': 'hardware', 'entity_id': 'robot', 'views': ['view.1']}]
-    for frame in capture['cameras'][1]['frames']:
+    for frame in capture['cameras'][1]['frames'] + [capture['cameras'][1]['terminal_frame']]:
         mapping = store.load(ArtifactRef.from_dict(frame['segmentation']['mapping_ref']))
         for label in mapping['labels']:
             if label['entity_id'] == 'object.a':
@@ -198,7 +199,8 @@ def test_exporter_partitioned_roles_requires_both_authorized_views(tmp_path, seg
     er = store.put_document(replace(document, payload=payload)).to_dict()
     capture['episode_ref'] = er
     for camera in capture['cameras']:
-        for frame in camera['frames']:
+        camera['terminal_frame']['episode_ref'] = er
+        for frame in camera['frames'] + [camera['terminal_frame']]:
             mapping = store.load(ArtifactRef.from_dict(frame['segmentation']['mapping_ref']))
             mapping['episode_ref'] = er
             frame['segmentation']['mapping_ref'] = store.put_json('capture.mapping', mapping).to_dict()

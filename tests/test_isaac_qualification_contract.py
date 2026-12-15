@@ -123,6 +123,9 @@ class FakeEncoder:
     """Contract sink only, NEVER a real video or GPU evidence."""
     def __init__(self, *args, **kwargs):
         self.rows = []
+        self.path = args[0]
+        self.path.write_bytes(b"CPU_CONTRACT_FAKE_VIDEO_NOT_GPU")
+        self.process = SimpleNamespace(stdin=SimpleNamespace(close=lambda: None), wait=lambda **kw: 0)
     def write(self, rgb):
         self.rows.append(rgb.copy())
     def close(self):
@@ -172,8 +175,9 @@ def test_sidecar_source_binding_raw_ids_and_terminal_off_stride(tmp_path, monkey
     result = online.finish(episode_ref=er, episode=episode, engine={"newton": "CPU_FIXTURE", "isaac_lab": "CPU_FIXTURE"})
     sidecar = store.load(ArtifactRef.from_dict(result["capture_ref"]))
     rows = sidecar["cameras"][0]["frames"]
-    assert [r["control_step"] for r in rows] == [0, 4, 5]
-    assert [r["frame_index"] for r in rows] == [0, 1, 2]
+    assert [r["control_step"] for r in rows] == [0, 4]
+    assert sidecar["cameras"][0]["terminal_frame"]["control_step"] == 5
+    assert [r["frame_index"] for r in rows] == [0, 1]
     for r in rows:
         assert r["state_sha256"] == sha256_json(states[r["control_step"]])
         mapping = store.load(ArtifactRef.from_dict(r["segmentation"]["mapping_ref"]))
@@ -186,7 +190,7 @@ def test_sidecar_source_binding_raw_ids_and_terminal_off_stride(tmp_path, monkey
     periodic_ext = store.load(ArtifactRef.from_dict(manifest["streams"][0]["extrinsics"]))
     sidecar_ext = store.load(ArtifactRef.from_dict(sidecar["cameras"][0]["extrinsics_ref"]))
     assert [r["control_step"] for r in periodic_ext["frames"]] == [0, 4]
-    assert [r["control_step"] for r in sidecar_ext["frames"]] == [0, 4, 5]
+    assert [r["control_step"] for r in sidecar_ext["frames"]] == [0, 4]
     assert result["dataset_admission"] == "unverified"
     original = store.load(ArtifactRef.from_dict(result["capture_ref"]))
     for mode in ("missing_segmentation", "time_corruption"):
@@ -247,8 +251,6 @@ def quality_readback_fixture(tmp_path, *, strides=(4,), sync_group=None, segment
             declared["sync_group"] = camera["sync_group"] = sync_group
         n = len(values) - 1
         steps = list(range(0, n + 1, stride))
-        if steps[-1] != n:
-            steps.append(n)
         ext = store.load(ArtifactRef.from_dict(camera["extrinsics_ref"]))["frames"]
         frames, poses = [], []
         for index, step in enumerate(steps):
@@ -262,6 +264,14 @@ def quality_readback_fixture(tmp_path, *, strides=(4,), sync_group=None, segment
             mapping["frame_index"] = index
             frame["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
             frames.append(frame); poses.append(pose)
+        terminal = camera["terminal_frame"]
+        terminal["frame_index"] = len(frames)
+        terminal["T_world_camera"]["position_m"] = [n / 100, 0, 1]
+        buf = BytesIO(); Image.new("RGB", (4, 4), (100 + n, 60, 20)).save(buf, format="PNG")
+        terminal["rgb_ref"] = store.put_bytes("capture.rgb", buf.getvalue(), media_type="image/png").to_dict()
+        mapping = store.load(ArtifactRef.from_dict(terminal["segmentation"]["mapping_ref"]))
+        mapping["frame_index"] = len(frames)
+        terminal["segmentation"]["mapping_ref"] = store.put_json("capture.mapping", mapping).to_dict()
         camera["frames"] = frames
         camera["extrinsics_ref"] = store.put_json("camera.extrinsics", {"frames": poses}).to_dict()
     sr = store.put_json("task-quality-spec", spec).to_dict()
@@ -280,7 +290,7 @@ def test_quality_readback_complete_export_terminal_offstride(tmp_path):
     path, episode, kwargs, exported = quality_readback_fixture(tmp_path)
     result = runner.readback(path, episode, **kwargs)
     assert result["status"] == "READ_BACK" and result["rgb_frames_compared_pixel_exact"] == 3
-    assert result["streams"][0]["last_step"] == 5
+    assert result["streams"][0]["last_step"] == 4
     assert result["streams"][0]["last_action_interval"] == [4, 5]
     assert result["source_context_interval"] == exported["source_context_interval"] == [0, 5]
 
@@ -289,7 +299,7 @@ def test_quality_readback_complete_export_terminal_offstride(tmp_path):
 def test_quality_readback_independent_clocks_and_explicit_sync(tmp_path, strides, sync):
     path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=strides, sync_group=sync)
     result = runner.readback(path, episode, **kwargs)
-    assert [s["frames"] for s in result["streams"]] == ([4, 3] if strides == (2, 4) else [3, 3])
+    assert [s["frames"] for s in result["streams"]] == ([3, 2] if strides == (2, 4) else [2, 2])
     assert len(result["camera_ids"]) == 2
     import h5py, json
     with h5py.File(path, "r") as h:
@@ -302,7 +312,7 @@ def test_quality_readback_two_endpoint_frames_and_full_segment(tmp_path):
     from datafarm.adapters.export.quality_hdf5 import write_training_sample
     path, episode, kwargs, _ = quality_readback_fixture(tmp_path, strides=(10,))
     result = runner.readback(path, episode, **kwargs)
-    assert result["streams"][0]["frames"] == 2
+    assert result["streams"][0]["frames"] == 1
     assert result["streams"][0]["last_action_interval"] == [0, 5]
     # Full-segment admission must actually exist in the independent receipt.
     _, episode, kwargs, _ = quality_readback_fixture(tmp_path / "full", strides=(1,))
@@ -310,7 +320,7 @@ def test_quality_readback_two_endpoint_frames_and_full_segment(tmp_path):
     write_training_sample(kwargs["store"], kwargs["episode_ref"], kwargs["receipt_ref"], full, segment=(0, 5))
     result = runner.readback(full, episode, **{**kwargs, "segment": (0, 5)})
     assert result["source_action_interval"] == result["source_context_interval"] == [0, 5]
-    assert result["rgb_frames_compared_pixel_exact"] == 6
+    assert result["rgb_frames_compared_pixel_exact"] == 7
 
 
 def test_quality_readback_rejects_mismatched_explicit_sync_source(tmp_path):
@@ -359,13 +369,17 @@ def test_quality_readback_rejects_actual_export_tampering(tmp_path, tamper):
     path, episode, kwargs, _ = quality_readback_fixture(tmp_path)
     with h5py.File(path, "r+") as h:
         group = h["frames/camera.0/raw"]
-        if tamper in ("terminal", "first_frame", "middle_frame"):
-            index = {"terminal": -1, "first_frame": 0, "middle_frame": 1}[tamper]
+        if tamper == "terminal":
+            del group["terminal"]
+        elif tamper in ("first_frame", "middle_frame"):
+            index = {"first_frame": 0, "middle_frame": 1}[tamper]
             for key in list(group):
+                if not isinstance(group[key], h5py.Dataset):
+                    continue
                 rows = group[key][:]
                 del group[key]
                 # Remove observations and associated intervals; never alter sources.
-                group.create_dataset(key, data=np.delete(rows, index, axis=0))
+                group.create_dataset(key, data=np.delete(rows, min(index, len(rows) - 1), axis=0))
         elif tamper in ("tail_missing", "tail_deleted"):
             rows = group["action_interval_steps"][:]
             del group["action_interval_steps"]
@@ -376,7 +390,7 @@ def test_quality_readback_rejects_actual_export_tampering(tmp_path, tamper):
         elif tamper == "extrinsics":
             group["T_world_camera"][-1, 0] = 99
         elif tamper in ("frame_index", "control_step", "time_s"):
-            group[tamper][-1] = 4
+            group[tamper][-1] = 99
         elif tamper == "state_sha256":
             group[tamper][-1] = "0" * 64
         elif tamper == "source_ref":
@@ -691,7 +705,8 @@ def test_unsupported_segmentation_stays_missing_not_zero_ids(tmp_path, monkeypat
     camera.data.output.pop("instance_segmentation")
     online = capture.IsaacOnlineCapture(store=ArtifactStore(tmp_path / "store"), sim=None, graph=graph,
         scene_ref=SETUP["scene_ref"], spec=spec, cameras={"top": camera}, output=tmp_path / "media")
-    online._capture(spec["views"][0], state(0))
+    with pytest.raises(ValueError, match="NATIVE_SEGMENTATION_UNAVAILABLE"):
+        online._capture(spec["views"][0], state(0))
     row = online.frames["top"][0]
     assert row["segmentation"] == {} and row["native_mapping"]["reliable"] is False
     assert row["native_mapping"]["reason_codes"] == ["NATIVE_SEGMENTATION_UNAVAILABLE"]
@@ -1128,9 +1143,13 @@ def test_rtx_worker_failure_never_retries(tmp_path,monkeypatch):
 
 
 def rtx_worker_inputs(tmp_path,monkeypatch):
+    from datafarm.kernel.measurement_geometry_codec import binary_geometry_binding
+    from datafarm.kernel.measurement_transport import binding as transport_binding
     layout=rtx_layout(tmp_path,monkeypatch);selected=runner.rtx_usd_binding()
     config={"CPU_spy":True};ready={"path":"actual-ready","sha256":"a"*64}
     binding={"schema":"datafarm.isaac-rtx-process-binding/1","selected":selected,
+             "binary_geometry_binding":binary_geometry_binding(),
+             "measurement_transport_binding":transport_binding(),
              "parent_pid":runner.os.getppid(),"config_sha256":sha256_json(config),
              "runner_sha256":runner.sha256_file(runner.__file__),"server_ready":ready,
              "original_ld_library_path":"/driver","child_ld_library_path":":".join(selected["paths"]+["/driver"])}
@@ -1577,7 +1596,11 @@ def test_rtx_worker_timeout_binding_mismatch_rejected_before_preload(tmp_path, m
     config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
     args.rtx_child_timeout_s = 1200
     args.rtx_worker_binding = tmp_path / "binding.json"
-    runner.atomic_write_json(args.rtx_worker_binding, {"timeout_s": 600})
+    from datafarm.kernel.measurement_geometry_codec import binary_geometry_binding
+    from datafarm.kernel.measurement_transport import binding as transport_binding
+    runner.atomic_write_json(args.rtx_worker_binding, {"timeout_s": 600,
+        "binary_geometry_binding": binary_geometry_binding(),
+        "measurement_transport_binding": transport_binding()})
     monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("mismatch must not preload"))
     with pytest.raises(ValueError, match="TIMEOUT_BINDING_MISMATCH"):
         runner.execute_request(config, ready, args)
@@ -1598,7 +1621,11 @@ def test_rtx_timeout_cli_rejects_invalid_or_nonexecute(tmp_path, argv):
 def test_rtx_worker_budget_binding_requires_integer(tmp_path, monkeypatch, bound):
     config, args, ready = rtx_parent_inputs(tmp_path, monkeypatch)
     args.rtx_worker_binding = tmp_path / "binding.json"
-    runner.atomic_write_json(args.rtx_worker_binding, {"timeout_s": bound})
+    from datafarm.kernel.measurement_geometry_codec import binary_geometry_binding
+    from datafarm.kernel.measurement_transport import binding as transport_binding
+    runner.atomic_write_json(args.rtx_worker_binding, {"timeout_s": bound,
+        "binary_geometry_binding": binary_geometry_binding(),
+        "measurement_transport_binding": transport_binding()})
     monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("invalid binding must not preload"))
     with pytest.raises(ValueError, match="TIMEOUT_BINDING_MISMATCH"):
         runner.execute_request(config, ready, args)

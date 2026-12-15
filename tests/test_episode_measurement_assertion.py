@@ -7,21 +7,18 @@ from datafarm.expert import episode as episodes
 from datafarm.kernel import episode_measurements as measurements
 from datafarm.kernel import measurement_geometry_codec as codec
 from datafarm.kernel.io import canonical_json_bytes
-from test_episode_measurements_v1 import episode, capture
+from test_binary_measurement_callers import fixture
 
 
-def measured_episode(compact=False):
-    value = episode()
-    raw = capture()
-    for row in raw["hard_substeps"]:
-        row["cooked_geometry"] = {"vertices_world_m": [[i, -0.0, 0.12345678901234568] for i in range(32)]}
-    value["episode_measurements"] = measurements.bind_measurements(value, raw, compact_geometry=compact)
+def measured_episode(tmp_path, binary=False):
+    store, value, raw = fixture(tmp_path, binary=binary)
+    value["episode_measurements"] = measurements.bind_measurements(value, raw, store=store)
     return value
 
 
-@pytest.mark.parametrize("compact", [False, True])
-def test_assertion_no_copy_no_mutation_and_canonical_check(monkeypatch, compact):
-    value = measured_episode(compact); before = canonical_json_bytes(value)
+@pytest.mark.parametrize("binary", [False, True])
+def test_assertion_no_copy_no_mutation_and_canonical_check(tmp_path, monkeypatch, binary):
+    value = measured_episode(tmp_path, binary); before = canonical_json_bytes(value)
     calls = []
     canonical = measurements._consume_canonical_json
     def checked(item):
@@ -34,9 +31,9 @@ def test_assertion_no_copy_no_mutation_and_canonical_check(monkeypatch, compact)
     assert canonical_json_bytes(value) == before
 
 
-@pytest.mark.parametrize("compact", [False, True])
-def test_episode_uses_assertion_but_public_outputs_remain_detached(monkeypatch, compact):
-    value = measured_episode(compact); before = canonical_json_bytes(value)
+@pytest.mark.parametrize("binary", [False, True])
+def test_episode_uses_assertion_but_public_outputs_remain_detached(tmp_path, monkeypatch, binary):
+    value = measured_episode(tmp_path, binary); before = canonical_json_bytes(value)
     public_result = measurements.validate_measurements(value["episode_measurements"], value)
     assert public_result is not value["episode_measurements"]
     public_result["hard_substeps"][0]["joints"]["changed"] = [1]
@@ -61,12 +58,12 @@ def test_episode_uses_assertion_but_public_outputs_remain_detached(monkeypatch, 
 
 
 @pytest.mark.parametrize("field", ["source_episode_sha256", "trace_sha256", "source_binding"])
-@pytest.mark.parametrize("compact", [False, True])
-def test_source_binding_failures_match_public_validation_and_do_not_mutate(field, compact):
-    value = measured_episode(compact)
-    raw = codec.expand_geometry(value["episode_measurements"])
+@pytest.mark.parametrize("binary", [False, True])
+def test_source_binding_failures_match_public_validation_and_do_not_mutate(tmp_path, field, binary):
+    value = measured_episode(tmp_path, binary)
+    raw = deepcopy(value["episode_measurements"])
     raw[field] = "wrong"
-    value["episode_measurements"] = codec.compress_geometry(raw) if compact else raw
+    value["episode_measurements"] = raw
     before = canonical_json_bytes(value)
     messages = []
     for check in (lambda: measurements.assert_measurements_valid(value["episode_measurements"], value),
@@ -78,14 +75,14 @@ def test_source_binding_failures_match_public_validation_and_do_not_mutate(field
     assert messages[0] == messages[1] == messages[2]
 
 
-@pytest.mark.parametrize("mutation", ["unknown_encoding", "unresolved", "catalog_digest", "expanded_digest", "cap"])
-def test_malformed_compact_geometry_rejected_before_public_copy(monkeypatch, mutation):
-    value = measured_episode(True); m = value["episode_measurements"]
-    if mutation == "unknown_encoding": m[codec.ENCODING_KEY] = "unknown/1"
-    elif mutation == "unresolved": m["hard_substeps"][0]["cooked_geometry"] = {codec.REF_KEY: "f" * 64}
-    elif mutation == "catalog_digest": m[codec.CATALOG_KEY][next(iter(m[codec.CATALOG_KEY]))] = ["changed"]
-    elif mutation == "expanded_digest": m[codec.SEAL_KEY]["expanded_sha256"] = "f" * 64
-    elif mutation == "cap": monkeypatch.setattr(codec, "MAX_EXPANDED_BYTES", 1)
+@pytest.mark.parametrize("mutation", ["unknown_encoding", "unresolved", "catalog_digest", "source_digest", "cap"])
+def test_malformed_binary_geometry_rejected_before_public_copy(tmp_path, monkeypatch, mutation):
+    value = measured_episode(tmp_path, True); m = value["episode_measurements"]
+    if mutation == "unknown_encoding": m["geometry_catalog"]["schema"] = "unknown/1"
+    elif mutation == "unresolved": m["geometry_transforms"][0]["shapes"][0]["geometry_id"] = "f" * 64
+    elif mutation == "catalog_digest": next(iter(m["geometry_catalog"]["entries"].values()))["geometry_hash"] = "f" * 64
+    elif mutation == "source_digest": m["source_episode_sha256"] = "f" * 64
+    elif mutation == "cap": monkeypatch.setitem(codec.BINARY_GEOMETRY_LIMITS, "max_nodes", 1)
     before = canonical_json_bytes(value)
     monkeypatch.setattr(measurements, "deepcopy", lambda _: pytest.fail("copy before rejection"))
     for check in (lambda: measurements.assert_measurements_valid(m, value),
@@ -96,8 +93,8 @@ def test_malformed_compact_geometry_rejected_before_public_copy(monkeypatch, mut
 
 
 @pytest.mark.parametrize("mutation", ["clock", "coverage", "canonical"])
-def test_assertion_retains_clock_coverage_and_portability(mutation):
-    value = measured_episode(); m = value["episode_measurements"]
+def test_assertion_retains_clock_coverage_and_portability(tmp_path, mutation):
+    value = measured_episode(tmp_path); m = value["episode_measurements"]
     if mutation == "clock": m["hard_substeps"][0]["time_s"] = 123
     elif mutation == "coverage": m["hard_substeps"].pop()
     elif mutation == "canonical": m["extra"] = {"secret": "redacted"}

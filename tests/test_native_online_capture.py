@@ -76,7 +76,7 @@ def stub_render(monkeypatch, *, fail=None, mutate=False):
 
 
 @pytest.mark.parametrize("override", [
-    {"schema": "offline"}, {"every_n_steps": True}, {"max_frames": 0}, {"max_bytes": -1},
+    {"schema": "offline"}, {"every_n_steps": True}, {"max_frames": 0}, {"max_artifact_bytes": -1},
     {"cameras": []}, {"cameras": ["camera.a", "camera.a"]}, {"output": ""}, {"extra": 1},
 ])
 def test_request_rejects_invalid_before_io(tmp_path, override):
@@ -137,9 +137,14 @@ def test_failure_retention_not_online_certification(tmp_path, monkeypatch, kind)
     host = fake_host(); stub_render(monkeypatch, fail="camera.wrist" if kind == "renderer" else None,
                                    mutate=kind == "mutation")
     c = new_capture(host, tmp_path, **({"max_frames": 1} if kind == "frame_cap" else
-                                      {"max_bytes": 1} if kind == "byte_cap" else {}))
+                                      {"max_artifact_bytes": 1} if kind == "byte_cap" else {}))
     if kind == "write":
-        monkeypatch.setattr(capture, "atomic_write_bytes", lambda *a, **kw: (_ for _ in ()).throw(OSError("write failure")))
+        real_replace = capture.os.replace
+        def fail_image(source, target):
+            if str(target).endswith(".png"):
+                raise OSError("write failure")
+            return real_replace(source, target)
+        monkeypatch.setattr(capture.os, "replace", fail_image)
     state = host.snapshot(0, host.dt_s)
     if kind == "state": state["robot"]["q"] = [999.]
     c.on_state(state, {"kind": "initial"})
@@ -542,7 +547,14 @@ def test_failed_operations_keep_host_end_and_latency(tmp_path, monkeypatch, fail
     host = fake_host(); stub_render(monkeypatch, fail="camera.wrist" if failure == "render" else None)
     c = new_capture(host, tmp_path)
     if failure == "image_write":
-        monkeypatch.setattr(capture, "atomic_write_bytes", lambda *a, **kw: (_ for _ in ()).throw(OSError("imagewrite fixture")))
+        real_replace = capture.os.replace
+        def fail_image(source, target):
+            if str(target).endswith(".png"):
+                raise OSError("imagewrite fixture")
+            return real_replace(source, target)
+        monkeypatch.setattr(capture.os, "replace", fail_image)
+    if failure == "frame_record_write" and os.name == "nt":
+        pytest.skip("Linux /proc fd inspection")
     if failure == "frame_record_write":
         real_fsync = capture.os.fsync
         calls = []

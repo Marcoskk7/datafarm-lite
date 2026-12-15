@@ -53,20 +53,31 @@ def test_partial_requires_reason_and_old_episode_stays_missing():
     assert "episode_measurements" not in project_episode(ep)
 
 
-def test_cooked_geometry_uses_runtime_vertices_not_centres():
+def test_cooked_geometry_uses_runtime_vertices_not_centres(tmp_path):
     import numpy as np
     from types import SimpleNamespace as S
-    from datafarm.adapters.sim.newton_measurements import cooked_geometry
-    class A:
-        def __init__(self, v): self.v = np.array(v)
-        def numpy(self): return self.v
-    model = S(ngeom=1,geom_type=np.array([6]),geom_size=np.array([[1,2,3]]),geom_bodyid=[1])
-    data = S(geom_xpos=A([[[10,20,30]]]),geom_xmat=A([[np.eye(3).flatten()]]))
-    g = cooked_geometry(S(mj_model=model,mjw_data=data),[])
-    shape = g["shapes"][0]
-    assert len(shape["vertices_world_m"]) == 8
-    assert shape["bbox_min_m"] == [9,18,27]
-    assert shape["bbox_max_m"] == [11,22,33]
+    from datafarm.adapters.sim.newton_measurements import cooked_geometry, NewtonMeasurementCapture
+    from datafarm.kernel.store import ArtifactStore
+    from datafarm.kernel.measurement_geometry_codec import resolve_binary_geometry_world
+    c = NewtonMeasurementCapture([], store=ArtifactStore(tmp_path))
+    model = S(ngeom=1, geom_type=np.array([6]), geom_size=np.array([[1., 2., 3.]]), geom_bodyid=[1])
+    solver = S(mj_model=model, mjc_geom_to_newton_shape=[[0]],
+               mjw_model=S(geom_pos=[[[0, 0, 0]]], geom_quat=[[[1, 0, 0, 0]]]))
+    backend = S(shape_body=[0], body_label=['object'])
+    g = cooked_geometry(solver, [], backend_model=backend,
+                        output=S(body_q=[[10, 20, 30, 0, 0, 0, 1]]), capture=c)
+    shape = g['shapes'][0]
+    assert shape['availability'] == 'available'
+    assert 'vertices_world_m' not in shape
+    transforms = [{'control_step': 0, 'substep_index': 0, 'time_s': .1,
+                   'shapes': [{k: shape[k] for k in ('geometry_id', 'body_pose', 'shape_transform', 'source_mapping')}]}]
+    value = resolve_binary_geometry_world(c.store, c.geometry_catalog, transforms, shape['geometry_id'],
+        control_step=0, substep_index=0, action_count=1, substeps=1, control_dt_s=.1)
+    vertices = value['vertices_world_m']
+    assert vertices.shape == (8, 3)
+    np.testing.assert_array_equal(vertices.min(axis=0), [9, 18, 27])
+    np.testing.assert_array_equal(vertices.max(axis=0), [11, 22, 33])
+    assert not shape['post_integration_pose_verified']
 
 def test_trace_tamper_rejected_after_projection():
     from datafarm.judge.episode_input import validate_input
@@ -78,7 +89,7 @@ def test_trace_tamper_rejected_after_projection():
         validate_input(projected, c)
 
 
-def test_backend_reset_and_exception_restore(monkeypatch):
+def test_backend_reset_and_exception_restore(monkeypatch, tmp_path):
     import sys
     from types import SimpleNamespace as S, ModuleType
     from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
@@ -92,7 +103,8 @@ def test_backend_reset_and_exception_restore(monkeypatch):
         monkeypatch.setitem(sys.modules,name,ModuleType(name))
     sys.modules['isaaclab_newton.physics'].NewtonManager=Manager
     sys.modules['isaaclab.physics.physics_manager'].PhysicsManager=Physics
-    c=NewtonMeasurementCapture(['robot']); seen=[]
+    from datafarm.kernel.store import ArtifactStore
+    c=NewtonMeasurementCapture(['robot'], store=ArtifactStore(tmp_path)); seen=[]
     def read(manager, output): seen.append(manager._solver); return {'availability':'available'}
     c.read=read; original=Manager.__dict__['_step_solver']
     with c.control_cycle(0,.1):
@@ -155,39 +167,62 @@ def test_diagnostic_entry_rejects_bad_measurement_source():
     assert reply['success'] is None and 'binding' in reply['reason_code']
     assert reply['metrics']=={}
 
-def test_source_mesh_world_mapping_is_not_root_centre():
+def test_source_mesh_world_mapping_is_not_root_centre(tmp_path):
     import numpy as np
     from types import SimpleNamespace as S
     from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
-    class A:
-        def numpy(self): return np.array([[5,6,7,0,0,0,1]])
-    capture=NewtonMeasurementCapture(['object'])
-    capture._source_bindings=[0]
-    capture.source_geometry={'meshes':[{'prim_ref':'usd:/mesh','points_local_m':[[0,0,0],[1,2,3]],
-                                      'mesh_to_body_matrix':np.eye(4).tolist(),'node_id':'object'}]}
-    actual=capture.source_world_geometry(None,S(body_q=A()))
-    shape=actual['shapes'][0]
-    assert shape['vertices_world_m']==[[5,6,7],[6,8,10]]
-    assert shape['bbox_max_m']==[6,8,10]
-    assert actual['coverage']=='complete'
+    from datafarm.kernel.store import ArtifactStore
+    from datafarm.kernel.measurement_geometry_codec import resolve_binary_geometry_world
+    capture = NewtonMeasurementCapture(['object'], store=ArtifactStore(tmp_path))
+    points = np.array([[0., 0., 0.], [1., 2., 3.]], dtype=np.float32)
+    entry = capture._publish(('source_geometry', 0), {'body_index': 0, 'node_id': 'object',
+        'prim_ref': 'usd:mesh'}, 'usd_mesh', points, np.eye(4))
+    capture._source_bindings = [0]
+    capture.source_geometry = {'meshes': [{'geometry_id': entry['geometry_id']}]}
+    actual = capture.source_world_geometry(None, S(body_q=[[5, 6, 7, 0, 0, 0, 1]]))
+    shape = actual['shapes'][0]
+    assert 'vertices_world_m' not in shape
+    transforms = [{'control_step': 0, 'substep_index': 0, 'time_s': .1,
+                   'shapes': [{k: shape[k] for k in ('geometry_id', 'body_pose', 'shape_transform', 'source_mapping')}]}]
+    value = resolve_binary_geometry_world(capture.store, capture.geometry_catalog, transforms, entry['geometry_id'],
+        control_step=0, substep_index=0, action_count=1, substeps=1, control_dt_s=.1)
+    np.testing.assert_array_equal(value['vertices_world_m'], [[5, 6, 7], [6, 8, 10]])
+    np.testing.assert_array_equal(value['vertices_world_m'].max(axis=0), [6, 8, 10])
+    assert actual['coverage'] == 'complete'
+    assert shape['source_mapping'] == entry['source_identity']
 
-def test_backend_source_geometry_keeps_robot_boundary_and_source_identity():
+def test_backend_source_geometry_keeps_robot_boundary_and_source_identity(tmp_path):
     import numpy as np
     from types import SimpleNamespace as S
-    from datafarm.adapters.sim.newton_measurements import backend_source_geometry
-    class A:
-        def __init__(self,v):self.v=np.asarray(v)
-        def numpy(self):return self.v
-    model=S(body_label=['/World/envs/env_0/RobotAirbot/link'],shape_label=['/World/envs/env_0/RobotAirbot/link/mesh'],
-            shape_body=A([0]),shape_type=A([8]),shape_scale=A([[2,1,1]]),
-            shape_transform=A([[0,0,0,0,0,0,1]]),
-            shape_source=[S(vertices=np.array([[0,0,0],[1,0,0],[0,1,0]]),indices=np.array([0,1,2]))])
-    output=S(body_q=A([[3,4,5,0,0,0,1]]))
-    value=backend_source_geometry(model,output,['robot.airbot'])
-    assert value['node_coverage']=={'robot.airbot':'complete'}
-    assert value['shapes'][0]['vertices_world_m']==[[3,4,5],[5,4,5],[3,5,5]]
-    assert value['shapes'][0]['triangle_indices']==[0,1,2]
-    assert value['shapes'][0]['shape_ref'].startswith('usd:')
+    from datafarm.adapters.sim.newton_measurements import backend_source_geometry, NewtonMeasurementCapture
+    from datafarm.kernel.store import ArtifactStore
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.kernel.measurement_geometry_codec import resolve_binary_geometry_world
+    model = S(body_label=['/World/envs/env_0/RobotAirbot/link'],
+        shape_label=['/World/envs/env_0/RobotAirbot/link/mesh'], shape_body=[0], shape_type=[8],
+        shape_scale=[[2, 1, 1]], shape_transform=[[0, 0, 0, 0, 0, 0, 1]],
+        shape_source=[S(vertices=np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]], dtype=np.float32),
+                        indices=np.array([0, 1, 2], dtype=np.int32))])
+    c = NewtonMeasurementCapture(['robot.airbot'], store=ArtifactStore(tmp_path))
+    value = backend_source_geometry(model, S(body_q=[[3, 4, 5, 0, 0, 0, 1]]), ['robot.airbot'], capture=c)
+    shape = value['shapes'][0]
+    entry = c.geometry_catalog['entries'][shape['geometry_id']]
+    assert value['coverage'] == 'complete'
+    assert shape['source_mapping']['node_id'] == 'robot.airbot'
+    assert shape['source_mapping']['shape_ref'].startswith('usd:')
+    assert entry['geometry_source'] == 'backend_source_geometry'
+    transforms = [{'control_step': 0, 'substep_index': 0, 'time_s': .1,
+                   'shapes': [{k: shape[k] for k in ('geometry_id', 'body_pose', 'shape_transform', 'source_mapping')}]}]
+    world = resolve_binary_geometry_world(c.store, c.geometry_catalog, transforms, shape['geometry_id'],
+        control_step=0, substep_index=0, action_count=1, substeps=1, control_dt_s=.1)
+    np.testing.assert_array_equal(world['vertices_world_m'], [[3, 4, 5], [5, 4, 5], [3, 5, 5]])
+    for name, expected in [('vertices_local', model.shape_source[0].vertices),
+                           ('triangle_indices', model.shape_source[0].indices)]:
+        with c.store.open_verified_file(ArtifactRef.from_dict(entry['arrays'][name]['ref'])) as handle:
+            array = np.load(handle, allow_pickle=False)
+        assert array.dtype == expected.dtype
+        assert array.tobytes() == expected.tobytes()
+    assert 'vertices_world_m' not in shape
 
 def test_geometry_index_must_match_actual_substep():
     from datafarm.kernel.episode_measurements import bind_measurements
@@ -355,7 +390,7 @@ def test_measurement_bytes_and_hash_unchanged():
                                    ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}}
     m = bind_measurements(ep, c)
     assert canonical_json_bytes(m) == canonical_json_bytes(expected)
-    assert sha256_json(m) == "ce97fc062d7f83ed470a9839e791e6ea74978431bef64e4d0a5688c847baa295"
+    assert sha256_json(m) == "ee2b8135d3b118c3c4f0e97c14fc934de4414a9dbc8e4e50d96b7fb0a370102f"
     assert canonical_json_bytes(validate_measurements(m, ep)) == canonical_json_bytes(expected)
 
 
@@ -415,48 +450,48 @@ def test_clock_rejection_precedes_portable_validation():
 
 
 @pytest.mark.parametrize("shared", [False, True])
-def test_newton_export_detaches_every_geometry_occurrence(shared):
-    import math
+def test_newton_export_static_once_and_complete_dynamic_mapping(shared, tmp_path):
+    import numpy as np
     from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
-    from datafarm.kernel.io import canonical_json_bytes
-    c = NewtonMeasurementCapture(["object.a"])
+    from datafarm.kernel.store import ArtifactStore
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.kernel.measurement_geometry_codec import validate_binary_geometry_catalog, resolve_binary_geometry_world
+    c = NewtonMeasurementCapture(['object.a'], store=ArtifactStore(tmp_path))
     c.count = 2
-    vertices = [[-0.0, 1, 2.5], [True, None, 3]]
-    nested = {"ordered": [{"vertices_world_m": vertices}], "vector": [0, -0.0, 1.0]}
-    c.rows = [{"control_step": 0, "substep_index": i, "time_s": (i + 1) * .05,
-               "source_geometry": nested if shared else deepcopy(nested),
-               "backend_source_geometry": nested if shared else deepcopy(nested)}
+    vertices = np.array([[-0.0, 1., 2.5], [1., 0., 3.]], dtype=np.float64)
+    channels = {}
+    for source in ('cooked_geometry', 'source_geometry', 'backend_source_geometry'):
+        entry = c._publish((source, 0), {'body_index': 0, 'node_id': 'object.a'},
+                           'support', vertices, np.eye(4))
+        channels[source] = {'shapes': [{**c._transform(entry, np.eye(4), np.eye(4)), 'availability': 'available'}]}
+    c.rows = [{'control_step': 0, 'substep_index': i, 'time_s': (i + 1) * .05,
+               **{key: value if shared else deepcopy(value) for key, value in channels.items()}}
               for i in range(2)]
-    c.source_geometry = nested
-    c.backend_identity = {"versions": {"newton": "fixture"}}
     before = deepcopy(c.rows)
     result = c.export(episode())
-    assert result["hard_substeps"] == before
-    assert canonical_json_bytes(result["hard_substeps"]) == canonical_json_bytes(before)
-    assert result["coverage"] == "complete"
-    assert result["geometry_samples"] == [
-        {"control_step": 0, "substep_index": i, "time_s": (i + 1) * .05, "hard_substep_row": i}
-        for i in range(2)]
-    arrays = [r[channel]["ordered"][0]["vertices_world_m"]
-              for r in result["hard_substeps"]
-              for channel in ("source_geometry", "backend_source_geometry")]
-    arrays.append(result["source_geometry"]["ordered"][0]["vertices_world_m"])
-    assert len({id(a) for a in arrays}) == len(arrays)
-    assert len({id(a[0]) for a in arrays}) == len(arrays)
-    assert math.copysign(1, arrays[0][0][0]) == -1
-    assert type(arrays[0][0][1]) is int and type(arrays[0][0][2]) is float
-    assert type(arrays[0][1][0]) is bool and arrays[0][1][1] is None
-    arrays[0][0][1] = 99
-    result["hard_substeps"][0]["source_geometry"]["ordered"].append({"extra": []})
-    result["backend_identity"]["versions"]["newton"] = "changed"
-    assert c.rows == before and c.backend_identity["versions"]["newton"] == "fixture"
-    assert all(a[0][1] == 1 for a in arrays[1:])
-    saved = deepcopy(result)
-    for row in c.rows:
-        row["source_geometry"]["ordered"][0]["vertices_world_m"][0][0] = 8
-        row["source_geometry"]["vector"].append(9)
-    c.source_geometry["ordered"].append({"input": []})
-    assert result == saved
+    assert c.rows == before and result['hard_substeps'] == before
+    assert result['coverage'] == 'complete' and result['geometry_unavailable'] == []
+    assert len(result['geometry_catalog']['entries']) == 3
+    transforms = result['geometry_transforms']
+    assert [(r['control_step'], r['substep_index'], r['time_s']) for r in transforms] == [(0, 0, .05), (0, 1, .1)]
+    assert all(len(r['shapes']) == 3 for r in transforms)
+    receipt = validate_binary_geometry_catalog(c.store, result['geometry_catalog'], transforms,
+        action_count=1, substeps=2, control_dt_s=.1)
+    assert receipt['dynamic_samples'] == 2 and receipt['world_expanded'] is False
+    for gid, entry in result['geometry_catalog']['entries'].items():
+        assert all(any(shape['geometry_id'] == gid for shape in row['shapes']) for row in transforms)
+        with c.store.open_verified_file(ArtifactRef.from_dict(entry['arrays']['vertices_local']['ref'])) as handle:
+            array = np.load(handle, allow_pickle=False)
+        assert array.dtype == vertices.dtype and array.tobytes() == vertices.tobytes()
+        assert np.signbit(array[0, 0])
+        for substep in (0, 1):
+            world = resolve_binary_geometry_world(c.store, result['geometry_catalog'], transforms, gid,
+                control_step=0, substep_index=substep, action_count=1, substeps=2, control_dt_s=.1)
+            np.testing.assert_array_equal(world['vertices_world_m'], vertices)
+    assert 'vertices_world_m' not in str(result)
+    # Export uses source-bound records rather than duplicating every static array.
+    assert result['hard_substeps'] is c.rows
+    assert result['geometry_catalog'] is c.geometry_catalog
 
 
 def test_detached_measurement_clone_non_json_and_cycle_compatibility():

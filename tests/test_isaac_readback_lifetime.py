@@ -99,7 +99,7 @@ def test_ref_only_rejects_tail_export_tampering(tmp_path, corruption):
         else:
             datasets = []
             handle.visititems(lambda name, obj: datasets.append(name)
-                              if isinstance(obj, h5py.Dataset) and name.endswith("/rgb") else None)
+                              if isinstance(obj, h5py.Dataset) and name.endswith("/rgb") and "/terminal/" not in name else None)
             assert len(datasets) == 1
             handle[datasets[0]][-1, -1, -1, -1] ^= 1
     with pytest.raises(ValueError, match="HDF5 (source dataset mismatch|raw PNG pixel mismatch)"):

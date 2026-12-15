@@ -125,7 +125,7 @@ def test_entry_resolves_a_receipt_argv_and_a_source_snapshot(tmp_path):
     att.mkdir(parents=True)
     script = work / 'task/expert/run_seed.py'
     script.parent.mkdir(parents=True)
-    script.write_text('def main():\n    pass\n')
+    script.write_bytes(b'def main():\n    pass\n')
     (att / 'seed.json').write_text(json.dumps({'seed': 9}))
     (att / 'source-snapshot.json').write_text(json.dumps({'expert/run_seed.py': script.read_text()}))
     assert wr.resolve_entry(att) == (script, 9, 'recorded seed + frozen source')
