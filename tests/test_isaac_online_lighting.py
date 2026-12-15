@@ -198,7 +198,8 @@ def test_shared_lighting_retained_in_sealed_spec_without_per_frame_respawn(tmp_p
     assert sealed == {**before, "episode": er}
     assert [c[0] for c in calls] == ["light", "camera"]
     sidecar = store.load(ArtifactRef.from_dict(result["capture_ref"]))
-    assert [f["control_step"] for f in sidecar["cameras"][0]["frames"]] == [0, 4, 5]
+    assert [f["control_step"] for f in sidecar["cameras"][0]["frames"]] == [0, 4]
+    assert sidecar["cameras"][0]["terminal_frame"]["control_step"] == 5
     assert result["dataset_admission"] == "unverified"
     assert spec == before
 
@@ -311,4 +312,8 @@ def test_capture_seal_rejects_config_change_before_render_or_artifact(tmp_path):
     with pytest.raises(ValueError, match="changed during capture"):
         online.finish(episode_ref={}, episode=episode, engine={})
     assert not online.closed
-    assert list((tmp_path / "media").iterdir()) == []
+    assert [p.name for p in (tmp_path / "media").iterdir()] == ["partial-receipt.json"]
+    import json
+    partial = json.loads((tmp_path / "media/partial-receipt.json").read_text())
+    assert partial["status"] == "partial"
+    assert not list(online.store.root.glob("sha256/*/*.blob"))
