@@ -202,17 +202,28 @@ an old frozen Judge.
 
 ## Qualification status
 
-Current Binary policy, catalog, caller and related regressions have CPU software
-test coverage. That is **not** a real Newton/Isaac data-production qualification.
-This document makes no claim that Q2/Q3 raw-data packaging, Q6 capture or the
-current-scheme Judge input has passed real acceptance. Old large-input experiments are historical evidence, not current-format acceptance requirements.
+Current resource verification has actual saved-data and new-capture evidence,
+not only fixtures. Checkpoints534/546 verified236 static arrays and288 dynamic
+samples across three geometry sources, with zero reconstructed-world numerical
+residual. New Q6 checkpoint540 produced40 RGB/native Instance Segmentation pairs,
+including independent terminals, and passed independent HDF5 pixel/time/tail and
+camera-binding readback. Segmentation remains a hash-bound sidecar.
 
-Actual captures still need evidence-backed coordinate/source checks, complete
-state/action/substep and camera alignment, Binary artifact integrity, resource
-measurements and independent HDF5 readback. Historical failed experiments remain
-failed and preserved; do not rerender successful frames or repeat successful
-physical capture merely to replace their history. All outputs are **simulation
-synthetic data**, not real-ready data or demonstrated VLA training utility.
+Current540 geometry was also explicitly consumed by an isolated Judge Worker in
+diagnostic554:three sources at first/middle/last samples, nine numeric requests.
+The diagnostic predicate passed; the original `LOCAL_IK_NONCONVERGENCE` remained
+an execution timeout and the Episode remained unchanged. This is not a frozen
+task-Judge acceptance. A separate existing exactly source-bound Native Episode
+passed production frozen Judge evaluation552 with stage CPU/RSS diagnostics;
+it does not certify540's missing task-contract binding.
+
+See [the resource verification report](../phase3/iteration-04/05-isaac-lab-e2e.md)
+for evidence locations and boundaries. Historical Q2/Q3 and Q6 failures remain
+failed, and old2.23GBJudge execution is outside the current scope. Representation
+losslessness does not establish universal native physical fidelity or successful
+grasping. All outputs are **simulation synthetic data**, not real-ready data or
+demonstrated VLA training utility. Do not repeat valid captures merely to replace
+historical failures.
 
 ## Dynamic transform stream
 

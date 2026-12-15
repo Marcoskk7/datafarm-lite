@@ -788,6 +788,23 @@ even at the same control step. `cameras[].frames` remains the periodic series;
 consumption, HDF5 and readback check terminal pixels, clock, pose/source bindings
 and the last action interval without replacing periodic pixels.
 
+### Bound resource diagnostics and numeric consumption follow-up
+
+`evaluate_episode(..., diagnose_resources=True)` forwards the explicit mode to
+`evaluate_bundle` and records it in the receipt. Default calls do not add the
+mode; non-boolean values are rejected before store access. This reuses existing
+Worker resource instrumentation, not a new Judge implementation.
+
+Actual production frozen Native evaluation552 consumed853,335 input bytes:
+ingest CPU0.1765s, Judge CPU0.0202s, peak RSS26,841,088bytes, normal exit0.
+The existing exactly source-bound Episode retained `TCP_DISPLACEMENT_MET`.
+Separately, current540 diagnostic554 resolved nine numeric geometry requests
+across three sources and first/middle/last samples into the isolated Worker;
+its diagnostic predicate passed without changing the original timeout reason or
+Episode. That diagnostic uses a fixture contract, not formal task authority.
+Server bound-entry regressions551:90passed in42.46s. Latest-source fullsoftware553
+and GitHub CI must finish before claiming final software validation for45dc998.
+
 ### Current-scheme verification and historical evidence (2026-12-16)
 
 Old 2.23GB Judge execution is explicitly outside the current acceptance scope.
