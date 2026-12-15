@@ -191,13 +191,18 @@ def test_source_mesh_world_mapping_is_not_root_centre(tmp_path):
     assert actual['coverage'] == 'complete'
     assert shape['source_mapping'] == entry['source_identity']
 
-def test_backend_source_geometry_keeps_robot_boundary_and_source_identity(tmp_path):
+def test_backend_source_geometry_keeps_robot_boundary_and_source_identity(tmp_path, monkeypatch):
     import numpy as np
     from types import SimpleNamespace as S
     from datafarm.adapters.sim.newton_measurements import backend_source_geometry, NewtonMeasurementCapture
     from datafarm.kernel.store import ArtifactStore
     from datafarm.kernel.artifacts import ArtifactRef
     from datafarm.kernel.measurement_geometry_codec import resolve_binary_geometry_world
+    # Pure mesh representation test: isolate only the native enum lookup.
+    # A non-mesh sentinel prevents this fixture from depending on GPU Newton;
+    # it does not replace geometry capture, transforms or ArtifactStore reads.
+    import sys
+    monkeypatch.setitem(sys.modules, "newton", S(GeoType=S(PLANE=103)))
     model = S(body_label=['/World/envs/env_0/RobotAirbot/link'],
         shape_label=['/World/envs/env_0/RobotAirbot/link/mesh'], shape_body=[0], shape_type=[8],
         shape_scale=[[2, 1, 1]], shape_transform=[[0, 0, 0, 0, 0, 0, 1]],
@@ -390,7 +395,8 @@ def test_measurement_bytes_and_hash_unchanged():
                                    ("episode_id", "scene_ref", "asset_refs", "runtime_ref", "source_sha256")}}
     m = bind_measurements(ep, c)
     assert canonical_json_bytes(m) == canonical_json_bytes(expected)
-    assert sha256_json(m) == "ee2b8135d3b118c3c4f0e97c14fc934de4414a9dbc8e4e50d96b7fb0a370102f"
+    assert m["profile"] == "episode-measurements/3"
+    assert sha256_json(m) == "4760b495507ee9a573fb452d69cadfda62b0d1ddc568f93fa828193edc3d7f6d"
     assert canonical_json_bytes(validate_measurements(m, ep)) == canonical_json_bytes(expected)
 
 
@@ -434,6 +440,16 @@ def test_public_validation_preserves_binding_rejection_order_and_input(field, me
     original_ep, original_measurements = deepcopy(ep), deepcopy(m)
     with pytest.raises(ValueError, match=message): validate_measurements(m, ep)
     assert ep == original_ep and m == original_measurements
+
+
+@pytest.mark.parametrize("old_profile", ["episode-measurements/1", "episode-measurements/2"])
+def test_current_measurements_reject_previous_profiles(old_profile):
+    ep = episode(); m = bind_measurements(ep, capture())
+    m["profile"] = old_profile
+    original = deepcopy(m)
+    with pytest.raises(ValueError, match="measurement Episode digest differs"):
+        validate_measurements(m, ep)
+    assert m == original
 
 
 def test_clock_rejection_precedes_portable_validation():
