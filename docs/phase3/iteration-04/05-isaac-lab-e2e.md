@@ -819,8 +819,9 @@ Separately, current540 diagnostic554 resolved nine numeric geometry requests
 across three sources and first/middle/last samples into the isolated Worker;
 its diagnostic predicate passed without changing the original timeout reason or
 Episode. That diagnostic uses a fixture contract, not formal task authority.
-Server bound-entry regressions551:90passed in42.46s. Latest-source fullsoftware553
-and GitHub CI must finish before claiming final software validation for45dc998.
+Server bound-entry regressions551:90passed in42.46s. The subsequently completed
+fullsoftware553 result covers the earlier bound-diagnostics implementation only;
+it does not qualify later ingest-stage timer changes.
 
 ### Current-scheme verification and historical evidence (2026-12-16)
 
@@ -834,7 +835,9 @@ migration layer. No Phase 4 work is authorized by this resource-fix verification
 | Geometry representation | Checkpoint534/546:236 static arrays and468,848 values byte-exact;288 samples,31,680 pairs;15,937,056 reconstructed world vertices with zero residual;9 production resolver checks across three sources | Representation/source separation, not universal native asset fidelity or grasp success. Historical Q2/Q3 are not retroactively passed. |
 | New Q6 checkpoint540 |73states/72actions;two cameras, each19 periodic frames plus one independent terminal;40 RGB/native Instance Segmentation pairs;independent HDF5 pixel, clock, geometry and tail-action readback PASS | Segmentation is a hash-bound sidecar, not an HDF5 segmentation dataset. Original `LOCAL_IK_NONCONVERGENCE` remains task failure. |
 | Capture resources |12,942,891 artifact bytes within268,435,456;terminal reserve6,146,678bytes;whole capture-process peak RSS7,189,069,824bytes |16MiB is incremental readback/encoding estimation, not a whole-Isaac hard memory cap. Historical SIGKILL causes remain UNKNOWN. |
-| Final software |Source `cafa2c1`:4655passed,29skipped,161subtests;both GitHub test workflows PASS. Current-scheme targeted recheck548:374passed in42.61s |Skipped backends/tests are not qualified by these results. |
+| Historical software |Source `cafa2c1`:4655passed,29skipped,161subtests;both GitHub test workflows PASS. Current-scheme targeted recheck548:374passed in42.61s |These results do not cover later timer fixes. Skipped backends/tests are not qualified. |
+| Stage-budget software |Source snapshot `5d6c680`:4725passed,29skipped,161subtests,3warnings in1385.64s;fullsoftware561. Latest timer-cause regressions566:124passed in4.02s |Full final-source validation at `e2ca15b` is running separately as fullsoftware567; no final-source full PASS yet. |
+| Latest production Judge readback |Source `e2ca15b`:saved Native Episode evaluated through production `evaluate_episode`;ingest CPU0.22922s,Judge CPU0.01975s,peak RSS26,714,112bytes,normal exit0;formal-bound-resources568 |Original `TCP_DISPLACEMENT_MET` preserved;no physics/render recapture. Formal task Judge for540 is NOT EXECUTED and is not a resource-repair acceptance gate. |
 
 The new Q6 run is `PRUN-20261216-0150-q6-current540`. Receipts are
 `q6-current-checkpoint540/independent-readback.json`, `camera-audit542.json`,

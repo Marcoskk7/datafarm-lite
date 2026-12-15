@@ -5,7 +5,19 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
-## Closeout checkpoint — 2026-12-15
+## Current resource-reliability scope — 2026-12-16
+
+The current-scheme resource repair and verified Q6 checkpoint are described in
+[Isaac Lab verification](iteration-04/05-isaac-lab-e2e.md#current-scheme-verification-and-historical-evidence-2026-12-16).
+Old 2.23GB Judge execution is excluded from this repair acceptance by explicit
+user decision. New Q6 capture/data integrity passed within the documented scope;
+`LOCAL_IK_NONCONVERGENCE` remains a task failure. This does not certify every
+Phase 3 gate or authorize Phase 4.
+
+## Historical closeout checkpoint — 2026-12-15
+
+The following gate table and uncommitted-patch statements are a preserved
+historical snapshot, not the current resource-repair status.
 
 **Phase 3 remains incomplete.** Current diagnostic commit is
 `530ab937463841b388642caa2ce340655723fd4c`: independent CPU validation passed
