@@ -7,21 +7,43 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Closeout checkpoint — 2026-12-15
 
-**Phase 3 remains incomplete.** Current review branch HEAD before this documentation
-update is `55e81d70c26e7d5ab77dc4e7c86efa4311f7aac0`; its
-[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49232268844)
-and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49232278379)
-passed **4209 tests / 36 skipped / 161 subtests**. Skips remain NOT EXECUTED.
+**Phase 3 remains incomplete.** Current diagnostic commit is
+`530ab937463841b388642caa2ce340655723fd4c`: independent CPU validation passed
+150 tests. At the latest CI read, its
+[PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49501299177)
+and [push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49501291960)
+both were SUCCESS. The preceding `be88882` full
+[push CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49475517935)
+and [PR preview CI](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49475525563)
+both succeeded with **4209 tests / 36 skipped / 161 subtests**. Skips remain
+NOT EXECUTED. The new Judge patch is uncommitted and is not covered by those runs;
+there is no full final-source PASS.
+
+The seven-file camera regression on Windows ended with621 passed,3 skipped and
+1 failed: `test_camera_transform_contract::test_file_derivation_preserves_original_and_binds_encoded_hash`
+raised `WinError 1314` while creating a symlink. Preserve this Windows failure;
+it does not establish a production failure and prompted no production-code change.
+The identical Linux test on `final-source429` passed1 test in1.28s, exit0; logs
+remain in `evidence/quality-preseal-diagnosis478/linux-symlink-regression.*`.
+This scoped Linux result does not erase the Windows failure or qualify the new Judge patch.
 Runtime verifier source remains `2cf7c977f16535cc04f9d6cc2a469cd6b70bb190`.
 PR #60 stays Draft; no main push or merge is authorized.
 
 | Gate | Status | Verified scope and remaining gap |
 | --- | --- | --- |
 | G1 Environment Isolation | PASS | Restored-host isolation/source/version/import/Torch audit465 passed the explicitly approved named dependency exceptions; raw pip FAIL retained. Existing PRoot identity/IPC evidence is separately scoped; weak isolation, `security_boundary=false`. |
-| G2 Camera Decoupling | NOT EXECUTED | Actual C1/C2/C6 readbacks exist; complete final-source camera qualification remains incomplete. |
-| G3 Observation Quality Gate | FAIL | Q5/Q7/Q8 expected negative results preserved; Q2/Q3 fail before a Quality verdict, Q4 remains unexecuted, Q6 recovery queued. |
+| G2 Camera Decoupling | NOT EXECUTED | Actual C1/C2/C6 readbacks support scoped reuse; C6 measured-mount audit479 supports scoped C4; remaining synchronization/compatibility and final coverage checks are pending, not G2 PASS. |
+| G3 Observation Quality Gate | FAIL | Q5/Q7/Q8 expected negative results preserved; Q2/Q3 fail before a Quality verdict, Q4 remains unexecuted, Q6-467/470 failed without complete receipts. |
 | G4 Isaac Lab End-to-End | BLOCKED | Original409 independent HDF5 readback now passed; complete Judge input-use and final-source dynamic qualification remain unverified. |
-| G5 Regression & Documentation | NOT EXECUTED | CI and Native431 independent reproduction passed within their documented scope; complete final stage review remains incomplete. |
+| G5 Regression & Documentation | NOT EXECUTED | Historical CI and Native431 independent reproduction passed within their documented scope; 530ab93 CI passed; complete final review and full CI for the uncommitted Judge patch remain pending. |
+
+C6 actual measured-mount audit479 passed on retained241 states and61 frames per
+view: maximum matrix error head0 / wrist1.357862103e-6, maximum mount motion
+0.036263713m, terminal step240 and tail236..240. The source spec declares30fps
+without `sync_group` (independent clocks). This supports C4 for the retained C6
+physical mounts, not full G2 or other synchronization/compatibility cases.
+Server receipt: `evidence/g2-source-audit475/mount-readback479.json`, SHA256
+`469890852998163a149d567a9b267abb62d838d378535b2274d2b0a5db4ff000d`.
 
 Original409 independent readback child
 `PRUN-20261215-1246-isaac409-readback-resume460` completed exit0 and finalized1/1.
@@ -42,18 +64,33 @@ versions and tiny CUDA computation passed. Raw `pip check` still FAIL, not PASS.
 This audit does not certify standalone Sim startup, physics, RGB or Instance ID.
 No reinstall, global dependency or driver changes were made.
 
-Actual Q2/Q3 run scripts supplied their measurement policies. Both exceeded
-`max_nodes=500000000` at `compress_geometry -> _summary -> inspect` before sealing,
-not because the CLI omitted the policy. Their failures are not expected negative
-Quality verdicts. No unchanged retry or arbitrary limit waiver was performed.
-Judge466 resumes only original409 evaluation with the original frozen source and
-limits; Q6-467 serially waits for it, then uses repaired input434 and new-host
-readiness465. Both are pending and cannot support PASS until their actual outputs
-are verified.
+Audit478 confirms Q2/Q3 supplied and bound their measurement policies; both failed
+at `compress_geometry -> _summary -> inspect` before sealing. The effective limit
+and rejected occurrence count inside the actual failing inspection remain unknown;
+the old exception does not prove the configured500M limit was effective. Commit530ab93
+adds those values to rejection diagnostics without changing limits or counting.
+These failures are not expected negative Quality verdicts; no unchanged retry or
+arbitrary limit waiver was performed.
+
+Judge466 returned an error before predicate execution: `Episode exceeds 256 MiB
+worker input limit` (outer CLI exit0 is not Judge PASS). External diagnostic473
+measured the complete worker envelope at2,234,608,763 bytes (~2.08GiB), above the
+supported1GiB maximum; encoding took175.94s with peak RSS19,769,920KiB. Its exit2
+and measurement receipt are retained; this is external sizing evidence, not Judge
+execution or PASS.
+
+Q6-467 failed with `CAPTURE_BYTE_BUDGET_EXHAUSTED` at terminal capture after313
+frame journals under the100,000,000-byte cap. Single-variable recovery470 raised
+only that cap to410,000,000 bytes; its RTX worker ended with SIGKILL (-9) after360
+frame journals. Cgroup peak64,359,497,728 bytes exceeded the64,357,400,576-byte quota,
+with failcnt3,037,663: memory pressure is evidenced, but exact-worker OOM is unknown.
+Neither run produced complete Episode/Quality/HDF5 acceptance; original failures
+remain unchanged.
 
 Evidence is retained under `/opt/data/private/datafarm-i04-resume-20261211/evidence/`:
 `isaac409-readback-resume460/`, `newhost-environment465/`,
-`isaac409-judge-resume466/`, `quality-q6-newhost467/`, and all original failed runs.
+`isaac409-judge-resume466/`, `quality-q6-newhost467/`,
+`quality-q6-bytebudget470/`, `judge-envelope-measure473/`, and all original failed runs.
 The restored private NFS mount was verified; independent jump-host backup is not
 yet confirmed. The old-instance December14 stop and Phase4 waiting instructions
 are historical. On December15 the user authorized the restored server and automatic

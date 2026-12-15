@@ -212,8 +212,31 @@ failures, raw Episode, PNG, labels or quality receipts.
 | Q7 | Separate derived sidecar removes segmentation only | CPU contract derivation; GPU source NOT EXECUTED |
 | Q8 | Separate derived sidecar corrupts timestamps only | CPU contract derivation; GPU source NOT EXECUTED |
 
+The table above preserves the initial plan, not current execution status. Existing
+actual C1/C2/C6 readbacks support scoped reuse. Retained C6 mount audit479 passed
+(241 states,61 frames/view), supporting scoped C4; remaining synchronization,
+old-format/consumer compatibility and final coverage checks are pending, not G2 PASS. C1/C2/C6
+require actual Isaac capture/readback; C3/C4/C5 require supported-scope verification.
+Check retained coverage first; an unexecuted supported case is not a backend limitation.
+Online `datafarm.training-sample-hdf5/1` readback does not certify archival
+`datafarm.episode-hdf5/2` or verified state playback.
+
 Current execution and acceptance status is maintained in the
-[latest closeout update](../README.md#closeout-checkpoint--2026-12-15).
+[latest closeout update](../README.md#closeout-checkpoint--2026-12-15): Judge466 failed
+its input cap before predicates;473 is external2.08GiB sizing, not Judge PASS.
+Q6-467 exhausted the capture byte budget;470 ended with SIGKILL and measured cgroup
+pressure, with exact-worker OOM unknown. Audit478 confirms Q2/Q3 policy binding,
+but the actual failing inspection's effective limit/count remain unknown.
+Diagnostic commit530ab93 passed150 independent CPU tests. At the latest read,
+[PR preview49501299177](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49501299177)
+and [push49501291960](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49501291960)
+both were SUCCESS. Previous full CI atbe88882 passed; see the closeout update.
+The new Judge patch is uncommitted, so these results are not full final-source PASS.
+The seven-file Windows camera regression retained621 passes,3 skips and one symlink
+`WinError 1314` failure. The identical Linux test on `final-source429` passed1 test
+in1.28s, exit0; original logs are retained under
+`evidence/quality-preseal-diagnosis478/linux-symlink-regression.*`.
+This is not a production-failure finding or a production-code change.
 Actual captures/readbacks do not establish complete C/Q matrix acceptance.
 
 Q2/Q3/Q4 are physical scene/interaction experiments, never image erasure, synthetic
