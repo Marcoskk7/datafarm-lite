@@ -247,3 +247,23 @@ attributes, but if present they must still match; no invented sync claim is acce
 
 See the [stage summary](../README.md) for executed scope, archives and outstanding
 Isaac C/Q qualification. No historical receipts or raw data are rewritten.
+
+## Sparse capture and segment candidates
+
+A missing image at an unsampled control step is not a failed capture. Candidate
+visual partitions use intervals between actual capture samples, while motion
+validity is still checked at every control transition. This evaluates sampled
+visibility only; it does not infer visibility between images. A known occluded
+or unknown sample remains evidence and cannot be skipped to manufacture a pass.
+
+Final segment admission still uses the original thresholds, permitted cameras,
+event windows, synchronization and source bindings. Both segment/context endpoints
+must be real observations. Motion-invalid boundaries are not moved to nearby
+sample steps; an otherwise valid state/action segment without RGB endpoints stays
+RGB-ineligible. No interpolation, endpoint clamping, trajectory stitching or
+source-image replacement occurs. Non-stride final observations remain mandatory.
+
+Earlier receipts retain their original results. Re-evaluation after a software
+repair issues a new source-bound receipt; it never rewrites the original Episode,
+capture or historical verdict. CPU sparse-capture regressions do not constitute
+Isaac runtime qualification.

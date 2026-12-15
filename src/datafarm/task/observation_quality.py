@@ -617,15 +617,33 @@ def _segments(cameras: list[dict], spec: dict, episode: dict, motion: dict) -> l
     if not spec["segment_policy"]["allow_partial"]:
         return []
     n = len(episode["actions"])
-    # Split on measured bad motion or bad visual transitions, never stitch.
+    # Split on measured bad motion or sampled visual intervals, never stitch.
     edge_decisions = []
     local_spec = {**spec, "event_windows": [], "visibility": {**spec["visibility"],
                   "min_visible_samples": {**spec["visibility"]["min_visible_samples"], "value": 1}}}
+    # Each critical role has its own permitted evidence clock. A dense stream
+    # for another role (or a forbidden view) must not turn a sparse role's
+    # unsampled steps into failures. Event-restricted views get separate clocks
+    # too, so an unrestricted good view cannot hide their bad/unknown samples.
+    visual_edges: list[list[dict]] = [[] for _ in range(n)]
+    scopes = [(role, role["views"]) for role in spec["critical_roles"]]
+    scopes.extend((role, [v for v in role["views"] if v in window["views"]])
+                  for window in spec["event_windows"]
+                  if any(e["kind"] == window["event_kind"] for e in episode["events"])
+                  for role in spec["critical_roles"] if role["role"] in window["roles"])
+    for role, views in scopes:
+        selected = [c for c in cameras if c["view_id"] in views]
+        scoped_spec = {**local_spec, "critical_roles": [{**role, "views": views}]}
+        sample_bounds = sorted({0, n} | {f["control_step"] for c in selected
+                                for f in c["frames"] if 0 <= f["control_step"] <= n})
+        for start, end in zip(sample_bounds, sample_bounds[1:]):
+            rgb, _ = _rgb_decision(selected, scoped_spec, episode, start, end)
+            for i in range(start, end):
+                visual_edges[i].append(rgb)
     for i in range(n):
         state = _state_decision(motion, {**spec, "motion": {**spec["motion"],
                      "min_useful_actions": {"value": 1}}}, i, i + 1)
-        rgb, _ = _rgb_decision(cameras, local_spec, episode, i, i + 1)
-        edge_decisions.append((state, rgb))
+        edge_decisions.append((state, *visual_edges[i]))
     # Boundaries from every modality preserve a common contiguous interval partition.
     bounds = [0] + [i for i in range(1, n) if
                    tuple(d["status"] for d in edge_decisions[i]) !=
