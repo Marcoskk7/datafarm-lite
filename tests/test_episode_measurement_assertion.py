@@ -79,7 +79,7 @@ def test_source_binding_failures_match_public_validation_and_do_not_mutate(tmp_p
 def test_malformed_binary_geometry_rejected_before_public_copy(tmp_path, monkeypatch, mutation):
     value = measured_episode(tmp_path, True); m = value["episode_measurements"]
     if mutation == "unknown_encoding": m["geometry_catalog"]["schema"] = "unknown/1"
-    elif mutation == "unresolved": m["geometry_transforms"][0]["shapes"][0]["geometry_id"] = "f" * 64
+    elif mutation == "unresolved": m["geometry_transforms"]["geometry_ids"][0] = "f" * 64
     elif mutation == "catalog_digest": next(iter(m["geometry_catalog"]["entries"].values()))["geometry_hash"] = "f" * 64
     elif mutation == "source_digest": m["source_episode_sha256"] = "f" * 64
     elif mutation == "cap": monkeypatch.setitem(codec.BINARY_GEOMETRY_LIMITS, "max_nodes", 1)

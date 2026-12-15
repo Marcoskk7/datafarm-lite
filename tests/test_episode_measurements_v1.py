@@ -53,13 +53,16 @@ def test_partial_requires_reason_and_old_episode_stays_missing():
     assert "episode_measurements" not in project_episode(ep)
 
 
-def test_cooked_geometry_uses_runtime_vertices_not_centres(tmp_path):
+def test_cooked_geometry_uses_runtime_vertices_not_centres(tmp_path, monkeypatch):
     import numpy as np
     from types import SimpleNamespace as S
     from datafarm.adapters.sim.newton_measurements import cooked_geometry, NewtonMeasurementCapture
     from datafarm.kernel.store import ArtifactStore
     from datafarm.kernel.measurement_geometry_codec import resolve_binary_geometry_world
     c = NewtonMeasurementCapture([], store=ArtifactStore(tmp_path))
+    # Software box geometry fixture only; native plane enum lookup is isolated.
+    import sys
+    monkeypatch.setitem(sys.modules, "mujoco", S(mjtGeom=S(mjGEOM_PLANE=101)))
     model = S(ngeom=1, geom_type=np.array([6]), geom_size=np.array([[1., 2., 3.]]), geom_bodyid=[1])
     solver = S(mj_model=model, mjc_geom_to_newton_shape=[[0]],
                mjw_model=S(geom_pos=[[[0, 0, 0]]], geom_quat=[[[1, 0, 0, 0]]]))
@@ -471,7 +474,7 @@ def test_newton_export_static_once_and_complete_dynamic_mapping(shared, tmp_path
     from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
     from datafarm.kernel.store import ArtifactStore
     from datafarm.kernel.artifacts import ArtifactRef
-    from datafarm.kernel.measurement_geometry_codec import validate_binary_geometry_catalog, resolve_binary_geometry_world
+    from datafarm.kernel.measurement_geometry_codec import validate_binary_geometry_stream, resolve_binary_geometry_stream_world
     c = NewtonMeasurementCapture(['object.a'], store=ArtifactStore(tmp_path))
     c.count = 2
     vertices = np.array([[-0.0, 1., 2.5], [1., 0., 3.]], dtype=np.float64)
@@ -485,28 +488,34 @@ def test_newton_export_static_once_and_complete_dynamic_mapping(shared, tmp_path
               for i in range(2)]
     before = deepcopy(c.rows)
     result = c.export(episode())
-    assert c.rows == before and result['hard_substeps'] == before
+    assert c.rows == before
+    assert result['hard_substeps'] is not c.rows
+    for raw, compact in zip(before, result['hard_substeps']):
+        for source in channels:
+            assert all('body_pose' not in shape and 'shape_transform' not in shape
+                       for shape in compact[source]['shapes'])
     assert result['coverage'] == 'complete' and result['geometry_unavailable'] == []
     assert len(result['geometry_catalog']['entries']) == 3
     transforms = result['geometry_transforms']
-    assert [(r['control_step'], r['substep_index'], r['time_s']) for r in transforms] == [(0, 0, .05), (0, 1, .1)]
-    assert all(len(r['shapes']) == 3 for r in transforms)
-    receipt = validate_binary_geometry_catalog(c.store, result['geometry_catalog'], transforms,
+    assert [(r['control_step'], r['substep_index'], r['time_s']) for r in transforms['samples']] == [(0, 0, .05), (0, 1, .1)]
+    assert all(len(r['geometry_indices']) == 3 for r in transforms['samples'])
+    receipt = validate_binary_geometry_stream(c.store, result['geometry_catalog'], transforms,
         action_count=1, substeps=2, control_dt_s=.1)
     assert receipt['dynamic_samples'] == 2 and receipt['world_expanded'] is False
     for gid, entry in result['geometry_catalog']['entries'].items():
-        assert all(any(shape['geometry_id'] == gid for shape in row['shapes']) for row in transforms)
+        assert all(gid in [transforms['geometry_ids'][i] for i in row['geometry_indices']]
+                   for row in transforms['samples'])
         with c.store.open_verified_file(ArtifactRef.from_dict(entry['arrays']['vertices_local']['ref'])) as handle:
             array = np.load(handle, allow_pickle=False)
         assert array.dtype == vertices.dtype and array.tobytes() == vertices.tobytes()
         assert np.signbit(array[0, 0])
         for substep in (0, 1):
-            world = resolve_binary_geometry_world(c.store, result['geometry_catalog'], transforms, gid,
+            world = resolve_binary_geometry_stream_world(c.store, result['geometry_catalog'], transforms, gid,
                 control_step=0, substep_index=substep, action_count=1, substeps=2, control_dt_s=.1)
             np.testing.assert_array_equal(world['vertices_world_m'], vertices)
     assert 'vertices_world_m' not in str(result)
     # Export uses source-bound records rather than duplicating every static array.
-    assert result['hard_substeps'] is c.rows
+    assert result['hard_substeps'] is not c.rows
     assert result['geometry_catalog'] is c.geometry_catalog
 
 

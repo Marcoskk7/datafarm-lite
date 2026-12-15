@@ -113,7 +113,7 @@ def test_source_missing_mapping_retained_each_substep(tmp_path, binding):
     c.rows = [{"control_step": 0, "substep_index": i, "time_s": (i + 1) * .05,
                "source_geometry": shape, "cooked_geometry": {"shapes": []},
                "backend_source_geometry": {"shapes": []}} for i in range(2)]
-    result = c.export({"actions": [{}]})
+    result = c.export({"actions": [{}], "setup": {"control_dt_s": .1}})
     assert result["coverage"] == "partial"
     diagnostics = [r for r in result["geometry_unavailable"] if "body_index" in r["source_mapping"]]
     assert len(diagnostics) == 2
@@ -130,17 +130,17 @@ def test_sources_not_merged_and_export_does_not_copy_vertices(tmp_path):
         entry = c._publish((source, 0), {"body_index": -1}, "support", vertices, np.eye(4))
         shapes[source] = {"shapes": [{**c._transform(entry, np.eye(4), np.eye(4)), "availability": "available"}]}
     c.rows = [{"control_step": 0, "substep_index": 0, "time_s": .1, **shapes}]
-    result = c.export({"actions": [{}]})
+    result = c.export({"actions": [{}], "setup": {"control_dt_s": .1}})
     assert result["coverage"] == "complete"
     assert len(result["geometry_catalog"]["entries"]) == 3
-    assert len(result["geometry_transforms"][0]["shapes"]) == 3
+    assert len(result["geometry_transforms"]["samples"][0]["geometry_indices"]) == 3
     assert "vertices_world_m" not in str(result)
 
 
 def test_missing_channel_cannot_be_complete(tmp_path):
     c = capture(tmp_path)
     c.rows = [{"control_step": 0, "substep_index": 0, "time_s": .1}]
-    result = c.export({"actions": [{}]})
+    result = c.export({"actions": [{}], "setup": {"control_dt_s": .1}})
     assert result["coverage"] == "partial"
     assert len(result["geometry_unavailable"]) == 3
 
@@ -167,8 +167,10 @@ def test_backend_static_change_new_revision_not_stale(tmp_path, change):
     c.count = 2
     c.rows = [{"control_step": 0, "substep_index": i, "time_s": (i + 1) * .05,
                "backend_source_geometry": value} for i, value in enumerate((first, second))]
-    exported = c.export({"actions": [{}]})
-    assert [r["shapes"][0]["geometry_id"] for r in exported["geometry_transforms"]] == [old_id, new_id]
+    exported = c.export({"actions": [{}], "setup": {"control_dt_s": .1}})
+    stream = exported["geometry_transforms"]
+    assert [stream["geometry_ids"][r["geometry_indices"][0]]
+            for r in stream["samples"]] == [old_id, new_id]
 
 
 def test_cooked_mesh_mutation_static_lock(tmp_path):
@@ -191,7 +193,7 @@ def test_empty_sources_and_partial_channel_never_complete(tmp_path):
     c.rows = [{"control_step": 0, "substep_index": 0, "time_s": .1,
                **{source: {"coverage": "complete", "shapes": []} for source in
                   ("cooked_geometry", "source_geometry", "backend_source_geometry")}}]
-    result = c.export({"actions": [{}]})
+    result = c.export({"actions": [{}], "setup": {"control_dt_s": .1}})
     assert result["coverage"] == "partial"
     assert len(result["geometry_unavailable"]) == 3
 
@@ -319,13 +321,17 @@ def test_export_locks_effective_context_policy_and_detaches_snapshot(tmp_path):
     limits["max_nodes"] -= 1
     with binary_geometry_scope(limits):
         c = capture(tmp_path)
-        exported = c.export({"actions": []})
+        exported = c.export({"actions": [], "setup": {"control_dt_s": .1}})
         assert all(exported[k] == v for k, v in binary_geometry_binding().items())
         assert exported["effective_binary_geometry_limits"] == limits
+        assert exported["coverage"] == "partial"
+        assert exported["unavailable_reason"] == "GEOMETRY_UNAVAILABLE"
+        assert exported["geometry_catalog"]["entries"] == {}
+        assert exported["geometry_transforms"]["samples"] == []
         exported["effective_binary_geometry_limits"]["max_nodes"] = 1
-        assert c.export({"actions": []})["effective_binary_geometry_limits"] == limits
+        assert c.export({"actions": [], "setup": {"control_dt_s": .1}})["effective_binary_geometry_limits"] == limits
     with pytest.raises(ValueError, match="policy binding"):
-        c.export({"actions": []})
+        c.export({"actions": [], "setup": {"control_dt_s": .1}})
 
 
 def test_policy_change_rejects_publication_without_writing(tmp_path):
@@ -449,6 +455,7 @@ def test_aggregate_publication_rejected_before_files_and_retains_old(tmp_path, m
         old = deepcopy(c.geometry_catalog)
         fingerprints = c._static_fingerprints.copy()
         paths = {p.relative_to(c.store.root): p.read_bytes() for p in c.store.root.rglob('*') if p.is_file()}
+        writer = c.store.put_file
         candidate_key = key if revision else ("source_geometry", 1)
         candidate_identity = identity if revision else {"mesh_index": 1}
         vertices[0, 0] = 4
@@ -469,11 +476,19 @@ def test_aggregate_publication_rejected_before_files_and_retains_old(tmp_path, m
             assert c.geometry_catalog == old and c._static_fingerprints == fingerprints
             assert c._entries[key] == old_entry
         assert len(c.publication_diagnostics) == 2
-        exported = c.export({"actions": []})
-        assert exported["publication_diagnostics"] == c.publication_diagnostics
-        exported["publication_diagnostics"].clear()
-        assert len(c.publication_diagnostics) == 2
         assert paths == {p.relative_to(c.store.root): p.read_bytes() for p in c.store.root.rglob('*') if p.is_file()}
+        monkeypatch.setattr(c.store, "put_file", writer)
+        if budget == "max_artifact_bytes":
+            # The new stream's NPY header is real artifact storage, even empty.
+            # A cap fully consumed by static geometry cannot admit that export.
+            with pytest.raises(codec.BinaryGeometryError, match="transform_metadata"):
+                c.export({"actions": [], "setup": {"control_dt_s": .1}})
+            assert len(c.publication_diagnostics) == 2
+        else:
+            exported = c.export({"actions": [], "setup": {"control_dt_s": .1}})
+            assert exported["publication_diagnostics"] == c.publication_diagnostics
+            exported["publication_diagnostics"].clear()
+            assert len(c.publication_diagnostics) == 2
         # Exact existing revision is allowed at capacity, without any publication.
         vertices[0, 0] = 1
         c._lock_static(key, identity, vertices)

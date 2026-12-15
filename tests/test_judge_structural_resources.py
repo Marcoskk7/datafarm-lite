@@ -215,7 +215,7 @@ def test_host_resolves_only_explicit_geometry_without_mutation(monkeypatch):
     def resolve(store, catalog, transforms, gid, **kwargs):
         seen.append((gid, kwargs))
         return {'geometry_id': gid, 'vertices_world_m': [[1., 2., 3.]], 'expanded_bytes': 8}
-    monkeypatch.setattr(codec, 'resolve_binary_geometry_world', resolve)
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_stream_world', resolve)
     value = {'actions': [{}], 'control_dt_s': .1, 'episode_measurements': {
         'geometry_catalog': {'schema': codec.BINARY_GEOMETRY_SCHEMA, 'entries': {}},
         'geometry_transforms': [], 'configured_substeps': 1, 'coverage': 'complete'}}
@@ -262,26 +262,37 @@ def test_cgroup_unreadable_is_unknown(monkeypatch):
     assert result['mounts'][0]['path'] == '/sys/fs/cgroup/memory'
     assert result['mounts'][0]['availability'] == 'unknown'
 
-def derived_fixture():
+def derived_fixture(tmp_path):
     from datafarm.judge.protocol import sha
+    from datafarm.kernel import measurement_geometry_codec as codec
+    from datafarm.kernel.store import ArtifactStore
+    import numpy as np
+    store = ArtifactStore(tmp_path / 'derived-store')
+    entry = codec.publish_binary_geometry(store, geometry_source='cooked_geometry',
+        source_identity={'geom_index': 0}, shape_type='mesh',
+        vertices_local=np.array([[1.,2.,3.]]), local_transform=np.eye(4))
+    gid=entry['geometry_id']; catalog={'schema':codec.BINARY_GEOMETRY_SCHEMA,'entries':{gid:entry}}
+    rows=[{'control_step':0,'substep_index':0,'time_s':.1,'shapes':[{
+        'geometry_id':gid,'body_pose':np.eye(4).tolist(),'shape_transform':np.eye(4).tolist(),
+        'source_mapping':entry['source_identity']}]}]
+    stream=codec.publish_binary_transform_stream(store,catalog,rows,action_count=1,substeps=1,control_dt_s=.1)
     episode = {'actions': [{}], 'control_dt_s': .1, 'episode_measurements_sha256': 'a'*64,
-               'episode_measurements': {'configured_substeps': 1,
-                   'geometry_catalog': {'entries': {'g': {'geometry_hash': 'b'*64,
-                        'geometry_source': 'cooked_geometry', 'arrays': {'vertices_local': {'shape': [1,3]}}}}},
-                   'geometry_transforms': [{'time_s': .1}]}}
+               'episode_measurements': {'configured_substeps': 1,'coverage':'complete',
+                   'geometry_catalog':catalog,'geometry_transforms':stream}}
     body = {'schema_version':'judge-derived-geometry/1', 'episode_sha256':sha(episode),
             'measurement_sha256':'a'*64,
-            'requests':[{'geometry_id':'g','control_step':0,'substep_index':0}],
-            'records':[{'geometry_id':'g','control_step':0,'substep_index':0,'time_s':.1,
-                        'geometry_hash':'b'*64,'geometry_source':'cooked_geometry','vertices_world_m':[[1.,2.,3.]]}]}
+            'requests':[{'geometry_id':gid,'control_step':0,'substep_index':0}],
+            'records':[{'geometry_id':gid,'control_step':0,'substep_index':0,'time_s':.1,
+                        'geometry_hash':entry['geometry_hash'],'geometry_source':'cooked_geometry','vertices_world_m':[[1.,2.,3.]]}]}
     return episode, {**body,'receipt_sha256':sha(body)}
 
 
-def test_derived_receipt_numeric_access_and_tamper_rejection():
+def test_derived_receipt_numeric_access_and_tamper_rejection(tmp_path):
     from datafarm.judge.protocol import sha
-    episode, receipt = derived_fixture()
+    episode, receipt = derived_fixture(tmp_path)
     assert episode_input.validate_geometry_receipt(receipt, episode) is receipt
-    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': geometry('g', 0, 0)[0][0] == 1.0})"
+    gid=receipt["requests"][0]["geometry_id"]
+    source = f"def evaluate(episode, task_contract, scene_metadata):\n    return result({{'goal': geometry('{gid}', 0, 0)[0][0] == 1.0}})"
     execution.audit_source(source)
     assert worker._evaluate({'source': source, 'episode': episode, 'contract': {}, 'scene': {},
                              'geometry_evidence': receipt})['success']
@@ -433,6 +444,8 @@ def test_receipt_releases_each_array_before_next_resolution(tmp_path, monkeypatc
     from datafarm.kernel import measurement_geometry_codec as codec
     from datafarm.judge.protocol import sha
     store, vertices, entry, catalog, transforms = build(tmp_path)
+    transforms = codec.publish_binary_transform_stream(store, catalog, transforms,
+        action_count=1, substeps=2, control_dt_s=.1)
     episode = {'actions': [{}], 'control_dt_s': .1,
                'episode_measurements': {'geometry_catalog': catalog,
                    'geometry_transforms': transforms, 'configured_substeps': 2,
@@ -447,9 +460,9 @@ def test_receipt_releases_each_array_before_next_resolution(tmp_path, monkeypatc
         calls.append(kwargs['limits']['max_expanded_bytes'])
         return {'geometry_id': entry['geometry_id'], 'geometry_source': entry['geometry_source'],
                 'control_step': 0, 'substep_index': kwargs['substep_index'],
-                'time_s': transforms[kwargs['substep_index']]['time_s'],
+                'time_s': transforms['samples'][kwargs['substep_index']]['time_s'],
                 'vertices_world_m': array, 'expanded_bytes': 100}
-    monkeypatch.setattr(codec, 'resolve_binary_geometry_world', resolve)
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_stream_world', resolve)
     requests = [{'geometry_id': entry['geometry_id'], 'control_step': 0, 'substep_index': i}
                 for i in range(2)]
     before = sha(episode)
@@ -569,7 +582,7 @@ def receipt_budget_fixture(count=1):
 def test_numeric_receipt_preflight_before_any_array_allocation(monkeypatch, kwargs, reason):
     from datafarm.kernel import measurement_geometry_codec as codec
     episode, requests = receipt_budget_fixture(100)
-    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_stream_world',
                         lambda *a, **kw: pytest.fail('allocation before preflight'))
     with pytest.raises(execution.JudgeError, match=reason):
         episode_input.geometry_receipt(object(), episode, requests, **kwargs)
@@ -579,7 +592,7 @@ def test_receipt_preflight_charges_aggregate_retained_lists(monkeypatch):
     from datafarm.kernel import measurement_geometry_codec as codec
     episode, requests = receipt_budget_fixture(100)
     requests += [{'geometry_id':'g','control_step':0,'substep_index':1}]
-    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_stream_world',
                         lambda *a, **kw: pytest.fail('allocation before aggregate preflight'))
     with pytest.raises(execution.JudgeError, match='WORKING_BUDGET'):
         episode_input.geometry_receipt(object(), episode, requests, max_receipt_working_bytes=50000)
@@ -592,7 +605,7 @@ def test_numeric_preparation_checks_phase_clock_before_resolution(monkeypatch, c
     episode, requests = receipt_budget_fixture()
     readings = iter([0., 10000.])
     monkeypatch.setattr(time, clock, lambda: next(readings,10000.))
-    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_stream_world',
                         lambda *a, **kw: pytest.fail('resolution after expired budget'))
     with pytest.raises(execution.JudgeError, match=reason):
         episode_input.geometry_receipt(object(), episode, requests)
@@ -605,7 +618,7 @@ def test_receipt_phase_guard_runs_before_each_resolver(monkeypatch):
     def expired():
         visited.append('guard')
         raise execution.JudgeError('GEOMETRY_PREPARATION_CPU_TIME_EXCEEDED')
-    monkeypatch.setattr(codec, 'resolve_binary_geometry_world',
+    monkeypatch.setattr(codec, 'resolve_binary_geometry_stream_world',
                         lambda *a, **kw: pytest.fail('resolution after guard failure'))
     with pytest.raises(execution.JudgeError, match='CPU_TIME'):
         list(episode_input._iter_requested_geometry(object(), episode, requests,

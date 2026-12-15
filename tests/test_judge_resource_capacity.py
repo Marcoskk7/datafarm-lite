@@ -213,13 +213,13 @@ def test_complete_measurements_reach_current_worker_metadata(tmp_path, monkeypat
     assert all(entry['arrays']['vertices_local']['ref']['sha256'] for entry in
                expected['geometry_catalog']['entries'].values())
     seen = []
-    original = codec.validate_binary_geometry_metadata
+    original = codec.validate_binary_transform_metadata
     def metadata(catalog, transforms, **kwargs):
         assert catalog == expected['geometry_catalog']
         assert transforms == expected['geometry_transforms']
         seen.append(kwargs)
         return original(catalog, transforms, **kwargs)
-    monkeypatch.setattr(codec, 'validate_binary_geometry_metadata', metadata)
+    monkeypatch.setattr(codec, 'validate_binary_transform_metadata', metadata)
     monkeypatch.setattr(codec, 'consume_geometry', lambda *a, **kw: pytest.fail('old geometry consumption'))
     monkeypatch.setattr(worker, 'resource_limits', lambda *a: None)
     payload = dict(episode=deepcopy(projected), source=SOURCE, contract={}, scene={},

@@ -22,13 +22,13 @@ def test_binary_bind_projection_and_logical_contract(tmp_path):
     assert validate_measurements(bound, ep) == bound
     projection = project_episode(ep)
     assert projection["episode_measurements"] == bound
-    field = evidence_path(["episode_measurements", "geometry_transforms", "shapes", "body_pose"])
+    field = evidence_path(["episode_measurements", "geometry_transforms", "samples", "geometry_indices"])
     assert path_exists(projection, field)
     c = contract(ep)
     assert field in c["observations"]["available_fields"]
     c["conditions"][0]["evidence_fields"] = [field]
     assert validate_input(projection, c) == projection
-    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': all(len(r['shapes']) == 3 for r in episode['episode_measurements']['geometry_transforms'])}, {}, 'geometry')"
+    source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': all(len(r['geometry_indices']) == 3 for r in episode['episode_measurements']['geometry_transforms']['samples'])}, {}, 'geometry')"
     # The preserved task failure is never replaced by a successful predicate.
     verdict = run_source(source, projection, c, {}, diagnose_execution=True)
     assert verdict["reason_code"] == "EXECUTION_TIMEOUT:LOCAL_IK_NONCONVERGENCE"
@@ -60,7 +60,7 @@ def test_codec_is_part_of_the_frozen_judge_runtime():
 def test_binary_metadata_paths_not_world_evidence(tmp_path):
     _, ep, _ = measured(tmp_path)
     c = contract(ep)
-    field = evidence_path(["episode_measurements", "geometry_transforms", "shapes", "body_pose"])
+    field = evidence_path(["episode_measurements", "geometry_transforms", "samples", "geometry_indices"])
     assert field in c["observations"]["available_fields"]
     assert not path_exists(project_episode(ep), evidence_path(
         ["episode_measurements", "hard_substeps", "cooked_geometry", "shapes", "vertices_world_m"]))

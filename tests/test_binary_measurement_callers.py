@@ -13,7 +13,7 @@ from datafarm.kernel.store import ArtifactStore, ArtifactIntegrityError
 from datafarm.entry.scene_rollout import _preserve_measurement_failure
 
 
-def fixture(tmp_path, *, binary=True):
+def fixture(tmp_path, *, binary=True, producer=False):
     store = ArtifactStore(tmp_path / "store")
     r = recorder(); r.input({}, {}, {}); r.measured(state(1))
     ep = r.finish("timeout", "LOCAL_IK_NONCONVERGENCE")
@@ -46,11 +46,47 @@ def fixture(tmp_path, *, binary=True):
                 row[source] = {"availability": "available", "coverage": "complete", "shapes": [
                     {**deepcopy(shape), "availability": "available"} for shape in transform["shapes"]
                     if entries[shape["geometry_id"]]["geometry_source"] == source]}
-    return store, ep, raw
+    return store, ep, raw if producer or not binary else pack_capture(store, ep, raw)
+
+
+def pack_capture(store, ep, raw):
+    """Build the current wire fixture from explicit producer in-memory records."""
+    value = deepcopy(raw)
+    if "geometry_catalog" not in value:
+        return value
+    samples = value["geometry_transforms"]
+    value["geometry_transforms"] = codec.publish_binary_transform_stream(
+        store, value["geometry_catalog"], samples, action_count=len(ep["actions"]),
+        substeps=value["configured_substeps"], control_dt_s=ep["setup"]["control_dt_s"],
+        coverage=value["coverage"], unavailable_reason=value.get("unavailable_reason"))
+    offset = 0
+    for row, sample in zip(value["hard_substeps"], samples):
+        records = {shape["geometry_id"]: (offset+i, shape) for i,shape in enumerate(sample["shapes"])}
+        for source in codec.BINARY_GEOMETRY_SOURCES:
+            for shape in row.get(source, {}).get("shapes", []):
+                if shape.get("availability") != "available": continue
+                gid = shape["geometry_id"]
+                if gid in records:
+                    index, original = records[gid]
+                    if any(shape.get(k) != original[k] for k in ("body_pose", "shape_transform", "source_mapping")):
+                        raise ValueError("producer channel/transform mapping differs")
+                    shape["transform_record_index"] = index
+                shape.pop("body_pose", None); shape.pop("shape_transform", None)
+        offset += len(sample["shapes"])
+    return value
+
+
+def producer_fixture(tmp_path, *, binary=True):
+    return fixture(tmp_path, binary=binary, producer=True)
+
+
+def bind_fixture(ep, raw, *, store=None):
+    # Test producer boundary only, never a production legacy-data reader.
+    return measurements.bind_measurements(ep, pack_capture(store, ep, raw) if store is not None else raw, store=store)
 
 
 def test_bind_verifies_static_once_assert_only_metadata(tmp_path, monkeypatch):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     opened = []
     original = store.open_verified_file
     def track(ref, *, max_bytes):
@@ -59,31 +95,31 @@ def test_bind_verifies_static_once_assert_only_metadata(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "open_verified_file", track)
     monkeypatch.setattr(codec, "compress_geometry", lambda *_a, **_k: pytest.fail("JSON compression"))
     monkeypatch.setattr(codec, "resolve_binary_geometry_world", lambda *_a, **_k: pytest.fail("world expansion"))
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    bound = bind_fixture(ep, raw, store=store)
     assert bound["profile"] == "episode-measurements/3"
-    assert len(opened) == 6  # three distinct source entries, two static arrays each
+    assert len(opened) == 7  # three distinct source entries, two static arrays each
     monkeypatch.setattr(store, "open_verified_file", lambda *_: pytest.fail("assert read binary"))
     ep["episode_measurements"] = bound
     assert measurements.assert_measurements_valid(bound, ep) is None
     assert ep["termination"]["reason_code"] == "LOCAL_IK_NONCONVERGENCE"
     raw["geometry_transforms"][0]["shapes"].clear()
-    assert bound["geometry_transforms"][0]["shapes"]
+    assert bound["geometry_transforms"]["samples"][0]["geometry_indices"]
 
 
 def test_missing_store_and_missing_binary_reject_at_bind(tmp_path, monkeypatch):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     with pytest.raises(ValueError, match="artifact store"):
-        measurements.bind_measurements(ep, raw)
+        measurements.bind_measurements(ep, pack_capture(store, ep, raw))
     def missing(*_, max_bytes):
         raise ArtifactIntegrityError("missing binary")
     monkeypatch.setattr(store, "open_verified_file", missing)
     with pytest.raises(ArtifactIntegrityError):
-        measurements.bind_measurements(ep, raw, store=store)
+        bind_fixture(ep, raw, store=store)
 
 
 @pytest.mark.parametrize("mutation", ["tail", "clock", "mapping", "source", "missing_channel", "partial_complete", "diagnostic_clock"])
 def test_binary_integrity_rejection(tmp_path, mutation):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     if mutation == "tail": raw["geometry_transforms"].pop()
     elif mutation == "clock": raw["geometry_transforms"][1]["time_s"] = .11
     elif mutation == "mapping": raw["geometry_transforms"][1]["shapes"][0]["source_mapping"] = {}
@@ -96,11 +132,11 @@ def test_binary_integrity_rejection(tmp_path, mutation):
         if mutation == "diagnostic_clock":
             raw.update(coverage="partial", unavailable_reason="BODY_MAPPING_MISSING")
             raw["geometry_unavailable"][0]["time_s"] = .3
-    with pytest.raises(ValueError): measurements.bind_measurements(ep, raw, store=store)
+    with pytest.raises(ValueError): bind_fixture(ep, raw, store=store)
 
 
 def test_partial_preserves_unavailable_and_never_promotes(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     raw.update(coverage="partial", unavailable_reason="BODY_MAPPING_MISSING")
     raw["geometry_unavailable"] = [{"control_step": 0, "substep_index": 0, "time_s": .05,
         "geometry_source": "source_geometry", "source_mapping": {}, "availability": "unavailable",
@@ -114,14 +150,14 @@ def test_partial_preserves_unavailable_and_never_promotes(tmp_path):
     raw["geometry_unavailable"].extend([{**missing, "control_step": 0, "substep_index": 0, "time_s": .05},
         {"geometry_source": source, "source_mapping": {}, "availability": "unavailable",
          "reason_code": "GEOMETRY_SOURCE_PARTIAL_OR_EMPTY", "control_step": 0, "substep_index": 0, "time_s": .05}])
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    bound = bind_fixture(ep, raw, store=store)
     assert bound["coverage"] == "partial"
     assert bound["geometry_unavailable"] == raw["geometry_unavailable"]
     measurements.assert_measurements_valid(bound, ep)
 
 
 def test_empty_partial_catalog_keeps_failed_channels(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     raw["geometry_catalog"]["entries"].clear()
     for row in raw["geometry_transforms"]: row["shapes"].clear()
     raw.update(coverage="partial", unavailable_reason="ALL_GEOMETRY_UNAVAILABLE")
@@ -131,13 +167,13 @@ def test_empty_partial_catalog_keeps_failed_channels(tmp_path):
             raw["geometry_unavailable"].append({"geometry_source": source, "source_mapping": {},
                 "availability": "unavailable", "reason_code": "ALL_GEOMETRY_UNAVAILABLE",
                 **{k: row[k] for k in ("control_step", "substep_index", "time_s")}})
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    bound = bind_fixture(ep, raw, store=store)
     assert bound["coverage"] == "partial"
 
 
 def test_cpu_non_geometry_fixture_uses_current_profile(tmp_path):
-    _, ep, raw = fixture(tmp_path, binary=False)
-    bound = measurements.bind_measurements(ep, raw)
+    _, ep, raw = producer_fixture(tmp_path, binary=False)
+    bound = bind_fixture(ep, raw)
     assert bound["profile"] == measurements.PROFILE
     measurements.assert_measurements_valid(bound, ep)
     old = deepcopy(bound); old["profile"] = "episode-measurements/1"
@@ -146,7 +182,7 @@ def test_cpu_non_geometry_fixture_uses_current_profile(tmp_path):
 
 @pytest.mark.parametrize("exported", [True, False])
 def test_failure_preserves_unsealed_capture_and_refs_without_retry(tmp_path, exported):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     capture = SimpleNamespace(geometry_catalog=raw["geometry_catalog"], rows=raw["hard_substeps"],
         source_geometry={}, backend_identity={}, count=2, reason="BODY_MAPPING_MISSING")
     def forbidden(*_): pytest.fail("export retried")
@@ -185,7 +221,7 @@ def test_scene_entry_injects_store_and_preserves_binding_exception():
 
 
 def test_failure_preserves_structured_budget_diagnostics(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     capture = SimpleNamespace(geometry_catalog=raw["geometry_catalog"], rows=raw["hard_substeps"],
         source_geometry={}, backend_identity={}, count=2, reason=None)
     error = codec.BinaryGeometryError("nodes exceeded", stage="catalog_validation",
@@ -211,8 +247,8 @@ def test_binary_policy_scope_nested_restore_and_detached():
 
 @pytest.mark.parametrize("mutation", ["missing", "hash", "snapshot", "larger_snapshot"])
 def test_binary_policy_binding_not_metadata_authority(tmp_path, mutation):
-    store, ep, raw = fixture(tmp_path)
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    store, ep, raw = producer_fixture(tmp_path)
+    bound = bind_fixture(ep, raw, store=store)
     if mutation == "missing": bound["source_binding"].pop(codec.BINARY_GEOMETRY_POLICY_KEY)
     elif mutation == "hash": bound["source_binding"][codec.BINARY_GEOMETRY_POLICY_KEY] = "f" * 64
     else: bound["effective_binary_geometry_limits"]["max_nodes"] = 1 if mutation == "snapshot" else 10**12
@@ -222,8 +258,8 @@ def test_binary_policy_binding_not_metadata_authority(tmp_path, mutation):
 
 
 def test_current_scope_enforced_and_policy_mismatch(tmp_path):
-    store, ep, raw = fixture(tmp_path)
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    store, ep, raw = producer_fixture(tmp_path)
+    bound = bind_fixture(ep, raw, store=store)
     limits = {**codec.current_binary_geometry_limits(), "max_nodes": 10}
     with codec.binary_geometry_scope(limits):
         with pytest.raises(ValueError, match="policy binding"):
@@ -232,7 +268,7 @@ def test_current_scope_enforced_and_policy_mismatch(tmp_path):
         raw.update(codec.binary_geometry_binding())
         raw["effective_binary_geometry_limits"] = codec.current_binary_geometry_limits()
         with pytest.raises(codec.BinaryGeometryError) as error:
-            measurements.bind_measurements(ep, raw, store=store)
+            bind_fixture(ep, raw, store=store)
         assert error.value.diagnostics["max_nodes"] == 10
         assert error.value.diagnostics["observed_nodes"] > 10
 
@@ -254,7 +290,7 @@ def test_binary_policy_file_exact_and_duplicate_rejection(tmp_path):
 
 @pytest.mark.parametrize("mutation", ["drop_transform", "wrong_pose", "drop_channel", "anonymous_missing"])
 def test_partial_channel_transform_and_diagnostic_integrity(tmp_path, mutation):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     raw.update(coverage="partial", unavailable_reason="MISSING")
     if mutation == "drop_transform": raw["geometry_transforms"][0]["shapes"].pop()
     elif mutation == "wrong_pose": raw["geometry_transforms"][0]["shapes"][0]["body_pose"][0][3] = 9
@@ -262,11 +298,11 @@ def test_partial_channel_transform_and_diagnostic_integrity(tmp_path, mutation):
     else:
         raw["hard_substeps"][0]["source_geometry"]["shapes"] = [{"availability": "unavailable",
             "geometry_source": "source_geometry", "source_mapping": {}, "reason_code": "MISSING"}]
-    with pytest.raises(ValueError): measurements.bind_measurements(ep, raw, store=store)
+    with pytest.raises(ValueError): bind_fixture(ep, raw, store=store)
 
 
 def test_partial_dropping_both_channel_and_transform_shape_requires_diagnostic(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     raw.update(coverage="partial", unavailable_reason="MISSING")
     removed = raw["geometry_transforms"][1]["shapes"].pop()
     source = raw["geometry_catalog"]["entries"][removed["geometry_id"]]["geometry_source"]
@@ -275,29 +311,29 @@ def test_partial_dropping_both_channel_and_transform_shape_requires_diagnostic(t
     channel_diagnostic = {"control_step": 0, "substep_index": 1, "time_s": .1,
         "geometry_source": source, "source_mapping": {}, "availability": "unavailable", "reason_code": "MISSING"}
     raw["geometry_unavailable"] = [channel_diagnostic]
-    with pytest.raises(ValueError, match="known geometry shape"):
-        measurements.bind_measurements(ep, raw, store=store)
+    with pytest.raises(ValueError, match="known geometry shape|complete indexed shape mapping"):
+        bind_fixture(ep, raw, store=store)
     raw["geometry_unavailable"].append({**channel_diagnostic, "source_mapping": removed["source_mapping"]})
-    assert measurements.bind_measurements(ep, raw, store=store)["coverage"] == "partial"
+    assert bind_fixture(ep, raw, store=store)["coverage"] == "partial"
 
 
 @pytest.mark.parametrize("mutation", ["missing_hash", "wrong_hash", "missing_snapshot", "wrong_snapshot"])
 def test_preseal_capture_policy_must_match_not_silently_overwritten(tmp_path, mutation):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     if mutation == "missing_hash": raw.pop(codec.BINARY_GEOMETRY_POLICY_KEY)
     elif mutation == "wrong_hash": raw[codec.BINARY_GEOMETRY_POLICY_KEY] = "f" * 64
     elif mutation == "missing_snapshot": raw.pop("effective_binary_geometry_limits")
     else: raw["effective_binary_geometry_limits"]["max_nodes"] += 1
     before = deepcopy(raw)
     with pytest.raises(ValueError, match="policy"):
-        measurements.bind_measurements(ep, raw, store=store)
+        bind_fixture(ep, raw, store=store)
     assert raw == before
 
 
 def test_cpu_capture_has_no_binary_policy_fields_even_with_setup_policy(tmp_path):
-    _, ep, raw = fixture(tmp_path, binary=False)
+    _, ep, raw = producer_fixture(tmp_path, binary=False)
     ep["setup"].update(codec.binary_geometry_binding())
-    bound = measurements.bind_measurements(ep, raw)
+    bound = bind_fixture(ep, raw)
     assert codec.BINARY_GEOMETRY_POLICY_KEY not in bound
     assert codec.BINARY_GEOMETRY_POLICY_KEY not in bound["source_binding"]
     assert "effective_binary_geometry_limits" not in bound
@@ -306,18 +342,18 @@ def test_cpu_capture_has_no_binary_policy_fields_even_with_setup_policy(tmp_path
 
 def test_binary_fixture_current_hashes_are_content_bound(tmp_path):
     from datafarm.kernel.io import sha256_json
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     before = deepcopy(raw)
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    bound = bind_fixture(ep, raw, store=store)
     assert raw == before
     assert bound["source_episode_sha256"] == measurements.episode_digest(ep)
     assert bound["trace_sha256"] == measurements.trace_digest(ep)
-    assert sha256_json(bound) == "980804b121e8b1287b82be429b46e3c85b4408f1b83b869f291a7e78da3dbc19"
+    assert sha256_json(bound) == "123d81d25cdefe13e888d8d02bf1f0934f7a6bd74de56fea77a81da7505d4472"
 
 
 def test_bound_top_level_policy_hash_tamper_rejected(tmp_path):
-    store, ep, raw = fixture(tmp_path)
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    store, ep, raw = producer_fixture(tmp_path)
+    bound = bind_fixture(ep, raw, store=store)
     bound[codec.BINARY_GEOMETRY_POLICY_KEY] = "f" * 64
     with pytest.raises(ValueError, match="policy binding"):
         measurements.assert_measurements_valid(bound, ep)
@@ -326,7 +362,7 @@ def test_bound_top_level_policy_hash_tamper_rejected(tmp_path):
 @pytest.mark.parametrize("failure", ["backend_read", "source_unavailable"])
 def test_successful_substep_then_whole_source_failure_binds_partial(tmp_path, failure):
     from datafarm.adapters.sim.newton_measurements import NewtonMeasurementCapture
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     failed = raw["hard_substeps"][1]
     if failure == "backend_read":
         for source in codec.BINARY_GEOMETRY_SOURCES:
@@ -368,23 +404,24 @@ def later_geometry(store, raw):
 
 
 def test_partial_later_identity_discovery_is_not_retroactive(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     late = later_geometry(store, raw)
     raw.update(coverage="partial", unavailable_reason="LATE_DISCOVERY")
     before = deepcopy(raw)
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    bound = bind_fixture(ep, raw, store=store)
     assert raw == before
     assert bound["coverage"] == "partial"
     assert bound["geometry_unavailable"] == []
-    assert late not in bound["geometry_transforms"][0]["shapes"]
+    assert late["geometry_id"] not in [bound["geometry_transforms"]["geometry_ids"][i]
+        for i in bound["geometry_transforms"]["samples"][0]["geometry_indices"]]
     measurements.assert_measurements_valid(bound, ep)
     raw.update(coverage="complete", unavailable_reason=None)
-    with pytest.raises(ValueError, match="known geometry shape"):
-        measurements.bind_measurements(ep, raw, store=store)
+    with pytest.raises(ValueError, match="known geometry shape|complete indexed shape mapping"):
+        bind_fixture(ep, raw, store=store)
 
 
 def test_partial_discovered_identity_requires_diagnostic_on_later_absence(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     late = later_geometry(store, raw)
     raw.update(configured_substeps=3, coverage="partial", unavailable_reason="MISSING")
     raw["hard_substeps"].append(deepcopy(raw["hard_substeps"][0]))
@@ -398,27 +435,27 @@ def test_partial_discovered_identity_requires_diagnostic_on_later_absence(tmp_pa
         "geometry_source": source, "source_mapping": {},
         "availability": "unavailable", "reason_code": "MISSING"}
     raw["geometry_unavailable"] = [diagnostic]
-    with pytest.raises(ValueError, match="known geometry shape"):
-        measurements.bind_measurements(ep, raw, store=store)
+    with pytest.raises(ValueError, match="known geometry shape|complete indexed shape mapping"):
+        bind_fixture(ep, raw, store=store)
     raw["geometry_unavailable"].append({**diagnostic, "source_mapping": late["source_mapping"]})
-    assert measurements.bind_measurements(ep, raw, store=store)["coverage"] == "partial"
+    assert bind_fixture(ep, raw, store=store)["coverage"] == "partial"
 
 
 @pytest.mark.parametrize("mutation", ["drop_transform", "wrong_pose", "wrong_source"])
 def test_later_discovery_preserves_available_transform_consistency(tmp_path, mutation):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     late = later_geometry(store, raw)
     raw.update(coverage="partial", unavailable_reason="LATE_DISCOVERY")
     if mutation == "drop_transform": raw["geometry_transforms"][1]["shapes"].pop()
     elif mutation == "wrong_pose": raw["geometry_transforms"][1]["shapes"][-1]["body_pose"][0][3] = 9
     else: raw["geometry_catalog"]["entries"][late["geometry_id"]]["geometry_source"] = "source_geometry"
     with pytest.raises(ValueError):
-        measurements.bind_measurements(ep, raw, store=store)
+        bind_fixture(ep, raw, store=store)
 
 
 @pytest.mark.parametrize("failure", ["missing_channel", "source_unavailable"])
 def test_whole_source_failure_requires_source_diagnostic(tmp_path, failure):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     raw.update(coverage="partial", unavailable_reason="BACKEND_READ_UNAVAILABLE")
     source = "backend_source_geometry"
     row = raw["hard_substeps"][1]
@@ -427,11 +464,11 @@ def test_whole_source_failure_requires_source_diagnostic(tmp_path, failure):
     raw["geometry_transforms"][1]["shapes"] = [s for s in raw["geometry_transforms"][1]["shapes"]
         if raw["geometry_catalog"]["entries"][s["geometry_id"]]["geometry_source"] != source]
     with pytest.raises(ValueError, match="diagnostic"):
-        measurements.bind_measurements(ep, raw, store=store)
+        bind_fixture(ep, raw, store=store)
 
 
 def test_partial_concrete_diagnostic_discovers_identity_before_publication(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     raw.update(coverage="partial", unavailable_reason="MISSING")
     source = "backend_source_geometry"
     entry = next(e for e in raw["geometry_catalog"]["entries"].values() if e["geometry_source"] == source)
@@ -444,15 +481,15 @@ def test_partial_concrete_diagnostic_discovers_identity_before_publication(tmp_p
             **{k: row[k] for k in ("control_step", "substep_index", "time_s")}})
     raw["geometry_unavailable"].append({**raw["geometry_unavailable"][0],
         "source_mapping": entry["source_identity"]})
-    with pytest.raises(ValueError, match="known geometry shape"):
-        measurements.bind_measurements(ep, raw, store=store)
+    with pytest.raises(ValueError, match="known geometry shape|complete indexed shape mapping"):
+        bind_fixture(ep, raw, store=store)
     raw["geometry_unavailable"].append({**raw["geometry_unavailable"][1],
         "source_mapping": entry["source_identity"]})
-    assert measurements.bind_measurements(ep, raw, store=store)["coverage"] == "partial"
+    assert bind_fixture(ep, raw, store=store)["coverage"] == "partial"
 
 
 def test_complete_historical_revision_preserves_identity_coverage(tmp_path):
-    store, ep, raw = fixture(tmp_path)
+    store, ep, raw = producer_fixture(tmp_path)
     source = "backend_source_geometry"
     old = next(e for e in raw["geometry_catalog"]["entries"].values() if e["geometry_source"] == source)
     new = codec.publish_binary_geometry(store, geometry_source=source,
@@ -464,6 +501,6 @@ def test_complete_historical_revision_preserves_identity_coverage(tmp_path):
     raw["hard_substeps"][1][source]["shapes"][0]["geometry_id"] = new["geometry_id"]
     for shape in raw["geometry_transforms"][1]["shapes"]:
         if shape["geometry_id"] == old["geometry_id"]: shape["geometry_id"] = new["geometry_id"]
-    bound = measurements.bind_measurements(ep, raw, store=store)
+    bound = bind_fixture(ep, raw, store=store)
     assert bound["coverage"] == "complete"
     measurements.assert_measurements_valid(bound, ep)
