@@ -252,6 +252,8 @@ class NewtonMeasurementCapture:
         self.store = store
         self._entries = {}
         self._static_fingerprints = {}
+        self._pending_fingerprints = {}
+        self.publication_diagnostics = []
         self.geometry_catalog = {"schema": BINARY_GEOMETRY_SCHEMA, "entries": {}}
         self.nodes = list(nodes); self.rows = []; self.max_samples = max_samples
         if type(verify_geometry_pose) is not bool:
@@ -290,17 +292,90 @@ class NewtonMeasurementCapture:
                     digest.update(chunk.tobytes(order="C"))
         fingerprint = digest.hexdigest()
         previous = self._static_fingerprints.get(key)
-        self._static_fingerprints[key] = fingerprint
+        self._pending_fingerprints[key] = fingerprint
         return previous != fingerprint
+
+    def _publication_preflight(self, key, identity, shape_type, vertices, affine, topology):
+        """Hash exact NPY output to a bounded sink before creating any files.
+
+        Charge retained catalog revisions, including entries with shared blobs,
+        exactly as catalog validation does. Returning to an existing revision
+        consumes no additional catalog/artifact budget.
+        """
+        import hashlib
+        import numpy as np
+        from datafarm.kernel.measurement_geometry_codec import (
+            BINARY_GEOMETRY_MEDIA, _binary_affine, _binary_cap, _binary_entry,
+            _binary_json_digest, _binary_structure, _binary_topology,
+        )
+        limits = self._binary_policy_limits
+        arrays = {"vertices_local": np.asarray(vertices), **(topology or {})}
+        descriptors = {}
+        for name, array in arrays.items():
+            if not isinstance(array, np.ndarray) or array.dtype.hasobject or array.dtype.kind not in ("f", "i", "u"):
+                raise ValueError("numeric numpy arrays required")
+            descriptors[name] = {"ref": {"kind": "measurement.geometry-array", "sha256": "0" * 64,
+                "media_type": BINARY_GEOMETRY_MEDIA}, "dtype": array.dtype.str,
+                "shape": list(array.shape), "nbytes": array.nbytes, "file_bytes": array.nbytes + 1}
+        entry = {"geometry_source": key[0], "source_identity": identity, "shape_type": shape_type,
+                 "local_transform": _binary_affine(affine).tolist(), "arrays": descriptors}
+        digest = _binary_json_digest(entry)
+        entry.update(geometry_id=digest, geometry_hash=digest)
+        _binary_structure(entry, limits)
+        _binary_entry(entry)
+        _binary_cap(sum(a.nbytes for a in arrays.values()), limits["max_expanded_bytes"],
+                    "expanded_bytes", "publish_preflight", entry)
+        _binary_topology(arrays)
+
+        class NpyDigestSink:
+            def __init__(self):
+                self.digest = hashlib.sha256()
+                self.size = 0
+
+            def write(self, chunk):
+                self.digest.update(chunk)
+                self.size += len(chunk)
+                return len(chunk)
+
+        for name, array in arrays.items():
+            sink = NpyDigestSink()
+            np.save(sink, array, allow_pickle=False)
+            descriptors[name]["ref"]["sha256"] = sink.digest.hexdigest()
+            descriptors[name]["file_bytes"] = sink.size
+        digest = _binary_json_digest({k: v for k, v in entry.items()
+                                      if k not in ("geometry_id", "geometry_hash")})
+        entry.update(geometry_id=digest, geometry_hash=digest)
+        entries = self.geometry_catalog["entries"]
+        if digest not in entries:
+            _binary_cap(len(entries) + 1, limits["max_catalog_entries"], "catalog_entries",
+                        "aggregate_publication_preflight", entry)
+            total = sum(d["file_bytes"] for e in entries.values() for d in e["arrays"].values())
+            total += sum(d["file_bytes"] for d in descriptors.values())
+            _binary_cap(total, limits["max_artifact_bytes"], "artifact_bytes",
+                        "aggregate_publication_preflight", entry)
+            _binary_structure({"schema": self.geometry_catalog["schema"],
+                               "entries": {**entries, digest: entry}}, limits)
+        return entry
 
     def _publish(self, key, identity, shape_type, vertices, affine, topology=None):
         self._assert_binary_policy()
-        from datafarm.kernel.measurement_geometry_codec import publish_binary_geometry
-        entry = publish_binary_geometry(self.store, geometry_source=key[0],
-            source_identity=identity, shape_type=shape_type, vertices_local=vertices,
-            local_transform=affine, topology=topology, limits=self._binary_policy_limits)
+        from datafarm.kernel.measurement_geometry_codec import publish_binary_geometry, BinaryGeometryError
+        try:
+            candidate = self._publication_preflight(key, identity, shape_type, vertices, affine, topology)
+            entry = self.geometry_catalog["entries"].get(candidate["geometry_id"])
+            if entry is None:
+                entry = publish_binary_geometry(self.store, geometry_source=key[0],
+                    source_identity=identity, shape_type=shape_type, vertices_local=vertices,
+                    local_transform=affine, topology=topology, limits=self._binary_policy_limits)
+                if entry != candidate:
+                    raise ValueError("geometry changed after publication preflight")
+        except BinaryGeometryError as exc:
+            self.publication_diagnostics.append(deepcopy(exc.diagnostics))
+            raise
         self._entries[key] = entry
         self.geometry_catalog["entries"][entry["geometry_id"]] = entry
+        if key in self._pending_fingerprints:
+            self._static_fingerprints[key] = self._pending_fingerprints.pop(key)
         return entry
 
     @staticmethod
@@ -360,6 +435,7 @@ class NewtonMeasurementCapture:
         self._source_bindings = []
         self._entries.clear()
         self._static_fingerprints.clear()
+        self._pending_fingerprints.clear()
         self._source_readers.clear()
         self.geometry_catalog["entries"].clear()
         meshes = []
@@ -514,6 +590,8 @@ class NewtonMeasurementCapture:
             except Exception as exc:
                 row.update(availability="unavailable", reason_code="BACKEND_READ_UNAVAILABLE",
                            error_type=type(exc).__name__)
+                if getattr(exc, "diagnostics", None) is not None:
+                    row["diagnostics"] = deepcopy(exc.diagnostics)
                 self.reason = "BACKEND_READ_UNAVAILABLE"
             self.rows.append(row); index += 1
         manager._step_solver = classmethod(measured)
@@ -558,6 +636,7 @@ class NewtonMeasurementCapture:
                 "configured_substeps": self.count, "backend_identity": self.backend_identity,
                 "hard_substeps": self.rows, "geometry_catalog": self.geometry_catalog,
                 "geometry_transforms": transforms, "geometry_unavailable": unavailable,
+                "publication_diagnostics": deepcopy(self.publication_diagnostics),
                 "source_geometry": self.source_geometry or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
                 "coverage": "complete" if complete else "partial",
                 "unavailable_reason": self.reason or ("GEOMETRY_UNAVAILABLE" if unavailable else

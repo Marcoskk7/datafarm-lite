@@ -166,6 +166,10 @@ def test_cooked_mesh_mutation_static_lock(tmp_path):
     c._lock_static(("cooked_geometry", 0), identity, [7, 0], vertices, faces)
     vertices[0, 0] = -0.
     assert c._lock_static(("cooked_geometry", 0), identity, [7, 0], vertices, faces)
+    # A staged fingerprint is not reusable until its publication succeeds.
+    assert c._lock_static(("cooked_geometry", 0), identity, [7, 0], vertices, faces)
+    c._publish(("cooked_geometry", 0), identity, "7", vertices, np.eye(4),
+               {"triangle_indices": faces})
     assert not c._lock_static(("cooked_geometry", 0), identity, [7, 0], vertices, faces)
 
 
@@ -346,3 +350,179 @@ def test_newton_export_actual_binary_binding(tmp_path):
     bound = bind_measurements(ep, exported, store=c.store)
     validate_measurements(bound, ep)
     assert bound["effective_binary_geometry_limits"] == exported["effective_binary_geometry_limits"]
+
+
+def backend_fixture():
+    source = SimpleNamespace(vertices=np.array([[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]], dtype=np.float32),
+                             indices=np.array([0, 1, 2], dtype=np.int32))
+    model = SimpleNamespace(body_label=[], shape_transform=[[0, 0, 0, 0, 0, 0, 1]],
+        shape_scale=[[1., 1., 1.]], shape_type=[8], shape_body=[-1], shape_label=["mesh"], shape_source=[source])
+    return source, model, SimpleNamespace(body_q=[])
+
+
+@pytest.mark.parametrize("source_kind", ["backend", "usd"])
+@pytest.mark.parametrize("failure", ["nonfinite", "publication"])
+def test_failed_revision_never_commits_or_reuses_old_geometry(tmp_path, monkeypatch, source_kind, failure):
+    from copy import deepcopy
+    from datafarm.kernel import measurement_geometry_codec as codec
+    c = capture(tmp_path)
+    source, model, output = backend_fixture()
+    if source_kind == "backend":
+        key = ("backend_source_geometry", 0)
+        read = lambda: backend_source_geometry(model, output, [], capture=c)
+        first = read()
+    else:
+        key = ("source_geometry", 0)
+        identity = {"body_index": 0}
+        affine = np.eye(4)
+        topology = {"face_vertex_counts": np.array([3], dtype=np.int32),
+                    "face_vertex_indices": source.indices}
+        c._lock_static(key, identity, source.vertices, affine, *topology.values())
+        entry = c._publish(key, identity, "usd_mesh", source.vertices, affine, topology)
+        c.source_geometry = {"meshes": [{"geometry_id": entry["geometry_id"]}]}
+        c._source_bindings = [0]
+        c._source_readers[0] = lambda: (source.vertices, affine, topology)
+        output.body_q = [[0, 0, 0, 0, 0, 0, 1]]
+        read = lambda: c.source_world_geometry(model, output)
+        first = read()
+    old = deepcopy(c.geometry_catalog)
+    fingerprints = c._static_fingerprints.copy()
+    publisher = codec.publish_binary_geometry
+    source.vertices[0, 0] = np.nan if failure == "nonfinite" else 9
+    calls = []
+    if failure == "publication":
+        def fail(*args, **kwargs):
+            calls.append(1)
+            raise ValueError("injected publication failure")
+        monkeypatch.setattr(codec, "publish_binary_geometry", fail)
+    for _ in range(2):
+        if source_kind == "usd":
+            with pytest.raises(ValueError):
+                read()
+        else:
+            result = read()
+            assert result["coverage"] == "partial"
+            assert result["shapes"][0]["availability"] == "unavailable"
+        assert c.geometry_catalog == old
+        assert c._static_fingerprints == fingerprints
+        assert c._entries[key]["geometry_id"] == first["shapes"][0]["geometry_id"]
+    if failure == "publication":
+        assert len(calls) == 2
+        monkeypatch.setattr(codec, "publish_binary_geometry", publisher)
+    source.vertices[0, 0] = 9
+    repaired = read()
+    assert repaired["coverage"] == "complete"
+    assert repaired["shapes"][0]["geometry_id"] != first["shapes"][0]["geometry_id"]
+    assert c._static_fingerprints != fingerprints
+    assert len(c.geometry_catalog["entries"]) == 2
+    assert all(c.geometry_catalog["entries"][gid] == entry for gid, entry in old["entries"].items())
+
+
+@pytest.mark.parametrize("budget", ["max_catalog_entries", "max_artifact_bytes"])
+@pytest.mark.parametrize("revision", [False, True])
+def test_aggregate_publication_rejected_before_files_and_retains_old(tmp_path, monkeypatch, budget, revision):
+    from copy import deepcopy
+    from datafarm.kernel import measurement_geometry_codec as codec
+    limits = codec.current_binary_geometry_limits()
+    vertices = np.array([[1., 2., 3.]], dtype=np.float32)
+    # NPY v1 header for this array is 128 bytes; exact boundary allows one entry.
+    limits[budget] = 1 if budget == "max_catalog_entries" else vertices.nbytes + 128
+    with codec.binary_geometry_scope(limits):
+        c = capture(tmp_path)
+        key = ("source_geometry", 0)
+        identity = {"mesh_index": 0}
+        c._lock_static(key, identity, vertices)
+        old_entry = c._publish(key, identity, "mesh", vertices, np.eye(4))
+        old = deepcopy(c.geometry_catalog)
+        fingerprints = c._static_fingerprints.copy()
+        paths = {p.relative_to(c.store.root): p.read_bytes() for p in c.store.root.rglob('*') if p.is_file()}
+        candidate_key = key if revision else ("source_geometry", 1)
+        candidate_identity = identity if revision else {"mesh_index": 1}
+        vertices[0, 0] = 4
+        def forbidden(*args, **kwargs):
+            pytest.fail("new file publication reached despite aggregate budget")
+        monkeypatch.setattr(codec, "publish_binary_geometry", forbidden)
+        monkeypatch.setattr(c.store, "put_file", forbidden)
+        for _ in range(2):
+            assert c._lock_static(candidate_key, candidate_identity, vertices)
+            with pytest.raises(codec.BinaryGeometryError) as error:
+                c._publish(candidate_key, candidate_identity, "mesh", vertices, np.eye(4))
+            diag = error.value.diagnostics
+            resource = "catalog_entries" if budget == "max_catalog_entries" else "artifact_bytes"
+            assert diag["reason_code"] == "GEOMETRY_BUDGET_EXCEEDED"
+            assert diag["processing_stage"] == "aggregate_publication_preflight"
+            assert diag["geometry_source"] == "source_geometry" and diag["geometry_id"]
+            assert diag[resource] > diag["max_" + resource]
+            assert c.geometry_catalog == old and c._static_fingerprints == fingerprints
+            assert c._entries[key] == old_entry
+        assert len(c.publication_diagnostics) == 2
+        exported = c.export({"actions": []})
+        assert exported["publication_diagnostics"] == c.publication_diagnostics
+        exported["publication_diagnostics"].clear()
+        assert len(c.publication_diagnostics) == 2
+        assert paths == {p.relative_to(c.store.root): p.read_bytes() for p in c.store.root.rglob('*') if p.is_file()}
+        # Exact existing revision is allowed at capacity, without any publication.
+        vertices[0, 0] = 1
+        c._lock_static(key, identity, vertices)
+        assert c._publish(key, identity, "mesh", vertices, np.eye(4)) == old_entry
+
+
+def test_aggregate_repeated_blobs_charged_per_catalog_entry(tmp_path, monkeypatch):
+    from datafarm.kernel import measurement_geometry_codec as codec
+    vertices = np.array([[1., 2., 3.]])
+    limits = codec.current_binary_geometry_limits()
+    limits["max_artifact_bytes"] = vertices.nbytes + 128
+    with codec.binary_geometry_scope(limits):
+        c = capture(tmp_path)
+        c._publish(("source_geometry", 0), {"id": 0}, "mesh", vertices, np.eye(4))
+        monkeypatch.setattr(c.store, "put_file", lambda *a, **kw: pytest.fail("publication before cap"))
+        with pytest.raises(codec.BinaryGeometryError, match="aggregate_publication_preflight"):
+            c._publish(("backend_source_geometry", 0), {"id": 0}, "mesh", vertices, np.eye(4))
+        assert len(c.geometry_catalog["entries"]) == 1
+
+
+def test_cooked_failed_revision_retries_without_stale_available_shape(tmp_path):
+    from copy import deepcopy
+    c = capture(tmp_path)
+    compiled = SimpleNamespace(ngeom=1, nmesh=1, geom_bodyid=np.array([0]), geom_type=np.array([7]),
+        geom_size=np.ones((1, 3)), geom_dataid=np.array([0]), mesh_vertadr=np.array([0]),
+        mesh_vertnum=np.array([3]), mesh_vert=np.eye(3, dtype=np.float32),
+        mesh_faceadr=np.array([0]), mesh_facenum=np.array([1]), mesh_face=np.array([[0, 1, 2]], dtype=np.int32))
+    solver = SimpleNamespace(mj_model=compiled, mjc_geom_to_newton_shape=[[0]],
+        mjw_model=SimpleNamespace(geom_pos=[[[0, 0, 0]]], geom_quat=[[[1, 0, 0, 0]]]))
+    model, output = SimpleNamespace(shape_body=[-1], body_label=[]), SimpleNamespace(body_q=[])
+    read = lambda: cooked_geometry(solver, [], backend_model=model, output=output, capture=c)
+    first = read()
+    old, fingerprints = deepcopy(c.geometry_catalog), c._static_fingerprints.copy()
+    compiled.mesh_face[0, 2] = 3
+    for _ in range(2):
+        current = read()
+        assert current["coverage"] == "partial"
+        assert current["shapes"][0]["availability"] == "unavailable"
+        assert c.geometry_catalog == old and c._static_fingerprints == fingerprints
+    compiled.mesh_face[0] = [2, 1, 0]
+    second = read()
+    assert second["coverage"] == "complete"
+    assert first["shapes"][0]["geometry_id"] != second["shapes"][0]["geometry_id"]
+    assert len(c.geometry_catalog["entries"]) == 2
+
+
+def test_aggregate_topology_headers_exact_boundary_no_temporary_file(tmp_path, monkeypatch):
+    import tempfile
+    from datafarm.kernel import measurement_geometry_codec as codec
+    limits = codec.current_binary_geometry_limits()
+    vertices = np.eye(3, dtype=np.float32)
+    topology = {"triangle_indices": np.array([0, 1, 2], dtype=np.int32)}
+    entry_size = vertices.nbytes + topology["triangle_indices"].nbytes + 256
+    limits["max_artifact_bytes"] = entry_size * 2 - 1
+    with codec.binary_geometry_scope(limits):
+        c = capture(tmp_path)
+        first = c._publish(("source_geometry", 0), {"id": 0}, "mesh", vertices, np.eye(4), topology)
+        assert sum(d["file_bytes"] for d in first["arrays"].values()) == entry_size
+        monkeypatch.setattr(tempfile, "TemporaryDirectory", lambda *a, **kw: pytest.fail("temporary file before cap"))
+        monkeypatch.setattr(tempfile, "mkstemp", lambda *a, **kw: pytest.fail("snapshot before cap"))
+        with pytest.raises(codec.BinaryGeometryError) as error:
+            c._publish(("source_geometry", 1), {"id": 1}, "mesh", vertices, np.eye(4), topology)
+        assert error.value.diagnostics["artifact_bytes"] == entry_size * 2
+        assert error.value.diagnostics["max_artifact_bytes"] == entry_size * 2 - 1
+        assert c.geometry_catalog["entries"] == {first["geometry_id"]: first}
