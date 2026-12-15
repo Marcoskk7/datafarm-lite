@@ -36,7 +36,8 @@ def path_exists(value, encoded, *, geometry_catalog=None):
     if parts[0] == "episode_measurements" and is_binary_measurement(value.get("episode_measurements")):
         # World vertices require verified ArtifactStore resolution. Metadata
         # cannot masquerade as the requested numeric geometric evidence.
-        if any(p in {"vertices_world_m", "vertices_world", "world_vertices"} for p in parts):
+        if any(p in {"vertices_world_m", "vertices_world", "world_vertices", "body_pose",
+                     "shape_transform", "matrices_world", "normal_world"} for p in parts):
             return False
     if parts[0] == "episode_measurements" and geometry_catalog is None:
         geometry_catalog = validated_geometry_catalog(value)
@@ -67,9 +68,9 @@ def is_binary_measurement(measurement):
 
 def validate_binary_measurement_metadata(value):
     """Descriptor/clock verification only; never claim binary/world evidence."""
-    from datafarm.kernel.measurement_geometry_codec import validate_binary_geometry_metadata
+    from datafarm.kernel.measurement_geometry_codec import validate_binary_transform_metadata
     m = value["episode_measurements"]
-    return validate_binary_geometry_metadata(
+    return validate_binary_transform_metadata(
         m["geometry_catalog"], m["geometry_transforms"],
         action_count=len(value["actions"]), substeps=m["configured_substeps"],
         control_dt_s=value["control_dt_s"], coverage=m["coverage"],
@@ -308,7 +309,7 @@ def _iter_requested_geometry(store, episode, requests, *, limits, phase_check=No
     exposing them to generated predicates; metadata paths alone are insufficient.
     """
     from datafarm.kernel.measurement_geometry_codec import (
-        resolve_binary_geometry_world, _binary_limits, BinaryGeometryError,
+        resolve_binary_geometry_stream_world, _binary_limits, BinaryGeometryError,
     )
     policy = _binary_limits(limits)
     from datafarm.kernel.measurement_geometry_codec import current_binary_geometry_limits
@@ -337,7 +338,7 @@ def _iter_requested_geometry(store, episode, requests, *, limits, phase_check=No
             raise BinaryGeometryError('GEOMETRY_BUDGET_EXCEEDED', stage='judge_requested_geometry',
                                       expanded_bytes=total + 1,
                                       max_expanded_bytes=policy['max_expanded_bytes'])
-        evidence = resolve_binary_geometry_world(
+        evidence = resolve_binary_geometry_stream_world(
             store, measurement['geometry_catalog'], measurement['geometry_transforms'],
             request['geometry_id'], control_step=request['control_step'],
             substep_index=request['substep_index'], action_count=len(episode['actions']),
@@ -476,7 +477,15 @@ def validate_geometry_receipt(receipt, episode):
     requests, records = receipt['requests'], receipt['records']
     if type(requests) is not list or not requests or type(records) is not list or len(requests) != len(records):
         raise ValueError('derived geometry request coverage differs')
-    catalog = episode['episode_measurements']['geometry_catalog']['entries']
+    m = episode['episode_measurements']
+    catalog = m['geometry_catalog']['entries']
+    from datafarm.kernel.measurement_geometry_codec import validate_binary_transform_metadata
+    validate_binary_transform_metadata(m['geometry_catalog'], m['geometry_transforms'],
+        action_count=len(episode['actions']), substeps=m['configured_substeps'],
+        control_dt_s=episode['control_dt_s'], coverage=m['coverage'],
+        unavailable_reason=m.get('unavailable_reason'))
+    samples = {(s['control_step'], s['substep_index']): s
+               for s in m['geometry_transforms']['samples']}
     seen = set()
     for request, record in zip(requests, records):
         if type(request) is not dict or set(request) != {'geometry_id','control_step','substep_index'}:
@@ -495,7 +504,10 @@ def validate_geometry_receipt(receipt, episode):
         if (type(step) is not int or type(sub) is not int or not 0 <= step < len(episode['actions'])
                 or not 0 <= sub < m['configured_substeps']):
             raise ValueError('derived geometry sample outside clock')
-        sample = m['geometry_transforms'][step * m['configured_substeps'] + sub]
+        sample = samples.get((step, sub))
+        if sample is None or request['geometry_id'] not in [
+                m['geometry_transforms']['geometry_ids'][i] for i in sample['geometry_indices']]:
+            raise ValueError('derived geometry revision/sample unavailable')
         if record.get('time_s') != sample['time_s'] or record.get('geometry_source') != entry['geometry_source']:
             raise ValueError('derived geometry source/time differs')
         vertices = record.get('vertices_world_m')

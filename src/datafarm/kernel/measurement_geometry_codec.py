@@ -713,19 +713,33 @@ def _binary_json_digest(value):
 
 
 def _binary_structure(value, limits):
-    """Charge actual descriptors/transform nodes, never hypothetical vertex lists."""
+    """Charge every serialized node once, including repeated dynamic matrices.
+
+    This is a whole-envelope complexity budget, not a per-sample allowance.
+    Source/clock context is diagnostic only: it must never reset the counter or
+    exempt identical transforms, which still occupy distinct wire records.
+    """
     nodes = wire = 0
-    def visit(item, depth):
+    catalog = value.get("catalog", {}) if type(value) is dict else {}
+    entries = catalog.get("entries", {}) if type(catalog) is dict else {}
+    entries = entries if type(entries) is dict else {}
+    def visit(item, depth, entry=None, sample=None):
         nonlocal nodes
+        if type(item) is dict:
+            if "control_step" in item and "substep_index" in item:
+                sample = item
+            if "geometry_id" in item:
+                candidate = entries.get(item["geometry_id"]) if type(item["geometry_id"]) is str else None
+                entry = candidate if type(candidate) is dict else item
         nodes += 1
-        _binary_cap(nodes, limits["max_nodes"], "nodes", "descriptor_validation")
-        _binary_cap(depth, limits["max_depth"], "depth", "descriptor_validation")
+        _binary_cap(nodes, limits["max_nodes"], "nodes", "descriptor_validation", entry, sample)
+        _binary_cap(depth, limits["max_depth"], "depth", "descriptor_validation", entry, sample)
         if type(item) is dict:
             if any(type(k) is not str for k in item):
                 raise ValueError("string descriptor keys required")
-            for child in item.values(): visit(child, depth + 1)
+            for child in item.values(): visit(child, depth + 1, entry, sample)
         elif type(item) is list:
-            for child in item: visit(child, depth + 1)
+            for child in item: visit(child, depth + 1, entry, sample)
         elif type(item) not in (str, int, float, bool, type(None)):
             raise ValueError("plain JSON descriptors required")
     visit(value, 0)
@@ -1151,3 +1165,364 @@ def resolve_binary_geometry_plane_world(store, catalog, transforms, geometry_id,
             "control_step": control_step, "substep_index": substep_index, "time_s": sample["time_s"],
             "normal_world": coefficients[:3], "offset_world_m": float(-coefficients[3]),
             "extent": "unbounded", "expanded_bytes": _ANALYTIC_PLANE_WORLD_BYTES}
+
+# Dynamic matrices are numeric payload, not millions of JSON scalar nodes.
+# No legacy decoder: producers opt into this explicit current stream API.
+BINARY_TRANSFORM_SCHEMA = "binary-transform-stream/1"
+
+
+def _transform_catalog(catalog, limits):
+    if (type(catalog) is not dict or set(catalog) != {"schema", "entries"}
+            or catalog["schema"] != BINARY_GEOMETRY_SCHEMA
+            or type(catalog["entries"]) is not dict):
+        raise ValueError("current binary geometry catalog required")
+    _binary_cap(len(catalog["entries"]), limits["max_catalog_entries"],
+                "catalog_entries", "transform_metadata")
+    total = 0
+    identities = {}
+    for gid, entry in catalog["entries"].items():
+        arrays = _binary_entry(entry)
+        if gid != entry["geometry_id"]:
+            raise ValueError("catalog key/geometry identity differs")
+        total += sum(d["file_bytes"] for d in arrays.values())
+        identities[gid] = _binary_json_digest({"source": entry["geometry_source"],
+                                              "identity": entry["source_identity"]})
+    return total, identities
+
+
+def _transform_descriptor(descriptor, records):
+    import numpy as np
+    if type(descriptor) is not dict or set(descriptor) != {"ref", "dtype", "shape", "nbytes", "file_bytes"}:
+        raise ValueError("exact transform array descriptor required")
+    ref = descriptor["ref"]
+    if (type(ref) is not dict or set(ref) != {"kind", "sha256", "media_type"}
+            or ref["kind"] != "measurement.geometry-array" or ref["media_type"] != BINARY_GEOMETRY_MEDIA
+            or not _digest_ok(ref["sha256"])):
+        raise ValueError("hash-bound transform artifact required")
+    if (descriptor["dtype"] != np.dtype("<f8").str
+            or type(descriptor["shape"]) is not list
+            or any(type(n) is not int for n in descriptor["shape"])
+            or descriptor["shape"] != [records, 2, 4, 4]
+            or type(descriptor["nbytes"]) is not int or descriptor["nbytes"] != records * 256
+            or type(descriptor["file_bytes"]) is not int
+            or descriptor["file_bytes"] <= descriptor["nbytes"]):
+        raise ValueError("exact float64 transform shape/size required")
+
+
+def validate_binary_transform_metadata(catalog, stream, *, action_count, substeps,
+                                       control_dt_s, limits=None, coverage="complete",
+                                       unavailable_reason=None):
+    """Validate compact indices, hashes and complete clocks; no binary reads.
+
+    geometry_ids index immutable catalog revisions (sources never coalesce).
+    samples keep their actual clocks and ordered geometry_indices. Matrix rows
+    follow samples then indices, including every repeated transform occurrence.
+
+    Empty catalogs preserve failed capture only with partial coverage and an
+    explicit reason; their samples must have no shape indices. Zero actions
+    require zero samples. A nonempty catalog with zero actions can be complete
+    for static metadata (no dynamic execution is implied); an empty catalog can
+    never claim complete geometry, including when action_count is zero.
+    """
+    limits = _binary_limits(limits)
+    static_bytes, identities = _transform_catalog(catalog, limits)
+    if (type(stream) is not dict or set(stream) !=
+            {"schema", "geometry_ids", "samples", "matrices", "stream_hash"}
+            or stream["schema"] != BINARY_TRANSFORM_SCHEMA):
+        raise ValueError("current binary transform stream required")
+    _binary_structure({"catalog": catalog, "transforms": stream}, limits)
+    if stream["stream_hash"] != _binary_json_digest({k: v for k, v in stream.items() if k != "stream_hash"}):
+        raise ValueError("transform stream hash differs")
+    gids, samples = stream["geometry_ids"], stream["samples"]
+    if (type(gids) is not list or any(type(gid) is not str for gid in gids)
+            or gids != sorted(catalog["entries"])):
+        raise ValueError("exact sorted catalog revision index required")
+    if (type(action_count) is not int or action_count < 0 or type(substeps) is not int or substeps <= 0
+            or type(control_dt_s) not in (int, float) or not math.isfinite(control_dt_s) or control_dt_s <= 0):
+        raise ValueError("explicit finite dynamic clock required")
+    if (coverage not in ("complete", "partial")
+            or coverage == "complete" and unavailable_reason is not None
+            or coverage == "partial" and (type(unavailable_reason) is not str or not unavailable_reason.strip())):
+        raise ValueError("explicit transform coverage/reason required")
+    if not catalog["entries"] and coverage != "partial":
+        raise ValueError("empty geometry catalog requires partial coverage and explicit reason")
+    if (type(samples) is not list or len(samples) > action_count * substeps
+            or coverage == "complete" and len(samples) != action_count * substeps):
+        raise ValueError("complete dynamic substep coverage required")
+    records = 0
+    previous = -1
+    identity_count = len(set(identities.values()))
+    for i, sample in enumerate(samples):
+        if type(sample) is not dict or set(sample) != {"control_step", "substep_index", "time_s", "geometry_indices"}:
+            raise ValueError("exact indexed dynamic sample required")
+        step, sub, time = sample["control_step"], sample["substep_index"], sample["time_s"]
+        if (type(step) is not int or type(sub) is not int or not 0 <= step < action_count
+                or not 0 <= sub < substeps):
+            raise ValueError("dynamic geometry clock outside range")
+        absolute = step * substeps + sub
+        if (absolute <= previous or coverage == "complete" and absolute != i
+                or type(time) not in (int, float) or not math.isfinite(time)
+                or abs(time - (step + (sub + 1) / substeps) * control_dt_s) > 1e-10):
+            raise ValueError("dynamic geometry clock differs")
+        previous = absolute
+        indices = sample["geometry_indices"]
+        if (type(indices) is not list or any(type(n) is not int or not 0 <= n < len(gids) for n in indices)
+                or len(indices) > identity_count
+                or coverage == "complete" and len(indices) != identity_count):
+            raise ValueError("complete indexed shape mapping required")
+        active = [identities[gids[n]] for n in indices]
+        if len(set(active)) != len(active):
+            raise ValueError("duplicate active source geometry revision")
+        records += len(indices)
+    _transform_descriptor(stream["matrices"], records)
+    total = static_bytes + stream["matrices"]["file_bytes"]
+    _binary_cap(total, limits["max_artifact_bytes"], "artifact_bytes", "transform_metadata")
+    _binary_cap(stream["matrices"]["nbytes"], limits["max_expanded_bytes"],
+                "expanded_bytes", "transform_metadata")
+    return {"schema": BINARY_TRANSFORM_SCHEMA, "dynamic_samples": len(samples),
+            "transform_records": records, "artifact_bytes": total,
+            "coverage": coverage, "unavailable_reason": unavailable_reason,
+            "binary_verified": False, "world_expanded": False}
+
+
+def publish_binary_transform_stream(store, catalog, transforms, *, action_count, substeps,
+                                    control_dt_s, limits=None, coverage="complete",
+                                    unavailable_reason=None):
+    """Publish every input matrix, ordered and lossless at float64 precision.
+
+    Input is the producer's in-memory sample/shape records, NOT a persisted legacy
+    format. No world expansion, static array duplication or compatibility path.
+    All metadata, matrices and budgets are checked before put_file is called.
+    """
+    import numpy as np
+    import tempfile
+    from pathlib import Path
+    limits = _binary_limits(limits)
+    _transform_catalog(catalog, limits)
+    if type(transforms) is not list:
+        raise ValueError("producer dynamic sample records required")
+    gids = sorted(catalog["entries"])
+    index = {gid: i for i, gid in enumerate(gids)}
+    samples = []
+    records = 0
+    for sample in transforms:
+        if type(sample) is not dict or set(sample) != {"control_step", "substep_index", "time_s", "shapes"}:
+            raise ValueError("exact producer dynamic sample required")
+        if type(sample["shapes"]) is not list:
+            raise ValueError("producer shape list required")
+        indices = []
+        for shape in sample["shapes"]:
+            if type(shape) is not dict or set(shape) != {"geometry_id", "body_pose", "shape_transform", "source_mapping"}:
+                raise ValueError("exact producer dynamic shape required")
+            gid = shape["geometry_id"]
+            if type(gid) is not str or gid not in index:
+                raise ValueError("unresolved dynamic geometry")
+            if shape["source_mapping"] != catalog["entries"][gid]["source_identity"]:
+                raise ValueError("dynamic source mapping differs")
+            _binary_affine(shape["body_pose"])
+            _binary_affine(shape["shape_transform"])
+            indices.append(index[gid])
+        records += len(indices)
+        samples.append({k: sample[k] for k in ("control_step", "substep_index", "time_s")}
+                       | {"geometry_indices": indices})
+    # NPY 1.0 header for this fixed numeric dtype/rank is small; use the actual
+    # numpy header writer so preflight and published bytes agree exactly.
+    import io
+    header = io.BytesIO()
+    np.lib.format.write_array_header_1_0(header,
+        {"descr": np.dtype("<f8").str, "fortran_order": False, "shape": (records, 2, 4, 4)})
+    descriptor = {"ref": {"kind": "measurement.geometry-array", "sha256": "0" * 64,
+                           "media_type": BINARY_GEOMETRY_MEDIA},
+                  "dtype": np.dtype("<f8").str, "shape": [records, 2, 4, 4],
+                  "nbytes": records * 256, "file_bytes": records * 256 + header.tell()}
+    stream = {"schema": BINARY_TRANSFORM_SCHEMA, "geometry_ids": gids,
+              "samples": samples, "matrices": descriptor}
+    stream["stream_hash"] = _binary_json_digest(stream)
+    validate_binary_transform_metadata(catalog, stream, action_count=action_count, substeps=substeps,
+        control_dt_s=control_dt_s, limits=limits, coverage=coverage, unavailable_reason=unavailable_reason)
+    with tempfile.TemporaryDirectory(prefix="datafarm-transforms-") as directory:
+        path = Path(directory) / "transforms.npy"
+        # Write rows directly to disk, not a second full float64 ndarray in RAM.
+        with path.open("wb") as handle:
+            handle.write(header.getvalue())
+            for sample in transforms:
+                for shape in sample["shapes"]:
+                    for key in ("body_pose", "shape_transform"):
+                        handle.write(np.asarray(shape[key], dtype="<f8").tobytes(order="C"))
+        if path.stat().st_size != descriptor["file_bytes"]:
+            raise ValueError("published transform size differs")
+        descriptor["ref"] = store.put_file("measurement.geometry-array", path,
+                                            media_type=BINARY_GEOMETRY_MEDIA).to_dict()
+    stream["stream_hash"] = _binary_json_digest({k: v for k, v in stream.items() if k != "stream_hash"})
+    return json.loads(json.dumps(stream, allow_nan=False))
+
+
+def _transform_payload_offset(handle, descriptor):
+    """Check exact NPY header/length before any payload allocation."""
+    import numpy as np
+    handle.seek(0, 2)
+    if handle.tell() != descriptor["file_bytes"]:
+        raise ValueError("binary file size differs")
+    handle.seek(0)
+    version = np.lib.format.read_magic(handle)
+    if version == (1, 0):
+        shape, fortran, dtype = np.lib.format.read_array_header_1_0(handle)
+    elif version == (2, 0):
+        shape, fortran, dtype = np.lib.format.read_array_header_2_0(handle)
+    else:
+        raise ValueError("unsupported NPY header")
+    if (list(shape) != descriptor["shape"] or dtype.str != descriptor["dtype"]
+            or dtype.hasobject or fortran):
+        raise ValueError("binary header dtype/shape/order differs")
+    offset = handle.tell()
+    if offset + descriptor["nbytes"] != descriptor["file_bytes"]:
+        raise ValueError("binary payload length differs")
+    return offset
+
+
+def _read_transform_pairs(handle, count):
+    import numpy as np
+    raw = handle.read(count * 256)
+    if len(raw) != count * 256:
+        raise ValueError("truncated transform payload")
+    return np.frombuffer(raw, dtype="<f8").reshape(count, 2, 4, 4)
+
+
+def _check_transform_pair(pair, entry, sample, stage):
+    import numpy as np
+    if (not np.isfinite(pair).all()
+            or not np.array_equal(pair[:, 3, :], [[0, 0, 0, 1], [0, 0, 0, 1]])):
+        raise BinaryGeometryError("INVALID_DYNAMIC_AFFINE", stage=stage,
+                                  entry=entry, sample=sample)
+
+
+def validate_binary_transform_stream(store, catalog, stream, **kwargs):
+    """Verify full artifact hash/header and every matrix in bounded chunks.
+
+    Static file verification is separate. The file-backed verified snapshot is
+    reused; validation never allocates the complete dynamic ndarray in RAM.
+    """
+    from datafarm.kernel.artifacts import ArtifactRef
+    receipt = validate_binary_transform_metadata(catalog, stream, **kwargs)
+    descriptor = stream["matrices"]
+    with store.open_verified_file(ArtifactRef.from_dict(descriptor["ref"]),
+                                  max_bytes=descriptor["file_bytes"]) as handle:
+        _transform_payload_offset(handle, descriptor)
+        for sample in stream["samples"]:
+            indices = sample["geometry_indices"]
+            for start in range(0, len(indices), 256):
+                batch = indices[start:start + 256]
+                pairs = _read_transform_pairs(handle, len(batch))
+                for pair, index in zip(pairs, batch):
+                    entry = catalog["entries"][stream["geometry_ids"][index]]
+                    _check_transform_pair(pair, entry, sample, "transform_validation")
+    return {**receipt, "binary_verified": True}
+
+
+def resolve_binary_transform_sample(store, catalog, stream, *, control_step,
+                                    substep_index, **kwargs):
+    """Resolve one sample into the producer's shape structure, not the full stream.
+
+    Verifies the complete artifact hash/header and requested matrices. Partial clocks are looked up by
+    actual step/substep; no fabricated samples or index-as-clock assumption.
+    """
+    limits = _binary_limits(kwargs.get("limits"))
+    validate_binary_transform_metadata(catalog, stream, **kwargs)
+    if type(control_step) is not int or type(substep_index) is not int:
+        raise ValueError("integer requested dynamic clock required")
+    offset = 0
+    found = None
+    for sample in stream["samples"]:
+        if sample["control_step"] == control_step and sample["substep_index"] == substep_index:
+            found = sample
+            break
+        offset += len(sample["geometry_indices"])
+    if found is None:
+        raise ValueError("requested dynamic sample unavailable")
+    import numpy as np
+    from datafarm.kernel.artifacts import ArtifactRef
+    descriptor = stream["matrices"]
+    with store.open_verified_file(ArtifactRef.from_dict(descriptor["ref"]),
+                                  max_bytes=descriptor["file_bytes"]) as handle:
+        payload = _transform_payload_offset(handle, descriptor)
+        handle.seek(payload + offset * 256)
+        arrays = _read_transform_pairs(handle, len(found["geometry_indices"]))
+    shapes = []
+    for i, index in enumerate(found["geometry_indices"]):
+        gid = stream["geometry_ids"][index]
+        entry = catalog["entries"][gid]
+        pair = arrays[i]
+        if (not np.isfinite(pair).all()
+                or not np.array_equal(pair[:, 3, :], [[0, 0, 0, 1], [0, 0, 0, 1]])):
+            raise BinaryGeometryError("INVALID_DYNAMIC_AFFINE", stage="transform_resolution",
+                                      entry=entry, sample=found)
+        shapes.append({"geometry_id": gid, "body_pose": pair[0].tolist(),
+                       "shape_transform": pair[1].tolist(),
+                       "source_mapping": deepcopy(entry["source_identity"])})
+    return {k: found[k] for k in ("control_step", "substep_index", "time_s")} | {"shapes": shapes}
+
+
+def validate_binary_geometry_stream(store, catalog, stream, **kwargs):
+    """Verify static arrays and dynamic stream, one static geometry at a time."""
+    limits = _binary_limits(kwargs.get("limits"))
+    receipt = validate_binary_transform_stream(store, catalog, stream, **kwargs)
+    for entry in catalog["entries"].values():
+        descriptors = _binary_entry(entry)
+        expanded = (_ANALYTIC_PLANE_STATIC_BYTES if "analytic" in entry else
+                    sum(d["nbytes"] for d in descriptors.values()))
+        _binary_cap(expanded, limits["max_expanded_bytes"], "expanded_bytes", "static_validation", entry)
+        arrays = {name: _read_binary_array(store, d, limits, entry) for name, d in descriptors.items()}
+        if "analytic" not in entry:
+            _binary_topology(arrays)
+        del arrays
+    return {**receipt, "static_binary_verified": True}
+
+
+def resolve_binary_geometry_stream_world(store, catalog, stream, geometry_id, *,
+                                         control_step, substep_index, **kwargs):
+    """Resolve requested mesh/plane from current binary dynamics, no full JSON tree.
+
+    Local mesh vertex order and topology remain untouched. Analytic planes return
+    coefficients, never fabricated vertices or a finite bounding box.
+    """
+    import numpy as np
+    limits = _binary_limits(kwargs.get("limits"))
+    sample = resolve_binary_transform_sample(store, catalog, stream,
+        control_step=control_step, substep_index=substep_index, **kwargs)
+    if type(geometry_id) is not str or geometry_id not in catalog["entries"]:
+        raise ValueError("requested geometry is not in current catalog")
+    entry = catalog["entries"][geometry_id]
+    shape = next((s for s in sample["shapes"] if s["geometry_id"] == geometry_id), None)
+    if shape is None:
+        raise BinaryGeometryError("GEOMETRY_REVISION_NOT_ACTIVE", stage="world_resolution",
+                                  entry=entry, sample=sample)
+    matrix = (_binary_affine(shape["body_pose"]) @ _binary_affine(shape["shape_transform"])
+              @ _binary_affine(entry["local_transform"]))
+    result = {"geometry_id": geometry_id, "geometry_source": entry["geometry_source"],
+              "control_step": control_step, "substep_index": substep_index, "time_s": sample["time_s"]}
+    if "analytic" in entry:
+        _binary_cap(_ANALYTIC_PLANE_WORLD_BYTES, limits["max_expanded_bytes"], "expanded_bytes",
+                    "plane_world_resolution", entry, sample)
+        try:
+            coefficients = np.linalg.solve(matrix.T, _binary_plane(entry["analytic"]))
+        except np.linalg.LinAlgError as exc:
+            raise BinaryGeometryError("SINGULAR_ANALYTIC_PLANE_TRANSFORM", stage="plane_world_resolution",
+                                      entry=entry, sample=sample) from exc
+        norm = float(np.linalg.norm(coefficients[:3]))
+        if not np.isfinite(coefficients).all() or not math.isfinite(norm) or norm <= 0:
+            raise ValueError("nonfinite/degenerate world plane")
+        coefficients /= norm
+        return {**result, "normal_world": coefficients[:3], "offset_world_m": float(-coefficients[3]),
+                "extent": "unbounded", "expanded_bytes": _ANALYTIC_PLANE_WORLD_BYTES}
+    descriptors = _binary_entry(entry)
+    count = descriptors["vertices_local"]["shape"][0]
+    expanded = sum(d["nbytes"] for d in descriptors.values()) + count * 3 * 8 * 2
+    _binary_cap(expanded, limits["max_expanded_bytes"], "expanded_bytes", "world_resolution", entry, sample)
+    _binary_cap(count * 4 + 1, limits["max_nodes"], "nodes", "world_resolution", entry, sample)
+    arrays = {name: _read_binary_array(store, d, limits, entry, sample) for name, d in descriptors.items()}
+    _binary_topology(arrays)
+    world = arrays["vertices_local"] @ matrix[:3, :3].T
+    world += matrix[:3, 3]
+    if not np.isfinite(world).all():
+        raise ValueError("nonfinite world vertices")
+    return {**result, "vertices_world_m": world, "expanded_bytes": expanded}

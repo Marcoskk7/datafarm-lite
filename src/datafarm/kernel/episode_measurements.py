@@ -61,11 +61,12 @@ def bind_measurements(episode, capture, *, store=None):
     if "geometry_catalog" in value:
         if store is None:
             raise ValueError("binary geometry binding requires the Episode artifact store")
-        from datafarm.kernel.measurement_geometry_codec import validate_binary_geometry_catalog
+        from datafarm.kernel.measurement_geometry_codec import (
+            validate_binary_geometry_stream,
+        )
         catalog = value["geometry_catalog"]
-        if catalog["entries"]:
-            validate_binary_geometry_catalog(store, catalog, value["geometry_transforms"],
-                **_geometry_clock(value, len(episode["actions"]), episode["setup"]["control_dt_s"]))
+        validate_binary_geometry_stream(store, catalog, value["geometry_transforms"],
+            **_geometry_clock(value, len(episode["actions"]), episode["setup"]["control_dt_s"]))
     return value
 
 
@@ -183,7 +184,7 @@ def validate_sample_clock(value, action_count, dt):
 
 def _validate_geometry_metadata(value, rows, action_count, dt):
     from datafarm.kernel.measurement_geometry_codec import (
-        BINARY_GEOMETRY_SCHEMA, BINARY_GEOMETRY_SOURCES, validate_binary_geometry_metadata,
+        BINARY_GEOMETRY_SCHEMA, BINARY_GEOMETRY_SOURCES, validate_binary_transform_metadata,
     )
     if any(k in value for k in ("geometry_encoding", "geometry_codec", "$geometry_ref")):
         raise ValueError("current measurements require binary geometry, not JSON geometry encoding")
@@ -204,10 +205,13 @@ def _validate_geometry_metadata(value, rows, action_count, dt):
     if (type(catalog) is not dict or set(catalog) != {"schema", "entries"}
             or catalog["schema"] != BINARY_GEOMETRY_SCHEMA or type(catalog["entries"]) is not dict):
         raise ValueError("current binary geometry catalog required")
-    if type(transforms) is not list or len(transforms) != len(rows):
+    validate_binary_transform_metadata(catalog, transforms,
+        **_geometry_clock(value, action_count, dt))
+    samples = transforms["samples"]
+    if len(samples) != len(rows):
         raise ValueError("geometry transform/substep coverage differs")
     clocks = {}
-    for row, transform in zip(rows, transforms):
+    for row, transform in zip(rows, samples):
         clock = tuple(row[k] for k in ("control_step", "substep_index", "time_s"))
         if type(transform) is not dict or tuple(transform.get(k) for k in
                 ("control_step", "substep_index", "time_s")) != clock:
@@ -230,15 +234,6 @@ def _validate_geometry_metadata(value, rows, action_count, dt):
     if value["coverage"] == "complete" and unavailable:
         raise ValueError("unavailable geometry cannot claim complete coverage")
     _validate_geometry_channel_coverage(value, rows, transforms, unavailable, catalog["entries"])
-    if catalog["entries"]:
-        validate_binary_geometry_metadata(catalog, transforms,
-            **_geometry_clock(value, action_count, dt))
-    else:
-        if value["coverage"] == "complete":
-            raise ValueError("complete geometry requires nonempty catalog")
-        for transform in transforms:
-            if set(transform) != {"control_step", "substep_index", "time_s", "shapes"} or transform["shapes"] != []:
-                raise ValueError("empty catalog cannot resolve geometry shapes")
 
 
 def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, entries):
@@ -260,7 +255,8 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
     identities = {sha256_json({"source": entry["geometry_source"], "mapping": entry["source_identity"]}): entry
                   for entry in entries.values()}
     known = set(identities) if value["coverage"] == "complete" else set()
-    for row, transform in zip(rows, transforms):
+    record_offset = 0
+    for row, transform in zip(rows, transforms["samples"]):
         clock = tuple(row[k] for k in ("control_step", "substep_index", "time_s"))
         available = {}
         missing_sources = set()
@@ -289,7 +285,9 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
                     gid = shape.get("geometry_id")
                     if gid not in entries or entries[gid]["geometry_source"] != source or gid in available:
                         raise ValueError("available geometry shape source/identity differs")
-                    expected = {k: shape.get(k) for k in ("geometry_id", "body_pose", "shape_transform", "source_mapping")}
+                    if "body_pose" in shape or "shape_transform" in shape:
+                        raise ValueError("binary shape channels must not duplicate transform matrices")
+                    expected = {"geometry_id": gid, "source_mapping": shape.get("source_mapping")}
                     if expected["source_mapping"] != entries[gid]["source_identity"]:
                         raise ValueError("available geometry shape source mapping differs")
                     available[gid] = expected
@@ -320,11 +318,15 @@ def _validate_geometry_channel_coverage(value, rows, transforms, unavailable, en
                     and identity not in present and not any(diagnostic_matches(
                     d, entry["geometry_source"], entry["source_identity"], clock) for d in unavailable)):
                 raise ValueError("missing known geometry shape requires concrete diagnostic")
-        actual = transform.get("shapes")
-        if type(actual) is not list or len(actual) != len(available):
+        actual = [transforms["geometry_ids"][i] for i in transform["geometry_indices"]]
+        if len(actual) != len(available) or set(actual) != set(available):
             raise ValueError("available geometry channel/transform coverage differs")
-        seen = set()
-        for shape in actual:
-            if type(shape) is not dict or shape.get("geometry_id") in seen or available.get(shape.get("geometry_id")) != shape:
-                raise ValueError("available geometry channel/transform mapping differs")
-            seen.add(shape["geometry_id"])
+        for index, gid in enumerate(actual):
+            source = entries[gid]["geometry_source"]
+            shape = next(s for s in row[source]["shapes"]
+                         if s.get("availability") == "available" and s.get("geometry_id") == gid)
+            if "transform_record_index" in shape and (
+                    type(shape["transform_record_index"]) is not int
+                    or shape["transform_record_index"] != record_offset + index):
+                raise ValueError("available geometry transform record index differs")
+        record_offset += len(actual)

@@ -714,17 +714,48 @@ class NewtonMeasurementCapture:
                         shapes.append({k: shape[k] for k in ("geometry_id", "body_pose", "shape_transform", "source_mapping")})
             transforms.append({"control_step": row["control_step"], "substep_index": row["substep_index"],
                                "time_s": row["time_s"], "shapes": shapes})
-        complete = self.reason is None and not unavailable and len(self.rows) == len(episode["actions"]) * self.count
+        has_geometry = bool(self.geometry_catalog["entries"])
+        complete = (has_geometry and self.reason is None and not unavailable
+                    and len(self.rows) == len(episode["actions"]) * self.count)
+        reason = self.reason or ("GEOMETRY_UNAVAILABLE" if unavailable or not has_geometry else
+            "SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if not complete else None)
+        from datafarm.kernel.measurement_geometry_codec import publish_binary_transform_stream
+        stream = publish_binary_transform_stream(self.store, self.geometry_catalog, transforms,
+            action_count=len(episode["actions"]), substeps=self.count,
+            control_dt_s=episode["setup"]["control_dt_s"], limits=self._binary_policy_limits,
+            coverage="complete" if complete else "partial", unavailable_reason=reason)
+        # Preserve raw capture ownership and every non-transform observation.
+        # Matrix occurrences are retained in the binary stream in exactly this
+        # source/sample order, rather than duplicated in the JSON hard evidence.
+        hard_rows = []
+        record_index = 0
+        for row in self.rows:
+            hard = row.copy()
+            for source in sources:
+                if source not in row:
+                    continue
+                channel = row[source].copy()
+                channel_shapes = []
+                for shape in row[source].get("shapes", []):
+                    compact = shape.copy()
+                    if shape.get("availability") == "available":
+                        compact.pop("body_pose")
+                        compact.pop("shape_transform")
+                        compact["transform_record_index"] = record_index
+                        record_index += 1
+                    channel_shapes.append(compact)
+                channel["shapes"] = channel_shapes
+                hard[source] = channel
+            hard_rows.append(hard)
         return {**self._binary_policy_binding,
                 "effective_binary_geometry_limits": self._binary_policy_limits.copy(),
                 "units": {"length": "m", "angle": "rad", "time": "s"},
                 "configured_substeps": self.count, "backend_identity": self.backend_identity,
-                "hard_substeps": self.rows, "geometry_catalog": self.geometry_catalog,
-                "geometry_transforms": transforms, "geometry_unavailable": unavailable,
+                "hard_substeps": hard_rows, "geometry_catalog": self.geometry_catalog,
+                "geometry_transforms": stream, "geometry_unavailable": unavailable,
                 "publication_diagnostics": deepcopy(self.publication_diagnostics),
                 "source_geometry": self.source_geometry or {"availability": "unavailable", "reason_code": "SOURCE_BOUNDARY_NOT_CAPTURED"},
                 "coverage": "complete" if complete else "partial",
-                "unavailable_reason": self.reason or ("GEOMETRY_UNAVAILABLE" if unavailable else
-                    "SOLVER_SUBSTEP_COVERAGE_INCOMPLETE" if not complete else None),
+                "unavailable_reason": reason,
                 "capture_config": {"mode": "eager_scoped_post_solver", "max_samples": self.max_samples,
                                    "verify_geometry_pose": self.verify_geometry_pose}}
