@@ -788,13 +788,27 @@ even at the same control step. `cameras[].frames` remains the periodic series;
 consumption, HDF5 and readback check terminal pixels, clock, pose/source bindings
 and the last action interval without replacing periodic pixels.
 
-### Root-cause matrix and evidence limits (2026-12-15)
+### Current-scheme verification and historical evidence (2026-12-16)
 
-| Issue | Confirmed | Possible / UNKNOWN | Current real-data status |
-| --- | --- | --- | --- |
-| Judge full input | Historical envelope2,234,608,763bytes; old256MiB cap rejected it; old expanded geometry and repeated tree processing are structurally costly | Historical-9 has no Worker CPU/RSS or matched OOM evidence; exact cause UNKNOWN | New implementation2.23GB execution NOT EXECUTED; measured spool was not retained |
-| Q2/Q3 | Old geometry sealing failed; retained Q2 diagnostic observed522,685,441 nodes against500,000,000 | Complete raw geometry preservation outside frame journals UNKNOWN; images cannot reconstruct it | Binary fixture tests are software evidence, not actual Q2/Q3 sealing PASS |
-| Q6 |100,000,000-byte final artifact cap failed at independent terminal;410,000,000 was an artifact cap, not memory; historical container pressure recorded | Exact-worker SIGKILL cause UNKNOWN | Retained RGB/seg refs hash-verified; no new complete terminal/collection PASS |
+Old 2.23GB Judge execution is explicitly outside the current acceptance scope.
+Historical failures remain preserved; they are not inputs to a compatibility or
+migration layer. No Phase 4 work is authorized by this resource-fix verification.
+
+| Area | Verified current evidence | Boundary |
+| --- | --- | --- |
+| Judge resource isolation | A real 24,874,173-byte current-scheme diagnostic input completed: ingest CPU 12.616s, isolated Judge CPU 0.01176s, peak RSS 304,955,392bytes, normal exit0 | Fixture diagnostic contract only. New checkpoint540 has no `setup.task_contract_ref`; formal frozen task/source-bound evaluation is NOT EXECUTED. Never attach an unrelated freeze. |
+| Geometry representation | Checkpoint534/546:236 static arrays and468,848 values byte-exact;288 samples,31,680 pairs;15,937,056 reconstructed world vertices with zero residual;9 production resolver checks across three sources | Representation/source separation, not universal native asset fidelity or grasp success. Historical Q2/Q3 are not retroactively passed. |
+| New Q6 checkpoint540 |73states/72actions;two cameras, each19 periodic frames plus one independent terminal;40 RGB/native Instance Segmentation pairs;independent HDF5 pixel, clock, geometry and tail-action readback PASS | Segmentation is a hash-bound sidecar, not an HDF5 segmentation dataset. Original `LOCAL_IK_NONCONVERGENCE` remains task failure. |
+| Capture resources |12,942,891 artifact bytes within268,435,456;terminal reserve6,146,678bytes;whole capture-process peak RSS7,189,069,824bytes |16MiB is incremental readback/encoding estimation, not a whole-Isaac hard memory cap. Historical SIGKILL causes remain UNKNOWN. |
+| Final software |Source `cafa2c1`:4655passed,29skipped,161subtests;both GitHub test workflows PASS. Current-scheme targeted recheck548:374passed in42.61s |Skipped backends/tests are not qualified by these results. |
+
+The new Q6 run is `PRUN-20261216-0150-q6-current540`. Receipts are
+`q6-current-checkpoint540/independent-readback.json`, `camera-audit542.json`,
+`rebind534/static-world546.json` and `static-world546-resolver.json` in the
+experiment archive. Archive543 contains518 hash-verified files; closure546-547
+contains the later geometry checks and explicit Judge-binding gap. These are
+simulation synthetic data. Reuse verified current captures rather than repeating
+physics/rendering just to update a report.
 
 Retained evidence is under the experiment archive's
 `resource-reliability-audit493/retained-assets.json` and original run directories.
@@ -809,7 +823,7 @@ portable commands. Retrieve the original artifact closure before large-input
 verification; never synthesize missing geometry or call a transformed old input
 an unchanged2.23GB regression. Recorded `LOCAL_IK_NONCONVERGENCE` remains failure.
 
-Full Linux software validation at source `3862f61` completed: 4498 passed, 28 skipped, and 161 subtests passed (1302.92s). Both GitHub workflows at `0488eb8` passed. These results do not cover later review repairs; final-source CI and real resource qualification remain pending. No Phase3
+Historical software validation at source `3862f61` completed: 4498 passed, 28 skipped, and 161 subtests passed (1302.92s). Both GitHub workflows at `0488eb8` passed. Those historical results do not cover later review repairs; current results and remaining limits are listed above. No Phase3
 freeze or Phase4 work follows from these software changes alone.
 
 
