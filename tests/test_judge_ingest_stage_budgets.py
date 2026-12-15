@@ -223,3 +223,22 @@ def test_stage_failure_preserves_recorded_execution_failure(monkeypatch):
     assert detail['task_acceptance'] is False
     assert 'VALIDATION_CPU_TIME_EXCEEDED' in detail['reason_code']
     assert detail['resource_diagnostics']['processing_stage'] == 'validation'
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_phase_entry_timer_failure_records_metrics_and_clears_stage(monkeypatch, stage):
+    metrics = {}
+    guard = worker._IngestStages({s: (120., 180.) for s in STAGES}, 120, 180,
+                                time.process_time(), time.monotonic(), metrics)
+    stopped = []
+    def expired():
+        raise TimeoutError(stage.upper() + "_CPU_TIME_EXCEEDED")
+    monkeypatch.setattr(guard, "_arm", expired)
+    monkeypatch.setattr(guard, "_stop_timers", lambda: stopped.append(True))
+    with pytest.raises(TimeoutError, match=stage.upper() + "_CPU_TIME_EXCEEDED"):
+        with guard.phase(stage):
+            pytest.fail("phase body executed after entry timeout")
+    assert guard.stage is None
+    assert stopped == [True]
+    assert metrics["processing_stage"] == stage
+    assert metrics[stage + "_cpu_time"] >= 0
+    assert metrics[stage + "_wall_time"] >= 0
