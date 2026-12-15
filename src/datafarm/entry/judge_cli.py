@@ -19,6 +19,7 @@ from datafarm.judge.provider import JudgeCodexProvider
 from datafarm.entry.codex_gateway import bind_gateway
 from datafarm.kernel.io import sha256_json
 from datafarm.kernel.measurement_transport import read_policy, transport_scope
+from datafarm.kernel.measurement_geometry_codec import read_binary_geometry_policy, binary_geometry_scope
 
 
 def read_json(path):
@@ -79,12 +80,16 @@ def main(argv=None) -> int:
                                help='Append a source-bound execution classification reference; preserve raw JudgeResult')
     for child in (build, *[subs.choices[name] for name in
                            ('evaluate', 'verify', 'attach', 'bind-episode-contract', 'evaluate-recorded')]):
+        child.add_argument('--binary-geometry-policy', type=Path,
+                           help='Explicit host-owned binary-geometry-policy/1; never read from Episode')
         child.add_argument('--measurement-transport-policy', type=Path,
                            help='Explicit per-invocation measurement transport policy /1')
     args = parser.parse_args(argv)
     try:
         with transport_scope(read_policy(args.measurement_transport_policy)
-                             if args.measurement_transport_policy else None):
+                             if args.measurement_transport_policy else None), binary_geometry_scope(
+                                 read_binary_geometry_policy(args.binary_geometry_policy)
+                                 if args.binary_geometry_policy else None):
             if args.command in ('bind-episode-contract', 'evaluate-recorded'):
                 from datafarm.kernel.store import ArtifactStore
                 from datafarm.judge.contract_binding import bind_contract, evaluate_episode

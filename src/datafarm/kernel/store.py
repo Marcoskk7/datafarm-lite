@@ -5,6 +5,7 @@ import hashlib
 import io
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -139,6 +140,56 @@ class ArtifactStore:
         else:
             atomic_write_bytes(destination, value)
         return ArtifactRef(kind=kind, sha256=digest, media_type=media_type)
+
+    def put_file(self, kind: str, path: str | Path, *, media_type: str) -> ArtifactRef:
+        """Publish a private, bounded-memory snapshot of a non-JSON file.
+
+        The caller retains its source. Hashing and publication use the same
+        snapshot; a changed source is rejected, never silently accepted.
+        """
+        if "/" not in media_type or media_type == "application/json":
+            raise ValueError("blob media_type must be non-JSON and contain '/'")
+        source_path = Path(path)
+        temporary = None
+        try:
+            descriptor, temporary = tempfile.mkstemp(prefix=".blob-stream-", suffix=".tmp", dir=self.root)
+            with os.fdopen(descriptor, "wb") as snapshot, source_path.open("rb") as source:
+                signature = _source_signature(os.fstat(source.fileno()))
+                path_signature = _source_signature(source_path.stat())
+                if signature[:-1] != path_signature[:-1]:
+                    raise ArtifactIntegrityError("blob source changed during open")
+                hasher = hashlib.sha256()
+                while chunk := source.read(_JSON_CHUNK_CHARS):
+                    snapshot.write(chunk)
+                    hasher.update(chunk)
+                if (signature != _source_signature(os.fstat(source.fileno()))
+                        or path_signature != _source_signature(source_path.stat())):
+                    raise ArtifactIntegrityError("blob source changed during snapshot")
+                snapshot.flush()
+                os.fsync(snapshot.fileno())
+            digest = hasher.hexdigest()
+            destination = self._path(digest, media_type)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            locks = self.root / ".publish-locks"
+            locks.mkdir(exist_ok=True)
+            with (locks / (digest + ".lock")).open("a+b") as lock:
+                if os.fstat(lock.fileno()).st_size == 0:
+                    lock.write(b"0")
+                    lock.flush()
+                with exclusive_lock(lock):
+                    if destination.exists():
+                        with destination.open("rb") as existing, open(temporary, "rb") as candidate:
+                            if not _same_stream(existing, candidate):
+                                raise ArtifactIntegrityError(f"content collision at {digest}")
+                    else:
+                        os.replace(temporary, destination)
+            return ArtifactRef(kind=kind, sha256=digest, media_type=media_type)
+        finally:
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
 
     def _put(self, kind: str, value: Mapping[str, Any]) -> ArtifactRef:
         # Validate independently; transport encoding never replaces schema rules.
@@ -307,6 +358,34 @@ class ArtifactStore:
             raise ArtifactIntegrityError(
                 f"missing or unreadable artifact {reference.sha256} during load"
             ) from exc
+
+    @contextmanager
+    def open_verified_file(self, reference: ArtifactRef):
+        """Yield a seekable hash-verified snapshot without a full bytes copy.
+
+        The handle is valid only inside the context and must not be retained.
+        """
+        path = self._path(reference.sha256, reference.media_type)
+        with tempfile.TemporaryFile(mode="w+b") as snapshot:
+            try:
+                with path.open("rb") as source:
+                    signature = _source_signature(os.fstat(source.fileno()))
+                    path_signature = _source_signature(path.stat())
+                    if signature[:-1] != path_signature[:-1]:
+                        raise ArtifactIntegrityError("artifact source changed during open")
+                    hasher = hashlib.sha256()
+                    while chunk := source.read(_JSON_CHUNK_CHARS):
+                        hasher.update(chunk)
+                        snapshot.write(chunk)
+                    if (signature != _source_signature(os.fstat(source.fileno()))
+                            or path_signature != _source_signature(path.stat())):
+                        raise ArtifactIntegrityError("artifact source changed during snapshot")
+            except OSError as exc:
+                raise ArtifactIntegrityError(f"missing or unreadable artifact {reference.sha256}") from exc
+            if hasher.hexdigest() != reference.sha256:
+                raise ArtifactIntegrityError(f"artifact digest mismatch: expected {reference.sha256}, got {hasher.hexdigest()}")
+            snapshot.seek(0)
+            yield snapshot
 
     def load_bytes(self, reference: ArtifactRef) -> bytes:
         path = self._path(reference.sha256, reference.media_type)

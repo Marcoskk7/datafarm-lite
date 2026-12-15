@@ -15,70 +15,113 @@ def evidence_path(parts):
 
 
 def logical_episode_view(value):
-    """Decode source-checked compact geometry for legacy Judge evidence paths.
-
-    Transport hashes remain those of the compact envelope. This is an execution
-    view only, never a replacement stored Episode or rewritten source digest.
-    """
+    """Current descriptor view; world geometry requires explicit host resolution."""
     require_binding(value)
-    measurement = value.get("episode_measurements") if isinstance(value, dict) else None
-    from datafarm.kernel.episode_measurements import has_geometry_codec
-    if isinstance(measurement, dict):
-        require_binding(measurement.get("source_binding", {}))
-    if isinstance(measurement, dict) and has_geometry_codec(measurement):
-        from datafarm.kernel.measurement_geometry_codec import logical_geometry_view
-        return {**value, "episode_measurements": logical_geometry_view(measurement, limits=current_limits())}
     return value
 
 
-def path_exists(value, encoded):
+def path_exists(value, encoded, *, geometry_catalog=None):
     try:
         parts = json.loads(encoded)
     except (TypeError, ValueError):
         return False
     if not isinstance(parts, list) or not parts or not all(isinstance(v, str) and v for v in parts):
         return False
-    if parts[0] == "episode_measurements":
-        value = logical_episode_view(value)
+    from datafarm.kernel.episode_measurements import PROFILE as MEASUREMENT_PROFILE
+    measurement = value.get("episode_measurements") if isinstance(value, dict) else None
+    if (parts[0] == "episode_measurements" and isinstance(measurement, dict) and
+            (measurement.get("availability") == "unavailable" or
+             measurement.get("profile") == MEASUREMENT_PROFILE and measurement.get("coverage") != "complete")):
+        return False
+    if parts[0] == "episode_measurements" and is_binary_measurement(value.get("episode_measurements")):
+        # World vertices require verified ArtifactStore resolution. Metadata
+        # cannot masquerade as the requested numeric geometric evidence.
+        if any(p in {"vertices_world_m", "vertices_world", "world_vertices"} for p in parts):
+            return False
+    if parts[0] == "episode_measurements" and geometry_catalog is None:
+        geometry_catalog = validated_geometry_catalog(value)
+    from datafarm.kernel.episode_measurements import PROFILE as MEASUREMENT_PROFILE
     def visit(obj, segments):
+        if isinstance(obj, dict) and "$geometry_ref" in obj:
+            if set(obj) != {"$geometry_ref"} or geometry_catalog is None:
+                return False
+            obj = geometry_catalog.get(obj["$geometry_ref"])
+        if isinstance(obj, dict) and (obj.get("availability") == "unavailable" or
+                obj.get("profile") == MEASUREMENT_PROFILE and obj.get("coverage") != "complete" or
+                segments and segments[0] == "rows" and obj.get("coverage") != "complete"):
+            return False
         if not segments:
             return obj is not None
         if isinstance(obj, list):
             return bool(obj) and all(visit(v, segments) for v in obj)
-        if isinstance(obj, dict) and (obj.get("availability") == "unavailable" or
-                obj.get("profile") == "episode-measurements/1" and obj.get("coverage") != "complete" or
-                segments[0] == "rows" and obj.get("coverage") != "complete"):
-            return False
         return isinstance(obj, dict) and segments[0] in obj and visit(obj[segments[0]], segments[1:])
     return visit(value, parts)
 
 
-def project_episode(payload):
+def is_binary_measurement(measurement):
+    from datafarm.kernel.measurement_geometry_codec import BINARY_GEOMETRY_SCHEMA
+    return (isinstance(measurement, dict) and
+            isinstance(measurement.get("geometry_catalog"), dict) and
+            measurement["geometry_catalog"].get("schema") == BINARY_GEOMETRY_SCHEMA)
+
+
+def validate_binary_measurement_metadata(value):
+    """Descriptor/clock verification only; never claim binary/world evidence."""
+    from datafarm.kernel.measurement_geometry_codec import validate_binary_geometry_metadata
+    m = value["episode_measurements"]
+    return validate_binary_geometry_metadata(
+        m["geometry_catalog"], m["geometry_transforms"],
+        action_count=len(value["actions"]), substeps=m["configured_substeps"],
+        control_dt_s=value["control_dt_s"], coverage=m["coverage"],
+        unavailable_reason=m.get("unavailable_reason"))
+
+
+def validated_geometry_catalog(value):
+    """Verify codec integrity once, then borrow immutable entries for path checks.
+
+    No world-geometry tree is expanded or copied merely to test availability.
+    The codec remains the authority for reference scope, seals and budgets.
+    """
+    require_binding(value)
+    measurement = value.get("episode_measurements")
+    if not isinstance(measurement, dict):
+        return {}
+    require_binding(measurement.get("source_binding", {}))
+    from datafarm.kernel.episode_measurements import validate_sample_clock
+    validate_sample_clock(measurement, len(value["actions"]), value["control_dt_s"])
+    return {}
+
+
+def project_episode(payload, *, detach=True):
     # Caller must keep the owned input stable during validation/projection.
     # This is not snapshot isolation against concurrent mutation.
     # Validate in place, then detach only projected fields. The public return
     # remains independent, without retaining an extra complete Episode copy.
     assert_episode_valid(payload)
+    copy_field = deepcopy if detach else lambda value: value
     setup = payload["setup"]
     value = {"schema_version": PROFILE, "task_id": setup["task_id"], "task_revision": setup["task_revision"],
-             "scene_ref": deepcopy(setup["scene_ref"]), "units": {"length":"m", "angle":"rad", "time":"s"},
-             "frame_id":"world", "control_dt_s": setup["control_dt_s"], "state_trace": deepcopy(payload["state_trace"]),
-             "actions": deepcopy(payload["actions"]), "contacts": deepcopy(payload["contacts"]),
-             "events": deepcopy(payload["events"]),
-             "termination": {k: deepcopy(payload["termination"][k]) for k in
+             "scene_ref": copy_field(setup["scene_ref"]), "units": {"length":"m", "angle":"rad", "time":"s"},
+             "frame_id":"world", "control_dt_s": setup["control_dt_s"], "state_trace": copy_field(payload["state_trace"]),
+             "actions": copy_field(payload["actions"]), "contacts": copy_field(payload["contacts"]),
+             "events": copy_field(payload["events"]),
+             "termination": {k: copy_field(payload["termination"][k]) for k in
                              ("status", "reason_code", "trace_complete")},
-             "node_ids": deepcopy(setup["node_ids"])}
+             "node_ids": copy_field(setup["node_ids"])}
+    from datafarm.kernel.measurement_geometry_codec import BINARY_GEOMETRY_POLICY_KEY
+    if BINARY_GEOMETRY_POLICY_KEY in setup:
+        value[BINARY_GEOMETRY_POLICY_KEY] = setup[BINARY_GEOMETRY_POLICY_KEY]
     if KEY in setup:
         value[KEY] = setup[KEY]
     if "event" in payload["termination"]:
         # assert_episode_valid above verifies the seal before projection. Keep its
         # provenance separately, never add capture fields to Judge termination.
         value["episode_id"] = setup["episode_id"]
-        value["source_termination_event"] = deepcopy(payload["termination"]["event"])
+        value["source_termination_event"] = copy_field(payload["termination"]["event"])
     if "episode_measurements" in payload:
         from .protocol import sha
         value["episode_id"] = setup["episode_id"]
-        value["episode_measurements"] = deepcopy(payload["episode_measurements"])
+        value["episode_measurements"] = copy_field(payload["episode_measurements"])
         value["episode_measurements_sha256"] = sha(value["episode_measurements"])
     from datafarm.kernel.schema import _validate_portable_value
     _validate_portable_value(value)
@@ -87,7 +130,12 @@ def project_episode(payload):
     return value
 
 
-def validate_input(value, contract):
+def validate_input(value, contract, *, geometry_evidence=None):
+    """Validate the caller-owned input in place; never snapshot a full Episode.
+
+    Callers must keep it stable while validating/executing. Use project_episode
+    when a detached public projection is required.
+    """
     if value.get("schema_version") != PROFILE or contract.get("schema_version") != "task-contract/1":
         raise ValueError("current Judge Episode/contract /1 required")
     require_binding(value)
@@ -102,6 +150,13 @@ def validate_input(value, contract):
         from datafarm.kernel.episode_measurements import trace_digest
         measurement = value["episode_measurements"]
         binding = measurement.get("source_binding", {})
+        if 'geometry_catalog' in measurement:
+            from datafarm.kernel.measurement_geometry_codec import (
+                require_binary_geometry_binding, BINARY_GEOMETRY_POLICY_KEY)
+            require_binary_geometry_binding(value)
+            require_binary_geometry_binding(binding)
+            if binding.get(BINARY_GEOMETRY_POLICY_KEY) != value.get(BINARY_GEOMETRY_POLICY_KEY):
+                raise ValueError('projected binary geometry policy binding differs')
         if binding.get(KEY) != value.get(KEY):
             raise ValueError("projected transport binding differs")
         from datafarm.kernel.episode_measurements import validate_sample_clock
@@ -175,15 +230,25 @@ def validate_input(value, contract):
     # An interrupted execution is classified by the host, never scored as failure.
     # Its existing measurements and source must still be valid; absent tail data is
     # not synthesized to make a completed Episode.
-    logical_value = logical_episode_view(value) if status == "completed" else value
+    catalog = validated_geometry_catalog(value) if status == "completed" else {}
+    if geometry_evidence is not None:
+        validate_geometry_receipt(geometry_evidence, value)
     for condition in contract["conditions"] if status == "completed" else []:
         for field in condition["evidence_fields"]:
             if field not in contract["observations"]["available_fields"]:
                 raise ValueError("undeclared measurement evidence")
-            if not path_exists(logical_value, field):
+            parts = json.loads(field)
+            if parts[0] == 'geometry':
+                if (len(parts) != 4 or geometry_evidence is None or
+                        not any(parts == ['geometry', r['geometry_id'], str(r['control_step']),
+                                          str(r['substep_index'])] for r in geometry_evidence['records'])):
+                    raise ValueError('required requested numeric geometry unavailable')
+                continue
+            if not path_exists(value, field, geometry_catalog=catalog):
                 raise ValueError("required full-trajectory evidence unavailable")
-    canonical_json_bytes(value)
-    return deepcopy(value)
+    from .protocol import finite_tree
+    finite_tree(value)
+    return value
 
 
 def validate_observation_spec(value):
@@ -227,7 +292,127 @@ def validate_observation_spec(value):
         except (TypeError, ValueError):
             raise ValueError("structured evidence path required") from None
         evidence_path(parts)
-        if parts[0] not in ("state_trace","contacts","episode_measurements"):
+        if parts[0] == 'geometry' and (len(parts) != 4 or not all(v.isdecimal() for v in parts[2:])):
+            raise ValueError('geometry evidence requires identity/control/substep path')
+        if parts[0] not in ("state_trace","contacts","episode_measurements", "geometry"):
             raise ValueError("measurement evidence only; targets/termination are not score authority")
     canonical_json_bytes(value)
     return deepcopy(value)
+
+def _iter_requested_geometry(store, episode, requests, *, limits):
+    """Trusted host-only, bounded resolution of explicitly requested samples.
+
+    Does not mutate the Episode or ship all world geometry to the Worker.
+    Returned arrays are current evidence products, never a replacement seal.
+    The caller must bind them to a new source-pinned execution interface before
+    exposing them to generated predicates; metadata paths alone are insufficient.
+    """
+    from datafarm.kernel.measurement_geometry_codec import (
+        resolve_binary_geometry_world, _binary_limits, BinaryGeometryError,
+    )
+    policy = _binary_limits(limits)
+    from datafarm.kernel.measurement_geometry_codec import current_binary_geometry_limits
+    trusted = current_binary_geometry_limits()
+    if any(policy[k] > trusted[k] for k in trusted):
+        raise ValueError('requested geometry budget exceeds trusted binary policy')
+    if type(requests) is not list or not requests:
+        raise ValueError('explicit nonempty geometry requests required')
+    if len(requests) > policy['max_catalog_entries']:
+        raise ValueError('geometry request count exceeds catalog budget')
+    measurement = episode['episode_measurements']
+    if not is_binary_measurement(measurement) or measurement['coverage'] != 'complete':
+        raise ValueError('complete current binary geometry required')
+    total, seen = 0, set()
+    for request in requests:
+        if type(request) is not dict or set(request) != {'geometry_id', 'control_step', 'substep_index'}:
+            raise ValueError('exact geometry identity and sample request required')
+        identity = tuple(request[k] for k in ('geometry_id', 'control_step', 'substep_index'))
+        if identity in seen:
+            raise ValueError('duplicate geometry evidence request')
+        seen.add(identity)
+        remaining = policy['max_expanded_bytes'] - total
+        if remaining <= 0:
+            raise BinaryGeometryError('GEOMETRY_BUDGET_EXCEEDED', stage='judge_requested_geometry',
+                                      expanded_bytes=total + 1,
+                                      max_expanded_bytes=policy['max_expanded_bytes'])
+        evidence = resolve_binary_geometry_world(
+            store, measurement['geometry_catalog'], measurement['geometry_transforms'],
+            request['geometry_id'], control_step=request['control_step'],
+            substep_index=request['substep_index'], action_count=len(episode['actions']),
+            substeps=measurement['configured_substeps'], control_dt_s=episode['control_dt_s'],
+            limits={**policy, 'max_expanded_bytes': remaining})
+        total += evidence['expanded_bytes']
+        yield evidence
+        del evidence
+
+
+def resolve_requested_geometry(store, episode, requests, *, limits):
+    """Explicit array-returning host API; receipt production uses the iterator."""
+    return list(_iter_requested_geometry(store, episode, requests, limits=limits))
+
+
+def geometry_receipt(store, episode, requests, *, limits=None):
+    """Host-derived numeric evidence, bound to the unchanged source envelope."""
+    from .protocol import sha
+    records = []
+    catalog = episode['episode_measurements']['geometry_catalog']['entries']
+    for row in _iter_requested_geometry(store, episode, requests, limits=limits):
+        numeric = row['vertices_world_m']
+        record = {**row, 'vertices_world_m': numeric.tolist()}
+        record['geometry_hash'] = catalog[row['geometry_id']]['geometry_hash']
+        records.append(record)
+        # Keep complete numeric evidence, but release this request's array
+        # before the generator starts resolving the next request.
+        del numeric, row
+    body = {'schema_version': 'judge-derived-geometry/1', 'episode_sha256': sha(episode),
+            'measurement_sha256': episode['episode_measurements_sha256'],
+            'requests': deepcopy(requests), 'records': records}
+    return {**body, 'receipt_sha256': sha(body)}
+
+
+def validate_geometry_receipt(receipt, episode):
+    """Verify transported derived evidence before generated code can read it.
+
+    Hashes establish integrity and source binding, not independent authenticity;
+    only run_source's explicit host store constructs this receipt.
+    """
+    from .protocol import sha
+    from datafarm.kernel.io import is_sha256
+    if type(receipt) is not dict or set(receipt) != {
+            'schema_version', 'episode_sha256', 'measurement_sha256', 'requests', 'records', 'receipt_sha256'}:
+        raise ValueError('exact derived geometry receipt required')
+    if (receipt['schema_version'] != 'judge-derived-geometry/1' or
+            receipt['receipt_sha256'] != sha({k:v for k,v in receipt.items() if k != 'receipt_sha256'}) or
+            receipt['episode_sha256'] != sha(episode) or
+            receipt['measurement_sha256'] != episode.get('episode_measurements_sha256')):
+        raise ValueError('derived geometry source/hash differs')
+    requests, records = receipt['requests'], receipt['records']
+    if type(requests) is not list or not requests or type(records) is not list or len(requests) != len(records):
+        raise ValueError('derived geometry request coverage differs')
+    catalog = episode['episode_measurements']['geometry_catalog']['entries']
+    seen = set()
+    for request, record in zip(requests, records):
+        if type(request) is not dict or set(request) != {'geometry_id','control_step','substep_index'}:
+            raise ValueError('exact derived request required')
+        identity = tuple(request[k] for k in ('geometry_id','control_step','substep_index'))
+        if identity in seen or any(record.get(k) != v for k,v in request.items()):
+            raise ValueError('derived geometry identity/coverage differs')
+        seen.add(identity)
+        entry = catalog[request['geometry_id']]
+        if not is_sha256(record.get('geometry_hash')) or record['geometry_hash'] != entry['geometry_hash']:
+            raise ValueError('derived geometry catalog hash differs')
+        step, sub = request['control_step'], request['substep_index']
+        m = episode['episode_measurements']
+        if (type(step) is not int or type(sub) is not int or not 0 <= step < len(episode['actions'])
+                or not 0 <= sub < m['configured_substeps']):
+            raise ValueError('derived geometry sample outside clock')
+        sample = m['geometry_transforms'][step * m['configured_substeps'] + sub]
+        if record.get('time_s') != sample['time_s'] or record.get('geometry_source') != entry['geometry_source']:
+            raise ValueError('derived geometry source/time differs')
+        vertices = record.get('vertices_world_m')
+        import math
+        if (type(vertices) is not list or not vertices or len(vertices) != entry['arrays']['vertices_local']['shape'][0] or
+                any(type(v) is not list or len(v) != 3 or
+                    any(type(x) not in (int,float) or not math.isfinite(x) for x in v) for v in vertices)):
+            raise ValueError('derived geometry requires finite numeric vertices')
+    return receipt

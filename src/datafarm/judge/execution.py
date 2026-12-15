@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 from .protocol import JudgeError, canonical_chunks, check, error_result, finite_tree, result, validate_episode, validate_result
 
@@ -45,7 +46,7 @@ def audit_source(source):
     for node in ast.walk(tree):
         check(type(node) in ALLOWED, 'Forbidden syntax: ' + type(node).__name__)
         if isinstance(node, ast.Name):
-            check(not (isinstance(node.ctx, ast.Store) and node.id == 'result'), 'Do not assign the host result helper')
+            check(not (isinstance(node.ctx, ast.Store) and node.id in {'result', 'geometry'}), 'Do not assign host evidence/result helpers')
             check(not node.id.startswith('__') and node.id not in {'open', 'eval', 'exec', 'compile', 'getattr', 'setattr',
                   'globals', 'locals', 'vars', 'input', 'breakpoint', 'help', 'type', 'object', 'memoryview'}, 'Forbidden name')
         if isinstance(node, ast.Import):
@@ -55,17 +56,17 @@ def audit_source(source):
                   'Forbidden attribute: ' + node.attr)
         if isinstance(node, ast.Call):
             check(isinstance(node.func, ast.Attribute) or
-                  (isinstance(node.func, ast.Name) and node.func.id in {*SAFE_BUILTINS, *functions, 'result'}),
+                  (isinstance(node.func, ast.Name) and node.func.id in {*SAFE_BUILTINS, *functions, 'result', 'geometry'}),
                   'Forbidden call target')
         if isinstance(node, ast.FunctionDef):
-            check(node.name != 'result', 'Use the host-provided result helper; do not redefine result')
+            check(node.name not in {'result', 'geometry'}, 'Use host-provided helpers; do not redefine result/geometry')
             check(not node.name.startswith('__') and not node.decorator_list and node.returns is None,
                   'Decorators and annotations are not supported')
             check(not node.args.defaults and not node.args.kw_defaults and not node.args.kwonlyargs
                   and node.args.vararg is None and node.args.kwarg is None and not node.args.posonlyargs,
                   'Only positional function parameters supported')
         if isinstance(node, ast.arg):
-            check(node.annotation is None and not node.arg.startswith('__') and node.arg != 'result', 'Invalid parameter')
+            check(node.annotation is None and not node.arg.startswith('__') and node.arg not in {'result', 'geometry'}, 'Invalid parameter')
     return tree
 
 
@@ -85,6 +86,17 @@ def worker_limits():
     check(16 <= max_input <= 4096, 'Invalid judge worker input limit')
     check(256 <= memory <= 32768 and memory >= 4 * max_input, 'Invalid judge worker memory limit')
     return max_input * 1024 * 1024, memory
+
+
+def ingest_budget():
+    """Finite host-authorized ingestion limits, independent of Judge CPU."""
+    import os
+    import math
+    cpu = float(os.environ.get("DATAFARM_JUDGE_MAX_INGEST_CPU_S", "120"))
+    wall = float(os.environ.get("DATAFARM_JUDGE_MAX_INGEST_WALL_S", "180"))
+    check(math.isfinite(cpu) and 0 < cpu <= 3600, "Invalid ingest CPU budget")
+    check(math.isfinite(wall) and 0 < wall <= 7200, "Invalid ingest wall budget")
+    return cpu, wall
 
 
 def validate_worker_resources(max_input, memory_mb, timeout_s):
@@ -112,19 +124,28 @@ def _spool_payload(payload, stream, max_input):
     TemporaryFile owns cleanup, including encoding/validation failure paths.
     """
     size = 0
+    cpu_start, wall_start = time.process_time(), time.monotonic()
+    cpu_budget, wall_budget = ingest_budget()
     for chunk in canonical_chunks(payload):
         size += len(chunk)
         if size > max_input:
             return False
+        check(time.process_time() - cpu_start <= cpu_budget, "INPUT_ENCODING_CPU_TIME_EXCEEDED")
+        check(time.monotonic() - wall_start <= wall_budget, "INPUT_ENCODING_WALL_TIME_EXCEEDED")
         stream.write(chunk)
     stream.seek(0)
     return True
 
 
-def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None, diagnose_execution=False):
+def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None, diagnose_execution=False, diagnose_resources=False,
+               geometry_store=None, geometry_requests=None, geometry_limits=None,
+               resource_diagnostics_sink=None):
     """返回 JudgeResult；执行错误和缺失数据返回 error，不能冒充普通任务失败。"""
     try:
+        check(type(diagnose_resources) is bool, "Explicit boolean resource diagnostic mode required")
         check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
+        check(resource_diagnostics_sink is None or callable(resource_diagnostics_sink),
+              "Explicit private diagnostic sink must be callable")
         audit_source(source)
         # Enforce the complete transport cap before logical geometry expansion.
         max_input, default_memory = worker_limits()
@@ -133,17 +154,39 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
         from datafarm.kernel.measurement_transport import current_limits
         transport = current_limits()
         transport_args = {} if transport is None else {"measurement_transport_limits": transport}
+        geometry_evidence = None
+        if geometry_requests is not None:
+            check(geometry_store is not None, "Explicit host geometry store required")
+            from .episode_input import geometry_receipt
+            geometry_evidence = geometry_receipt(geometry_store, episode, geometry_requests, limits=geometry_limits)
+        elif geometry_store is not None or geometry_limits is not None:
+            check(False, "Geometry store/budget requires explicit requests")
+        from datafarm.kernel.measurement_geometry_codec import current_binary_geometry_limits
         payload = dict(**transport_args, source=source, episode=episode, contract=contract, scene=scene,
                        timeout_s=timeout_s, memory_mb=memory_mb, max_input=max_input)
+        payload["binary_geometry_limits"] = current_binary_geometry_limits()
+        if geometry_evidence is not None:
+            payload["geometry_evidence"] = geometry_evidence
+        transport_wall, transport_cpu = time.monotonic(), time.process_time()
         with tempfile.TemporaryFile(mode='w+b') as input_stream:
             fits = _spool_payload(payload, input_stream, max_input)
-            return _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
-                                diagnose_execution, max_input, input_stream, fits)
-    except OSError as exc:
+            encoding = {"input_encoding_wall_time": time.monotonic() - transport_wall,
+                        "input_encoding_cpu_time": time.process_time() - transport_cpu}
+            value = _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
+                                 diagnose_execution, max_input, input_stream, fits, diagnose_resources, resource_diagnostics_sink)
+            if diagnose_resources:
+                metrics = value.setdefault("metrics", {})
+                resources = metrics.setdefault("resource_diagnostics", {})
+                resources.update(encoding)
+                resources["host_total_wall_time"] = time.monotonic() - transport_wall
+            return value
+    except (OSError, JudgeError) as exc:
         # Only validated Episode metadata can supply authoritative execution
         # classification. Spool create/write/seek/close failures are diagnostics,
         # never replacement task outcomes.
         try:
+            if isinstance(exc, JudgeError) and not str(exc).startswith("INPUT_ENCODING_"):
+                raise exc
             finite_tree(episode)
             validate_episode(episode, contract)
             status = episode['termination']['status']
@@ -167,7 +210,7 @@ def run_source(source, episode, contract, scene, *, timeout_s=10, memory_mb=None
 
 
 def _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
-                 diagnose_execution, max_input, input_stream, fits):
+                 diagnose_execution, max_input, input_stream, fits, diagnose_resources=False, resource_diagnostics_sink=None):
     execution_error = None
     try:
         if not fits:
@@ -182,9 +225,11 @@ def _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
                 if status != 'aborted' and isinstance(detail, str) and detail:
                     execution_error['reason_code'] = 'EXECUTION_' + status.upper() + ':' + detail[:120]
             check(False, f'Episode exceeds {max_input // 2**20} MiB worker input limit')
-        finite_tree(episode)
-        validate_episode(episode, contract)
+        # Worker validates once during ingestion. Classification here only reads
+        # the already projected terminal metadata; it never scores a task.
         reason = episode['termination']['status']
+        if reason != 'completed':
+            validate_episode(episode, contract)
         if reason == 'aborted':
             return dict(error_result('aborted'), outcome='aborted')
         if episode.get('schema_version') == 'judge-episode/1' and reason in ('error', 'timeout', 'failed'):
@@ -199,24 +244,47 @@ def _run_spooled(source, episode, contract, scene, timeout_s, memory_mb,
         validate_worker_resources(max_input, memory_mb, timeout_s)
         proc = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('worker.py')),
                                str(max_input), str(memory_mb), str(timeout_s)],
-                              stdin=input_stream, capture_output=True, timeout=timeout_s+1)
-        check(proc.returncode == 0, 'Judge worker exited: ' + str(proc.returncode))
+                              stdin=input_stream, capture_output=True, timeout=ingest_budget()[1] + timeout_s + 2)
+        if proc.returncode != 0:
+            signal_number = -proc.returncode if proc.returncode < 0 else None
+            detail = {"processing_stage": "worker", "exit_signal": signal_number,
+                      "termination_cause": "UNKNOWN", "peak_rss": None,
+                      "judge_cpu_time": None, "ingest_cpu_time": None}
+            value = execution_error or error_result('Judge worker exited: ' + str(proc.returncode))
+            value["metrics"] = {"execution_diagnostics": {
+                "availability": "unavailable", "task_acceptance": False,
+                "reason_code": 'Judge worker exited: ' + str(proc.returncode),
+                "resource_diagnostics": detail}}
+            return value
         check(len(proc.stdout) <= 2*1024*1024, 'Judge result exceeds output limit')
         import json
         response = json.loads(proc.stdout)
-        check(response.get('ok') is True, 'Judge worker error: ' + str(response.get('error')))
+        if resource_diagnostics_sink is not None:
+            resource_diagnostics_sink(response.get("private_resource_diagnostics", {}))
+        if response.get('ok') is not True:
+            value = execution_error or error_result('Judge worker error: ' + str(response.get('error')))
+            value['metrics'] = {'execution_diagnostics': {
+                'availability': 'unavailable', 'task_acceptance': False,
+                'reason_code': 'Judge worker error: ' + str(response.get('error')),
+                **({'resource_diagnostics': response.get('resource_diagnostics', {})} if diagnose_resources or execution_error is not None else {})}}
+            if not diagnose_resources and execution_error is None:
+                value['metrics'] = {}
+            return value
         value = validate_result(response['result'], contract)
         if execution_error is not None:
             # Diagnostics may observe a failed execution, but never replace the
             # authoritative execution classification or turn it into admission.
             execution_error['metrics'] = {'execution_diagnostics': {
                 'schema_version': 'judge-execution-diagnostics/1',
+                'resource_diagnostics': response.get('resource_diagnostics', {}),
                 'metrics': value['metrics'],
                 'predicate_results': value['predicate_results'],
                 'reason_code': value['reason_code'],
                 'task_acceptance': False,
             }}
             return execution_error
+        if diagnose_resources and response.get("resource_diagnostics"):
+            value["metrics"] = {**value["metrics"], "resource_diagnostics": response["resource_diagnostics"]}
         return value
     except (JudgeError, ValueError, TypeError, KeyError, AttributeError, OSError, subprocess.TimeoutExpired) as exc:
         diagnostic_error = type(exc).__name__ + ': ' + str(exc)[:500]

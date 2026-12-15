@@ -69,7 +69,10 @@ def iter_canonical_json_bytes(value: Any, *, allow_nan: bool = False):
 
 
 def sha256_json(value: Any, *, allow_nan: bool = False) -> str:
-    return sha256_bytes(canonical_json_bytes(value, allow_nan=allow_nan))
+    digest = hashlib.sha256()
+    for chunk in iter_canonical_json_bytes(value, allow_nan=allow_nan):
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def utc_now(timestamp: float | None = None, *, timespec: str = "seconds") -> str:

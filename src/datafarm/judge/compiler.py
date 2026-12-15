@@ -343,7 +343,8 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
 
 
 def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=False, host_scene=None,
-                    diagnose_execution=False):
+                    diagnose_execution=False, diagnose_resources=False, geometry_store=None,
+                    geometry_requests=None, geometry_limits=None, resource_diagnostics_sink=None):
     # 内容异常不是合法任务失败，应直接拒绝使用这个冻结版本。
     contract = verify_bundle(bundle, expected_sha256, allow_fixture=allow_fixture)
     bundle = Path(bundle)
@@ -376,6 +377,12 @@ def evaluate_bundle(bundle, episode, expected_sha256=None, *, allow_fixture=Fals
         scene = host_scene
     check(type(diagnose_execution) is bool, 'Explicit boolean diagnostic mode required')
     options = {'diagnose_execution': True} if diagnose_execution else {}
+    if resource_diagnostics_sink is not None:
+        options["resource_diagnostics_sink"] = resource_diagnostics_sink
+    if diagnose_resources:
+        options['diagnose_resources'] = True
+    if geometry_requests is not None or geometry_store is not None or geometry_limits is not None:
+        options.update(geometry_store=geometry_store, geometry_requests=geometry_requests, geometry_limits=geometry_limits)
     return run_source((bundle / 'judge.py').read_text(encoding='utf-8'), episode, contract, scene, **options)
 
 

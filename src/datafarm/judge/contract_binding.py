@@ -43,12 +43,15 @@ def observation_spec(payload, public_task, binding):
     public = validate_public_task(public_task)
     if public['task_id'] != binding['task_id'] or public['task_revision'] != binding['task_revision']:
         raise ValueError('public task binding differs')
-    from datafarm.judge.episode_input import logical_episode_view
-    episode = logical_episode_view(project_episode(payload))
+    from datafarm.judge.episode_input import validated_geometry_catalog
+    episode = project_episode(payload, detach=False)
+    catalog = validated_geometry_catalog(episode)
     if any(episode[k] != binding[k] for k in ('task_id', 'task_revision', 'scene_ref', 'node_ids')):
         raise ValueError('measurement exemplar binding differs')
     fields = []
     def walk(value, parts):
+        if isinstance(value, dict) and set(value) == {"$geometry_ref"}:
+            value = catalog[value["$geometry_ref"]]
         if isinstance(value, dict):
             for k, v in value.items():
                 walk(v, parts+[k])
@@ -76,7 +79,7 @@ def observation_spec(payload, public_task, binding):
         if key in episode:
             walk(episode[key], [key])
     from datafarm.judge.episode_input import path_exists
-    fields = sorted({f for f in fields if path_exists(episode, f)})
+    fields = sorted({f for f in fields if path_exists(episode, f, geometry_catalog=catalog)})
     spec = {'profile':'judge-episode/1', 'source_binding':deepcopy(binding), 'public_task':public,
             'available_fields':fields, 'capabilities':[o['id'] for o in public['observations'] if o['availability']=='available']}
     from .episode_input import validate_observation_spec
@@ -183,10 +186,15 @@ def _verify_runtime_clock(graph, runtime, setup):
 
 
 def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_fixture=False,
-                     classification=False, require_images=False, image_review_ref=None, diagnose_execution=False):
+                     classification=False, require_images=False, image_review_ref=None, diagnose_execution=False,
+                     geometry_requests=None, geometry_limits=None, resource_diagnostics_sink=None):
     if type(diagnose_execution) is not bool:
         raise ValueError('explicit diagnostic mode required')
     diagnostic_options = {'diagnose_execution': True} if diagnose_execution else {}
+    if resource_diagnostics_sink is not None:
+        diagnostic_options['resource_diagnostics_sink'] = resource_diagnostics_sink
+    if geometry_requests is not None:
+        diagnostic_options.update(geometry_store=store, geometry_requests=geometry_requests, geometry_limits=geometry_limits)
     if type(classification) is not bool or type(require_images) is not bool:
         raise ValueError('explicit classification mode required')
     if not classification and (require_images or image_review_ref is not None):
@@ -213,14 +221,14 @@ def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_
     store.load_bytes(ArtifactRef.from_dict(setup['expert_ref']))
     if classification:
         try:
-            projected = project_episode(payload)
+            projected = project_episode(payload, detach=False)
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             from .protocol import error_result
             result = error_result('INVALID_EPISODE_PROJECTION:' + str(exc)[:300])
         else:
             result = evaluate_bundle(bundle, projected, anchor, allow_fixture=allow_fixture, **diagnostic_options)
     else:
-        result = evaluate_bundle(bundle, project_episode(payload), anchor, allow_fixture=allow_fixture, **diagnostic_options)
+        result = evaluate_bundle(bundle, project_episode(payload, detach=False), anchor, allow_fixture=allow_fixture, **diagnostic_options)
     receipt = {'schema':'datafarm.judge-episode-receipt/1', 'episode_ref':reference.to_dict(),
                'contract_ref':deepcopy(contract_ref), 'freeze_sha256':anchor, 'expert_ref':deepcopy(setup['expert_ref']),
                'execution_status':payload['termination']['status'], 'qualification':'software_fixture' if allow_fixture else 'production_evaluation', 'result':result}
