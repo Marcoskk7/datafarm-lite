@@ -119,7 +119,7 @@ Current Binary defaults are:
 | Limit | Default | Charged resource |
 | --- | ---: | --- |
 | `max_wire_bytes` | 16 MiB | Serialized geometry descriptors and transform metadata |
-| `max_artifact_bytes` | 1 GiB | Static array file bytes |
+| `max_artifact_bytes` | 1 GiB | Combined static arrays and dynamic matrix file bytes |
 | `max_expanded_bytes` | 256 MiB | Static validation or explicitly requested array/world-resolution working data |
 | `max_nodes` | 1,000,000 | Actual descriptor/transform or requested-resolution complexity |
 | `max_depth` | 32 | Descriptor structure depth |
@@ -205,7 +205,7 @@ an old frozen Judge.
 Current Binary policy, catalog, caller and related regressions have CPU software
 test coverage. That is **not** a real Newton/Isaac data-production qualification.
 This document makes no claim that Q2/Q3 raw-data packaging, Q6 capture or the
-approximately 2.23 GB complete Judge input has passed real acceptance.
+current-scheme Judge input has passed real acceptance. Old large-input experiments are historical evidence, not current-format acceptance requirements.
 
 Actual captures still need evidence-backed coordinate/source checks, complete
 state/action/substep and camera alignment, Binary artifact integrity, resource
@@ -213,3 +213,34 @@ measurements and independent HDF5 readback. Historical failed experiments remain
 failed and preserved; do not rerender successful frames or repeat successful
 physical capture merely to replace their history. All outputs are **simulation
 synthetic data**, not real-ready data or demonstrated VLA training utility.
+
+## Dynamic transform stream
+
+Current producers publish `binary-transform-stream/1` through
+`publish_binary_transform_stream()`. Static catalog entries remain separate for
+`cooked_geometry`, `source_geometry` and `backend_source_geometry`. Each stream
+has sorted `geometry_ids`, ordered samples with `control_step`, `substep_index`,
+`time_s` and `geometry_indices`, and a SHA-256-bound NPY descriptor. Its matrices
+are little-endian float64 with shape `[record_count, 2, 4, 4]`: body pose followed
+by shape transform, in original sample/shape order. `stream_hash` seals all other
+stream fields. No transform occurrences, vertex order or face indices are removed.
+
+Hard substep channels reference `transform_record_index` instead of duplicating
+matrix lists. The catalog retains source identity and local transforms. World
+vertices are reconstructed only for explicitly requested geometry and samples.
+
+- `validate_binary_transform_metadata()` checks descriptor, clocks, indices,
+  seals and budgets without reading binary files.
+- `validate_binary_geometry_stream()` verifies static and dynamic file hashes,
+  headers and every matrix. Dynamic arrays are read in bounded chunks, not as a
+  complete Python list tree.
+- `resolve_binary_transform_sample()` reads the requested sample;
+  `resolve_binary_geometry_stream_world()` resolves its mesh or analytic plane.
+- Empty catalogs can only represent explicit partial failure with a nonempty
+  reason and zero matrix records. They cannot claim complete coverage. Zero
+  actions require zero samples; this is not evidence of dynamic execution.
+
+These are current production interfaces, not legacy adapters. Saved-record
+repacking, when authorized for diagnosis, belongs outside the production tools
+and must retain parent hashes and original results. A new representation passing
+software or readback checks does not retroactively pass the original experiment.
