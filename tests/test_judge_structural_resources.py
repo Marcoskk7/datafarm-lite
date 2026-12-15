@@ -155,13 +155,31 @@ def test_fork_eof_does_not_block_wait(monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform != 'linux', reason='Linux bounded result pipe')
-def test_fork_large_result_has_bounded_exit(monkeypatch):
-    monkeypatch.setattr(worker, '_evaluate', lambda payload: {'huge': list(range(400000))})
-    value, metrics = worker._isolated_judge({'timeout_s': 5, 'memory_mb': 512})
-    assert value is None
+def test_fork_large_result_has_bounded_exit():
+    # A fresh interpreter excludes pytest/NumPy collection VMS. Exercise the
+    # actual pipe cap with the unchanged 512 MiB budget, not a larger allowance.
+    import subprocess
+    import textwrap
+    from pathlib import Path
+    script = textwrap.dedent(r"""
+        import json, sys
+        sys.path.insert(0, sys.argv[1])
+        from datafarm.judge import worker
+        worker._evaluate = lambda payload: {'huge': list(range(400000))}
+        value, metrics = worker._isolated_judge({'timeout_s': 5, 'memory_mb': 512})
+        assert value is None, metrics
+        assert metrics['exit_code'] == 126, metrics
+        assert metrics['termination_cause'] == 'JUDGE_OUTPUT_LIMIT_EXCEEDED', metrics
+        assert metrics['reaped'], metrics
+        print(json.dumps(metrics))
+    """)
+    completed = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', script,
+                               str(Path(worker.__file__).resolve().parents[2])],
+                              capture_output=True, text=True, timeout=15)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    metrics = json.loads(completed.stdout)
     assert metrics['exit_code'] == 126
     assert metrics['termination_cause'] == 'JUDGE_OUTPUT_LIMIT_EXCEEDED'
-    assert metrics['reaped']
 
 
 def test_freeze_pins_resource_implementation():
@@ -449,30 +467,71 @@ def test_receipt_releases_each_array_before_next_resolution(tmp_path, monkeypatc
 
 
 @pytest.mark.skipif(sys.platform != 'linux', reason='Linux non-root rlimit inheritance')
-def test_small_ingest_budget_allows_larger_judge_budget(monkeypatch):
+def test_small_ingest_budget_allows_larger_judge_budget():
+    import shutil
     import subprocess
+    import tempfile
     import textwrap
-    script = textwrap.dedent(r"""
-        import os
-        from datafarm.judge import execution, worker
-        from datafarm.judge.episode_input import project_episode
-        from test_b_judge_episode import data, contract
+    from pathlib import Path
+
+    def drop_root():
         if os.geteuid() == 0:
             os.setgroups([])
             os.setgid(65534)
             os.setuid(65534)
+
+    # Probe before exercising production: a private root-owned venv is not an
+    # executable non-root interpreter. Do not chmod any deployment resources.
+    interpreter = None
+    candidates = ['/usr/bin/python3', '/usr/local/bin/python3', sys.executable]
+    for candidate in dict.fromkeys(candidates):
+        try:
+            probe = subprocess.run([candidate, '-I', '-S', '-c',
+                'import os; assert os.geteuid() != 0; print(os.geteuid())'],
+                cwd='/', preexec_fn=drop_root, capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0:
+            interpreter = candidate
+            break
+    if interpreter is None:
+        pytest.skip('no interpreter executable as non-root; deployment permissions unchanged')
+
+    raw = data()
+    fixture = {'episode': episode_input.project_episode(raw), 'contract': contract(raw)}
+    script = textwrap.dedent(r"""
+        import json, os, sys
         assert os.geteuid() != 0
-        raw = data()
+        sys.path.insert(0, sys.argv[1])
+        from datafarm.judge import execution
+        with open(sys.argv[2]) as stream:
+            fixture = json.load(stream)
         source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'measured')"
-        value = execution.run_source(source, project_episode(raw), contract(raw), {},
+        value = execution.run_source(source, fixture['episode'], fixture['contract'], {},
                                      timeout_s=10, diagnose_resources=True)
         assert value['outcome'] == 'success', value
         assert value['metrics']['resource_diagnostics']['isolation'] == 'linux-fork-cow'
+        print('nonroot uid=' + str(os.geteuid()) + ' fork-cow success')
     """)
-    env = dict(os.environ, DATAFARM_JUDGE_MAX_INGEST_CPU_S='1')
-    completed = subprocess.run([sys.executable, '-c', script], env=env,
-                               capture_output=True, text=True, timeout=30)
-    assert completed.returncode == 0, completed.stdout + completed.stderr
+    # Only this test-owned copy is made accessible. Source checkout, private
+    # venv and server directory permissions remain untouched. Fixture is JSON,
+    # so the child needs neither pytest nor NumPy nor the tests package.
+    with tempfile.TemporaryDirectory(prefix='datafarm-nonroot-') as temporary:
+        root = Path(temporary)
+        source = root / 'src'
+        shutil.copytree(Path(worker.__file__).resolve().parents[1], source / 'datafarm',
+                        ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        fixture_path = root / 'fixture.json'
+        fixture_path.write_text(json.dumps(fixture), encoding='utf-8')
+        root.chmod(0o755)
+        for path in root.rglob('*'):
+            path.chmod(0o755 if path.is_dir() else 0o644)
+        env = dict(os.environ, DATAFARM_JUDGE_MAX_INGEST_CPU_S='1')
+        completed = subprocess.run([interpreter, '-I', '-S', '-c', script,
+                                   str(source), str(fixture_path)], env=env, cwd='/',
+                                  preexec_fn=drop_root, capture_output=True, text=True, timeout=30)
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+        assert 'fork-cow success' in completed.stdout
 
 
 @pytest.mark.parametrize('error', [ValueError('complete current binary geometry required'),
