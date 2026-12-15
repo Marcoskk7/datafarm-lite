@@ -425,6 +425,7 @@ class _IngestStages:
         self.cpu_start, self.wall_start = cpu_start, wall_start
         self.diagnostics = diagnostics
         self.stage = None
+        self.timer_failure_reason = None
         self.saved = {}
         self.saved_cpu_handler = None
         self.timers = hasattr(signal, "setitimer") and hasattr(signal, "ITIMER_PROF")
@@ -453,12 +454,21 @@ class _IngestStages:
         raise TimeoutError(reason)
 
     def _overall_cpu_expired(self, signum, frame):
-        self._fail("INGEST_CPU_TIME_EXCEEDED")
+        self.timer_failure_reason = self.timer_failure_reason or "INGEST_CPU_TIME_EXCEEDED"
+        self.diagnostics["timer_failure_reason"] = self.timer_failure_reason
+        self._fail(self.timer_failure_reason)
 
     def _expired(self, signum, frame):
         # A timer may be rounded by the kernel; rearm if it fired just early.
-        self.check()
-        self._arm()
+        try:
+            self.check()
+            self._arm()
+        except TimeoutError as exc:
+            # Import machinery can replace a handler exception with ImportError.
+            # Record only a failure actually raised by a timer handler.
+            self.timer_failure_reason = self.timer_failure_reason or str(exc)
+            self.diagnostics["timer_failure_reason"] = self.timer_failure_reason
+            raise
 
     def check(self):
         now_cpu, now_wall = time.process_time(), time.monotonic()
@@ -497,8 +507,16 @@ class _IngestStages:
             try:
                 self._arm()
                 yield
+                if self.timer_failure_reason is not None:
+                    self._fail(self.timer_failure_reason)
                 self.check()
                 completed = True
+            except BaseException as exc:
+                if self.timer_failure_reason is not None:
+                    if isinstance(exc, TimeoutError) and str(exc) == self.timer_failure_reason:
+                        raise
+                    raise TimeoutError(self.timer_failure_reason) from exc
+                raise
             finally:
                 # Failure must unwind with timers disabled: rearming an
                 # expired overall timer could replace the original exception.
