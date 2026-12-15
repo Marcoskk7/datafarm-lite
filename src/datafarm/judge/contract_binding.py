@@ -187,10 +187,15 @@ def _verify_runtime_clock(graph, runtime, setup):
 
 def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_fixture=False,
                      classification=False, require_images=False, image_review_ref=None, diagnose_execution=False,
-                     geometry_requests=None, geometry_limits=None, resource_diagnostics_sink=None):
+                     geometry_requests=None, geometry_limits=None, resource_diagnostics_sink=None,
+                     diagnose_resources=False):
+    if type(diagnose_resources) is not bool:
+        raise ValueError('explicit boolean resource diagnostic mode required')
     if type(diagnose_execution) is not bool:
         raise ValueError('explicit diagnostic mode required')
     diagnostic_options = {'diagnose_execution': True} if diagnose_execution else {}
+    if diagnose_resources:
+        diagnostic_options['diagnose_resources'] = True
     if resource_diagnostics_sink is not None:
         diagnostic_options['resource_diagnostics_sink'] = resource_diagnostics_sink
     if geometry_requests is not None:
@@ -234,6 +239,8 @@ def evaluate_episode(store, episode_ref, contract_ref, bundle, anchor, *, allow_
                'execution_status':payload['termination']['status'], 'qualification':'software_fixture' if allow_fixture else 'production_evaluation', 'result':result}
     if diagnose_execution:
         receipt['diagnose_execution'] = True
+    if diagnose_resources:
+        receipt['diagnose_resources'] = True
     if classification:
         from .execution_classification import classify_episode
         from datafarm.kernel.io import sha256_file, sha256_json
