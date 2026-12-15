@@ -1,158 +1,207 @@
-# Judge observation transport v1 — diagnostic capability
+# Current Episode measurements — v2 binary geometry
 
-The optional `episode-measurements/1` envelope is embedded in a newly recorded
-`measured-scene-episode/1`; legacy Episodes remain unchanged. Its digest excludes
-only that envelope to avoid circular hashing; source refs and the original trace
-are bound separately. Judge projection preserves the envelope and validates its
-trace digest. Hashes are integrity checks, not independent attestation.
+This document describes `episode-measurements/2`. The filename is retained for
+existing documentation links; it does **not** imply v1 data compatibility. Current
+production uses a static binary geometry catalog and a complete dynamic transform
+stream, not JSON subtree compression or a legacy geometry expansion adapter.
+Historical evidence remains preserved, but this interface does not promise to
+read or migrate historical measurement formats.
 
-The trusted caller supplies `measurement_capture` to `record_scene_episode`.
-`NewtonMeasurementCapture` supports eager Newton/MJWarp with decimation=1 only.
-It temporarily wraps the manager solver-step port within the existing exclusive
-control cycle, restores it on exceptions, and resolves the active manager/solver
-each cycle. CUDA graph mode is explicitly unavailable: a Python callback during
-capture is not an online callback during graph replay. Do not disable graphs in
-an existing paired experiment; use a new diagnostic execution configuration.
+The optional measurement envelope is embedded in a measured scene Episode.
+`source_episode_sha256` hashes the Episode excluding only `episode_measurements`
+to avoid circular binding. `trace_sha256` binds states, actions, contacts, events
+and termination. `source_binding` records the Episode identity, scene, assets,
+runtime and source hashes. Integrity hashes are not independent attestation or
+proof of physical correctness.
 
-Captured channels include raw solver q/qd with distinct q/qd address maps,
-body COM transformed from solver output, actual contact buffer with overflow
-coverage, compiled mesh/box vertices and composed USD mesh topology at reset.
-Unsupported geometry stays unavailable. Contacts and compiled geometry poses
-come from the collision buffer: they are NOT certified post-integration poses.
-Source topology currently has no live world transform. Thus this interface does
-NOT yet establish full containment, support, signed mesh gaps, or full source
-geometry coverage. Never turn these missing capabilities into task success.
+## Capture and data layout
 
-A failed/timeout Episode remains rejected by the normal Judge execution-status
-entry. A direct diagnostic worker can measure data dependency without certifying
-task success; label such bypass explicitly and never issue production admission.
-Task-specific thresholds and generated Judge programs remain run products.
+The trusted composition root supplies `NewtonMeasurementCapture(..., store=store)`
+to `record_scene_episode`. Capture and Episode use the same ArtifactStore.
+Newton/MJWarp capture reads the actual solver output within an exclusive eager
+control cycle. CUDA graphs and decimation other than one are explicitly
+unsupported: Python graph-construction callbacks do not observe graph replay.
+A changed capture configuration requires its own evidence; do not retrofit old
+samples or silently change a paired experiment.
 
-CPU tests are software fixtures; real WSL diagnostic and independent review
-receipts live under the user-selected E-drive run workspace. This is simulation
-synthetic data, not real-ready.
+The envelope retains:
 
-## Continuing implementation (not yet qualified)
+- `units`: metres, radians and seconds;
+- `configured_substeps`, backend versions/module hashes and capture configuration;
+- `hard_substeps`: ordered control/substep clocks, post-solver sampling, contacts,
+  raw joint q/qd and distinct address maps, body COM and geometry source channels;
+- `geometry_catalog`: `{schema: "binary-geometry-catalog/1", entries: {...}}`;
+- `geometry_transforms`: each recorded substep's timestamp and active shape mappings;
+- `geometry_unavailable`: missing-source/shape diagnostics with source mapping,
+  clock, availability and reason;
+- explicit `coverage` and `unavailable_reason`, source/trace bindings and the
+  effective Binary resource-policy snapshot.
 
-`run_source(..., diagnose_execution=True)` now runs the same bounded audited
-Judge worker for failed/error/timeout executions. Its nested
-`judge-execution-diagnostics/1` metrics retain the original execution error,
-`success=null`, and `task_acceptance=false`; defaults are unchanged. Invalid
-inputs are still refused before worker execution.
+### Static catalog
 
-The next capture implementation recomposes compiled geom-local transforms
-with actual post-solver Newton body poses and projects composed USD meshes
-using body-relative USD transforms. These are separate from collision-buffer
-contact timing. Robot USD source mesh coverage is still unavailable in the
-observed scene, and ground plane geometry is unsupported. Full support/gap/
-containment capability remains incomplete. attempt007 predates a correction
-to the USD body-relative mapping and cannot qualify that correction.
+Each immutable entry contains `geometry_id`, `geometry_source`, `source_identity`,
+`shape_type`, a complete 4×4 `local_transform`, array descriptors and
+`geometry_hash`. Vertices are local, not duplicated world-coordinate lists.
+Array descriptors contain ArtifactRef, original dtype, shape, payload `nbytes`
+and NPY `file_bytes`. Static arrays are published through `ArtifactStore.put_file`
+and read through `open_verified_file`; NPY uses no pickle.
 
-## Source geometry and relation work in progress
+Preserve vertex order, source precision and topology. Mesh topology is either
+original triangle indices or original polygon face counts and indices; polygon
+sources are not silently triangulated. Scale must be represented exactly once,
+in vertices or affine, never both. Affines preserve shear and reflection.
 
-`backend_source_geometry` records Newton's retained imported mesh/box sources,
-including robot mesh boundary, topology, scale and current body transforms.
-It is distinct from composed USD source meshes and MJWarp's cooked geometry;
-it is not a claim of unmodified original visual assets. Unsupported types keep
-explicit unavailable entries. `geometry_samples` uses clock-bound indices into
-immutable `hard_substeps` instead of duplicating full geometry arrays.
+A static geometry change creates a new content-bound ID. Historical revisions
+stay in the catalog; each substep selects one active revision per
+`(geometry_source, source_identity)`, not every historical revision. Hashes bind
+entry metadata and referenced array hashes. Store verification additionally
+checks file bytes, NPY header/shape/dtype, finite vertices and topology validity.
 
-`judge.geometry_relations` supplies complete-vertex halfspace containment and
-signed plane gap/COM support-patch relations, with no task-specific threshold.
-Planes must be derived and bound in task products; a cabinet solid AABB is not a
-receptacle cavity. Geometric support is not contact-force/stability evidence.
-These routines currently have software controls, not full Agent-Judge task
-integration. Source/cooked coordinate interpretation still needs qualification.
+### Dynamic transforms and three independent sources
 
-## Independent review fixes and qualification status
+Each dynamic sample contains `control_step`, `substep_index`, `time_s` and
+`shapes`. Each shape records `geometry_id`, `body_pose`, `shape_transform` and
+`source_mapping`. World vertices are resolved only when explicitly requested:
 
-Adverse diagnostic worker failures now preserve the authoritative execution
-reason and nest an unavailable diagnostic receipt. Negative compiled mapping
-indices fail closed rather than selecting the final Python shape. USD body
-scale/shear is retained as the affine residual after a rigid SVD body frame is
-removed; equivalence to a physics-rebased importer body frame still requires
-numerical qualification. Pose metadata states recomposition, not independent
-verification. actual010 includes backend module hashes/version records and
-new observations; it does not prove full source authoring fidelity or task
-success. Node coverage now means all retained shapes of that node supported,
-not merely at least one shape present (new capture needed for changed labels).
+```text
+V_world(t) = T_world_body(t) × T_shape(t) × T_local × V_local
+```
 
-## Current capture and integration
+| Source | Meaning and boundary |
+| --- | --- |
+| `cooked_geometry` | Compiled MJWarp collision mesh or box support geometry, with compiled geom-local transforms and solver body output. Not the original visual surface. |
+| `source_geometry` | Composed USD local points and original topology, with body-relative affine. USD/physics body-frame equivalence and time-sampled authoring require qualification. |
+| `backend_source_geometry` | Newton retained imported shape source, topology and scale. Distinct from both USD authoring data and cooked collision geometry. |
 
-Each solver sample now records actual `joint_type_codes` and the installed
-Newton enum semantics, in addition to q/qd address maps. The task-owned Judge
-may use an exact label/type mapping derived from this source-bound channel;
-free/ball/D6 joints must not be treated as scalar hinge limits.
+Equal arrays do not make these sources semantically interchangeable. Unsupported
+shapes and missing body mappings remain explicit unavailable evidence. An
+unmapped USD mesh is not automatically a static world-body mesh; current source
+coverage must be reported from actual capture diagnostics.
 
-Agent-authored diagnostic Judge run artifacts retain the initial incorrect
-clock-field lookup and its corrected replacement. Corrected normal-entry
-actual010 reports complete ordered clocks, without changing task failure.
-This is generated Judge capability testing, not a production freeze. Full
-geometry support/cavity relation integration and independent data-use audit
-remain required; generic halfspace fixtures alone are not that evidence.
+## Binding, integrity and partial evidence
 
-## Opt-in compiled pose comparison
+`bind_measurements(episode, capture, store=store)` checks capture policy and source
+bindings, validates clocks/metadata, then verifies all static Binary artifacts at
+the binding boundary without expanding world geometry. Assertion-style consumers
+validate metadata without copying the measurement tree or reading all Binary
+files. Metadata consistency alone does not certify artifact existence/content.
+Public validation returns a detached result.
 
-`NewtonMeasurementCapture(..., verify_geometry_pose=True)` adds an
-`independent_pose_comparison` inside each sampled cooked-geometry channel.
-It copies single-world post-step MJWarp qpos into a fresh CPU `MjData` and calls
-`mj_kinematics`, not `mj_step`. Live solver buffers and physics are unchanged.
-The channel records per-geom position/rotation-matrix residuals, qpos hash,
-maximum residuals and explicit no-threshold semantics. Multiple worlds or
-nonfinite qpos are rejected. This is an independent computational path for
-compiled pose diagnostics, not a certificate of original mesh fidelity,
-collision safety, force support, or task success. The optional check defaults
-to disabled; enabling it is a distinct capture configuration and needs new
-Episodes, never backfilled historical samples.
+For complete coverage, every action has the configured number of ordered solver
+substeps. Duplicate, missing, out-of-range and mis-timed samples are rejected.
+Geometry transform clocks must match `hard_substeps`. Available channel shapes
+must match the corresponding transform IDs, poses, source and mapping.
 
-## Lossless geometry transport (implementation under qualification)
+Partial coverage permits recorded gaps, not contradictory available evidence.
+Missing known shapes require concrete source/mapping diagnostics; anonymous
+channel reasons do not substitute for known shape evidence. Partial/unavailable
+channels cannot claim complete coverage. Preserve already written artifacts and
+unsealed capture evidence on binding/export failure; do not report incomplete
+capture as PASS or discard a terminal sample to fit a budget.
 
-New Isaac captures opt into `geometry_encoding=json-geometry-subtrees/1` inside
-the existing `episode-measurements/1`. Exact repeated geometry JSON subtrees are
-stored once in an inline SHA-256 catalog. Every solver row, ordered shape, unique
-world vertex array, contact, joint, COM, availability flag and sampled transform
-is retained. This does not infer local vertices, recompute floating-point geometry,
-round coordinates, change physics, or remove geometry to meet the budget.
+## Explicit Binary resource policy
 
-The codec seals the exact expanded canonical JSON hash and byte count, checks
-reference scope and catalog integrity before allocation, and rejects unknown
-encodings and missing/corrupt references. Old inline measurements are unchanged;
-`bind_measurements` defaults to the legacy format. The Isaac recorder explicitly
-opts in and pins the codec source. Existing Episode and Judge transport caps
-still apply to the complete compact payload, including all catalog bytes.
+Binary geometry has its **own** trusted policy. The old JSON measurement transport
+policy does not control these limits. In particular, a historical 500M-node policy
+is not evidence that the same limit applied to a new Binary run. Episode byte
+caps, Judge IPC/CPU/memory limits and image-capture budgets remain separate.
 
-Judge projection hashes and transports compact evidence. The complete worker
-transport budget is checked before host logical expansion. Stripped codec headers
-with unresolved references are rejected, rather than treated as inline legacy.
-Trusted evidence-path discovery and the bounded worker decode an execution-only
-legacy view, so generated
-Judges retain their original geometry field paths. Unrelated state paths do not
-expand geometry. The trusted worker consumes its freshly parsed, exclusively
-owned input in place after validation, retaining independent copies per catalog
-reference and reusing unique inline arrays. Public expansion remains detached.
-Decoding does not rewrite the
-stored Episode or its source hash. A new source-pinned freeze is required for the
-new worker; an old frozen worker is not silently upgraded.
+Current Binary defaults are:
 
-Software roundtrip tests are not a real Isaac qualification. The original
-oversized failed run remains failed and preserved. Actual full-record size,
-compression cost, worker memory and a newly captured end-to-end Episode must be
-verified before reporting this repair as qualified.
+| Limit | Default | Charged resource |
+| --- | ---: | --- |
+| `max_wire_bytes` | 16 MiB | Serialized geometry descriptors and transform metadata |
+| `max_artifact_bytes` | 1 GiB | Static array file bytes |
+| `max_expanded_bytes` | 256 MiB | Static validation or explicitly requested array/world-resolution working data |
+| `max_nodes` | 1,000,000 | Actual descriptor/transform or requested-resolution complexity |
+| `max_depth` | 32 | Descriptor structure depth |
+| `max_catalog_entries` | 100,000 | Immutable catalog entries, including retained revisions |
 
-Qualification evidence remains split: a preserved 108-substep failed Isaac
-record roundtripped exactly after interning (254,047,501-byte complete compact
-Episode versus 520,177,316 bytes original). A separate whole-byte consume
-comparison returned zero, with all 108 rows retained. These offline checks do
-not turn that failed execution into successful data production. Early bounded
-readback probes hit the unchanged 60-second CPU cap and remain FAIL, even where
-a summary file was written before process finalization. Latest worker performance
-and a complete newly captured Isaac Episode are still pending qualification.
+These are software resource defaults, not physical acceptance thresholds or a
+whole-process RSS guarantee. Budget failures carry observed/max values and a
+processing stage; geometry/source and control/substep identity are included where
+available. Array publication, catalog sealing and requested world resolution have
+distinct charging stages.
 
-Independent software review found and fixed stripped-all-header acceptance and
-pre-budget logical expansion. Transport-budget rejection now retains the recorded
-error/timeout/failed/aborted classification regardless of diagnostic mode, reports
-the unavailable diagnostic separately, and never evaluates an over-cap input.
+Policy files have the exact shape below and must specify every limit as a positive
+integer. Unknown fields, duplicate JSON keys, booleans and incomplete limits are
+rejected.
 
-Explicit larger transport limits and their trusted caller/source-binding contract
-are documented in [B control interfaces](b-control-interfaces.md#explicit-measurement-transport-resource-budgets).
-Episode byte caps and Judge IPC limits remain independent.
+```json
+{
+  "schema": "binary-geometry-policy/1",
+  "limits": {
+    "max_wire_bytes": 16777216,
+    "max_artifact_bytes": 1073741824,
+    "max_expanded_bytes": 268435456,
+    "max_nodes": 1000000,
+    "max_depth": 32,
+    "max_catalog_entries": 100000
+  }
+}
+```
+
+The APIs live in `datafarm.kernel.measurement_geometry_codec`:
+
+```python
+limits = read_binary_geometry_policy(policy_path)
+with binary_geometry_scope(limits):
+    setup.update(binary_geometry_binding())
+    # Construct capture, publish arrays, export and bind within this trusted scope.
+    capture = NewtonMeasurementCapture(node_ids, store=store)
+    # ... actual capture ...
+    raw = capture.export(episode)
+    bound = bind_measurements(episode, raw, store=store)
+```
+
+`current_binary_geometry_limits()` returns a detached complete effective policy;
+nested scopes restore their predecessor even on exceptions.
+`binary_geometry_binding()` returns `binarygeometrylimits_sha256`, and
+`require_binary_geometry_binding(source)` compares that hash to the current
+trusted context. Binary Episode setup, raw capture, bound envelope and measurement
+source binding carry the policy hash. Raw/bound capture also carries
+`effective_binary_geometry_limits`, which must match the trusted context.
+Non-geometry CPU measurement fixtures need no Binary policy fields.
+
+**Metadata never authorizes its own limits.** Do not initialize a scope from an
+Episode snapshot. The host selects the policy; each subprocess, including the
+Judge worker and RTX child, must receive that same trusted policy out of band and
+enter the scope before validation. A hash or CLI declaration alone is not proof
+of propagation; verify effective child execution independently.
+
+## Judge and physical interpretation boundaries
+
+Judge projection retains source-bound measurements and their digest. Descriptor
+paths may be checked without expanding geometry; numeric world-geometry evidence
+requires explicit, verified store resolution. Missing Binary files or unavailable
+geometry cannot masquerade as valid containment/support evidence.
+
+Raw q/qd are solver coordinates, not automatically scalar robot hinge positions;
+free/ball/D6 joints need their source-bound address/type interpretation. Contacts
+are collision-buffer evidence, not a guarantee of post-integration contact poses,
+stable support or task success.
+
+`verify_geometry_pose=True` optionally compares recomposed compiled poses with
+CPU `mj_kinematics` on copied post-step MJWarp qpos. It does not advance physics
+or mutate live solver buffers. Residuals, unavailable shapes and no-threshold
+semantics remain explicit. This does not certify original mesh fidelity, collision
+safety, force support or successful grasping.
+
+Failed/timeout execution and `LOCAL_IK_NONCONVERGENCE` remain failures. Diagnostic
+Judge execution must not promote them to task acceptance. Source-pinned runtime
+changes require the appropriate new verification/freeze; do not silently reseal
+an old frozen Judge.
+
+## Qualification status
+
+Current Binary policy, catalog, caller and related regressions have CPU software
+test coverage. That is **not** a real Newton/Isaac data-production qualification.
+This document makes no claim that Q2/Q3 raw-data packaging, Q6 capture or the
+approximately 2.23 GB complete Judge input has passed real acceptance.
+
+Actual captures still need evidence-backed coordinate/source checks, complete
+state/action/substep and camera alignment, Binary artifact integrity, resource
+measurements and independent HDF5 readback. Historical failed experiments remain
+failed and preserved; do not rerender successful frames or repeat successful
+physical capture merely to replace their history. All outputs are **simulation
+synthetic data**, not real-ready data or demonstrated VLA training utility.

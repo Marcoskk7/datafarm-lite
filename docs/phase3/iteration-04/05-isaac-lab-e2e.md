@@ -713,3 +713,112 @@ This removes an unused full-Episode copy, not repeated source loads or stdlib JS
 parsing. No measured speedup or total memory-safety claim is made. Existing running
 jobs retain their pinned code; actual new-source export/readback and full regression
 remain necessary before qualifying this change for the complete Isaac pipeline.
+
+
+## Resource reliability repair — current implementation, qualification pending
+
+New measurements use `episode-measurements/2` and the
+`binary-geometry-catalog/1` descriptor contract. See
+[measurement transport](../../reference/episode-measurements-v1.md) for geometry
+sources and limitations. The historical filename is an index location, not an
+old-format compatibility promise. Historical Episodes and failed experiments
+remain immutable; this implementation does not migrate or fall back to them.
+
+### Process and resource boundaries
+
+Judge ingestion is separate from evaluation. On Linux the validated tree is
+shared with a dedicated fork/COW Judge process; it is not sent through pickle.
+Input spool, JSON parsing and validation remain bounded and measured. Parsing
+still builds a complete Python tree and is **not** a streaming JSON parser.
+`DATAFARM_JUDGE_MAX_INGEST_CPU_S` and `DATAFARM_JUDGE_MAX_INGEST_WALL_S`
+default to120 and180 seconds; Judge execution retains its explicit call budget.
+`DATAFARM_JUDGE_MAX_INPUT_MIB` and `DATAFARM_JUDGE_MEMORY_MIB` remain separate,
+finite host settings, not permissions supplied by an Episode. The default input
+cap stays256MiB. Merely raising it is not the acceptance criterion.
+
+`run_source(..., diagnose_resources=True)` records read/parse/validation and
+Judge CPU/wall times, process peak RSS, termination signal and scoped cgroup
+observations. Full private cgroup locators are available only through the
+explicit `resource_diagnostics_sink`; portable receipts redact them. An exit-9
+without matching kernel/cgroup/PID/time evidence remains UNKNOWN.
+
+The caller may supply `geometry_store` and explicit `geometry_requests` for
+hash-bound numeric evidence through the bounded `geometry(...)` Judge helper.
+Descriptors alone cannot satisfy a rule requiring actual world vertices. Static
+binary data is verified and requested geometry resolved by identity and clock;
+this is not a claim of measured support, force stability or universal containment.
+
+### Policies across CLI boundaries
+
+`--binary-geometry-policy PATH` supplies `binary-geometry-policy/1`, with a
+complete `limits` object. It is a trusted host argument. Use the same file for
+recording, quality review, export and Judge commands; the Judge flag goes after
+the subcommand. The qualification runner writes the effective policy into its
+fresh output directory and forwards it to both the review and export child.
+Omission uses defaults; receipt metadata cannot silently enlarge the policy.
+
+```bash
+# Paths identify new request/build products and a verified artifact closure.
+PYTHONPATH=src python tools/isaac_lab_qualification.py \
+  --execute "$REQUEST" --server-ready "$READY" \
+  --binary-geometry-policy "$GEOMETRY_POLICY" --output "$FRESH_OUTPUT"
+PYTHONPATH=src python tools/export_quality_sample.py \
+  --store "$STORE" --episode-ref "$EPISODE_REF" \
+  --quality-receipt-ref "$QUALITY_REF" --binary-geometry-policy "$GEOMETRY_POLICY" \
+  --output "$FRESH_HDF5"
+```
+
+These are entry descriptions, **not permission to repeat completed captures**.
+For retained evidence, verify file hashes and use independent readback first.
+
+### Capture and independent terminal evidence
+
+`max_frames`, `max_artifact_bytes` and `max_working_set_bytes` are different
+limits. The working-set estimate covers incremental CPU readback/encoding,
+not the whole Kit/GPU/cgroup residency. Both process measurements and actual
+container headroom must be checked before a large job. Terminal images are
+reserved before readback, not silently dropped when the budget is exhausted.
+Cameras/modalities are encoded sequentially to file-backed artifacts. A partial
+receipt preserves previously written refs and explicitly lists missing evidence;
+it is not an admissible complete capture.
+
+Periodic video frames and the independently acquired terminal frame are distinct,
+even at the same control step. `cameras[].frames` remains the periodic series;
+`cameras[].terminal_frame` is the independent terminal sidecar. Recovery, quality
+consumption, HDF5 and readback check terminal pixels, clock, pose/source bindings
+and the last action interval without replacing periodic pixels.
+
+### Root-cause matrix and evidence limits (2026-12-15)
+
+| Issue | Confirmed | Possible / UNKNOWN | Current real-data status |
+| --- | --- | --- | --- |
+| Judge full input | Historical envelope2,234,608,763bytes; old256MiB cap rejected it; old expanded geometry and repeated tree processing are structurally costly | Historical-9 has no Worker CPU/RSS or matched OOM evidence; exact cause UNKNOWN | New implementation2.23GB execution NOT EXECUTED; measured spool was not retained |
+| Q2/Q3 | Old geometry sealing failed; retained Q2 diagnostic observed522,685,441 nodes against500,000,000 | Complete raw geometry preservation outside frame journals UNKNOWN; images cannot reconstruct it | Binary fixture tests are software evidence, not actual Q2/Q3 sealing PASS |
+| Q6 |100,000,000-byte final artifact cap failed at independent terminal;410,000,000 was an artifact cap, not memory; historical container pressure recorded | Exact-worker SIGKILL cause UNKNOWN | Retained RGB/seg refs hash-verified; no new complete terminal/collection PASS |
+
+Retained evidence is under the experiment archive's
+`resource-reliability-audit493/retained-assets.json` and original run directories.
+Verified unique RGB/seg assets: Q2current37685refs/8,006,136bytes,
+Q3current358190refs/21,908,482bytes, Q2diag48585refs/8,006,138bytes,
+Q6bytebudget470540refs/59,212,917bytes; no bad refs found. These counts exclude
+videos and do not establish full geometry or independent terminal completeness.
+The retained-assets manifest SHA256 is
+`49542420a53136f096c19e685125307742a930e6d15bc5369e8f6d26f6254462`.
+Machine paths and private raw diagnostics stay in experiment checkpoints, not
+portable commands. Retrieve the original artifact closure before large-input
+verification; never synthesize missing geometry or call a transformed old input
+an unchanged2.23GB regression. Recorded `LOCAL_IK_NONCONVERGENCE` remains failure.
+
+Final-source full CI and real resource qualification are pending. No Phase3
+freeze or Phase4 work follows from these software changes alone.
+
+
+Retained Q6 encoding/file-publication audit494 processed all360 existing journals
+(RGB plus segmentation) without rerendering:360passed,0failures,114,838,833
+encoded bytes,34.59s, process peak RSS41,504,768bytes. Pixel/ID byte hashes matched
+after independent file readback. The16MiB limit tested the incremental estimate,
+**not** a total-process RSS cap; the measured process includes Python/NumPy/PIL.
+This verifies current codec/file-store use on retained pixels only. There is no
+GPU readback or complete-capture PASS, and no retained independent terminal to
+qualify. The experiment receipt is `q6-retained-codec494.json`; its hash and
+archive location are recorded in the private checkpoint.
