@@ -831,4 +831,3 @@ Partial geometry coverage learns identities chronologically, preserves whole-sou
 read failures as unknown, and still rejects unexplained known-shape loss.
 Current local Judge/binary/Newton/codec integration:204passed,5skipped.
 These are software regressions, not retained Q2/Q3 full-geometry acceptance.
-
