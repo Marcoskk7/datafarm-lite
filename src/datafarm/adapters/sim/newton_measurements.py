@@ -369,7 +369,11 @@ class NewtonMeasurementCapture:
         if digest not in entries:
             _binary_cap(len(entries) + 1, limits["max_catalog_entries"], "catalog_entries",
                         "aggregate_publication_preflight", entry)
-            total = sum(d["file_bytes"] for e in entries.values() for d in e["arrays"].values())
+            # The current catalog contains both mesh arrays and analytic planes.
+            # Reuse schema validation: planes return no array descriptors, while
+            # every retained mesh revision remains charged to the artifact cap.
+            total = sum(d["file_bytes"] for e in entries.values()
+                        for d in _binary_entry(e).values())
             total += sum(d["file_bytes"] for d in descriptors.values())
             _binary_cap(total, limits["max_artifact_bytes"], "artifact_bytes",
                         "aggregate_publication_preflight", entry)
