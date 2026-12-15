@@ -417,6 +417,15 @@ class IsaacOnlineCapture:
         self.last_step, self.last_state = step, {"control_step": step, "time_s": state["time_s"],
                                                    "state_sha256": sha256_json(state)}
         self._terminal = terminal
+        if terminal and self.terminal_frames:
+            # Recorder.finish captures terminal evidence before publication.
+            # Sealing must reuse the same complete evidence, not render twice.
+            if set(self.terminal_frames) != set(self.cameras) or any(
+                    row.get("status") != "complete" or
+                    {key: row.get(key) for key in ("control_step", "time_s", "state_sha256")}
+                    != self.last_state for row in self.terminal_frames.values()):
+                raise ValueError("existing terminal capture is incomplete or differs from measured state")
+            return
         wanted = [v for v in self.spec["views"] if (step % (120 // v["fps"]) == 0 or terminal)
                   and (terminal or not any(f["control_step"] == step for f in self.frames[v["view_id"]]))]
         if not wanted:
