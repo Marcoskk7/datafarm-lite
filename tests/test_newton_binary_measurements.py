@@ -1,5 +1,6 @@
 """Software-only source representation regression; no physics execution."""
 from types import SimpleNamespace
+import sys
 
 import numpy as np
 import pytest
@@ -9,6 +10,18 @@ from datafarm.adapters.sim.newton_measurements import (
 )
 from datafarm.kernel.store import ArtifactStore
 from datafarm.kernel.measurement_geometry_codec import resolve_binary_geometry_world
+
+
+@pytest.fixture(autouse=True)
+def native_plane_enum(monkeypatch):
+    """Isolate enum lookup; all geometry, publication and budget code is real.
+
+    These software-only fixtures use native mesh sentinel 8. A distinct plane
+    sentinel avoids needing the optional Newton runtime just to classify it.
+    Actual native enum integration is tested in test_newton_geometry_planes.
+    """
+    monkeypatch.setitem(sys.modules, "newton", SimpleNamespace(
+        GeoType=SimpleNamespace(PLANE=103)))
 
 
 def capture(tmp_path):
