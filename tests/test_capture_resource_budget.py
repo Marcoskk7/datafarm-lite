@@ -271,3 +271,25 @@ def test_video_final_size_checked_against_reserved_budget_preserves_partial(tmp_
     assert receipt["frames"]["top"][0]["rgb_ref"]
     assert receipt["missing_video_views"] == ["top"] and path.exists()
     assert not (online.output / "capture-refs.json").exists()
+
+
+def test_terminal_recorder_then_seal_reuses_complete_same_state(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import sys
+    online, camera, view, state, _ = fixture(tmp_path)
+    ids(camera)
+    online.max_frames = 2
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(tensor=lambda value, **kw: np.array(value)))
+    camera.set_world_poses = lambda *a, **kw: None
+    state["control_step"], state["time_s"] = 0, 0.
+    online.on_state(state)
+    online.on_state(state, terminal=True)
+    terminal = dict(online.terminal_frames["top"])
+    before = online.bytes_written
+    camera.update = lambda *a, **kw: pytest.fail("terminal rendered twice")
+    online.on_state(state, terminal=True)
+    assert online.terminal_frames["top"] == terminal
+    assert online.bytes_written == before
+    online.terminal_frames["top"]["status"] = "partial"
+    with pytest.raises(ValueError, match="incomplete or differs"):
+        online.on_state(state, terminal=True)
