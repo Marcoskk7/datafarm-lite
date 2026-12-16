@@ -54,9 +54,9 @@ qualify skipped backends, universal fork safety, Q4 or the whole stage.
 
 See the [current evidence and archive/restore commands](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
 The gate tables below are historical, not current blockers. Current coverage is
-G1 with approved named exceptions; G2 C1/C2/C6 only; G3 with Q4 code-review pending;
+G1 with approved named exceptions; G2 C1/C2/C6 only; G3 with confirmed Q4 code-review repair;
 G4 the596 engineering chain only; G5 scoped software/archive/restore evidence,
-with final documentation/review still to close. G4 retains success=null and
+with final source validation/materials still to close. G4 retains success=null and
 uncomputed task predicates. The revised user scope does not retrospectively pass
 real-Q4 evidence or add new acceptance criteria.
 
@@ -807,3 +807,9 @@ Use the verifier-only recovery command above with the existing Native13 run and
 its recorded qualified host tool/library environment. Do not rerun production
 merely to replace an incomplete or failed verification. This evidence does not
 recertify earlier runs or transfer Native physics/RGB qualification to Isaac.
+
+
+## Source-bound final validation
+Production fix `70c3b1d` passed396 affected tests in104.97s, including4 new boundary cases; all4 fail against the old implementation. Independent code review confirmed the repair. Docs commit `a973d2e` passed both full CI workflows [49756910376](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49756910376) and [49756921108](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49756921108):4775 passed,37 skipped,161 subtests in642.08s. New source/receipt re-evaluation of the unchanged686 Episode passed; a fresh, separately named HDF5 was exported and independently read back334 pixel-exact samples, source interval0..661, SHA256 `d9a057303466940ee3cdc126b81c3c655a184b49fef5d17ede647eda487dabea`. Original HDF5 and receipts remain unchanged. Old-receipt/new-code and new-receipt/old-HDF5 attempts were correctly rejected by source bindings; they are not successful replays.
+
+Server full691 is a retained environment FAIL (126 failed,4549 passed,29 skipped,108 errors,161 subtests,841.24s). All234 failed/error nodes report the same FFmpeg loader failure: scoped dynamic sysroot ffmpeg preceded the existing static binary and could not resolve libpulsecommon-15.99.so. The failed nodes are being rechecked with the existing static binary first; this does not modify global dependencies or erase the failure. Final PR records carry terminal retest and latest docs-HEAD CI status. Skipped paths, real transient occlusion and task-success performance remain outside the supported claims.
