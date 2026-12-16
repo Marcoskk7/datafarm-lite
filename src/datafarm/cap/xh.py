@@ -72,7 +72,7 @@ class XHEngine:
         return name
 
     def _result(self, attempt_id):
-        if not isinstance(attempt_id,str) or not re.fullmatch(r'A-[0-9]+',attempt_id):
+        if not isinstance(attempt_id,str) or not re.fullmatch(r'[Aa]-[0-9]+',attempt_id):
             raise ValueError('Invalid broker attempt ID')
         target=self.round/'broker/results'/(attempt_id+'.json')
         deadline=time.monotonic()+self.timeout_s

@@ -62,6 +62,7 @@ def load_scene(store, scene_ref, prepared, *, asset_roots):
     if set(prepared["assets"]) != {e["asset_id"] for e in entries}:
         raise ValueError("prepared assets differ from scene")
     records, specs, wrappers = {}, {}, {}
+    descriptor = None
     for entry in entries:
         asset = entry["asset_id"]
         record = store.load(ArtifactRef.from_dict(entry["record"]))
@@ -94,6 +95,13 @@ def load_scene(store, scene_ref, prepared, *, asset_roots):
                 local = _local(spec["package"], delivery[file["format"]])
                 if sha256_file(local) != file["artifact"]["sha256"]:
                     raise ValueError("robot source bytes changed")
+                if file["format"] == "urdf":
+                    from datafarm.simulation.robot_binding import discover_urdf
+                    if descriptor is not None:
+                        raise ValueError("exactly one source robot URDF descriptor required")
+                    descriptor = discover_urdf(local.read_bytes())
+                    if descriptor["source_sha256"] != file["artifact"]["sha256"]:
+                        raise ValueError("robot source bytes changed while loading descriptor")
             collision = record.get("collision", {})
             if "artifact" in collision:
                 matches = [i for i in bundle["files"] if i["asset_id"] == asset and i["role"] == "wrapper"]
@@ -114,7 +122,7 @@ def load_scene(store, scene_ref, prepared, *, asset_roots):
                     raise ValueError("collision wrapper not bound to AssetRecord")
     return {"graph": graph, "records": records, "specs": specs, "wrappers": wrappers,
             "scene_ref": deepcopy(scene_ref), "asset_refs": [deepcopy(e["record"]) for e in entries],
-            "runtime_profile": runtime_profile}
+            "runtime_profile": runtime_profile, "descriptor": descriptor}
 
 
 def _solver_substeps(runtime_profile):
@@ -164,7 +172,8 @@ def initialize(simulation, scene, resolved, *, reset, settle_steps):
     nodes = [n for n in resolved["graph"]["nodes"] if n["semantic_tag"] != "robot"]
     isaac_scene.apply_initial_state(simulation, scene, nodes=nodes, assets=resolved["specs"])
     for robot in (n for n in resolved["graph"]["nodes"] if n["semantic_tag"] == "robot"):
-        isaac_scene.apply_robot_joint_state(simulation, scene, robot)
+        isaac_scene.apply_robot_joint_state(simulation, scene, robot,
+                                            descriptor=resolved.get("descriptor"))
     for _ in range(settle_steps):
         scene.write_data_to_sim()
         simulation.step(render=False)

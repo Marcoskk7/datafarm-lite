@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import math
-from datafarm.ir.episode_state import UNITS, validate_state
+from datafarm.ir.episode_state import UNITS, assert_state_valid, validate_state
 
 from datafarm.kernel.artifacts import ArtifactDocument, ArtifactRef, IRKind
 from datafarm.kernel.identifiers import logical_id, storage_key
@@ -18,9 +18,28 @@ def _require(ok, message):
         raise ValueError(message)
 
 
-def validate_episode(payload):
+def _consume_canonical_json(value):
+    """Portable canonical validation without discarded whole-envelope bytes.
+
+    Keep public byte encoding and detached Episode/document return contracts.
+    A single string token can still allocate; this is not a total memory bound.
+    """
+    from datafarm.kernel.io import iter_canonical_json_bytes
+    from datafarm.kernel.schema import SchemaError, _validate_portable_value
+    _validate_portable_value(value)
+    try:
+        for _ in iter_canonical_json_bytes(value):
+            pass
+    except (TypeError, ValueError) as exc:
+        raise SchemaError(f"value is not canonical JSON: {exc}") from exc
+
+
+def assert_episode_valid(payload):
+    """Assert the complete Episode contract without creating a detached copy."""
     _require(payload.get("profile") == PROFILE, "unsupported episode profile")
     setup = payload["setup"]
+    from datafarm.kernel.measurement_transport import require_binding
+    require_binding(setup)
     for key in ("episode_id", "task_id", "task_revision", "attempt_id"):
         logical_id(setup[key], label=key)
     for key in ("request_ref", "task_ref", "scene_ref", "runtime_ref", "expert_ref"):
@@ -42,7 +61,7 @@ def validate_episode(payload):
     _require(isinstance(states, list) and states, "initial measured state missing")
     _require(isinstance(actions, list), "actions must be a list")
     for i, state in enumerate(states):
-        validate_state(state, node_ids=nodes, step=i, dt=dt)
+        assert_state_valid(state, node_ids=nodes, step=i, dt=dt)
     entity_signature = {n: ([j["name"] for j in states[0]["entities"][n]["joints"]],
                             set(states[0]["entities"][n]["links"])) for n in nodes}
     for state in states:
@@ -74,9 +93,17 @@ def validate_episode(payload):
     _require(payload["frame_map"] == [], "recording entry does not render frames")
     _require(payload["replay"] == {"state_playback": "unverified", "action_replay": "unverified"}, "cannot self-certify replay")
     if "episode_measurements" in payload:
-        from datafarm.kernel.episode_measurements import validate_measurements
-        validate_measurements(payload["episode_measurements"], payload)
-    canonical_json_bytes(payload)
+        from datafarm.kernel.episode_measurements import assert_measurements_valid
+        assert_measurements_valid(payload["episode_measurements"], payload)
+    if "event" in payload["termination"]:
+        from datafarm.render.terminal_capture import source_event
+        source_event(payload)
+    _consume_canonical_json(payload)
+
+
+def validate_episode(payload):
+    """Validate the complete Episode contract and return a detached copy."""
+    assert_episode_valid(payload)
     return deepcopy(payload)
 
 
@@ -146,6 +173,8 @@ class EpisodeRecorder:
                    "replay": {"state_playback": "unverified", "action_replay": "unverified"},
                    "termination": {"status": status, "reason_code": reason_code,
                                    "trace_complete": len(self.states) == len(self.actions)+1}, "judgement": "unverified"}
+        from datafarm.render.terminal_capture import terminal_event
+        payload["termination"]["event"] = terminal_event(payload)
         checked = validate_episode(payload)
         # Final outcome metadata has a bounded reserve; never discard raw states to fit it.
         _require(len(canonical_json_bytes(checked)) <= self.max_bytes + 65536, "episode seal reserve exhausted")

@@ -166,3 +166,34 @@ python tools/scene_author.py --request request.yaml --work WORK \
 - 可达性只算运动学，不检查手臂和柜体或桌子的碰撞，也不检查抓取姿态是否可行；这些交给后续的规划与判定。
 - 占地检查只考虑平放物体（只有偏航），也不检查放在地面上的东西之间是否重叠。
 - 机器人包许可证未知，记录为 `unknown`。
+
+
+## 显式任务接触参数（Newton/MJWarp）
+
+`prepare --contact-config <JSON>` 可以在本次运行的碰撞包装层上声明接触参数；不修改原资产或机器人包，
+不改变未声明资产的参数。配置必须声明 `backend: "newton_mjwarp"`，原生 MuJoCo 路径拒绝该配置，不能
+将两个后端的同名参数视为等效。未传配置保持原流程。
+
+```json
+{
+  "schema": "datafarm.contact-config/1",
+  "backend": "newton_mjwarp",
+  "assets": {
+    "asset.block": {
+      "solref": [0.005, 1.0],
+      "source": "本任务的对照实验记录或官方参数来源",
+      "reason": "本任务的单变量候选；不是通用默认值"
+    }
+  }
+}
+```
+
+键必须是布局中声明的资产 ID（包括机器人），两个正值依次为时间常数（秒）与阻尼比。
+以上值仅展示格式，不能作为任何任务的已校准参数。当前仅支持 `solref`，未知字段拒绝。
+包装层使用官方 USD `mjc:solref` FloatArray，在 cfg-owned 资产导入之前写入。
+配置字节 SHA256、修改前后值、来源和理由写入 collision-prep；修改后的包装层哈希同时进入
+AssetRecord 和 asset bundle。USD 写入成功不等于求解器生效，报告的 `effective_solver_verified`
+保持 false；必须另外读取实际编译的 CPU/GPU 模型并执行物理检查。
+
+配置变更后使用新的运行目录重新 `prepare → plan → check`，Episode 只能引用该次通过检查的
+SceneGraph。不能把离线修改包装层后的旧 SceneGraph 当作匹配的新结果。

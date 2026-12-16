@@ -53,12 +53,12 @@ def proof(binding):
 
 
 def execution_files(tmp_path, binding):
-    r.write_new(tmp_path/'deployment-config.json',{'expert_runtime':binding['configuration']})
+    r.write_new(tmp_path/'deployment-config.json',{'expert_runtime':binding['configuration'],'expert_runtime_dependencies':binding['dependencies']})
     r.write_new(tmp_path/'preflight.json',proof(binding))
     r.write_new(tmp_path/'broker/harness-job.json',{'isolation_backend':'proot','isolation':'weak',
         'security_boundary':False,'sim_exit':0})
     r.write_new(tmp_path/'broker-exit.json',{'exit':0})
-    return {'expert_runtime':binding,'execution_profile':'PROOT_COMPAT'}, {'execution_runtime':binding['runtime']}
+    return {'expert_runtime':binding,'execution_profile':'PROOT_COMPAT'}, {'execution_runtime':r.episode_runtime(binding['runtime'],binding['dependencies'])}
 
 
 @pytest.mark.parametrize('change',['ack','root-no-user','uid-zero','uid-bool','extra','mode','unavailable'])
@@ -96,10 +96,11 @@ def test_immutable_runtime_hashes_and_resume(runtime_binding, tmp_path, monkeypa
 def fake_prerequisites(monkeypatch, binding, *, egl='PASS', resource='PASS', ipc='ok'):
     monkeypatch.setattr(r,'expert_runtime_binding',lambda p:binding)
     monkeypatch.setattr(r,'check_expert_runtime',lambda b:None)
-    monkeypatch.setattr(r,'probe_environment',lambda *a:{'checks':[
+    monkeypatch.setattr(r,'probe_environment',lambda *a,**kw:{'checks':[
         {'name':k,'level':2,'status':status,'detail':'actual prior failure','required':True}
         for k,status in [('tool:bwrap','BLOCKED'),('bwrap-namespaces','FAIL'),('native-egl',egl)]]})
     monkeypatch.setattr(r,'inventory',lambda:{'packages':{}})
+    monkeypatch.setattr(r.subprocess,'run',lambda *a,**kw:__import__('types').SimpleNamespace(returncode=0,stdout='a'*40))
     monkeypatch.setattr(r,'restored_roots',lambda p:({},{}))
     monkeypatch.setattr(r,'verify_manifest',lambda *a:{'status':resource,'files':1,'total_bytes':1})
     monkeypatch.setattr(r,'probe_proot_compat',lambda c:compat())
@@ -147,6 +148,7 @@ def test_native_failure_preserves_preflight_and_resume_identity(tmp_path, monkey
     monkeypatch.setattr(r,'restored_roots',lambda p:(manifest,{'run':restored}))
     monkeypatch.setattr(r,'verify_manifest',lambda *a:{'status':'PASS'})
     monkeypatch.setattr(r,'inventory',lambda:{'packages':{}})
+    monkeypatch.setattr(r.subprocess,'check_output',lambda *a,**kw:'a'*40)
     failure={'status':'FAIL','checks':[{'check_id':'worker.ipc','status':'FAIL'}]}
     monkeypatch.setattr(r,'preflight',lambda *a,**k:failure)
     with pytest.raises(ValueError,match='retained preflight'):r.native(restored,out)
@@ -186,9 +188,11 @@ def test_proot_deployment_and_actual_outer_backend_script(runtime_binding, deplo
     _,binding=runtime_binding
     run,store,setup,roots,inputs,bundle,anchor,*_=deployment_source
     inputs.update(expert_runtime=binding,execution_profile='PROOT_COMPAT',python=sys.executable,root=str(r.ROOT))
-    setup['execution_runtime']=binding['runtime']
+    setup['execution_runtime']=r.episode_runtime(binding['runtime'],binding['dependencies'])
+    job=r.read(run/'broker/harness-job.json');job.update(isolation_backend='proot',isolation='weak',security_boundary=False)
+    (run/'broker/harness-job.json').write_text(json.dumps(job))
     config_value=r.native_deployment_config(run/'scene',setup['task_ref'],setup['task_contract_ref'],bundle,anchor,
-                                             expert_runtime=binding['configuration'])
+                                             expert_runtime=binding['configuration'],runtime_dependencies=binding['dependencies'])
     (run/'deployment-config.json').write_text(json.dumps(config_value));digest=sha256_file(run/'deployment-config.json')
     argv=[sys.executable,'-m','datafarm.entry.scene_job','--factory',str(r.ROOT/'src/datafarm/entry/native_scene_rollout.py'),
           '--factory-sha256',inputs['factory_sha256'],'--config',str(run/'deployment-config.json'),
@@ -224,6 +228,7 @@ def test_proot_deployment_and_actual_outer_backend_script(runtime_binding, deplo
 @pytest.mark.parametrize('command',['native','preflight'])
 def test_cli_explicit_runtime_is_forwarded(tmp_path, monkeypatch, command):
     called=[]
+    (tmp_path/'runtime').write_text('{}')
     monkeypatch.setattr(r,'native',lambda *a,**k:called.append(k) or {'status':'PASS'})
     monkeypatch.setattr(r,'preflight',lambda *a,**k:called.append(k) or {'status':'PASS'})
     args=[command,'--output',str(tmp_path/'out'),'--expert-runtime',str(tmp_path/'runtime')]
@@ -261,3 +266,50 @@ def test_real_proot_compat_and_worker_ipc(tmp_path, monkeypatch):
     actions=Actions()
     with pytest.raises(TimeoutError):scene_execution.run_expert(p,actions,timeout_s=2,max_calls=1,runtime=value,expected_source=p.read_bytes())
     assert actions.calls==1
+
+
+def test_legacy_dictionary_run_keeps_old_scope(runtime_binding, tmp_path):
+    _, binding = runtime_binding
+    run = tmp_path/'legacy'
+    inputs, setup = execution_files(run, binding)
+    inputs = {'expert_runtime':binding['configuration'], 'expert_runtime_record':binding['runtime'],
+              'expert_runtime_dependencies':binding['dependencies']}
+    old = proof(binding)
+    old.pop('expert_runtime');old.pop('execution_profile')
+    old['checks']=[r for r in old['checks'] if r['check_id'] not in ('proot.compat','worker.ipc-timeout')]
+    next(row for row in old['checks'] if row['check_id']=='worker.ipc')['actual']={
+        'runtime':binding['runtime'],'mode':'proot','isolation':'weak','security_boundary':False}
+    (run/'preflight.json').write_text(json.dumps(old))
+    result=r.audit_expert_execution(run,inputs,setup)
+    assert result['profile']=='legacy-proot-dictionary' and result['security_boundary'] is False
+    # Claiming the new profile does not waive the two missing canaries.
+    inputs['execution_profile']='PROOT_COMPAT'
+    with pytest.raises(ValueError):r.audit_expert_execution(run,inputs,setup)
+
+
+@pytest.mark.parametrize('change',['bytecode','libpython'])
+def test_path_binding_detects_executable_dependency_drift(runtime_binding,change):
+    path,binding=runtime_binding
+    lib=Path(binding['configuration']['stdlib'])
+    target=lib/'__pycache__/hidden.pyc' if change=='bytecode' else lib.parent/'libpython-fixture.so'
+    target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(b'changed executable input')
+    with pytest.raises(ValueError,match='runtime hash'):r.check_expert_runtime(binding)
+
+
+@pytest.mark.parametrize('change',['ipc-runtime','dependencies','episode'])
+def test_real_legacy_format_still_rejects_identity_drift(runtime_binding,tmp_path,change):
+    _,binding=runtime_binding;run=tmp_path/'legacy';inputs,setup=execution_files(run,binding)
+    inputs={'expert_runtime':binding['configuration'],'expert_runtime_record':binding['runtime'],
+            'expert_runtime_dependencies':binding['dependencies']}
+    old={'status':'PASS','checks':[{'check_id':k,'status':'PASS','required':True,
+        'actual':{'mode':'proot','isolation':'weak','security_boundary':False,'runtime':binding['runtime']} if k=='worker.ipc' else 'passed'}
+        for k in ('worker.ipc','resource.closure','native-egl')]}
+    assert 'expert_runtime' not in old
+    (run/'preflight.json').write_text(json.dumps(old))
+    assert r.audit_expert_execution(run,inputs,setup)['profile']=='legacy-proot-dictionary'
+    if change=='ipc-runtime':
+        old['checks'][0]['actual']['runtime']=dict(binding['runtime'],python_sha256='0'*64)
+        (run/'preflight.json').write_text(json.dumps(old))
+    elif change=='dependencies':inputs['expert_runtime_dependencies']=dict(binding['dependencies'],sha256='0'*64)
+    else:setup['execution_runtime']=dict(setup['execution_runtime'],security_boundary=True)
+    with pytest.raises(ValueError):r.audit_expert_execution(run,inputs,setup)

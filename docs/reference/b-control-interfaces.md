@@ -506,3 +506,116 @@ The interface rules are given; the items below should be confirmed from A-line a
 - The entity identities, optical calibration and sampling rate of the two physical cameras; file handoff between headless Lab 3.0 physics and the A-line renderer.
 
 These open items do not change the decision to use Isaac Lab 3.0.
+
+
+## Iteration 02: native terminal-event capture (offline replay)
+
+Native production capture is **offline_terminal_event_recorded_state_replay**,
+not online photography, physical action replay or real-ready data. `EpisodeRecorder.finish`
+seals `termination.event` (`datafarm.terminal-event/1`) with outcome/reason, expected and
+last-recorded control step, canonical terminal-state digest and source simulation time.
+It does not certify images or task success. Partial final actions have no terminal state;
+their unclosed interval is explicit. Old Episodes remain immutable: only explicit
+`--allow-legacy-terminal-replay` derives an event and records `event_origin=legacy_derived`.
+
+`tools/render_native_mujoco.py` consumes the sealed event, restores and checks recorded
+states without physics steps, renders every periodic view and an independent terminal
+image, then waits for the CFR encoder and immutable artifact writes. New RenderSpec
+`capture={schema: datafarm.capture-policy/1, terminal_required: true}` is native-only.
+Per-view `modalities` defaults to `[rgb]`; `[rgb,depth]` explicitly enables depth.
+RenderManifest `terminal_capture` (`datafarm.terminal-capture/1`) binds Episode,
+SceneGraph, RenderSpec, event, per-variant camera/calibration/pose, state/time, images,
+status/reason and encode/write flush completion. Failure diagnostics persist without
+publishing a complete capture. Capture output directories and HDF5 destinations must be fresh.
+
+Periodic `frame_map` and CFR video stay unchanged, strictly on the 120/fps grid. Terminal
+RGB is a separate lossless PNG artifact, not another CFR frame; depth is metric optical-axis
+distance stored as an NPY artifact with pickle disabled. Every periodic depth sample is also
+source-step aligned when depth is enabled. No prior frame is copied to pad an ending.
+A stationary image can legitimately equal a prior image; pixel inequality is not provenance.
+
+HDF5 keeps the legacy periodic datasets unchanged and adds per-camera/per-variant:
+
+- `terminal/{rgb,control_step,time_s,T_world_camera}`, source digest/status/artifact refs;
+- `terminal/depth` and periodic `depth` only for explicitly enabled depth;
+- `observation_intervals/{start_step,end_step,start_time_s,end_time_s,start_kind,end_kind,start_index,end_index}`.
+
+Kinds are `periodic` or `terminal`; terminal index 0 addresses the independent image, not
+an invented video frame. Periodic steps 0,4,...,116 with terminal step 118 cover raw actions
+through [116,118). At a grid-aligned end, the terminal endpoint replaces the final periodic
+endpoint in this interval index (the video remains untouched), with no zero-length interval.
+Zero-action Episodes have a terminal image and no action intervals. This is endpoint coverage
+at the declared sampling rate, not per-control-step visual/contact coverage.
+
+All semantic timestamps come from the same Episode `state_trace[k].time_s`; completion wall
+time is not a camera time. Export checks actual CFR presentation timestamps as well as source
+step alignment. `meta.image_completeness=complete` requires bound terminal capture and flushed
+artifacts. Native image export rejects missing tails, failed captures or partial source traces.
+Legacy non-native image exports retain `unknown_legacy` completeness; state/action export
+remains independent. HDF5 explicitly flushes and closes before fresh publication; failures
+leave no apparently complete dataset at the requested final destination.
+
+Production usage (new output paths, not original datasets):
+
+```bash
+python tools/render_native_mujoco.py --work RUN --episode-ref RUN/episode-ref.json \
+  --output RUN/render-terminal-01 --hdf5 RUN/terminal-01.h5
+# Optional: --spec RUN/native-spec.json --depth --encode-timeout-s 120
+# Only old sealed Episodes: --allow-legacy-terminal-replay (recorded as legacy-derived)
+python -m datafarm.entry.episode_export --store RUN/store \
+  --episode-ref RUN/episode-ref.json --render-manifest RUN/render-terminal-01/manifest.json \
+  --output RUN/terminal-export-02.h5 --manifest RUN/terminal-export-02.h5.json
+```
+
+The first command triggers renderer/GPU access and is NOT a software-only test command.
+No rendering or physical qualification is implied by passing PNG/MP4/HDF5 software fixtures.
+
+
+## Explicit measurement transport resource budgets
+
+The lossless `json-geometry-subtrees/1` codec retains its historical defaults:
+1 GiB input, 1 GiB logical expansion, 100 million nodes, depth 64 and 100,000
+catalog entries. These are finite operational guards, not physical, task or
+Observation Quality Gate thresholds. Episode `max_bytes` does not override them.
+No observation, geometry channel or sampling step is discarded to fit a guard.
+
+For an authorized large run, provide a **separate trusted caller policy**:
+
+```json
+{"schema":"measurement-transport-limits/1","limits":{
+  "max_input_bytes":8589934592,"max_expanded_bytes":8589934592,
+  "max_nodes":500000000,"max_depth":64,"max_catalog_entries":100000}}
+```
+
+This example is an explicit resource budget, not a universal recommended size.
+Audit host memory/storage first and record before/after values and run lineage.
+The hard operational ceilings are 16 GiB input/expansion, one billion nodes,
+depth 128 and one million catalog entries. All fields require positive integers;
+unknown/missing keys and booleans are rejected. Old callers retain default limits.
+
+Pass `--measurement-transport-policy POLICY.json` to
+`tools/isaac_lab_qualification.py` (validate, execute or separate review) and
+`tools/export_quality_sample.py`. The qualification parent carries the explicit
+policy to its RTX child, separate quality review and export, and binds its digest
+in Episode setup and measurement source binding. HDF5 records that same digest.
+A caller-supplied scope must match both bindings; a document's own metadata never
+raises its limits. Re-reading an explicit-policy Episode without the trusted policy,
+or with a different one, fails closed. Codec headers/seals are unchanged.
+
+Independent Python readback uses the original externally approved policy:
+
+```python
+from datafarm.kernel.measurement_transport import read_policy, transport_scope
+with transport_scope(read_policy(policy_path)):
+    # Call the existing source-bound readback with original Episode/capture/receipt refs.
+    report = qualification.readback(hdf5_path, episode, store=store,
+        episode_ref=episode_ref, receipt_ref=receipt_ref, capture_ref=capture_ref)
+```
+
+Never obtain readback authorization solely from the HDF5 or Episode being checked.
+A trusted run manifest must preserve policy identity; removing all policy metadata
+cannot be identified as a new-format downgrade from the file alone. Legacy default
+validation still applies its finite limits, including to fully expanded inline data.
+Judge IPC input/memory/time budgets remain separate and unchanged; increasing codec
+budgets alone does not establish that a large Judge execution will fit. Installation,
+CPU fixtures and increased limits are not real Isaac RGB/data-production acceptance.

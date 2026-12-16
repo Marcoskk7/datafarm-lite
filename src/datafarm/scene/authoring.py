@@ -22,7 +22,7 @@ import yaml
 
 from datafarm.instructions import repository_root
 from datafarm.ir.common import IRError
-from datafarm.kernel.io import append_jsonl, atomic_write_bytes, atomic_write_json, sha256_bytes, sha256_json, utc_now
+from datafarm.kernel.io import append_jsonl, atomic_write_bytes, atomic_write_json, sha256_file, sha256_bytes, sha256_json, utc_now
 from datafarm.request.schema import load_request
 from datafarm.scene import layout as scene_layout
 from datafarm.scene import planning
@@ -438,14 +438,20 @@ def _run_round(*, round_index: int, max_rounds: int, request: Any, request_text:
     if layout is not None and records is not None:
         plan_info["ran"] = True
         try:
+            prepared_path = work / prepare_info["dir"] / "prepared.json"
+            prepared_digest = sha256_file(prepared_path) if prepared_path.is_file() else None
             descriptor = load_descriptor(layout, records)
             plan = planning.run_plan(layout, records, descriptor, spec_sha256=layout_info["sha256"])
+            if prepared_digest is not None and sha256_file(prepared_path) != prepared_digest:
+                raise ValueError("preparation changed while planning")
         except (AttributeError, IRError, KeyError, TypeError, ValueError) as exc:
             plan_info["error"] = f"{type(exc).__name__}: {exc}"
             diagnostics.append(f"plan failed: {plan_info['error']}")
         else:
             plan_info.update(ok=bool(plan["ok"]), diagnostics=planning.plan_diagnostics(plan))
             diagnostics.extend(f"plan: {line}" for line in plan_info["diagnostics"])
+            if prepared_digest is not None:
+                plan["prepared_sha256"] = prepared_digest
             atomic_write_json(attempt_dir / "plan.json", plan)
             # 与 `scene_assemble.py plan` 写在同一 prepare 目录：`check --work <dir>` 可直接使用。
             atomic_write_json(work / prepare_info["dir"] / "plan.json", plan)

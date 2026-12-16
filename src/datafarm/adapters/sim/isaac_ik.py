@@ -2,11 +2,54 @@
 from copy import deepcopy
 import hashlib
 import importlib.metadata
+import importlib
+import re
 import math
 from pathlib import Path
 
 from datafarm.simulation.robot_binding import BindingError, digest, verify_binding
 from datafarm.simulation.tcp_control import ControlFault, pose
+
+
+def module_distribution_identity(module_name, *, allowed_owners):
+    """Bind imported source to its actual installed distribution, never guess versions."""
+    canonical = lambda name: re.sub(r"[-_.]+", "-", name).lower()
+    owners = importlib.metadata.packages_distributions().get(module_name.split('.')[0], [])
+    if (not isinstance(owners, (list, tuple))
+            or any(not isinstance(name, str) or not name for name in owners)):
+        raise BindingError('Invalid distribution owner metadata for ' + module_name)
+    identities = {canonical(name): name for name in owners}
+    if len(identities) != 1:
+        raise BindingError("Missing or ambiguous distribution owner for " + module_name)
+    owner, = identities.values()
+    if canonical(owner) not in {canonical(name) for name in allowed_owners}:
+        raise BindingError("Foreign distribution owner for " + module_name + ": " + owner)
+    distribution = importlib.metadata.distribution(owner)
+    version = distribution.version
+    if not isinstance(version, str) or not version:
+        raise BindingError("Missing distribution version for " + owner)
+    module = importlib.import_module(module_name)  # Do not suppress dependency import errors.
+    source = getattr(module, '__file__', None)
+    if not isinstance(source, str):
+        raise BindingError("Missing module source for " + module_name)
+    source = Path(source).resolve(strict=True)
+    files = distribution.files
+    if (not source.is_file() or files is None
+            or not any(Path(distribution.locate_file(member)).resolve() == source for member in files)):
+        raise BindingError("Foreign module source outside distribution inventory: " + module_name)
+    return {'owner': owner, 'version': version, 'module': module_name,
+            'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
+
+
+def newton_ik_distribution_identity():
+    """Lab3 merged and older split wheels must authenticate both controller modules."""
+    names = ('isaaclab_newton.controllers.differential_ik',
+             'isaaclab_newton.controllers.differential_ik_cfg')
+    records = {name: module_distribution_identity(name, allowed_owners=('isaaclab', 'isaaclab_newton'))
+               for name in names}
+    if len({(row['owner'], row['version']) for row in records.values()}) != 1:
+        raise BindingError('Newton IK controller distribution identity differs')
+    return records
 
 
 def _tensor(value):
@@ -125,6 +168,8 @@ class IsaacLabIKBackend:
                    "newton_controller": Path(inspect.getfile(newton.controllers.ControllerDifferentialIKModelFree)),
                    "robot_api": Path(isaac_robot.__file__), "host_adapter": Path(isaac_control.__file__),
                    "adapter": Path(__file__), "control_contract": Path(inspect.getfile(type(profile)))}
+        distribution_identity = newton_ik_distribution_identity()
+        newton_lab_version = next(iter(distribution_identity.values()))["version"]
         manifest = dict(schema_version="tcp-ik-binding/1", robot_binding_sha256=self._binding_hash,
                         profile_sha256=digest(profile.to_dict()), joint_names=list(self.joint_names),
                         tcp=deepcopy(api.binding["semantics"]["tcp"]), solver="damped_least_squares",
@@ -134,8 +179,10 @@ class IsaacLabIKBackend:
                                             "stiffness": self._stiffness.detach().cpu().tolist(),
                                             "damping": self._damping.detach().cpu().tolist(),
                                             "effort_limits": self._effort.detach().cpu().tolist()},
-                        runtime_versions={n: importlib.metadata.version(n) for n in
-                                          ("isaaclab", "isaaclab_newton", "newton", "warp-lang", "torch")},
+                        runtime_versions={**{n: importlib.metadata.version(n) for n in
+                                            ("isaaclab", "newton", "warp-lang", "torch")},
+                                          "isaaclab_newton": newton_lab_version},
+                        runtime_distributions=distribution_identity,
                         sources={n: hashlib.sha256(p.read_bytes()).hexdigest() for n, p in sources.items()})
         self.manifest = dict(manifest, sha256=digest(manifest))
         self._profile_hash = digest(profile.to_dict())

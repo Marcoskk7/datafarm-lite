@@ -13,6 +13,7 @@ import pytest
 
 from b_contract_fixtures import recorder, state
 from datafarm.adapters.export.hdf5_episode import write_episode_hdf5
+from datafarm.render.terminal_capture import terminal_event
 from datafarm.entry.reproduction_backend_contract import (
     MATRIX, SCHEMA, audit_hdf5, audit_payload, main, readback, static_contract,
 )
@@ -38,6 +39,10 @@ def test_static_protocol_inventory_does_not_claim_runtime():
         "Contact", "Episode", "Camera", "Judge", "HDF5",
     }
     assert all(len(s["sha256"]) == 64 for s in result["sources"])
+    hdf5 = next(row for row in result['matrix'] if row['module'] == 'HDF5')
+    assert 'arbitrary physical/virtual' in hdf5['specific']
+    assert 'explicit variants' in hdf5['specific']
+    assert 'requires head+left_wrist' not in hdf5['specific']
 
 
 def test_missing_static_sources_fail_closed(tmp_path):
@@ -166,6 +171,12 @@ def test_failed_real_style_termination_is_not_promoted_by_readback():
     """Synthetic negative fixture; readback PASS is not execution/Judge PASS."""
     p = fixture_episode()
     p["termination"].update(status="failed", reason_code="JOINT_LIMIT")
+    # This test authors a failed, trace-complete source fixture. The unchanged
+    # seal must reject first; then seal that fixture's actual termination before
+    # checking that readback never upgrades execution/Judge to PASS.
+    with pytest.raises(ValueError, match="terminal event differs"):
+        audit_payload(p)
+    p["termination"]["event"] = terminal_event(p)
     result = audit_payload(p)
     assert result["termination"] == "failed"
     assert result["trace_complete"] is True

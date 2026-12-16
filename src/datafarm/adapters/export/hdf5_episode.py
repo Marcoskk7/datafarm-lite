@@ -14,7 +14,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
-from datafarm.expert.episode import validate_episode
+from datafarm.expert.episode import assert_episode_valid
+from datafarm.kernel.artifacts import ArtifactRef
 
 EXPORT_SCHEMA = "datafarm.episode-hdf5/1"
 IMAGE_EXPORT_SCHEMA = "datafarm.episode-hdf5/2"
@@ -35,7 +36,8 @@ def _robot_entity(state: Mapping[str, Any]) -> str:
 
 def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Return ``{"attrs": {...}, "datasets": {path: (rows, dtype)}}`` from a sealed Episode payload."""
-    episode = validate_episode(payload)
+    assert_episode_valid(payload)
+    episode = payload
     states, actions, setup = episode["state_trace"], episode["actions"], episode["setup"]
     robot_id = _robot_entity(states[0])
     joint_names = list(states[0]["robot"]["joint_names"])
@@ -55,8 +57,8 @@ def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
         # Lab 3.0 is natively XYZW; the recorder already stores x,y,z,qx,qy,qz,qw without swapping.
         data[base + "/pose_xyzw"] = ([s["entities"][node]["position_m"] + s["entities"][node]["quaternion_xyzw"]
                                       for s in states], "float64")
-        data[base + "/linear_velocity_m_s"] = ([s["entities"][node]["linear_velocity_m_s"] for s in states], "float64")
-        data[base + "/angular_velocity_rad_s"] = ([s["entities"][node]["angular_velocity_rad_s"] for s in states], "float64")
+        data[base + "/linear_velocity_m_s"] = ([list(s["entities"][node]["linear_velocity_m_s"]) for s in states], "float64")
+        data[base + "/angular_velocity_rad_s"] = ([list(s["entities"][node]["angular_velocity_rad_s"]) for s in states], "float64")
         names = [j["name"] for j in states[0]["entities"][node]["joints"]]
         entity_joints[node] = names
         if names:
@@ -85,6 +87,9 @@ def episode_arrays(payload: Mapping[str, Any]) -> dict[str, Any]:
              "judgement": episode["judgement"], "provenance": _json({k: setup.get(k) for k in (
                  "request_ref", "original_request_ref", "task_ref", "scene_ref", "runtime_ref", "expert_ref",
                  "task_contract_ref", "source_sha256")})}
+    from datafarm.kernel.measurement_transport import KEY
+    if KEY in setup:
+        attrs[KEY] = setup[KEY]
     return {"attrs": attrs, "datasets": data}
 
 
@@ -115,8 +120,12 @@ def _publish_with_manifest(temporary: Path, output: Path, manifest: dict[str, An
 def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episode_ref: Mapping[str, Any] | None = None,
                        judge_result: Mapping[str, Any] | None = None, store=None,
                        render_manifest_ref: Mapping[str, Any] | None = None, variants=(),
-                       manifest_path: Path | None = None) -> dict[str, Any]:
-    """Write a fresh HDF5 file and optionally publish its JSON manifest."""
+                       manifest_path: Path | None = None, camera_ids=()) -> dict[str, Any]:
+    """Write a fresh HDF5 file and optionally publish its JSON manifest.
+
+    Image selection accepts variant identifiers and optional camera_ids; virtual
+    cameras use view.<view_id>. See hdf5_frames.load_streams for selection rules.
+    """
     try:
         import h5py
         import numpy as np
@@ -140,12 +149,19 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
 
         if store is None or episode_ref is None:
             raise ValueError("Image export requires the ArtifactStore and source Episode reference")
-        streams = load_streams(store, payload, episode_ref, render_manifest_ref, variants)
+        streams = load_streams(store, payload, episode_ref, render_manifest_ref, variants, camera_ids=camera_ids)
         attrs["export_schema"] = IMAGE_EXPORT_SCHEMA
         attrs["render_manifest_ref"] = _json(render_manifest_ref)
+        capture = store.load(ArtifactRef.from_dict(render_manifest_ref)).get("terminal_capture")
+        attrs["terminal_capture"] = _json(capture) if capture is not None else ""
+        attrs["image_completeness"] = "complete" if capture is not None else "unknown_legacy"
         attrs["render_variants"] = _json({stream["camera_id"]: stream["variant_id"] for stream, *_ in streams})
-    elif variants:
-        raise ValueError("Render variants require a RenderManifest")
+        attrs["camera_sync_groups"] = _json({stream["camera_id"]: stream.get("sync_group")
+                                            for stream, *_ in streams})
+        attrs["camera_rgb_sources"] = _json({stream["camera_id"]: "raw_png" if "rgb_frames" in stream
+                                            else "legacy_decoded_mp4" for stream, *_ in streams})
+    elif variants or camera_ids:
+        raise ValueError("Render variants and camera selection require a RenderManifest")
     shapes = {}
     with NamedTemporaryFile(dir=output.parent, prefix=output.name + ".", suffix=".partial", delete=False) as file:
         temporary = Path(file.name)
@@ -171,9 +187,11 @@ def write_episode_hdf5(payload: Mapping[str, Any], output: str | Path, *, episod
                         shapes[f"frames/{name}"] = list(obj.shape)
 
                 handle["frames"].visititems(image_shape)
+            handle.flush()
         manifest = {"schema": attrs["export_schema"], "path": str(output.resolve()), "sha256": sha256_file(temporary),
                     "episode_id": attrs["episode_id"], "datasets": shapes}
         if streams is not None:
+            manifest["image_completeness"] = attrs["image_completeness"]
             manifest.update(episode_ref=dict(episode_ref), render_manifest_ref=dict(render_manifest_ref))
         if manifest_path is None:
             _publish_fresh(temporary, output)

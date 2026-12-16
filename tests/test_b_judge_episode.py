@@ -21,6 +21,13 @@ def data():
     return r.finish("completed", "done")
 
 
+def seal_fixture(p):
+    """Seal only a newly constructed synthetic fixture; never repair raw runs."""
+    from datafarm.render.terminal_capture import terminal_event
+    p["termination"]["event"] = terminal_event(p)
+    return p
+
+
 def contract(p):
     from datafarm.judge.contract_binding import observation_spec
 
@@ -114,7 +121,7 @@ def test_worker_input_limit_is_configurable_and_enforced(monkeypatch):
     monkeypatch.setenv("DATAFARM_JUDGE_MEMORY_MIB", "256")
     refused = run_source(source, big, c, {})
     assert refused["outcome"] == "error" and "16 MiB worker input limit" in refused["reason_code"]
-    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "4096")  # out of range is refused, not applied
+    monkeypatch.setenv("DATAFARM_JUDGE_MAX_INPUT_MIB", "4097")  # out of range is refused, not applied
     assert "Invalid judge worker input limit" in run_source(source, episode, c, {})["reason_code"]
 
 
@@ -168,6 +175,7 @@ def test_cross_scene():
 def test_aborted():
     p = data()
     p["termination"]["status"] = "aborted"
+    seal_fixture(p)
     v = run_source(
         "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'measured')",
         project_episode(p),
@@ -270,6 +278,7 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
     for i, state in enumerate(p["state_trace"]):
         state["time_s"] = i * p["setup"]["control_dt_s"]
         state["entities"] = {n: deepcopy(f.reading()) for n in nodes}
+    seal_fixture(p)  # final setup/clock/entity construction precedes sealing
     goal_node = nodes[-1]
     obs = observation_spec(p, public, binding)
     field = evidence_path(["state_trace", "entities", goal_node, "position_m"])
@@ -315,6 +324,7 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
     moved = list(positive["state_trace"][0]["entities"][goal_node]["position_m"])
     moved[0] = 1
     negative = deepcopy(positive)
+    negative.pop("source_termination_event", None)  # newly constructed synthetic counterexample
     negative["state_trace"][-1]["entities"][goal_node]["position_m"][0] = 1
     bad = {"steps": 1, "keyframes": [{"control_step": 0},
                                      {"control_step": 1, "entities": {goal_node: {"position_m": moved}}}]}
@@ -337,6 +347,7 @@ def test_one_freeze_binding_and_evaluation(tmp_path, monkeypatch, fault, reason,
         del review_positive["units"]
     if fault == "aborted":
         review_positive["termination"]["status"] = "aborted"
+        review_positive.pop("source_termination_event", None)  # intentional synthetic abort
     review_json = "{" if fault == "bad_json" else json.dumps(review_positive)
     incomplete = deepcopy(positive)
     del incomplete["units"]
@@ -564,6 +575,7 @@ def test_reasoning_and_source_contract_prompt_kept():
 def test_error_not_task_failure():
     p = data()
     p["termination"]["status"] = "error"
+    seal_fixture(p)
     v = run_source(
         "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'measured')",
         project_episode(p),
@@ -580,6 +592,7 @@ def test_partial_execution_is_unscored(status):
     p["termination"].update(status=status, trace_complete=False)
     p["state_trace"] = p["state_trace"][:1]
     p["contacts"] = p["contacts"][:1]
+    seal_fixture(p)
     ep = project_episode(p)
     source = "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'not executed')"
     result = run_source(source, ep, c, {})

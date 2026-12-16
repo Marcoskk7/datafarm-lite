@@ -16,6 +16,8 @@ Exit status is 0 only when every check that ran passed.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import tempfile
 import json
 from pathlib import Path
 import sys
@@ -42,16 +44,27 @@ def prepare(args) -> int:
     from datafarm.scene import asset_records, layout, mounts
     spec = load_json(args.spec)
     layout.validate_robot_mount(spec['robot'])
+    if getattr(args, 'contact_config', None) is not None and args.migrate_mujoco:
+        raise ValueError('Newton contact config cannot be migrated silently to native MuJoCo')
+    contact = usd_assets.load_contact_config(getattr(args, 'contact_config', None), backend=args.backend,
+                                            asset_ids=[a['asset_id'] for a in spec['assets']] + [spec['robot']['asset_id']])
     work = Path(args.work)
     store = ArtifactStore(work / 'store')
-    wrappers_dir = work / 'collision'
-    prepared = {'spec_sha256': sha256_file(args.spec), 'assets': {}, 'bundle_files': []}
+    collision_root = work / 'collision'
+    collision_root.mkdir(parents=True, exist_ok=True)
+    wrappers_dir = Path(tempfile.mkdtemp(prefix='generation-', dir=collision_root))
+    prepared = {'spec_sha256': sha256_file(args.spec), 'assets': {}, 'bundle_files': [],
+                'preparation_backend': args.backend}
+    if contact:
+        prepared['contact_config'] = store.put_bytes(
+            'scene.contact-config', contact['config_bytes'], media_type='application/vnd.datafarm.contact-config+json').to_dict()
     for asset in spec['assets']:
         root = Path(args.cache) / asset['simready']
         fetch = load_json(root / usd_assets.FETCH_MANIFEST)
         inspection = usd_assets.inspect_asset(root)
-        report = usd_assets.prepare_collision(root, wrappers_dir, Path(args.cache) / '.hull-cache')
-        wrapper = wrappers_dir / report['wrapper']
+        asset_dir = wrappers_dir / hashlib.sha256(asset['asset_id'].encode()).hexdigest()
+        report = usd_assets.prepare_collision(root, asset_dir, Path(args.cache) / '.hull-cache')
+        wrapper = asset_dir / report['wrapper']
         if asset['body'] == 'articulation':
             anchor = usd_assets.anchor_to_world(wrapper, asset['anchor_body'])
             report['world_anchor_body'] = asset['anchor_body']
@@ -59,6 +72,9 @@ def prepare(args) -> int:
                 report['authored_articulation_root'] = anchor['authored_articulation_root']
                 print(f"{asset['asset_id']}: source had no ArticulationRootAPI; authored it on "
                       f"{anchor['authored_articulation_root'][0]}", flush=True)
+        if asset['asset_id'] in contact.get('assets', {}):
+            report['contact_authoring'] = usd_assets.apply_contact_config(
+                wrapper, contact['assets'][asset['asset_id']], config_sha256=contact['config_sha256'])
         root_usd = root / inspection['root_usd']
         usd_ref = store.put_bytes('asset.usd', root_usd.read_bytes(), media_type=USD_MEDIA)
         wrapper_ref = store.put_bytes('asset.collision-wrapper', wrapper.read_bytes(), media_type=USDA_MEDIA)
@@ -93,6 +109,11 @@ def prepare(args) -> int:
         raise ValueError("clamp-free surface mounting requires explicit tabletop_hardware_prims for this asset")
     wrapper = wrappers_dir / f"{robot['package_asset']}-tabletop.usda" if hardware else None
     report = usd_assets.robot_collision_wrapper(usd, wrapper, hardware) if wrapper is not None else None
+    if robot['asset_id'] in contact.get('assets', {}):
+        if wrapper is None:
+            raise ValueError('robot contact override requires a prepared local collision wrapper')
+        report['contact_authoring'] = usd_assets.apply_contact_config(
+            wrapper, contact['assets'][robot['asset_id']], config_sha256=contact['config_sha256'])
     base_collision = usd_assets.fixed_base_collision_bbox(wrapper if wrapper is not None else usd)
     mount = mounts.tabletop_calibration(base_collision)
     print(f"{robot['asset_id']}: base collision bbox {base_collision['bbox_min_m']} {base_collision['bbox_max_m']}; "
@@ -129,13 +150,19 @@ def plan(args) -> int:
     from datafarm.scene import planning
     spec = load_json(args.spec)
     work = Path(args.work)
+    prepared_sha256 = sha256_file(work / 'prepared.json')
     _, prepared, records = _records(work)
+    if sha256_file(work / 'prepared.json') != prepared_sha256:
+        raise ValueError('preparation changed while loading; rerun plan')
     spec_sha256 = sha256_file(args.spec)
     if prepared['spec_sha256'] != spec_sha256:
         print('note: spec changed since prepare; asset records are reused', file=sys.stderr)
     descriptor, _ = robot_descriptor(Path(prepared['assets'][spec['robot']['asset_id']]['package']),
                                      spec['robot']['package_asset'])
     out = planning.run_plan(spec, records, descriptor, spec_sha256=spec_sha256)
+    if sha256_file(work / 'prepared.json') != prepared_sha256:
+        raise ValueError('preparation changed while planning; rerun plan')
+    out['prepared_sha256'] = prepared_sha256
     atomic_write_json(work / 'plan.json', out)
     reach = out['reachability']
     footprint = out['footprint']
@@ -150,8 +177,17 @@ def check(args) -> int:
     import time
     work = Path(args.work)
     spec = load_json(args.spec)
+    if args.backend == "mujoco_native" and spec.get("robot", {}).get("joint_state"):
+        raise ValueError("mujoco_native does not support non-empty robot.joint_state; use native config initial_joint_positions")
     store, prepared, records = _records(work)
     planned = load_json(work / 'plan.json')
+    if ((prepared.get('preparation_backend') or 'prepared_sha256' in planned)
+            and planned.get('prepared_sha256') != sha256_file(work / 'prepared.json')):
+        raise SystemExit('preparation changed; rerun `plan`')
+    if prepared.get('contact_config') and prepared.get('preparation_backend') != args.backend:
+        raise SystemExit('contact preparation backend mismatch; rerun `prepare`')
+    from datafarm.entry.scene_files import verify_prepared_files
+    verify_prepared_files(prepared)
     if planned['spec_sha256'] != sha256_file(args.spec):
         raise SystemExit('plan.json is stale; rerun `plan` for this spec')
     if args.backend == 'mujoco_native':
@@ -159,6 +195,9 @@ def check(args) -> int:
         return check_native(args, spec, store, prepared, records, planned)
     robot_spec = spec['robot']
     package = Path(prepared['assets'][robot_spec['asset_id']]['package'])
+    from datafarm.scene import asset_records, layout
+    descriptor = robot_descriptor(package, robot_spec['package_asset'])[0]
+    initial_robot_joints = layout.robot_joint_state(robot_spec, descriptor)
     sys.path.insert(0, str(package))
 
     import warp as wp
@@ -172,11 +211,12 @@ def check(args) -> int:
     from robot_profiles import make_robot_cfg, make_simulation_cfg
     from datafarm.adapters.sim import isaac_scene
     from datafarm.adapters.sim.scene_runtime import configure_solver_substeps, verify_solver_substeps
-    from datafarm.scene import asset_records, layout
 
     nodes = planned['nodes']
     robot_node = {'node_id': robot_spec['node_id'], 'asset_id': robot_spec['asset_id'],
                   'pose': planned['robot_base_pose']}
+    if 'joint_state' in robot_spec:
+        robot_node['joint_state'] = initial_robot_joints
     sim_cfg = make_simulation_cfg(robot_spec['package_asset'], 'newton_mjwarp')
     if args.solver_substeps is not None:
         configure_solver_substeps(sim_cfg, {'solver': {'num_substeps': args.solver_substeps}})
@@ -197,7 +237,9 @@ def check(args) -> int:
         verify_solver_substeps(sim, {'solver': {'num_substeps': sim_cfg.physics.num_substeps}})
         print(f'scene loaded in {time.time() - started:.1f}s', flush=True)
         initial_joints = isaac_scene.apply_initial_state(sim, scene, nodes=nodes, assets=by_asset)
-        print(f'initial joint state (declared intent) {initial_joints}', flush=True)
+        initial_robot_readback = isaac_scene.apply_robot_joint_state(sim, scene, robot_node, descriptor=descriptor)
+        print(f'initial joint state (readback) {initial_joints}', flush=True)
+        print(f'initial robot joint state (readback) {initial_robot_readback}', flush=True)
         joint_limits = {}
         for node in nodes:
             record = records.get(node['asset_id']) or {}
@@ -229,7 +271,8 @@ def check(args) -> int:
                        'use_mujoco_contacts': sim_cfg.physics.solver_cfg.use_mujoco_contacts},
             'articulated_fixture_drive': {'stiffness': 0.0, 'damping': asset_records.PRISMATIC_DAMPING},
             'robot_profile': robot_spec['package_asset']}
-    evidence = {'initial_joint_state': initial_joints, 'settle': settle, 'penetration': penetration, 'probes': probes}
+    evidence = {'initial_joint_state': initial_joints, 'initial_robot_joint_state': initial_robot_readback,
+                'settle': settle, 'penetration': penetration, 'probes': probes}
     evidence_ref = store.put_json('scene.check-evidence', evidence)
     profile_ref = store.put_json('sim.runtime-profile', runtime_profile)
     ledger_ref = store.put_json('ir.physics-ledger', layout.physics_ledger(records, nodes))
@@ -241,7 +284,7 @@ def check(args) -> int:
     graph = layout.build_scene_graph(
         spec=spec, nodes=nodes, records=records,
         record_refs={k: v['record'] for k, v in prepared['assets'].items()},
-        descriptor=robot_descriptor(package, robot_spec['package_asset'])[0],
+        descriptor=descriptor,
         asset_bundle=bundle_ref.to_dict(), ledger=ledger_ref.to_dict(), runtime_profile=profile_ref.to_dict(),
         reach=planned['reachability'], settle=settle_check, penetration=penetration_check)
     graph_ref = store.put_json('ir.scene-graph', graph)
@@ -270,6 +313,8 @@ def main() -> int:
         if name == 'prepare':
             p.add_argument('--cache', type=Path, required=True, help='SimReady fetch cache (tools/simready.py fetch)')
             p.add_argument('--robot-package', type=Path, required=True)
+            p.add_argument('--contact-config', type=Path,
+                           help='explicit task-local source-bound contact overrides (Newton/MJWarp only)')
             p.add_argument('--robot-retrieved-at', default='2026-11-13T00:00:00Z')
             p.add_argument('--migrate-mujoco', action='store_true', help='prepare portable MuJoCo asset packages')
             p.add_argument('--mujoco-recipes', type=Path, help='source-bound MuJoCo migration recipes')

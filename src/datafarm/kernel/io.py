@@ -54,8 +54,25 @@ def canonical_json_bytes(value: Any, *, allow_nan: bool = False) -> bytes:
                       allow_nan=allow_nan).encode("utf-8")
 
 
+def iter_canonical_json_bytes(value: Any, *, allow_nan: bool = False):
+    """Stream the existing canonical encoding without a whole-document buffer.
+
+    A scalar token may still allocate. Consumers must discard partial output
+    on failure. This changes neither the data nor any resource/admission policy.
+    The iterator encoder may trade CPU throughput for reduced transient memory.
+    """
+    encoder = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=False, allow_nan=allow_nan)
+    for token in encoder.iterencode(value):
+        for start in range(0, len(token), 65536):
+            yield token[start:start + 65536].encode("utf-8")
+
+
 def sha256_json(value: Any, *, allow_nan: bool = False) -> str:
-    return sha256_bytes(canonical_json_bytes(value, allow_nan=allow_nan))
+    digest = hashlib.sha256()
+    for chunk in iter_canonical_json_bytes(value, allow_nan=allow_nan):
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def utc_now(timestamp: float | None = None, *, timespec: str = "seconds") -> str:

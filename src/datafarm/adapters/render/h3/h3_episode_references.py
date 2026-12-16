@@ -35,7 +35,7 @@ object sheet 面向在 episode 中持续可见的物体。对于会把物体收�
   python h3_episode_references.py robot-colors --spec <spec>     # {"@robot": rgba, "@robot_links": {...}}
 
 Spec（任务产物，schema h3.episode-references/1）：
-  {"schema": "h3.episode-references/1", "out_dir": "<run>/tasks/<task>/refs-episode",
+  {"schema": "h3.episode-references/1", "layout_preset": "h3-legacy-t-layout-v1", "out_dir": "<run>/tasks/<task>/refs-episode",
    "real": {"head": cam_high.mp4, "left": cam_left_wrist.mp4, "right": cam_right_wrist.mp4},
    "robot_sheet": true, "object_sheet": true, "wrist_sheet": true, "arm_frame": true,
    "object_boxes": null, "robot_masks": null, "budget_mpix": 25}
@@ -48,6 +48,8 @@ import argparse
 import json
 import sys
 from pathlib import Path
+
+from h3_spatial import LEGACY_LAYOUT_PRESET
 
 SPEC_SCHEMA = "h3.episode-references/1"
 GREY = 128
@@ -453,6 +455,9 @@ def load_spec(path) -> dict:
     spec = json.loads(Path(path).read_text())
     if spec.get("schema") != SPEC_SCHEMA:
         raise SystemExit(f"spec schema must be {SPEC_SCHEMA}")
+    if spec.get("layout_preset", LEGACY_LAYOUT_PRESET) != LEGACY_LAYOUT_PRESET:
+        raise SystemExit("this H3 reference adapter supports only h3-legacy-t-layout-v1; "
+                         "it does not constrain core RGB views")
     real = spec.get("real") or {}
     for side in ("head", "left", "right"):
         if not real.get(side) or not Path(real[side]).is_file():
@@ -463,6 +468,8 @@ def load_spec(path) -> dict:
 
 
 def build(spec: dict) -> dict:
+    if spec.get("layout_preset", LEGACY_LAYOUT_PRESET) != LEGACY_LAYOUT_PRESET:
+        raise ValueError("this H3 reference adapter supports only h3-legacy-t-layout-v1")
     real, out = spec["real"], Path(spec["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
     masks = RobotMasks(spec["robot_masks"]) if spec.get("robot_masks") else None
@@ -492,7 +499,8 @@ def build(spec: dict) -> dict:
     for r in refs + dropped:   # 测量数据保留在记录中，不进入 bundle 的 REFERENCE
         extra[r["path"]] = {k: r.pop(k) for k in list(r) if k not in
                             ("path", "provenance", "scope", "views", "view_regions", "coverage")}
-    rec = {"schema": "h3.episode-references-result/1", "references": refs, "dropped": [r["path"] for r in dropped],
+    rec = {"schema": "h3.episode-references-result/1", "layout_preset": LEGACY_LAYOUT_PRESET,
+           "references": refs, "dropped": [r["path"] for r in dropped],
            "mpix": round(sum(ref_mpix(r["path"]) for r in refs), 2), "budget_mpix": float(spec.get("budget_mpix",
                                                                                                    BUDGET_MPIX)),
            "measurements": extra, "robot_pixels": "projected masks" if masks is not None else "dark heuristic"}

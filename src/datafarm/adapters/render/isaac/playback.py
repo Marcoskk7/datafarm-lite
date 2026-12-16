@@ -26,6 +26,33 @@ LIGHT_ROOT = "/World/RenderLights"
 LOOKS_ROOT = "/World/RenderLooks"
 
 
+def spawn_lights(spec: Mapping[str, Any], light_set: Sequence[str]) -> None:
+    """Apply only the declared light set; caller owns lifecycle and scene reset.
+
+    Shared by offline playback and online capture. No state writes, physics steps,
+    material edits or implicit default lights. The source RenderSpec stays intact.
+    """
+    if len({prim_name(light_id) for light_id in light_set}) != len(light_set):
+        raise ValueError("light IDs collide in native prim paths")
+    lights = {light["light_id"]: light for light in spec["lights"]}
+    if any(light_id not in lights for light_id in light_set):
+        raise ValueError("light set names undeclared lights")
+    import isaaclab.sim as sim_utils
+
+    for light_id in light_set:
+        light = lights[light_id]
+        common = {"intensity": light["intensity"], "enable_color_temperature": True,
+                  "color_temperature": float(light["color_temperature"])}
+        path = f"{LIGHT_ROOT}/{prim_name(light_id)}"
+        if light["type"] == "dome":
+            sim_utils.spawn_light(path, sim_utils.DomeLightCfg(**common))
+            continue
+        cfg = (sim_utils.DistantLightCfg(**common) if light["type"] == "distant"
+               else sim_utils.SphereLightCfg(radius=light["radius_m"], **common))
+        sim_utils.spawn_light(path, cfg, translation=tuple(light["pose"]["position_m"]),
+                              orientation=tuple(light["pose"]["quaternion_xyzw"]))
+
+
 def _camera_path(view_id: str) -> str:
     return f"{PRIM_ROOT}/RenderCam{prim_name(view_id)}"
 
@@ -133,19 +160,7 @@ class Playback:
                     sim_utils.bind_visual_material(path, look, stage=stage, stronger_than_descendants=True)
                     self._bound.append(path)
 
-        lights = {light["light_id"]: light for light in self.spec["lights"]}
-        for light_id in light_set:
-            light = lights[light_id]
-            common = {"intensity": light["intensity"], "enable_color_temperature": True,
-                      "color_temperature": float(light["color_temperature"])}
-            path = f"{LIGHT_ROOT}/{prim_name(light_id)}"
-            if light["type"] == "dome":
-                sim_utils.spawn_light(path, sim_utils.DomeLightCfg(**common))
-                continue
-            cfg = (sim_utils.DistantLightCfg(**common) if light["type"] == "distant"
-                   else sim_utils.SphereLightCfg(radius=light["radius_m"], **common))
-            sim_utils.spawn_light(path, cfg, translation=tuple(light["pose"]["position_m"]),
-                                  orientation=tuple(light["pose"]["quaternion_xyzw"]))
+        spawn_lights(self.spec, light_set)
 
     # ---- 状态 ----
     def write_state(self, state: Mapping[str, Any], step: int) -> None:

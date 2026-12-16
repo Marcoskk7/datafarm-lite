@@ -387,6 +387,8 @@ def test_judge_interruption_keeps_exact_execution_reason_and_null_success(
 
     episode = data()
     episode["termination"].update(status="error", reason_code=reason)
+    from test_b_judge_episode import seal_fixture
+    seal_fixture(episode)
     result = run_source(
         "def evaluate(episode, task_contract, scene_metadata):\n    return result({'goal': True}, {}, 'not a task score')",
         project_episode(episode),
@@ -484,6 +486,10 @@ def test_gripper_loop_distinguishes_blocked_from_reached_without_early_stall(
             self.width = 0.0
             self.targets = []
             self.held = self.released = False
+            self.events = []
+
+        def emit(self, event):
+            self.events.append(deepcopy(event))
 
         def joint_speed_limit(self, name):
             return 0.2
@@ -528,6 +534,7 @@ def test_gripper_loop_distinguishes_blocked_from_reached_without_early_stall(
     service.profile = SimpleNamespace(
         dt_s=0.1,
         max_linear_speed_m_s=0.2,
+        max_angular_speed_rad_s=1.0,
         position_tolerance_m=0.001,
         settle_steps=2,
         max_control_steps=30,
@@ -541,6 +548,8 @@ def test_gripper_loop_distinguishes_blocked_from_reached_without_early_stall(
     )
     service.calls = service.total_steps = 0
     service._joint_speeds = {"arm_joint": 0.2}
+    service.joint_names = ("arm_joint",)
+    service.backend = SimpleNamespace(manifest={"sha256": "b" * 64})
     service.capabilities = lambda: {"set_gripper": True}
     request = {
         "schema_version": "gripper-motion-request/1",

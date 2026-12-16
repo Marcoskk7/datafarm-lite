@@ -8,8 +8,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap
-      - run: python -m pip install '.[dev,workflow]'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap libosmesa6
+      - run: python -m pip install '.[dev,workflow]' 'mujoco==3.12.0'
+      - name: Verify required native regression dependency
+        run: python -c "import mujoco; assert mujoco.__version__ == '3.12.0', mujoco.__version__"
+      # Explicit software GL for CPU CI; real MuJoCo RGB/object-ID rendering runs
+      # without DISPLAY. This is not Isaac GPU or native GPU qualification.
       - run: CUDA_VISIBLE_DEVICES='' PYTHONPATH=src:tests python -m pytest -q tests
+        env:
+          MUJOCO_GL: osmesa
+          PYOPENGL_PLATFORM: osmesa
       - run: python tools/lint_standing_rules.py
       - run: python tools/audit_instruction_layers.py

@@ -336,7 +336,7 @@ def frame_status(state: Mapping[str, Any], rgb_ok: bool, reason: str = "") -> tu
 
 def manifest(*, spec_ref: Mapping[str, str], spec: Mapping[str, Any], engine: Mapping[str, str],
              streams: Sequence[Mapping[str, Any]], frames: Mapping[str, Sequence[Mapping[str, Any]]],
-             playback: Mapping[str, Any]) -> dict[str, Any]:
+             playback: Mapping[str, Any], terminal_capture: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """`frames[variant_id]` 是 `[{frame_index, control_step, status, reason}]`；`ok` 帧的 reason 忽略，文件 ref 从 stream 抄过来。"""
     frame_map = []
     for stream in streams:
@@ -352,5 +352,7 @@ def manifest(*, spec_ref: Mapping[str, str], spec: Mapping[str, Any], engine: Ma
                 "episode": dict(spec["episode"]), "scene_graph": dict(spec["scene_graph"]),
                 "engine": {"name": spec["engine"], **engine},
                 "streams": [dict(s) for s in streams], "frame_map": frame_map, "state_playback": dict(playback)}
+    if terminal_capture is not None:
+        document["terminal_capture"] = dict(terminal_capture)
     render_spec.validate_manifest(document, spec)
     return document

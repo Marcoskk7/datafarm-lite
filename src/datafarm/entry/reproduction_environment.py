@@ -483,10 +483,16 @@ def inventory():
             "scope": "exact installed inventory for this interpreter/platform; not production or physical acceptance"}
 
 
-def probe_environment(root: Path, profile: str, level: int = 1):
+def probe_environment(root: Path, profile: str, level: int = 1, *, expert_runtime=None):
     if level not in (0, 1, 2):
         raise EnvironmentError("environment probe supports levels 0..2 only")
     _, definition = _profile(root, profile)
+    runtime_metadata = None
+    if expert_runtime is not None:
+        if profile != 'native-mujoco':
+            raise EnvironmentError('explicit PRoot runtime requires native-mujoco profile')
+        from datafarm.adapters.sandbox.scene_proot import runtime_record
+        runtime_metadata = runtime_record(expert_runtime)
     checks = []
     def check(name, status, detail, *, at=0, required=True, remedy=None):
         checks.append({"name": name, "level": at, "status": status, "required": required,
@@ -495,6 +501,8 @@ def probe_environment(root: Path, profile: str, level: int = 1):
     check("checkout", "PASS" if (Path(root)/"pyproject.toml").is_file() else "FAIL", "pyproject.toml presence", remedy="use complete pinned checkout")
     check("platform", "PASS" if sys.platform == "linux" else "WARN", platform.platform(), required=False, remedy="use Linux/WSL for production isolation")
     for name in definition["system_tools"]:
+        if name == "bwrap" and runtime_metadata is not None:
+            continue  # Explicit PRoot paths were validated; no PATH-based bwrap prerequisite.
         executable = shutil.which(name)
         windows = executable and (executable.lower().endswith(".exe") or "/mnt/c/" in executable.lower())
         status = "FAIL" if windows and sys.platform == "linux" else ("PASS" if executable else "BLOCKED")
@@ -534,9 +542,13 @@ try:
 finally: r.close()"""
             result = _process([sys.executable,"-c",code],env=env,timeout=90)
             check("native-egl", "PASS" if not result["returncode"] else "BLOCKED",result,at=2,remedy="inspect EGL/driver/runtime in this interpreter; no fallback")
-            bwrap = shutil.which("bwrap")
+            bwrap = shutil.which("bwrap") if runtime_metadata is None else None
             result = _process([bwrap,"--ro-bind","/","/","--dev","/dev","--proc","/proc","--unshare-pid","--unshare-ipc","--unshare-net","--die-with-parent","--cap-drop","ALL","--","/bin/true"],timeout=30) if bwrap else {"returncode":-1,"stderr":"bwrap absent"}
-            check("bwrap-namespaces", "PASS" if not result["returncode"] else "BLOCKED",result,at=2,remedy="enable production namespaces; do not substitute PRoot; this probe is not full broker isolation acceptance")
+            if runtime_metadata is None:
+                check("bwrap-namespaces", "PASS" if not result["returncode"] else "BLOCKED",result,at=2,remedy="enable production namespaces or explicitly select acknowledged PRoot; never implicitly fall back")
+            else:
+                check("expert-runtime.proot", "PASS", runtime_metadata, at=2,
+                      remedy="metadata/path/hash check only; L3 actual IPC required; not strong isolation")
         elif profile.startswith("isaac"):
             check("isaac-runtime", "BLOCKED", "L2 does not initialize Kit or infer physics/RTX readiness from imports; execute hardware-specific L3 smoke separately",at=2,remedy="run independent Isaac physics and RTX canaries on supported hardware")
     required = [c["status"] for c in checks if c["required"]]

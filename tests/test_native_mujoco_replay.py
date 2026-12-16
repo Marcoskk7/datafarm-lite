@@ -635,4 +635,6 @@ def test_coordinate_render_checks_unsampled_source_links_before_output(tmp_path,
     monkeypatch.setattr(module, 'Encoder', lambda *a, **kw: pytest.fail('bad readback must fail before encoding'))
     with pytest.raises(ValueError, match='readback failed'):
         module.render(work, episode_file, work / 'rejected', spec_document=spec)
-    assert not (work / 'rejected').exists()
+    assert not (work / 'rejected' / 'manifest.json').exists()
+    diagnostic = json.loads((work / 'rejected' / 'capture-error.json').read_text())
+    assert diagnostic['status'] == 'failed' and diagnostic['episode'] == bad_ref

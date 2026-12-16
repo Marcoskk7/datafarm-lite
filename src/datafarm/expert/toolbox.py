@@ -278,7 +278,11 @@ class Broker:
                     previous_attempt_id=previous["attempt_id"], expert_sha256=digest)
         number = int(self.state.data["next_attempt"])
         self.state.data["next_attempt"] = number + 1
-        attempt_id = f"A-{number:04d}"
+        # Native logical-identity adapters must pass their unchanged ID through
+        # scene_job/Episode IR. Legacy adapters retain historical uppercase IDs.
+        prefix = "a" if (self.adapter.raw.get("identity_profile") == "datafarm.logical-identity/1"
+                         and "trusted_scene" in self.adapter.rollout) else "A"
+        attempt_id = f"{prefix}-{number:04d}"
         run_dir = self.paths.rollouts / f"{attempt_id}-s{seed}"
         digest = sha256_bytes(data)
         now = self.now()

@@ -48,6 +48,9 @@ def validate_config(config, *, seed):
             or not 0 < budget['timeout_s'] <= 3600 or type(budget['max_calls']) is not int
             or not 1 <= budget['max_calls'] <= 100000):
         raise ValueError('native explicit expert budgets required')
+    if config.get('online_capture') is not None:
+        from datafarm.render.native_online_capture import validate_request as validate_capture
+        validate_capture(config['online_capture'])
     return deepcopy(config)
 
 
@@ -65,6 +68,15 @@ def factory(config, *, seed):
         raise ValueError('native seed has no independently checked scene')
     store, prepared, records = load_prepared(work)
     layout_path = Path(config['layout'])
+    retained = None
+    if 'retained_scene' in config:
+        from datafarm.entry.reproduction_retained_scene import verify_receipt
+        retained = verify_receipt(config['retained_scene'], work=work, layout=layout_path,
+                                  checked=checks[str(seed)])
+        if Path(config['native_config']).resolve() != work.resolve()/'run-config.json':
+            raise ValueError('retained native settings path differs')
+        if seed != 101:
+            raise ValueError('retained reproduction is bound to seed 101')
     layout = read_json(layout_path)
     settings = read_json(Path(config['native_config']))
     packages, bundle = load_migrated(work, store, prepared)
@@ -77,13 +89,21 @@ def factory(config, *, seed):
     model = native.build_scene(graph, packages, solver=settings.get('solver'))
     host = native.NativeScene(model, graph, descriptor, settings['robot_profile'], profile)
     from datafarm.scene import layout as layout_tools
-    nodes = layout_tools.resolve_nodes(layout, records)
-    robot_node = dict(node_id=robot['node_id'], asset_id=robot['asset_id'], semantic_tag='robot',
-                      pose=layout_tools.robot_base_pose(layout, nodes, records))
+    if retained is None:
+        nodes = layout_tools.resolve_nodes(layout, records)
+        robot_node = dict(node_id=robot['node_id'], asset_id=robot['asset_id'], semantic_tag='robot',
+                          pose=layout_tools.robot_base_pose(layout, nodes, records))
+    else:
+        if retained['scene_ref'] != checked['scene_graph'] or retained['runtime_ref'] != graph['runtime_profile']:
+            raise ValueError('retained factory scene identity differs')
+        robot_node = next(node for node in graph['nodes'] if node['semantic_tag'] == 'robot')
+        nodes = [node for node in graph['nodes'] if node['semantic_tag'] != 'robot']
     expected_profile = runtime_profile(host, settings, bundle, settings['settle_steps'])
     scene_ref, runtime_ref = load_checked_scene(Path(checks[str(seed)]), store, layout_path,
-        profile=expected_profile, nodes=[robot_node, *nodes],
+        profile=expected_profile, nodes=graph['nodes'] if retained is not None else [robot_node, *nodes],
         records={name: item['record'] for name, item in prepared['assets'].items()})
+    if retained is not None:
+        verify_receipt(config['retained_scene'], work=work, layout=layout_path, checked=checks[str(seed)])
     host.records = records
     host.solver_config = deepcopy(settings.get('solver', {}))
     host.record_refs = {name: item['record'] for name, item in prepared['assets'].items()}
@@ -92,13 +112,14 @@ def factory(config, *, seed):
                 expert_ref=expert_ref, task_contract_ref=config['task_contract_ref'], native_host=host,
                 control_profile=profile, initial_joint_positions=settings['initial_joint_positions'],
                 settle_steps=settings['settle_steps'], max_bytes=settings['max_bytes'],
-                expert_budget=config['expert_budget'])
+                expert_budget=config['expert_budget'],
+                **({'online_capture': config['online_capture']} if config.get('online_capture') is not None else {}))
 
 
 def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref, task_contract_ref,
                           native_host, control_profile, initial_joint_positions, settle_steps, max_bytes,
                           attempt_id, expert=None, expert_executor=None, primitive_trace=None,
-                          execution_runtime=None, cancelled=None):
+                          execution_runtime=None, cancelled=None, online_capture=None):
     if expert is not None or not callable(expert_executor):
         raise ValueError('native production requires the isolated expert executor')
     host = native_host
@@ -179,6 +200,38 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
     recorder = EpisodeRecorder(setup, max_steps=control_profile.max_total_control_steps, max_bytes=max_bytes)
     recorder.initial(host.snapshot(0, native.DT))
     host.recorder, host._cancel = recorder, cancelled
+    capture, capture_result = None, None
+    previous_callback = getattr(host, 'on_state_call', None)
+    capture_kwargs = dict(episode_id=setup['episode_id'], scene_ref=scene_ref,
+        runtime_ref=runtime_ref, expert_ref=expert_ref, source_sha256=setup['source_sha256'])
+    def capture_failed(stage, error):
+        from datafarm.render.native_online_capture import capture_failure
+        return capture_failure(host, online_capture, **capture_kwargs, stage=stage, error=error)
+    if online_capture is not None:
+        from datafarm.render.native_online_capture import NativeOnlineCapture
+        try:
+            if previous_callback is not None:
+                raise ValueError('native online capture requires an unoccupied state callback')
+            capture = NativeOnlineCapture(host, online_capture, **capture_kwargs)
+            def capture_state(state, action_event):
+                nonlocal capture_result
+                try:
+                    capture.on_state(state, action_event)
+                except Exception as error:
+                    # Capture faults must not escape the measured physics callback.
+                    capture_result = capture_failed('on_state', error)
+            host.on_state_call = capture_state
+            capture_state(recorder.states[0], {'kind': 'native_initial_state'})
+        except Exception as error:
+            host.on_state_call = previous_callback
+            capture_result = capture_failed('capture_setup', error)
+            if capture is not None:
+                try:
+                    capture.close()
+                except Exception as cleanup_error:
+                    cleanup = capture_failed('capture_setup_cleanup', cleanup_error)
+                    capture_result['cleanup_failure'] = cleanup
+            capture = None
     actions = SceneActions(host, host, host)
     status, reason = 'completed', 'EXPERT_RETURNED'
     try:
@@ -191,13 +244,41 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
         status, reason = 'error', _expert_failure_reason(error)
     if not host.healthy or host.step_outcome_unknown:
         status, reason = 'error', 'HOST_REQUALIFICATION_REQUIRED'
-    result = recorder.finish(status, reason)
-    ref = store.put_document(recorder.document(result, created_at=utc_now()))
+    try:
+        if capture is not None:
+            from datafarm.render.terminal_capture import terminal_event
+            event = terminal_event({'setup': setup, 'state_trace': recorder.states,
+                'actions': recorder.actions, 'termination': {'status': status, 'reason_code': reason,
+                    'trace_complete': len(recorder.states) == len(recorder.actions) + 1}})
+            # Actual live terminal callback BEFORE EpisodeRecorder.finish closes it.
+            try:
+                capture.on_terminal(event, recorder.states[-1])
+            except Exception as error:
+                capture_result = capture_failed('on_terminal', error)
+        result = recorder.finish(status, reason)
+        ref = store.put_document(recorder.document(result, created_at=utc_now()))
+        if capture is not None:
+            try:
+                capture.bind_episode(ref.to_dict(), result['termination']['event'])
+            except Exception as error:
+                capture_result = capture_failed('bind_episode', error)
+    finally:
+        if capture is not None:
+            host.on_state_call = previous_callback
+            try:
+                closed_capture = capture.close()
+                if capture_result is None:
+                    capture_result = closed_capture
+            except Exception as error:
+                capture_result = capture_failed('capture_close', error)
     if primitive_trace is not None:
         primitive_trace.extend(actions.trace(result['state_trace']))
     return dict(episode_ref=ref.to_dict(), episode_id=setup['episode_id'], execution_status=status,
                 reason_code=reason, trace_complete=result['termination']['trace_complete'],
-                task_success=None, judgement='unverified', action_replay='unverified')
+                task_success=None, judgement='unverified', action_replay='unverified',
+                **({'online_capture': {'status': capture_result['status'],
+                    'manifest_path': capture_result['manifest_path'],
+                    'manifest_sha256': capture_result['manifest_sha256']}} if online_capture is not None else {}))
 
 
 def create_resources(config, *, seed):

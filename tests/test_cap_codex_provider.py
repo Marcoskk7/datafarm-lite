@@ -239,3 +239,22 @@ def test_wrong_envelope_from_real_model_is_not_repaired_by_host():
     with unittest.TestCase().assertRaisesRegex(ValueError, "Unknown decision action"):
         validate_decision({"decision": "propose", "program": "def run(actions): pass",
                            "check": CHECK, "hypothesis": "h", "expected_failure": "f"}, request)
+
+
+def test_self_check_generator_rejection_is_explained_not_relaxed():
+    from datafarm.cap.codex_provider import SYSTEM, validate_decision
+    from datafarm.cap.self_check import validate
+    bad = "def collect(episode):\n    yield episode\ndef check(episode):\n    return bool(list(collect(episode)))\n"
+    with unittest.TestCase().assertRaisesRegex(ValueError, "unsupported syntax: Yield"):
+        validate(bad)
+    request = {"role": "actor", "self_check": {"status": "required"}}
+    value = {"action": "propose", "code": "x", "check": bad,
+             "hypothesis": "h", "expected_failure": "f"}
+    with unittest.TestCase().assertRaisesRegex(ValueError, "unsupported syntax: Yield"):
+        validate_decision(value, request)
+    assert "no yield or yield from" in SYSTEM
+    assert "build a list with append" in SYSTEM
+    assert "Self-check classes are forbidden" in SYSTEM
+    assert "program_contract explicitly requests a class" in SYSTEM
+    good = "def collect(episode):\n    rows = []\n    for row in episode.get('trace', []):\n        rows.append(row)\n    return rows\ndef check(episode):\n    return bool(collect(episode))\n"
+    assert validate(good) == good

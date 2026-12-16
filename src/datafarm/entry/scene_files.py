@@ -57,3 +57,23 @@ def load_prepared(work: Path) -> tuple[ArtifactStore, dict, dict]:
     prepared = json.loads((Path(work) / "prepared.json").read_text(encoding="utf-8"))
     records = {k: store.load(ArtifactRef.from_dict(v["record"])) for k, v in prepared["assets"].items()}
     return store, prepared, records
+
+
+def verify_prepared_files(prepared: dict) -> None:
+    """Check the actual dependency bytes before any simulator imports or measurements."""
+    for item in prepared["bundle_files"]:
+        asset = prepared["assets"][item["asset_id"]]
+        if item["role"] == "wrapper":
+            path = Path(asset["wrapper"]).resolve(strict=True)
+        elif item["role"] in ("simready", "robot_layer"):
+            root = Path(asset["source_root"] if item["role"] == "simready" else asset["package"]).resolve(strict=True)
+            member = Path(item["member"])
+            if member.is_absolute() or ".." in member.parts:
+                raise ValueError("unsafe prepared dependency path")
+            path = (root / member).resolve(strict=True)
+            if not path.is_relative_to(root):
+                raise ValueError("prepared dependency escapes source root")
+        else:
+            raise ValueError("unknown prepared dependency role")
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
+            raise ValueError("prepared dependency bytes changed; rerun prepare")

@@ -63,14 +63,20 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
     ref(document["episode"], "episode")
     ref(document["scene_graph"], "scene_graph")
 
-    cameras = {c["camera_id"]: c for c in scene_graph["cameras"]} if scene_graph is not None else None
+    cameras = _unique(scene_graph["cameras"], "camera_id", "scene cameras") if scene_graph is not None else None
     tags = {n["semantic_tag"] for n in scene_graph["nodes"]} if scene_graph is not None else None
     views = _unique(document["views"], "view_id", "views")
     check(bool(views), "views must be non-empty")
+    sync_fps = {}
     for view_id, view in views.items():
         where = f"views.{view_id}"
         check(view.get("kind") in ("physical", "virtual"), f"{where}.kind must be physical or virtual")
         _fps(view.get("fps"), f"{where}.fps")
+        if "sync_group" in view:
+            group = identifier(view["sync_group"], f"{where}.sync_group")
+            check(group not in sync_fps or sync_fps[group] == view["fps"],
+                  f"sync group {group!r}: views must have identical fps")
+            sync_fps[group] = view["fps"]
         if "near_clip_m" in view:
             check(document["engine"] == ENGINE,
                   f"{where}.near_clip_m requires isaac_rtx: Newton Warp does not apply a near plane")
@@ -136,6 +142,15 @@ def validate(document: Any, scene_graph: Mapping[str, Any] | None = None) -> Non
         else:
             check(bool(variant["light_set"]), f"{where}.light_set must be non-empty: the scene graph has no lights")
 
+    if "capture" in document:
+        policy = document["capture"]
+        check(document["engine"] == MUJOCO_ENGINE, "terminal capture currently requires mujoco_native")
+        check(policy == {"schema": "datafarm.capture-policy/1", "terminal_required": True},
+              "capture must explicitly require terminal-event replay")
+    for view in views.values():
+        if "modalities" in view:
+            check(document["engine"] == MUJOCO_ENGINE and view["modalities"] in (["rgb"], ["rgb", "depth"]),
+                  "native modalities must be rgb or rgb+depth")
     output = document["output"]
     check(isinstance(output, Mapping) and output.get("format") == "mp4" and output.get("codec") == "h264",
           "output must be {format: 'mp4', codec: 'h264', crf}")
@@ -174,10 +189,20 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         where = f"streams.{variant_id}"
         require(stream, ("view_id", "camera_id", "video", "intrinsics", "extrinsics", "frame_count"), where)
         identifier(stream["camera_id"], f"{where}.camera_id")
+        identifier(stream["view_id"], f"{where}.view_id")
+        if "sync_group" in stream:
+            identifier(stream["sync_group"], f"{where}.sync_group")
         for key in ("video", "intrinsics", "extrinsics"):
             ref(stream[key], f"{where}.{key}")
         check(stream["video"]["media_type"] == "video/mp4", f"{where}.video must be video/mp4")
-        check(isinstance(stream["frame_count"], int) and stream["frame_count"] > 0, f"{where}.frame_count must be > 0")
+        check(type(stream["frame_count"]) is int and stream["frame_count"] > 0, f"{where}.frame_count must be > 0")
+        if "rgb_frames" in stream:
+            images = stream["rgb_frames"]
+            check(isinstance(images, list) and len(images) == stream["frame_count"],
+                  f"{where}.rgb_frames must contain one raw PNG ref per periodic frame")
+            for index, image in enumerate(images):
+                ref(image, f"{where}.rgb_frames[{index}]")
+                check(image["media_type"] == "image/png", f"{where}.rgb_frames must reference raw RGB PNGs")
 
     by_variant: dict[str, list[Mapping[str, Any]]] = {v: [] for v in streams}
     check(isinstance(document["frame_map"], list), "frame_map must be a list")
@@ -198,10 +223,10 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         by_variant[entry["variant_id"]].append(entry)
     for variant_id, entries in by_variant.items():
         indices = [e["frame_index"] for e in entries]
-        check(indices == list(range(streams[variant_id]["frame_count"])),
+        check(all(type(i) is int for i in indices) and indices == list(range(streams[variant_id]["frame_count"])),
               f"variant {variant_id}: frame_index must run 0..frame_count-1 once each")
         steps = [e["control_step"] for e in entries]
-        check(all(isinstance(s, int) for s in steps) and steps == sorted(set(steps)),
+        check(all(type(s) is int for s in steps) and steps == sorted(set(steps)),
               f"variant {variant_id}: control_step must strictly increase")
 
     playback = document["state_playback"]
@@ -213,10 +238,81 @@ def validate_manifest(document: Any, spec: Mapping[str, Any] | None = None) -> N
         variants = {v["variant_id"]: v for v in spec["variants"]}
         views = {v["view_id"]: v for v in spec["views"]}
         check(set(streams) == set(variants), "manifest streams must cover exactly the spec's variants")
+        sync_clocks = {}
         for variant_id, stream in streams.items():
             view = views[variants[variant_id]["view"]]
             check(stream["view_id"] == view["view_id"], f"stream {variant_id}: view differs from the spec")
+            camera_id = view["camera_id"] if view["kind"] == "physical" else "view." + view["view_id"]
+            identifier(camera_id, f"stream {variant_id}.camera_id")
+            check(stream["camera_id"] == camera_id, f"stream {variant_id}: camera differs from the bound view")
+            if "sync_group" in stream:
+                check(stream["sync_group"] == view.get("sync_group"),
+                      f"stream {variant_id}: sync_group differs from the bound view")
             stride = CONTROL_HZ // view["fps"]
             steps = [e["control_step"] for e in by_variant[variant_id]]
             check(steps == [k * stride for k in range(len(steps))],
                   f"stream {variant_id}: control_step must be 0, {stride}, {2 * stride}, ... for {view['fps']} fps")
+            if "sync_group" in view:
+                group = identifier(view["sync_group"], f"stream {variant_id}.sync_group")
+                clock = (steps, view["fps"])
+                check(group not in sync_clocks or sync_clocks[group] == clock,
+                      f"sync group {group!r}: camera streams are not synchronized")
+                sync_clocks[group] = clock
+
+    if spec is not None and "capture" in spec:
+        check("terminal_capture" in document, "required terminal capture missing")
+    if "terminal_capture" in document:
+        validate_terminal_capture(document["terminal_capture"], document, spec)
+
+
+def validate_terminal_capture(capture, manifest, spec=None):
+    """Structural checks only; exporter also checks source state and artifact bytes."""
+    check(isinstance(capture, Mapping), "terminal_capture must be an object")
+    check(capture.get("schema") == "datafarm.terminal-capture/1" and
+          capture.get("mode") == "offline_terminal_event_recorded_state_replay", "invalid capture schema/mode")
+    for key in ("episode", "scene_graph", "render_spec"):
+        check(capture.get(key) == manifest[key], f"terminal capture {key} source differs")
+    check(capture.get("event_origin") in ("recorded", "legacy_derived"), "invalid terminal event origin")
+    event = capture.get("event")
+    check(isinstance(event, Mapping) and event.get("schema") == "datafarm.terminal-event/1", "terminal event missing")
+    check(capture.get("status") in ("complete", "failed"), "invalid capture status")
+    flush = capture.get("flush")
+    check(isinstance(flush, Mapping) and all(flush.get(k) in ("complete", "failed", "pending")
+          for k in ("encode", "write")) and type(flush.get("pending")) is int and flush["pending"] >= 0,
+          "invalid capture flush")
+    rows = _unique(capture.get("views"), "variant_id", "terminal_capture.views")
+    streams = {s["variant_id"]: s for s in manifest["streams"]}
+    check(rows.keys() == streams.keys(), "terminal views must cover exactly the manifest streams")
+    variants = {v["variant_id"]: v for v in spec["variants"]} if spec else {}
+    views = {v["view_id"]: v for v in spec["views"]} if spec else {}
+    for name, row in rows.items():
+        stream = streams[name]
+        check(row.get("camera_id") == stream["camera_id"] and row.get("intrinsics") == stream["intrinsics"],
+              "terminal camera/calibration differs")
+        check(row.get("status") in FRAME_STATUS, "invalid terminal frame status")
+        check(row.get("modalities") in (["rgb"], ["rgb", "depth"]), "invalid terminal modalities")
+        if spec:
+            check(row["modalities"] == views[variants[name]["view"]].get("modalities", ["rgb"]),
+                  "terminal modalities differ from spec")
+        if row["status"] == "ok":
+            check(event.get("trace_complete") is True and row.get("control_step") == event.get("control_step")
+                  and row.get("time_s") == event.get("time_s") and row.get("state_sha256") == event.get("state_sha256"),
+                  "terminal state/time binding differs")
+            check(type(row["control_step"]) is int and row["control_step"] >= 0 and
+                  is_finite_number(row["time_s"]) and row["time_s"] >= 0, "invalid terminal clock")
+            pose(row.get("T_world_camera"), "terminal.T_world_camera")
+            check(row["T_world_camera"]["frame_id"] == "world", "terminal camera must use world frame")
+            check(isinstance(row.get("images"), Mapping) and set(row["images"]) == set(row["modalities"]),
+                  "terminal image modalities missing")
+            for modality, image in row["images"].items():
+                ref(image, f"terminal.{modality}")
+                check(image["media_type"] == ("image/png" if modality == "rgb" else "application/x-npy"),
+                      "terminal image media type differs")
+        else:
+            check(isinstance(row.get("reason"), str) and bool(row["reason"]), "terminal failure needs reason")
+    if capture["status"] == "complete":
+        check(bool(rows) and all(v["status"] == "ok" for v in rows.values()) and
+              flush == {"encode": "complete", "write": "complete", "pending": 0},
+              "capture cannot complete before render/encode/write flush")
+    else:
+        check(isinstance(capture.get("reason"), str) and bool(capture["reason"]), "capture failure needs reason")

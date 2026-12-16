@@ -188,35 +188,115 @@ def _row(tensor) -> list[float]:
     return [round(float(v), 6) for v in tensor[0].tolist()]
 
 
-def apply_robot_joint_state(sim, scene, robot_node: Mapping[str, Any]) -> dict[str, float]:
-    """把机器人节点声明的 `joint_state` 写进仿真并读回核对；未声明时保持包内默认关节值。
+def apply_robot_joint_state(sim, scene, robot_node: Mapping[str, Any], *,
+                            descriptor: Mapping[str, Any] | None = None) -> dict[str, float]:
+    """Restore declared robot joints and their complete source-defined mimic closure.
 
-    包内 robot_cfg 的 init_state 只带默认关节；场景声明的机器人初始关节必须由主机在 reset 后显式写入。
+    No declaration leaves package defaults untouched. An explicit declaration requires
+    the verified URDF descriptor; neither positions nor targets are silently clipped.
+    Unrelated positions are preserved, and derived followers are read back too.
+    Follower-only declarations must agree with their retained parent, allowing
+    only dtype representation error propagated through the mimic multiplier.
+    Explicit-parent arithmetic still uses 1e-12; ancestors are never rewritten.
+    Representation error never changes authored limits or measured-state slop.
     """
-    declared = dict(robot_node.get("joint_state") or {})
+    declared = robot_node.get("joint_state", {})
+    if not isinstance(declared, Mapping):
+        raise ValueError("robot joint_state must be a named mapping")
     if not declared:
         return {}
-    import torch
+    from datafarm.simulation.robot_binding import bind_robot, finite
+
+    if descriptor is None:
+        raise ValueError("explicit robot joint_state requires a source-bound descriptor")
     handle = entity(scene, robot_node["node_id"])
     names = list(handle.joint_names)
+    # Reuse model/runtime name validation and the source-defined effective limits.
+    binding = bind_robot(dict(descriptor), joint_names=names)
+    if not all(isinstance(name, str) and name for name in declared):
+        raise ValueError("robot joint_state names must be nonempty strings")
     unknown = sorted(set(declared) - set(names))
     if unknown:
         raise ValueError(f"{robot_node['node_id']}: joint_state names unknown joints {unknown}")
+
+    def initial_number(value):
+        try:
+            return finite(value)
+        except OverflowError as exc:
+            raise ValueError("initial joint state must be a finite number") from exc
+
+    explicit = {name: initial_number(value) for name, value in declared.items()}
+    import torch
+    current_tensor = handle.data.joint_pos.torch
+    current = current_tensor[0].tolist()
+    limits = binding["effective_position_limits"]
+    followers = {j["name"]: j["mimic"] for j in binding["descriptor"]["joints"]
+                 if j["mimic"] is not None}
+    resolved = dict(explicit)
+    # Only uncertainty originating in retained runtime storage propagates.
+    # Explicit roots have no dtype uncertainty, even on a float32 articulation.
+    resolved_representation_error = {name: 0.0 for name in explicit}
+    pending = dict(followers)
+    while True:
+        ready = {name: mimic for name, mimic in pending.items() if mimic["joint"] not in pending}
+        if not ready:
+            break
+        for name, mimic in ready.items():
+            del pending[name]
+            representation_error = 0.0
+            if mimic["joint"] in resolved:
+                parent_value = resolved[mimic["joint"]]
+                representation_error = (abs(mimic["multiplier"])
+                    * resolved_representation_error[mimic["joint"]])
+            elif name in explicit:
+                # Follower-only declarations cannot silently conflict with the
+                # parent we preserve. Do not infer or rewrite ancestor positions.
+                parent_value = initial_number(current[names.index(mimic["joint"])])
+                dtype = getattr(current_tensor, "dtype", None)
+                if dtype is not None:
+                    info = torch.finfo(dtype)
+                    # One machine-epsilon relative representation bound (plus
+                    # one subnormal quantum), propagated through the multiplier.
+                    # No max(1, abs(q)), offset-based inflation, or limit/slop waiver.
+                    representation_error = (abs(mimic["multiplier"])
+                        * float(info.eps) * (abs(parent_value) + float(info.tiny)))
+                bounds = limits[mimic["joint"]]
+                if bounds is not None and not bounds[0] <= parent_value <= bounds[1]:
+                    raise ValueError(f"{robot_node['node_id']}.{mimic['joint']}: "
+                                     "retained parent exceeds position limits")
+            else:
+                continue
+            representation_error = initial_number(representation_error)
+            consistency_tolerance = max(1e-12, representation_error)
+            value = initial_number(mimic["multiplier"] * parent_value + mimic["offset"])
+            if name in explicit and not math.isclose(explicit[name], value, rel_tol=0.0, abs_tol=consistency_tolerance):
+                raise ValueError(f"{robot_node['node_id']}.{name}: explicit follower conflicts with mimic")
+            resolved[name] = value
+            resolved_representation_error[name] = representation_error
+    # Validate both the input and derived values, including explicit follower values
+    # before their floating-point-equivalent canonical relation replaces them.
+    for values in (explicit, resolved):
+        for name, value in values.items():
+            bounds = limits[name]
+            if bounds is not None and not bounds[0] <= value <= bounds[1]:
+                raise ValueError(f"{robot_node['node_id']}.{name}: initial state exceeds position limits")
+
     target = handle.data.joint_pos.torch.clone()
-    for name, value in declared.items():
-        target[:, names.index(name)] = float(value)
+    for name, value in resolved.items():
+        target[:, names.index(name)] = value
     handle.write_joint_position_to_sim_index(position=target)
     handle.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(target))
     handle.set_joint_position_target_index(target=target)
     scene.write_data_to_sim()
     sim.forward()
     scene.update(sim.get_physics_dt())
-    readback = _row(handle.data.joint_pos.torch)
-    for name, value in declared.items():
-        got = readback[names.index(name)]
-        if abs(got - value) > 1e-4:
+    # Keep raw precision; the scene summary's six-decimal rounding is not a readback check.
+    readback = handle.data.joint_pos.torch[0].tolist()
+    for name, value in resolved.items():
+        got = float(readback[names.index(name)])
+        if not math.isfinite(got) or abs(got - value) > 1e-4:
             raise RuntimeError(f"{robot_node['node_id']}.{name}: wrote {value}, simulator reads {got}")
-    return {name: readback[names.index(name)] for name in declared}
+    return {name: float(readback[names.index(name)]) for name in resolved}
 
 
 def apply_initial_state(sim, scene, *, nodes: Sequence[Mapping[str, Any]],

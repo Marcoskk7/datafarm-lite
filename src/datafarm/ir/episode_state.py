@@ -124,9 +124,9 @@ def validate_contacts(value: Any, step: int, node_ids: Sequence[str] | None = No
             check(value[key] == "unavailable", "unmeasured force/normal cannot be declared available")
 
 
-def validate_state(state: Any, *, node_ids: Sequence[str] | None = None, step: int | None = None,
-                   dt: float | None = None) -> dict[str, Any]:
-    """Validate exact measured fields, optional scene coverage and clock; copy data."""
+def assert_state_valid(state: Any, *, node_ids: Sequence[str] | None = None, step: int | None = None,
+                       dt: float | None = None) -> None:
+    """Assert exact measured fields, optional scene coverage and clock without copying."""
     _exact_keys(state, STATE_KEYS, "state")
     control_step = state["control_step"]
     check(type(control_step) is int and control_step >= 0, "state.control_step must be a non-negative integer")
@@ -146,4 +146,10 @@ def validate_state(state: Any, *, node_ids: Sequence[str] | None = None, step: i
     validate_robot(state["robot"])
     validate_contacts(state["contacts"], control_step, list(entities))
     portable(state, "state")
+
+
+def validate_state(state: Any, *, node_ids: Sequence[str] | None = None, step: int | None = None,
+                   dt: float | None = None) -> dict[str, Any]:
+    """Validate exact measured fields, optional scene coverage and clock; copy data."""
+    assert_state_valid(state, node_ids=node_ids, step=step, dt=dt)
     return deepcopy(dict(state))

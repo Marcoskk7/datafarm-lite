@@ -200,3 +200,35 @@ def test_native_motion_through_real_isolated_worker(tmp_path):
     run_expert(expert,actions,timeout_s=15,max_calls=4,expected_source=expert.read_bytes())
     assert native.control_step>0 and native.healthy
     assert actions.results[0]['reason_code']=='TARGET_REACHED'
+
+
+@pytest.mark.parametrize("modern", [False, True])
+def test_native_plan_checks_geometry_and_additive_preparation(tmp_path, monkeypatch, modern):
+    from copy import deepcopy
+    from datafarm.entry import mujoco_scene_check as check_module
+    base = {"ok": True, "nodes": [{"node_id": "object.block"}], "spec_sha256": "a" * 64}
+    monkeypatch.setattr(check_module.planning, "run_plan", lambda *a, **k: deepcopy(base))
+    prepared = tmp_path / "prepared.json"
+    prepared.write_text('{"assets":{}}', encoding="utf-8")
+    planned = deepcopy(base)
+    if modern:
+        planned["prepared_sha256"] = sha256_file(prepared)
+    check_module.validate_current_plan(tmp_path, {}, {}, {}, planned, spec_sha256="a" * 64)
+    assert planned["nodes"] == base["nodes"]
+    bad = deepcopy(planned)
+    bad["nodes"] = []
+    with pytest.raises(ValueError, match="current plan"):
+        check_module.validate_current_plan(tmp_path, {}, {}, {}, bad, spec_sha256="a" * 64)
+    bad = deepcopy(planned)
+    bad["unknown_provenance"] = True
+    with pytest.raises(ValueError, match="current plan"):
+        check_module.validate_current_plan(tmp_path, {}, {}, {}, bad, spec_sha256="a" * 64)
+    if modern:
+        for wrong_digest in ("b" * 64, None):
+            bad = deepcopy(planned)
+            bad["prepared_sha256"] = wrong_digest
+            with pytest.raises(ValueError, match="current plan"):
+                check_module.validate_current_plan(tmp_path, {}, {}, {}, bad, spec_sha256="a" * 64)
+        prepared.write_text('{"assets":{"changed":true}}', encoding="utf-8")
+        with pytest.raises(ValueError, match="current plan"):
+            check_module.validate_current_plan(tmp_path, {}, {}, {}, planned, spec_sha256="a" * 64)

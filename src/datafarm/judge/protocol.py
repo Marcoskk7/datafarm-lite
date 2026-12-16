@@ -19,8 +19,15 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
 
 
+# Compatibility name for existing Judge consumers; implementation is shared.
+from datafarm.kernel.io import iter_canonical_json_bytes as canonical_chunks
+
+
 def sha(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+    digest = hashlib.sha256()
+    for chunk in canonical_chunks(value):
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def file_sha(path):
@@ -45,7 +52,8 @@ def text(value):
 def finite_tree(value):
     """所有来源和结果必须可表示为有限 JSON，不接受代码对象或非有限物理读数。"""
     try:
-        canonical(value)
+        for _ in canonical_chunks(value):
+            pass
     except (ValueError, TypeError) as exc:
         raise JudgeError('Expected finite JSON data') from exc
 
