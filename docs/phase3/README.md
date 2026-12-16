@@ -5,6 +5,18 @@
 This index replaces task books, daily updates and repeated acceptance logs; original
 results remain recoverable from the fixed Git snapshot below.
 
+## Final-gap closeout status — 2026-12-16
+
+C6 independent wrist calibration, current-format C1 capture/readback, new native
+Q2/Q3 mapping/filtering, and clean-directory restoration have scoped passing
+records. Q4 is **not passed**: the new minimal interaction scene failed physical
+settling checks before usable interaction/occlusion evidence was obtained.
+Current-source CI and the server full suite pass; Q4 and final review are still
+pending. See the [current final-gap matrix](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
+The dated historical matrix below describes its original checkpoint, not the
+latest closeout state. No merge, formal tag, Phase 4 or task-success claim follows
+from these partial results.
+
 ## Current resource-reliability scope — 2026-12-16
 
 The current-scheme resource repair and verified Q6 checkpoint are described in

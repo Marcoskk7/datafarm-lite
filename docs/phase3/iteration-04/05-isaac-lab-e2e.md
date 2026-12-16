@@ -4,6 +4,38 @@
 Environment qualification, startup/graphics diagnostics and CPU contracts are not full qualification. No
 training, real-ready data or general physical-task success is claimed.
 
+## Final-gap verification status (2026-12-16)
+
+The latest native-instance capture/recovery implementation is qualified by new
+Q2/Q3 runs, not by relabelling historical captures. A full native stable-ID
+registry is captured from the same render product and frame as segmentation.
+Pointers are copied only after an explicit host-device indication. Both binary
+registry buffers are content-addressed, retained and independently decoded on
+recovery. The official Isaac Lab decoder is cross-checked at capture time.
+Strict ancestor/descendant mesh/material aliases retain their native order;
+unrelated or sibling stable-ID paths, duplicate instance IDs and disagreements
+with visible raw labels are rejected. Missing target mapping remains unknown,
+not evidence of occlusion.
+
+| Final gap | Observed result | Scope / remaining work |
+| --- | --- | --- |
+| C6 wrist extrinsics | Independent parent-Link + URDF reconstruction: 28 matrices, max absolute error 1.2911e-6, within existing 1e-5 tolerance | Uses independently measured parent poses, not the candidate camera matrices as reference. |
+| C1 single camera | 49 states / 48 actions; 13 periodic + one independent terminal RGB/segmentation sample; source pixels, time, extrinsics and tail [44,48] independently checked | Capture/readback only; execution timeout is not task success. |
+| Q2 full occlusion | New run642: target native ID known in all 14 samples, zero target pixels; quality rejects and downstream export refuses | New evidence only; historical unmapped-target runs remain unqualified. |
+| Q3 view selection | New run644: both views reliably mapped, overhead visible and side invisible; evaluator selects only overhead, 14 RGB samples independently read back from HDF5 | Original LOCAL_IK_NONCONVERGENCE retained; no grasp-success claim. |
+| Q4 transient interaction occlusion | New prepare/plan647 succeeded, but physical check648 failed: object drift 1.711437m and joint4 drift 0.878086rad | Initial scene is not admitted. Actual interaction, bracketed transient occlusion and quality consumption remain unverified. No thresholds or collision geometry were removed. |
+| Independent restoration | Clean-directory restoration of the explicit asset/source closure, prepared dependencies, HDF5 and original evaluation result verified | Existing isolated interpreters reused; PRoot is weak path isolation, not a fresh runtime installation or strong sandbox. |
+
+Source `5fc58c6` passed both GitHub workflows
+[push](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49722511673) and
+[PR](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49722519732).
+The current-source server full suite passed: 4779 tests, 29 skips, 161 subtests
+and three fork warnings in 1401.94s. Skipped paths remain unqualified; earlier failures
+from incomplete tool/library setup are preserved and are not passing results.
+Q4 and final documentation/review prevent overall Phase 3 freezing.
+Raw evidence and one-off diagnostics remain in the private experiment archive;
+they are not production tools or checked-in fixtures.
+
 ## Entry points
 
 - `src/datafarm/adapters/render/isaac/online_capture.py`: `create_cameras(sim, spec,
