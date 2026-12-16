@@ -13,7 +13,7 @@ The current user instruction excludes real-Q4 demonstration as a closeout gate
 and requests **Q4 code review only**. Independent review confirmed the per-invisible-run recovery fix in70c3b1d;
 **Q4 code-review PASS**, limited to the repaired code. Historical real Q4 remains not demonstrated,
 but is not an overall FAIL/blocker under this revised scope. Freeze readiness is
-conditional on Q4 code review and final audit completion; do not call all complete
+conditional on final validation and delivery audit completion; Q4 code review is complete. Do not call all complete
 or freeze/merge/tag/launch Phase4 now. No real recapture or shutter plan is required.
 
 - Run678 completed: 669 states / 668 actions, measured release477; original
@@ -27,7 +27,7 @@ or freeze/merge/tag/launch Phase4 now. No real recapture or shutter plan is requ
   event[455,503] PASS with `occlusion_tolerated=false`. Quality-selected two-view
   export PASS; independent READ_BACK PASS for334 pixel-exact samples (167 per
   selected view including terminal). Historical real Q4 not demonstrated; current
-  Q4 acceptance awaits code review, not another physical capture.
+  Q4 code-review acceptance is PASS; final validation/audit remains, not another physical capture.
 - Run679 restored and verified1159 files from archive668 in a clean directory;
   independent readback from the restored store passed107 pixel-exact samples.
   This is resource/data restoration, not a fresh Isaac installation or physics run.
@@ -43,6 +43,25 @@ or freeze/merge/tag/launch Phase4 now. No real recapture or shutter plan is requ
   READ_BACK334. Jump verification receipt is written and temporary cleanup
   confirmed (`VERIFIED688CLEANED=True`);no688 clean-restore or Q4 code-review
   acceptance claim.
+
+### Current source and validation checkpoint
+
+Production fix: `70c3b1d`. Pushed documentation checkpoint: `1e894f9`.
+The latter's CI workflows [49760192343](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49760192343)
+and [49760202125](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49760202125)
+have both completed **SUCCESS**, as reported in the latest user/main-agent
+handoff. This validates the pushed1e894f9 checkpoint, not these uncommitted
+documentation edits or the next commit. Earlier documentation commit
+`a973d2e` passed both full CI workflows:4775 passed /37 skipped /161 subtests.
+The new production source passed396 affected tests in104.97s; Q4 independent
+code review is PASS. The next documentation commit's CI, terminal environment retest and delivery
+audit remain open.
+See [source-bound final validation](#source-bound-final-validation) for the current
+HDF5, archive and retained server failure records. The documentation editor has
+not independently rerun these tests; the current checkpoint is supplied by the
+main agent/user handoff.
+
+### Historical software checkpoint —643 /0af71ea
 
 Production/test source `5fc58c6cb7630478bb4840508b1ffbf99a516de9` passed full
 software643:4779 passed /29 skipped /161 subtests /3 warnings. Docs HEAD at this
@@ -60,12 +79,12 @@ with final source validation/materials still to close. G4 retains success=null a
 uncomputed task predicates. The revised user scope does not retrospectively pass
 real-Q4 evidence or add new acceptance criteria.
 
-Latest scoped validation: the nine server fixture tests passed with explicit
+Earlier scoped validation (not the current nine-file retest): the nine server fixture tests passed with explicit
 `MUJOCO_GL=osmesa` (9 passed,11.53s;no installation); selected Windows tests
 passed30 cases in18.26s. Lint/audit PASS;21 documentation links checked,0 missing.
 Original Windows/server setup failures remain in the external reports; these
 scoped passes do not replace643 or imply all regressions/closeout PASS.
-Q4 code-review and final audit completion remain pending.
+Q4 code review is PASS; final CI, environment retest and delivery audit remain pending.
 
 ## Current resource-reliability scope — 2026-12-16
 
@@ -812,4 +831,14 @@ recertify earlier runs or transfer Native physics/RGB qualification to Isaac.
 ## Source-bound final validation
 Production fix `70c3b1d` passed396 affected tests in104.97s, including4 new boundary cases; all4 fail against the old implementation. Independent code review confirmed the repair. Docs commit `a973d2e` passed both full CI workflows [49756910376](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49756910376) and [49756921108](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49756921108):4775 passed,37 skipped,161 subtests in642.08s. New source/receipt re-evaluation of the unchanged686 Episode passed; a fresh, separately named HDF5 was exported and independently read back334 pixel-exact samples, source interval0..661, SHA256 `d9a057303466940ee3cdc126b81c3c655a184b49fef5d17ede647eda487dabea`. Original HDF5 and receipts remain unchanged. Old-receipt/new-code and new-receipt/old-HDF5 attempts were correctly rejected by source bindings; they are not successful replays.
 
-Server full691 is a retained environment FAIL (126 failed,4549 passed,29 skipped,108 errors,161 subtests,841.24s). All234 failed/error nodes report the same FFmpeg loader failure: scoped dynamic sysroot ffmpeg preceded the existing static binary and could not resolve libpulsecommon-15.99.so. The failed nodes are being rechecked with the existing static binary first; this does not modify global dependencies or erase the failure. Final PR records carry terminal retest and latest docs-HEAD CI status. Skipped paths, real transient occlusion and task-success performance remain outside the supported claims.
+Server full691 is a retained environment FAIL (126 failed,4549 passed,29 skipped,108 errors,161 subtests,841.24s). All234 failed/error nodes report the same FFmpeg loader failure: scoped dynamic sysroot ffmpeg preceded the existing static binary and could not resolve libpulsecommon-15.99.so. The initial nine-file retest with static FFmpeg first still ended FAIL (88 failed /71 errors), with dynamic ffprobe library loading failures. The scoped ffprobe binding now includes the three existing sysroot library directories for pulseaudio, blas and lapack; ffprobe actually started successfully, without installing dependencies. The final nine-file retest (396 tests) has reached approximately86% with no FAIL reported at this handoff, but has not finished and is not yet PASS. This is not a new production-defect finding. Both1e894f9 CI workflows are now SUCCESS; the main agent must fill terminal retest results and the next documentation commit's CI status before the final audit. No global dependencies or historical failures are changed. Skipped paths, real transient occlusion and task-success performance remain outside the supported claims.
+
+
+The691 results archive `final-software691-results.tar.gz` has been transferred to
+the jump-host archive root `D:\FYP\Result\datafarm-phase3-runtime23\resource-reliability543`.
+Source and destination SHA256 match:
+`48060d7bd98ea18a07ecf1023a1a7276dee17f68dc4e4f3818d66c3fb152fdac`.
+The jump-host report was actually read and confirms READ_BACK334. The destination HDF5 was independently streamed from the archive through PowerShell SHA256; the hash matches `d9a057303466940ee3cdc126b81c3c655a184b49fef5d17ede647eda487dabea` (tar exit0). The report readback and nested-file hash are distinct checks. The archive retains the new-code
+HDF5/readback and original failure records. Matching archive hashes prove transfer
+integrity, not a fresh clean-directory restore or completed server retest. Keep the original686 HDF5 distinct from the new-code HDF5 with
+SHA256 `d9a057303466940ee3cdc126b81c3c655a184b49fef5d17ede647eda487dabea`.
