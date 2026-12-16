@@ -524,9 +524,13 @@ def _visibility_summary(samples: list[tuple[int, dict]], visibility: dict, windo
             uncertain = any(d["status"] == "abstain" for _, d in local)
             # Short manipulation occlusion needs actual pre/post visible context.
             bracketed = any(s < step for s in seen) and any(s > step for s in seen)
-            tolerated = bracketed and all(r["end_step"] - r["start_step"] + 1 <=
-                                         w["allow_occlusion_steps"]["value"] for r in [{"start_step": run[0], "end_step": run[-1]}
-                                                   for run in _sample_runs(local, "fail")])
+            # Every blackout needs visible evidence before and after that run.
+            # Bracketing only the event admits leading/trailing unrecovered loss.
+            tolerated = bracketed and all(
+                run[-1] - run[0] + 1 <= w["allow_occlusion_steps"]["value"]
+                and any(s < run[0] for s in seen)
+                and any(s > run[-1] for s in seen)
+                for run in _sample_runs(local, "fail"))
             passed = len(seen) >= w["min_visible_samples"]["value"] and (not unseen or tolerated)
             status = "pass" if passed and not uncertain else "abstain" if uncertain else "fail"
             event_results.append({"id": w["id"], "event_step": step, "start_step": low, "end_step": high,

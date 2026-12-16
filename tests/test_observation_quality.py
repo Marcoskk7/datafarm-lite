@@ -816,3 +816,19 @@ def test_sync_group_independent_dimensions_preserved(tmp_path):
         frame["segmentation"]["ref"] = store.put_bytes("capture.ids", buf.getvalue(),
             media_type="application/x-npy").to_dict()
     assert evaluate(case)["status"] == "pass"
+
+
+@pytest.mark.parametrize("hidden_step", [0, 4])
+@pytest.mark.parametrize("segment", [False, True])
+def test_q4_unrecovered_window_edge_is_not_tolerated(tmp_path, hidden_step, segment):
+    case = fixture(tmp_path, masks=[[i != hidden_step for i in range(5)]],
+                   events=[{"kind": "grasp", "control_step": 2}])
+    t = case[2]["visibility"]["min_pixels"]
+    case[2]["event_windows"] = [{"id": "grasp-context", "event_kind": "grasp", "required": True,
+        "before_steps": 2, "after_steps": 2, "roles": ["interaction"], "views": ["view.0"],
+        "min_visible_samples": {**t, "value": 2}, "allow_occlusion_steps": {**t, "value": 1}}]
+    result = selection(case, ["camera.0"], segment=segment)
+    assert result["rgb_eligibility"]["status"] == "fail"
+    window = result["per_camera_eligibility"][0]["roles"][0]["event_windows"][0]
+    assert not window["occlusion_tolerated"]
+    assert "EVENT_VISUAL_COVERAGE_MISSING" in window["reason_codes"]
