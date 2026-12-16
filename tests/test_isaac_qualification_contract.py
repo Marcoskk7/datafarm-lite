@@ -1950,19 +1950,45 @@ def test_registry_duplicate_numeric_raw_ids_are_rejected(tmp_path):
         capture.registry_mapping_info(info)
 
 
-@pytest.mark.parametrize("offset,length", [(0, 1), (23, 1), (24, 100), (25, 1)])
+@pytest.mark.parametrize("offset,length", [(24, 100), (25, 1), (100, 0)])
 def test_registry_identifier_label_offsets_are_bounded(offset, length):
     import struct
     stable = struct.pack("<6I", 1, 0, 0, 0, length, offset) + b"x" + struct.pack("<I", 1)
-    with pytest.raises(ValueError, match="BOUNDS_OR_DUPLICATE"):
+    with pytest.raises(ValueError, match="BOUNDS_INVALID"):
         capture.decode_instance_registry(stable, bytes(32))
 
 
-def test_registry_duplicate_identifier_entries_rejected():
+def test_registry_duplicate_identical_identifier_entries_are_native_declarations():
     import struct
     stable = (struct.pack("<6I", 1, 0, 0, 0, 2, 48) * 2 + b"/A" + struct.pack("<I", 2))
-    with pytest.raises(ValueError, match="BOUNDS_OR_DUPLICATE"):
+    instances = struct.pack("<8I", 1, 0, 0, 0, 2, 0, 0, 0)
+    assert capture.decode_instance_registry(stable, instances)["2"] == "/A"
+
+
+def test_registry_conflicting_duplicate_identifier_entries_rejected():
+    import struct
+    stable = (struct.pack("<6I", 1, 0, 0, 0, 2, 48)
+              + struct.pack("<6I", 1, 0, 0, 0, 2, 50) + b"/A/Z" + struct.pack("<I", 2))
+    with pytest.raises(ValueError, match="IDENTIFIER_PATH_CONFLICT"):
         capture.decode_instance_registry(stable, bytes(32))
+
+
+def test_native_zero_length_identifier_offset_zero_matches_official_layout():
+    import struct
+    # Native placeholder + real path; the instance table references only real ID.
+    stable = (struct.pack("<6I", 0, 0, 0, 0, 0, 0)
+              + struct.pack("<6I", 1, 0, 0, 0, 2, 48) + b"/A" + struct.pack("<I", 2))
+    assert capture._decode_registry_paths(np.frombuffer(stable, dtype=np.uint8)) == {
+        (0, 0, 0, 0): "", (1, 0, 0, 0): "/A"}
+    instances = struct.pack("<8I", 1, 0, 0, 0, 2, 0, 0, 0)
+    assert capture.decode_instance_registry(stable, instances)["2"] == "/A"
+
+
+def test_identifier_offsets_use_buffer_base_not_label_region():
+    import struct
+    stable = struct.pack("<6I", 1, 0, 0, 0, 2, 24) + b"/A" + struct.pack("<I", 1)
+    instances = struct.pack("<8I", 1, 0, 0, 0, 2, 0, 0, 0)
+    assert capture.decode_instance_registry(stable, instances)["2"] == "/A"
 
 
 def test_registry_empty_stable_table_cannot_label_instance():
@@ -1986,3 +2012,61 @@ def test_registry_nonhost_or_unconfirmed_pointer_not_dereferenced(device, monkey
     with pytest.raises(ValueError, match="HOST_POINTER_UNCONFIRMED"):
         capture.copy_registry_host_buffer({"outputs:dataPtr": 1, "outputs:bufferSize": 32,
                                           "outputs:cudaDeviceIndex": device})
+
+
+@pytest.mark.parametrize("paths", [("/World/ObjectTable/mesh_00", "/World/ObjectTable/mesh_00/opaque__plastic__black_a"),
+                                  ("/World/ObjectTable/mesh_00/opaque__plastic__black_a", "/World/ObjectTable/mesh_00")])
+def test_registry_native_parent_material_alias_follows_official_last_entry(paths):
+    import struct
+    encoded = [path.encode() for path in paths]
+    stable_id = (2598161775, 121397373, 1387644653, 0)
+    stable = (struct.pack("<6I", *stable_id, len(encoded[0]), 48)
+              + struct.pack("<6I", *stable_id, len(encoded[1]), 48 + len(encoded[0]))
+              + b"".join(encoded) + struct.pack("<I", 2))
+    instances = struct.pack("<8I", *stable_id, 2, 0, 0, 0)
+    def official_paths(buf):
+        return {stable_id: paths[-1]}
+    def official_instances(buf):
+        return [(stable_id, 2)]
+    decoded = capture.decode_instance_registry(stable, instances,
+        decoders=(official_paths, official_instances))
+    assert decoded["2"] == paths[-1]
+    entries, _, reasons = capture.native_mapping({"idToLabels": decoded},
+        {"table": "/World/ObjectTable"}, np.full((2, 2), 2, dtype=np.uint32))
+    assert reasons == [] and {"object_id": 2, "entity_id": "table"} in entries
+
+
+@pytest.mark.parametrize("paths", [("/World/A", "/World/AB"), ("/World/A/mesh", "/World/B/material"),
+                                  ("/World/A/mesh/a", "/World/A/mesh/b")])
+def test_registry_duplicate_foreign_or_sibling_paths_are_not_aliases(paths):
+    import struct
+    encoded = [path.encode() for path in paths]
+    stable = (struct.pack("<6I", 1, 0, 0, 0, len(encoded[0]), 48)
+              + struct.pack("<6I", 1, 0, 0, 0, len(encoded[1]), 48 + len(encoded[0]))
+              + b"".join(encoded) + struct.pack("<I", 2))
+    with pytest.raises(ValueError, match="IDENTIFIER_PATH_CONFLICT"):
+        capture.decode_instance_registry(stable, bytes(32))
+
+
+def test_registry_alias_chain_cannot_bridge_siblings_via_parent():
+    import struct
+    paths = [b"/World/A/a", b"/World/A", b"/World/A/b"]
+    offset = 72
+    entries = []
+    for path in paths:
+        entries.append(struct.pack("<6I", 1, 0, 0, 0, len(path), offset))
+        offset += len(path)
+    stable = b"".join(entries + paths) + struct.pack("<I", 3)
+    with pytest.raises(ValueError, match="IDENTIFIER_PATH_CONFLICT"):
+        capture.decode_instance_registry(stable, bytes(32))
+
+
+def test_registry_retains_alias_order_and_selected_leaf():
+    import struct
+    stable = (struct.pack("<6I", 1, 0, 0, 0, 2, 48)
+              + struct.pack("<6I", 1, 0, 0, 0, 4, 50) + b"/A/A/b" + struct.pack("<I", 2))
+    aliases = []
+    decoded = capture._decode_registry_paths(np.frombuffer(stable, dtype=np.uint8), aliases=aliases)
+    assert decoded[(1, 0, 0, 0)] == "/A/b"
+    assert aliases == [{"stable_id": [1, 0, 0, 0], "paths_in_native_order": ["/A", "/A/b"],
+                        "selected_path": "/A/b"}]

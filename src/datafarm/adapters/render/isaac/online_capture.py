@@ -128,7 +128,7 @@ def _registry_decoders():
 
 
 
-def _decode_registry_paths(buffer):
+def _decode_registry_paths(buffer, *, aliases=None):
     """Exact current native layout for CPU recovery, NOT a legacy/runtime fallback.
 
     Mirrors v3.0.0 tools in source/isaaclab_ov/isaaclab_ov/renderers/
@@ -142,13 +142,31 @@ def _decode_registry_paths(buffer):
     if entries_end > end:
         raise ValueError("NATIVE_REGISTRY_IDENTIFIER_BOUNDS_INVALID")
     result = {}
+    declared = {}
     for entry in raw[:entries_end].view(entry_dtype):
         key = tuple(int(word) for word in entry["id"])
         start = int(entry["offset"])
         stop = start + int(entry["length"])
-        if start < entries_end or stop > end or key in result:
-            raise ValueError("NATIVE_REGISTRY_IDENTIFIER_BOUNDS_OR_DUPLICATE")
-        result[key] = raw[start:stop].tobytes().decode("utf-8").rstrip("\x00").rstrip()
+        # Official decoder measures offset from the whole buffer, and does not
+        # require it to follow the entry table (zero-length native entries can
+        # use offset zero). Do not reinterpret offsets relative to labels.
+        if stop > end:
+            raise ValueError("NATIVE_REGISTRY_IDENTIFIER_BOUNDS_INVALID")
+        path = raw[start:stop].tobytes().decode("utf-8").rstrip("\x00").rstrip()
+        # RTX can declare a mesh and its material child under one stable ID.
+        # Match official last-entry semantics ONLY for an ancestor/descendant
+        # chain; unrelated paths are not aliases. Raw entries remain preserved.
+        if key in result and result[key] != path:
+            if not all(previous == path or
+                       (previous.startswith("/") and path.startswith("/") and
+                        (previous.startswith(path + "/") or path.startswith(previous + "/")))
+                       for previous in declared[key]):
+                raise ValueError("NATIVE_REGISTRY_IDENTIFIER_PATH_CONFLICT")
+        declared.setdefault(key, []).append(path)
+        result[key] = path
+    if aliases is not None:
+        aliases.extend({"stable_id": list(key), "paths_in_native_order": paths,
+                        "selected_path": result[key]} for key, paths in declared.items() if len(paths) > 1)
     return result
 
 
@@ -228,8 +246,10 @@ def capture_instance_registry(camera, publish):
         snapshots[name] = copy_registry_host_buffer(attributes, remaining=remaining)
         remaining -= len(snapshots[name])
     decoded = decode_instance_registry(*snapshots.values(), decoders=decoders)
+    aliases = []
+    _decode_registry_paths(np.frombuffer(snapshots["StableIdMapPtr"], dtype=np.uint8), aliases=aliases)
     return {"source": REGISTRY_SOURCE, "render_product": str(rp), "idToLabels": decoded,
-            "memory_space": "host", "cuda_device_index": -1,
+            "memory_space": "host", "cuda_device_index": -1, "stable_id_aliases": aliases,
             "buffers": {name: {"ref": publish(REGISTRY_KIND, raw, REGISTRY_MEDIA),
                                "size_bytes": len(raw)} for name, raw in snapshots.items()}}
 
@@ -264,6 +284,11 @@ def registry_mapping_info(info, *, read_buffer=None, decoders=None):
             raw.append(value)
             remaining -= size
         verified = decode_instance_registry(*raw, decoders=decoders)
+        if "stable_id_aliases" in registry:
+            aliases = []
+            _decode_registry_paths(np.frombuffer(raw[0], dtype=np.uint8), aliases=aliases)
+            if registry["stable_id_aliases"] != aliases:
+                raise ValueError("NATIVE_REGISTRY_ALIAS_EVIDENCE_MISMATCH")
         if decoded != verified:
             raise ValueError("NATIVE_REGISTRY_DECODE_MISMATCH")
         decoded = verified
