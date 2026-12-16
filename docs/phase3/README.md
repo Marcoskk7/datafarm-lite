@@ -7,26 +7,65 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Final-gap closeout status — 2026-12-16
 
-C6 independent wrist extrinsics, C1 current-format capture/readback, new Q2/Q3 native mapping/filtering, and clean-directory restoration have scoped passing records.
+C6 independent wrist extrinsics, C1 current-format capture/readback, new Q2/Q3
+native mapping/filtering, and clean-directory restoration have scoped PASS records.
+The current user instruction excludes real-Q4 demonstration as a closeout gate
+and requests **Q4 code review only**. Independent review confirmed the per-invisible-run recovery fix in70c3b1d;
+**Q4 code-review PASS**, limited to the repaired code. Historical real Q4 remains not demonstrated,
+but is not an overall FAIL/blocker under this revised scope. Freeze readiness is
+conditional on Q4 code review and final audit completion; do not call all complete
+or freeze/merge/tag/launch Phase4 now. No real recapture or shutter plan is required.
 
-Q4 capture660 measured real release at step303: 421 states / 420 actions,
-head-only HDF5 with 107 pixel-exact samples including the independent terminal; tail
-[416,420] readback. Quality PASS, but `occlusion_tolerated=false`: bracketed
-transient occlusion is **not verified**. Actual offline diagnostics667/671/672/674
-remain diagnostic evidence;674 rendered 196 frames across all 49 states without
-recovered occlusion. New minimal physical-interaction run678 is running, **not PASS**.
+- Run678 completed: 669 states / 668 actions, measured release477; original
+  `LOCAL_IK_NONCONVERGENCE` and terminal exit2 retained. Quality PASS with
+  `occlusion_tolerated=false`; independent HDF5 readback PASS for169 pixel-exact
+  samples including terminal and the complete0..668 action range. Historical real
+  Q4 not demonstrated; this is not a pending real-experiment gate.
+- Run686 completed, terminal exit2: 662 states / 661 actions, release479;501 raw
+  RGB samples across three views (167 per view including terminal), reliable native
+  IDs throughout. Two views are always visible and one always zero. Quality
+  event[455,503] PASS with `occlusion_tolerated=false`. Quality-selected two-view
+  export PASS; independent READ_BACK PASS for334 pixel-exact samples (167 per
+  selected view including terminal). Historical real Q4 not demonstrated; current
+  Q4 acceptance awaits code review, not another physical capture.
+- Run679 restored and verified1159 files from archive668 in a clean directory;
+  independent readback from the restored store passed107 pixel-exact samples.
+  This is resource/data restoration, not a fresh Isaac installation or physics run.
+- Archive684 `q4-full-closure684.tar.gz` is verified:1734 files /466,909,526 payload
+  bytes,167,468,043 compressed bytes; jump verification PASS including169 HDF5
+  pixels. Archive668 and diagnostics676 also remain verified. Temporary684
+  extraction was deleted; retain the archives and verification receipts.
+- Archive688 `q4-full-closure688.tar.gz`:source production manifest/pack and
+  jump outer/inner hash plus HDF5/report readback verification PASS within that
+  scope;2217 manifest resources /486,471,313 payload bytes,63,963,125
+  compressed bytes;no rerender.
+  Inner member is `q4-closure688/resources.tar`;HDF5 matches686 and report
+  READ_BACK334. Jump verification receipt is written and temporary cleanup
+  confirmed (`VERIFIED688CLEANED=True`);no688 clean-restore or Q4 code-review
+  acceptance claim.
 
-Full-closure archive668 PASS: 1159 resources / 276,179,517 payload bytes;
-41,869,222 compressed bytes, SHA256
-`807a33a1f1519d01eed5041035f8405a36713c75b2754b5bd6da73546e0fe19d`.
-Private jump-host copy:
-`D:/FYP/Result/datafarm-phase3-runtime23/resource-reliability543/q4-full-closure668.tar.gz`.
-Diagnostics archive676 PASS: 32,691,338 bytes, SHA256
-`a4c0802a0e063ab1a98a710e7bd03135d58da2dd1c4816dfd9c33b6fa9fb03e8`.
-Source `94185c5` has two CI PASS records; full software643: 4779 passed / 29 skipped /
-161 subtests. These are scoped evidence, not whole-stage acceptance. Q4 and final
-review remain pending: **no Phase4, merge or tag**. See the
-[current evidence summary](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
+Production/test source `5fc58c6cb7630478bb4840508b1ffbf99a516de9` passed full
+software643:4779 passed /29 skipped /161 subtests /3 warnings. Docs HEAD at this
+status checkpoint is `0af71eaa25a8773559ebed4a1d8fbc0aea021595`; both workflows
+[49745347826](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49745347826)
+and [49745354299](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49745354299)
+completed SUCCESS. These do not validate subsequent uncommitted documentation or
+qualify skipped backends, universal fork safety, Q4 or the whole stage.
+
+See the [current evidence and archive/restore commands](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
+The gate tables below are historical, not current blockers. Current coverage is
+G1 with approved named exceptions; G2 C1/C2/C6 only; G3 with Q4 code-review pending;
+G4 the596 engineering chain only; G5 scoped software/archive/restore evidence,
+with final documentation/review still to close. G4 retains success=null and
+uncomputed task predicates. The revised user scope does not retrospectively pass
+real-Q4 evidence or add new acceptance criteria.
+
+Latest scoped validation: the nine server fixture tests passed with explicit
+`MUJOCO_GL=osmesa` (9 passed,11.53s;no installation); selected Windows tests
+passed30 cases in18.26s. Lint/audit PASS;21 documentation links checked,0 missing.
+Original Windows/server setup failures remain in the external reports; these
+scoped passes do not replace643 or imply all regressions/closeout PASS.
+Q4 code-review and final audit completion remain pending.
 
 ## Current resource-reliability scope — 2026-12-16
 

@@ -6,63 +6,207 @@ training, real-ready data or general physical-task success is claimed.
 
 ## Final-gap verification status (2026-12-16)
 
-The latest native-instance capture/recovery implementation is qualified by new
-Q2/Q3 runs, not by relabelling historical captures. Native stable-ID registries
-are source-bound and independently decoded; missing mapping remains unknown,
-not evidence of occlusion. Original failures and historical sections are preserved.
+New Q2/Q3 qualify the native-instance mapping/filtering implementation, not
+historical captures. Missing mapping remains unknown, not zero-pixel occlusion.
+Original failures and historical sections remain preserved. This status uses
+verified execution records and the current handoff; it does not add acceptance
+criteria or claim a new remote verification by the documentation editor.
+
+**Current user scope: Q4 code review only; real-Q4 demonstration excluded from
+the closeout gate.** Independent review confirmed the per-invisible-run recovery fix in70c3b1d; Q4 code-review is
+**PASS**, within code-review scope. Freeze readiness is conditional on completion of that
+review and the final audit. Archive688 receipt/cleanup is now confirmed below;
+that does not itself complete the code review or final audit. Historical real Q4 remains not demonstrated, not an overall FAIL solely
+for that reason under this revised scope. No real recapture/shutter plan is
+required. Do not call the stage complete or freeze/merge/tag/launch Phase4 now.
 
 | Final gap | Observed result | Scope / remaining work |
 | --- | --- | --- |
-| C6 wrist extrinsics | Independent parent-Link + URDF reconstruction: 28 matrices, max absolute error 1.2911e-6, within existing 1e-5 tolerance | Uses independently measured parent poses, not the candidate camera matrices as reference. |
-| C1 single camera | 49 states / 48 actions; 13 periodic + one independent terminal RGB/segmentation sample; source pixels, time, extrinsics and tail [44,48] independently checked | Capture/readback only; execution timeout is not task success. |
-| Q2 full occlusion | New run642: target native ID known in all 14 samples, zero target pixels; quality rejects and downstream export refuses | New evidence only; historical unmapped-target runs remain unqualified. |
-| Q3 view selection | New run644: both views reliably mapped, overhead visible and side invisible; evaluator selects only overhead, 14 RGB samples independently read back from HDF5 | Original LOCAL_IK_NONCONVERGENCE retained; no grasp-success claim. |
-| Q4 transient interaction occlusion | Capture660 measured real release at step303: 421 states / 420 actions; head-only HDF5 with 107 pixel-exact samples including the independent terminal; tail [416,420]; Quality PASS, `occlusion_tolerated=false` | Release/readback is verified, not bracketed transient occlusion. Actual offline diagnostics667/671/672/674 retain diagnostic scope;674 rendered 196 frames across all 49 states with no recovered occlusion. Minimal physical-interaction run678 is running, not PASS. |
-| Independent restoration | Clean-directory restoration of explicit asset/source closure, prepared dependencies, HDF5 and original evaluation result verified | Existing isolated interpreters reused; PRoot is weak path isolation, not a fresh runtime installation or strong sandbox. |
+| C6 wrist extrinsics | Independent parent-Link + URDF reconstruction:28 matrices, max error1.2911e-6 within existing1e-5 tolerance | Independently measured parent poses, not candidate camera matrices as truth. Scoped PASS. |
+| C1 single camera |49 states /48 actions;13 periodic plus one independent terminal RGB/seg sample;14 pixel-exact HDF5 samples, clocks/extrinsics/tail[44,48] checked | Scoped capture/readback PASS; overall CLI exit2/CAPTURED_UNQUALIFIED retained, not task evaluation PASS. |
+| Q2 full occlusion |642/645:target native ID known in all14 samples, zero pixels; Quality rejects and export refuses | New filtering PASS only; historical unmapped runs remain unqualified. |
+| Q3 view selection |644/646:both views reliably mapped;overhead visible, side invisible;only overhead exported,14 RGB samples independently read back | New selection/readback PASS; original LOCAL_IK_NONCONVERGENCE retained. |
+| Historical real Q4 —678 |678:669 states /668 actions, release477;Quality PASS but occlusion_tolerated=false;169 pixel-exact HDF5 samples including terminal and actions0..668 | Completed capture/export/readback;historical real Q4 not demonstrated, excluded as a current gate;original IK failure and terminal exit2/CAPTURED_UNQUALIFIED retained. |
+| Historical real Q4 —686 |Terminal exit2;662 states /661 actions, release479;501 raw RGB samples,167 per each of3 views including terminal;native IDs reliable throughout;2 views always visible,1 always zero;Quality event[455,503] PASS but occlusion_tolerated=false | Quality-selected2-view export PASS;independent READ_BACK PASS for334 pixel-exact samples (167 per selected view including terminal). Historical real Q4 not demonstrated, excluded as a current gate. Raw501 and exported334 are distinct counts. |
+| Q4 current code review |Independent review found and confirmed the per-invisible-run visible recovery fix in70c3b1d | Code review PASS;4 edge regressions and30 selected tests PASS. Final affected-suite tests/CI and audit remain, not another real-Q4 experiment. |
+| Independent restoration |679:actual clean-directory restore/verify PASS for1159 files /276,179,517 bytes;107 pixel-exact HDF5 samples from restored store, full actions0..420 | Scoped PASS; existing isolated interpreters reused, not fresh Isaac installation or strong sandbox. |
 
-Full-closure archive668 PASS: 1159 resources, 276,179,517 payload bytes,
-41,869,222 compressed bytes; SHA256
-`807a33a1f1519d01eed5041035f8405a36713c75b2754b5bd6da73546e0fe19d`.
-Private jump-host copy:
-`D:/FYP/Result/datafarm-phase3-runtime23/resource-reliability543/q4-full-closure668.tar.gz`.
-Diagnostics archive676 PASS: 32,691,338 bytes; SHA256
-`a4c0802a0e063ab1a98a710e7bd03135d58da2dd1c4816dfd9c33b6fa9fb03e8`.
-These archive results preserve evidence; they do not establish Q4 acceptance.
+Earlier660 measured release303 (421 states /420 actions), with107 pixel-exact
+head-only HDF5 samples and tail[416,420]. Quality PASS but no tolerated transient
+occlusion. Offline RTX state replays667/671/672/674/681 remain diagnostics, not
+new physics or online capture. All-visible, all-invisible or disappearance without
+recovery does not establish bracketed transient occlusion. Do not relabel these
+or678/686 as real-Q4 PASS. They remain historical evidence, not a current
+real-demonstration gate; main owns closeout and the separate code-review result.
 
-Latest source `94185c5`: both CI records PASS. Full software643: 4779 passed,
-29 skipped, 161 subtests; skipped paths remain unqualified. Q4 and final review
-still prevent overall Phase3 freezing: **no Phase4, merge or tag**.
-Raw evidence and one-off diagnostics remain private, not production tools or fixtures.
+Production/test source `5fc58c6cb7630478bb4840508b1ffbf99a516de9` passed full
+software643:4779 passed,29 skipped,161 subtests,3 warnings. Docs HEAD at this
+status checkpoint is `0af71eaa25a8773559ebed4a1d8fbc0aea021595`; workflows
+[49745347826](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49745347826)
+and [49745354299](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49745354299)
+completed SUCCESS. Earlier94185c5 CI is historical. These results do not qualify
+subsequent uncommitted docs, skipped paths, universal multithreaded fork safety,
+physical-task success or a completed Q4 code review. Freeze readiness remains
+conditional on Q4 code-review and final audit completion: **no Phase4, merge or tag**.
+
+Latest scoped validation:9 server fixture tests PASS with explicitly configured
+`MUJOCO_GL=osmesa`,11.53s,without installing dependencies;selected Windows
+regression30 PASS,18.26s. Lint/audit PASS;21 documentation links checked,0 missing.
+Original unset-`MUJOCO_GL` setup failures remain in the external reports, not as
+current missing-dependency claims. These scoped retests do not rewrite those
+results, replace643 or establish all-regression/Phase3 PASS. Q4 code review and
+final audit completion remain pending.
+
+### Current G1–G5 coverage versus historical matrices
+
+| Gate | Current supported scope | Boundary |
+| --- | --- | --- |
+| G1 | PASS with approved named dependency-metadata exceptions | Raw Isaac pip FAIL retained; PRoot is weak path isolation, security_boundary=false. |
+| G2 | C1/C2/C6 scoped PASS | Not every C3/C4/C5 or arbitrary camera configuration; historical initial matrix is not a current verdict. No extra experiments required by this final-five-gap scope. |
+| G3 | New Q2/Q3 and other recorded scoped checks PASS;Q4 code-review PASS | Real-Q4 demonstration excluded by current user instruction;historical absence of transient occlusion is preserved, not an overall FAIL solely on that basis. |
+| G4 |596 same-source recording, capture, Quality, formal evaluation entry, export and independent readback:engineering-scope PASS | EXECUTION_TIMEOUT:LOCAL_IK_NONCONVERGENCE, success=null and uncomputed task predicates retained; no fresh CaP strategy or new provider-call claim. |
+| G5 |643 software, current docs-HEAD CI, verified archives and clean-dir restoration:scoped PASS | Final evidence indexing/documentation/review not whole-stage acceptance; no merge recommendation until required closeout. |
+
+### Verified private archives
+
+Jump-host archive root (not a local path on every machine):
+`D:/FYP/Result/datafarm-phase3-runtime23/resource-reliability543`.
+
+| Archive / evidence | Bytes / scope | SHA256 |
+| --- | --- | --- |
+| q4-full-closure684.tar.gz |167,468,043 compressed;1734 files /466,909,526 payload bytes;complete678 closure |56138baed22e5831ce6ffe5299cb5f537f30984a3967ed626215610700d84f36 |
+| Inner q4-closure684/resources.tar |Actual resource archive inside684 |80ecf1044b93a487c62f79bb36ea6de170481463773fe6011427311a2b431ae8 |
+| q4-full-closure668.tar.gz |41,869,222 compressed;1159 files /276,179,517 payload bytes |807a33a1f1519d01eed5041035f8405a36713c75b2754b5bd6da73546e0fe19d |
+| Inner package668 |Actual resource archive inside668 |29130e903c09c58de20ea34e4799291152b8a664d74b85c69b470926f1d08dad |
+| q4-offline-diagnostics676.tar.gz |32,691,338 compressed;offline diagnostics, not resource restore input |a4c0802a0e063ab1a98a710e7bd03135d58da2dd1c4816dfd9c33b6fa9fb03e8 |
+| q4-restore-evidence680.tar.gz |111,338 compressed;679 restore/verify and107-pixel readback evidence |7d59946c00a2c89d542c936798157fd751daad531b1f3284394be1de35acf035 |
+|678 HDF5 |169 pixel-exact independent readback including terminal, actions0..668 |5198c7f38e87cecbbf8b27e8f353bfce51da32a93628653d8df8722e77b18980 |
+|686 HDF5 |Quality-selected2 views;334 pixel-exact independent READ_BACK samples,167 each including terminal |365788157d387fbffcad1b6b3d1ded2b1e6da180d944415bc4d79035112ff23f |
+|686 independent readback report |Completed READ_BACK;not Q4 acceptance or proof of a new archive |d1ac5de34e693df9fda5d5f30132ca88b438558f90d8a9c9d9c273e9bfdbf1bc |
+
+`q4-full-closure684-jump-verification.json` records PASS including169-pixel
+HDF5 verification with the hash above. Source/jump hash checks and readback are
+complete; temporary extraction was deleted. This is archive verification, not
+an independent clean restore of684 or Q4 acceptance. Retain668's
+`q4-full-closure668-jump-verification.json` as well. Main verified the actual
+jump directory: C1 archive is `phase3-final-c1-610.tar.gz` (344,961 bytes), and
+shared robot/assets archive is `phase3-restoration-assets632.tar.gz`
+(52,464,426 bytes), both under the jump-host root above. This resolves the610
+filename uncertainty; main owns the external reports and archive handoff.
+
+Closure688 production manifest/pack PASS, without rerendering:2217 manifest
+resources /486,471,313 payload bytes;63,963,125 compressed bytes. Source outer SHA256:
+`ed62ca73ed77b618462c1eb70f4875a07b8f72dce05d373210610d028b7e7196`;
+inner SHA256:
+`454b840a55c14e23f1c22eea8e78eb5fb74403a0d9231b9bed9605883c5d6390`.
+Archive filename is `q4-full-closure688.tar.gz`;inner member is
+`q4-closure688/resources.tar`, under the jump-host archive root above.
+Jump outer/inner SHA256 verification and HDF5/report readback are now **PASS
+within that archive-verification scope**:HDF5 matches686 SHA256
+`365788157d387fbffcad1b6b3d1ded2b1e6da180d944415bc4d79035112ff23f`,
+and the report records READ_BACK334. Jump verification receipt is written and
+temporary extraction cleanup confirmed (`VERIFIED688CLEANED=True`). No clean
+restoration of688 or completed Q4 code review is inferred.686 terminal334-pixel
+READ_BACK remains complete;688 archive verification does not change Q4's
+`occlusion_tolerated=false`.
 
 ## Restoring the current evidence closure
 
-Archive668 is an outer diagnostic bundle, **not directly a resource archive**.
-Verify its SHA256 above, then extract its regular-file member `package668` into
-an owned directory outside Git. That inner resource tar has SHA256
-`29130e903c09c58de20ea34e4799291152b8a664d74b85c69b470926f1d08dad`.
-Do not pass the outer bundle or diagnostics676 directly to the resource restore CLI.
+Use a verified copy of the private archive on the restoration host, a pinned
+checkout and its existing isolated Core environment. The commands below are a
+portable POSIX-shell recipe, **not commands executed by this documentation edit**.
+Set CORE_PYTHON to that environment's absolute interpreter path and OUTER to the
+actual copied archive path; do not substitute jump-host Windows paths on Linux.
+WORK must be a fresh absolute owned directory outside Git, on a filesystem that
+supports the tool's atomic publication (historical NFS EINVAL is not waived).
 
-From a pinned checkout with the Core environment, use fresh output paths:
+For684 use the following exact selection. For668 replace OUTER and the three
+hash/member assignments with the668 filename, outer hash, member `package668`
+and inner hash in the table. For688 use `q4-full-closure688.tar.gz`, its verified
+outer hash above, member `q4-closure688/resources.tar` and its inner hash above.
+This is a restore recipe, not evidence that688 has actually been restored.
+Neither outer diagnostic bundle nor diagnostics676 is directly a resource tar.
 
 ```bash
-# INNER is the extracted package668; DEST must not already exist.
+set -eu
+: "${CORE_PYTHON:?Set the existing isolated Core interpreter}"
+: "${OUTER:?Set the copied q4-full-closure684.tar.gz absolute path}"
+: "${WORK:?Set a fresh absolute owned directory outside Git}"
+OUTER_SHA=56138baed22e5831ce6ffe5299cb5f537f30984a3967ed626215610700d84f36
+MEMBER=q4-closure684/resources.tar
+INNER_SHA=80ecf1044b93a487c62f79bb36ea6de170481463773fe6011427311a2b431ae8
+mkdir -- "$WORK"                    # Refuses an existing WORK.
+INNER="$WORK/resources.tar"
+DEST="$WORK/restored"               # Must not already exist.
+ROOTS_JSON="$WORK/roots.json"
+VERIFY_JSON="$WORK/verify.json"
+BINDINGS_JSON="$WORK/bindings.json"
+
+# Check outer bytes; select exactly one regular-file member.
+# Stream only its bytes, without extracting paths/links from the outer archive.
+"$CORE_PYTHON" -I - "$OUTER" "$OUTER_SHA" "$MEMBER" "$INNER" "$INNER_SHA" <<'PY'
+import hashlib, shutil, sys, tarfile
+from pathlib import Path
+outer, expected_outer, member, inner, expected_inner = sys.argv[1:]
+def digest(path):
+    with open(path, 'rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+if digest(outer) != expected_outer:
+    raise SystemExit('Outer archive SHA256 mismatch')
+with tarfile.open(outer, 'r:gz') as archive:
+    matches = [m for m in archive.getmembers() if m.name == member]
+    if len(matches) != 1 or not matches[0].isfile() or matches[0].size <= 0:
+        raise SystemExit('Expected one nonempty regular resource-archive member')
+    with archive.extractfile(matches[0]) as src, Path(inner).open('xb') as dst:
+        shutil.copyfileobj(src, dst, length=1 << 20)
+if digest(inner) != expected_inner:
+    raise SystemExit('Inner resource archive SHA256 mismatch; retain failed copy')
+PY
+
 "$CORE_PYTHON" -I tools/reproduction_resources.py restore \
   --archive "$INNER" --destination "$DEST"
-# Write roots.json mapping run/shared to DEST/payload/run and DEST/payload/shared.
+
+# Derive exact root names from the restored manifest; do not guess or reuse
+# original run directories. Each root maps to DEST/payload/<root>.
+"$CORE_PYTHON" -I - "$DEST" "$ROOTS_JSON" <<'PY'
+import json, sys
+from pathlib import Path
+base = Path(sys.argv[1]).resolve(strict=True)
+manifest = json.loads((base / 'manifest.json').read_text(encoding='utf-8'))
+names = {r['root'] for r in manifest['resources']} | {r['root'] for r in manifest['artifact_stores']}
+roots = {name: str(base / 'payload' / name) for name in sorted(names)}
+with Path(sys.argv[2]).open('x', encoding='utf-8') as f:
+    json.dump(roots, f, indent=2)
+PY
 "$CORE_PYTHON" -I tools/reproduction_resources.py verify \
   --manifest "$DEST/manifest.json" --roots "$ROOTS_JSON" --output "$VERIFY_JSON"
 "$CORE_PYTHON" -I tools/reproduction_resources.py bindings \
   --manifest "$DEST/manifest.json" --roots "$ROOTS_JSON" --output "$BINDINGS_JSON"
 ```
 
-Run679 actually restored and separately verified all 1159 files / 276,179,517
-bytes in a clean `/tmp` destination. Restore/verify exited0; manifest SHA256
+Require PASS and the expected file/byte counts; inspect `bindings.json` for
+restored ArtifactStore paths and frozen locator mappings. Creating bindings is
+not proof that a consumer used them. Never rewrite the sealed Episode/Judge or
+point readback at the original store to manufacture independent restoration.
+
+Run679 actually restored668 into clean `/tmp/datafarm-q4-restore679`, then
+separately verified1159 files /276,179,517 bytes, exit0; manifest SHA256
 `9d23e7df5ae578c58e6007d3a3334cc8f9ca5c8abf3f7ecec0c720ace9e999cbf`.
-This proves resource closure, not a new physics run. Archive668 still needs the
-source closure650 and shared robot/assets632 for the complete earlier environment
-handoff. Reuse the isolated runtime profiles; never install Isaac dependencies
-into the Core/MuJoCo interpreter. Frozen absolute locators require explicit
-restored-resource bindings, not edits to the sealed Episode or Judge.
+The actual quality-training HDF5 readback from the restored store passed107
+pixel-exact head samples including terminal and full actions0..420. This is
+`datafarm.training-sample-hdf5/1`, not offline `episode-hdf5/2` and not a new
+physics run. The existing `tools/isaac_lab_qualification.py::readback(path, None,
+store=..., episode_ref=..., receipt_ref=..., capture_ref=...)` requires the actual
+restored store and sealed external refs, and re-evaluates Quality before source
+readback. Use the run's recorded arguments/refs; no guessed filenames or ref IDs.
+An offline state-replay diagnostic or mismatched camera_convention audit cannot
+replace this check.686 subsequently completed terminal exit2 with Quality-selected
+two-view export PASS and independent334-pixel READ_BACK PASS; this does not
+change its `occlusion_tolerated=false` result or establish Q4 acceptance.
+
+These closures are not a fresh environment installer. The earlier environment
+handoff separately indexes source closure650 and shared robot/assets632. Reuse
+the isolated runtime profiles; never install Isaac dependencies into Core/MuJoCo.
 See [backup/restore](../../reproduction/05-backup-restore.md) and
 [portable reproduction entry points](../../reproduction/06-reproduction-entrypoints.md).
 
@@ -276,8 +420,10 @@ failures, raw Episode, PNG, labels or quality receipts.
 
 The table above preserves the initial plan, not current execution status. Existing
 actual C1/C2/C6 readbacks support scoped reuse. Retained C6 mount audit479 passed
-(241 states,61 frames/view), supporting scoped C4; remaining synchronization,
-old-format/consumer compatibility and final coverage checks are pending, not G2 PASS. C1/C2/C6
+(241 states,61 frames/view), supporting scoped C4; the earlier synchronization,
+old-format/consumer compatibility and coverage gaps are historical scope notes,
+not additional requirements for the current final-five-gap closeout. Full G2 is
+not claimed. C1/C2/C6
 require actual Isaac capture/readback; C3/C4/C5 require supported-scope verification.
 Check retained coverage first; an unexecuted supported case is not a backend limitation.
 Online `datafarm.training-sample-hdf5/1` readback does not certify archival
