@@ -7,15 +7,9 @@ training, real-ready data or general physical-task success is claimed.
 ## Final-gap verification status (2026-12-16)
 
 The latest native-instance capture/recovery implementation is qualified by new
-Q2/Q3 runs, not by relabelling historical captures. A full native stable-ID
-registry is captured from the same render product and frame as segmentation.
-Pointers are copied only after an explicit host-device indication. Both binary
-registry buffers are content-addressed, retained and independently decoded on
-recovery. The official Isaac Lab decoder is cross-checked at capture time.
-Strict ancestor/descendant mesh/material aliases retain their native order;
-unrelated or sibling stable-ID paths, duplicate instance IDs and disagreements
-with visible raw labels are rejected. Missing target mapping remains unknown,
-not evidence of occlusion.
+Q2/Q3 runs, not by relabelling historical captures. Native stable-ID registries
+are source-bound and independently decoded; missing mapping remains unknown,
+not evidence of occlusion. Original failures and historical sections are preserved.
 
 | Final gap | Observed result | Scope / remaining work |
 | --- | --- | --- |
@@ -23,18 +17,54 @@ not evidence of occlusion.
 | C1 single camera | 49 states / 48 actions; 13 periodic + one independent terminal RGB/segmentation sample; source pixels, time, extrinsics and tail [44,48] independently checked | Capture/readback only; execution timeout is not task success. |
 | Q2 full occlusion | New run642: target native ID known in all 14 samples, zero target pixels; quality rejects and downstream export refuses | New evidence only; historical unmapped-target runs remain unqualified. |
 | Q3 view selection | New run644: both views reliably mapped, overhead visible and side invisible; evaluator selects only overhead, 14 RGB samples independently read back from HDF5 | Original LOCAL_IK_NONCONVERGENCE retained; no grasp-success claim. |
-| Q4 transient interaction occlusion | Initial check648 failed; revised current-asset scene654 passed actual settling checks. Capture657 preserved 145 states/144 actions; capture659 preserved 159 states/158 actions, with closing reported blocked and no measured bilateral clamp | Both captures remain unqualified: opening request 0.072m exceeded the exact model maximum 0.07199978989218349m and was rejected. No verified release or bracketed transient occlusion; no robot limits, quality thresholds or collision geometry were relaxed. |
-| Independent restoration | Clean-directory restoration of the explicit asset/source closure, prepared dependencies, HDF5 and original evaluation result verified | Existing isolated interpreters reused; PRoot is weak path isolation, not a fresh runtime installation or strong sandbox. |
+| Q4 transient interaction occlusion | Capture660 measured real release at step303: 421 states / 420 actions; head-only HDF5 with 107 pixel-exact samples including the independent terminal; tail [416,420]; Quality PASS, `occlusion_tolerated=false` | Release/readback is verified, not bracketed transient occlusion. Actual offline diagnostics667/671/672/674 retain diagnostic scope;674 rendered 196 frames across all 49 states with no recovered occlusion. Minimal physical-interaction run678 is running, not PASS. |
+| Independent restoration | Clean-directory restoration of explicit asset/source closure, prepared dependencies, HDF5 and original evaluation result verified | Existing isolated interpreters reused; PRoot is weak path isolation, not a fresh runtime installation or strong sandbox. |
 
-Source `5fc58c6` passed both GitHub workflows
-[push](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49722511673) and
-[PR](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49722519732).
-The current-source server full suite passed: 4779 tests, 29 skips, 161 subtests
-and three fork warnings in 1401.94s. Skipped paths remain unqualified; earlier failures
-from incomplete tool/library setup are preserved and are not passing results.
-Q4 and final documentation/review prevent overall Phase 3 freezing.
-Raw evidence and one-off diagnostics remain in the private experiment archive;
-they are not production tools or checked-in fixtures.
+Full-closure archive668 PASS: 1159 resources, 276,179,517 payload bytes,
+41,869,222 compressed bytes; SHA256
+`807a33a1f1519d01eed5041035f8405a36713c75b2754b5bd6da73546e0fe19d`.
+Private jump-host copy:
+`D:/FYP/Result/datafarm-phase3-runtime23/resource-reliability543/q4-full-closure668.tar.gz`.
+Diagnostics archive676 PASS: 32,691,338 bytes; SHA256
+`a4c0802a0e063ab1a98a710e7bd03135d58da2dd1c4816dfd9c33b6fa9fb03e8`.
+These archive results preserve evidence; they do not establish Q4 acceptance.
+
+Latest source `94185c5`: both CI records PASS. Full software643: 4779 passed,
+29 skipped, 161 subtests; skipped paths remain unqualified. Q4 and final review
+still prevent overall Phase3 freezing: **no Phase4, merge or tag**.
+Raw evidence and one-off diagnostics remain private, not production tools or fixtures.
+
+## Restoring the current evidence closure
+
+Archive668 is an outer diagnostic bundle, **not directly a resource archive**.
+Verify its SHA256 above, then extract its regular-file member `package668` into
+an owned directory outside Git. That inner resource tar has SHA256
+`29130e903c09c58de20ea34e4799291152b8a664d74b85c69b470926f1d08dad`.
+Do not pass the outer bundle or diagnostics676 directly to the resource restore CLI.
+
+From a pinned checkout with the Core environment, use fresh output paths:
+
+```bash
+# INNER is the extracted package668; DEST must not already exist.
+"$CORE_PYTHON" -I tools/reproduction_resources.py restore \
+  --archive "$INNER" --destination "$DEST"
+# Write roots.json mapping run/shared to DEST/payload/run and DEST/payload/shared.
+"$CORE_PYTHON" -I tools/reproduction_resources.py verify \
+  --manifest "$DEST/manifest.json" --roots "$ROOTS_JSON" --output "$VERIFY_JSON"
+"$CORE_PYTHON" -I tools/reproduction_resources.py bindings \
+  --manifest "$DEST/manifest.json" --roots "$ROOTS_JSON" --output "$BINDINGS_JSON"
+```
+
+Run679 actually restored and separately verified all 1159 files / 276,179,517
+bytes in a clean `/tmp` destination. Restore/verify exited0; manifest SHA256
+`9d23e7df5ae578c58e6007d3a3334cc8f9ca5c8abf3f7ecec0c720ace9e999cbf`.
+This proves resource closure, not a new physics run. Archive668 still needs the
+source closure650 and shared robot/assets632 for the complete earlier environment
+handoff. Reuse the isolated runtime profiles; never install Isaac dependencies
+into the Core/MuJoCo interpreter. Frozen absolute locators require explicit
+restored-resource bindings, not edits to the sealed Episode or Judge.
+See [backup/restore](../../reproduction/05-backup-restore.md) and
+[portable reproduction entry points](../../reproduction/06-reproduction-entrypoints.md).
 
 ## Entry points
 

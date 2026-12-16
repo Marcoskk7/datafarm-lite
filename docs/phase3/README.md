@@ -7,16 +7,26 @@ results remain recoverable from the fixed Git snapshot below.
 
 ## Final-gap closeout status — 2026-12-16
 
-C6 independent wrist calibration, current-format C1 capture/readback, new native
-Q2/Q3 mapping/filtering, and clean-directory restoration have scoped passing
-records. Q4 is **not passed**: a revised minimal scene passed actual settling
-checks (654), but interaction captures 657/659 did not produce a verified
-release or bracketed transient occlusion. Their failed results remain retained.
-Current-source CI and the server full suite pass; Q4 and final review are still
-pending. See the [current final-gap matrix](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
-The dated historical matrix below describes its original checkpoint, not the
-latest closeout state. No merge, formal tag, Phase 4 or task-success claim follows
-from these partial results.
+C6 independent wrist extrinsics, C1 current-format capture/readback, new Q2/Q3 native mapping/filtering, and clean-directory restoration have scoped passing records.
+
+Q4 capture660 measured real release at step303: 421 states / 420 actions,
+head-only HDF5 with 107 pixel-exact samples including the independent terminal; tail
+[416,420] readback. Quality PASS, but `occlusion_tolerated=false`: bracketed
+transient occlusion is **not verified**. Actual offline diagnostics667/671/672/674
+remain diagnostic evidence;674 rendered 196 frames across all 49 states without
+recovered occlusion. New minimal physical-interaction run678 is running, **not PASS**.
+
+Full-closure archive668 PASS: 1159 resources / 276,179,517 payload bytes;
+41,869,222 compressed bytes, SHA256
+`807a33a1f1519d01eed5041035f8405a36713c75b2754b5bd6da73546e0fe19d`.
+Private jump-host copy:
+`D:/FYP/Result/datafarm-phase3-runtime23/resource-reliability543/q4-full-closure668.tar.gz`.
+Diagnostics archive676 PASS: 32,691,338 bytes, SHA256
+`a4c0802a0e063ab1a98a710e7bd03135d58da2dd1c4816dfd9c33b6fa9fb03e8`.
+Source `94185c5` has two CI PASS records; full software643: 4779 passed / 29 skipped /
+161 subtests. These are scoped evidence, not whole-stage acceptance. Q4 and final
+review remain pending: **no Phase4, merge or tag**. See the
+[current evidence summary](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
 
 ## Current resource-reliability scope — 2026-12-16
 
