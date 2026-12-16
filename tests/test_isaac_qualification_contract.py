@@ -1740,3 +1740,249 @@ def test_explicit_transport_policy_parent_child_identity(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "preload_rtx_usd", lambda *a: pytest.fail("must reject before native load"))
     with pytest.raises(ValueError, match="TRANSPORT_BINDING"):
         runner.execute_request(config, ready, args)
+
+
+# Synthetic native registry fixtures: no GPU/physical qualification claims.
+def registry_fixture(store):
+    paths = {"object.a": "/World/A", "robot": "/World/Robot"}
+    import struct
+    labels = [path.encode() for path in paths.values()]
+    stable = (struct.pack("<6I", 1, 0, 0, 0, len(labels[0]), 48)
+              + struct.pack("<6I", 2, 0, 0, 0, len(labels[1]), 48 + len(labels[0]))
+              + b"".join(labels) + struct.pack("<I", 2))
+    instances = struct.pack("<16I", 1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0)
+    decoders = (lambda buf: {(1, 0, 0, 0): paths["object.a"],
+                              (2, 0, 0, 0): paths["robot"]},
+                lambda buf: [((1, 0, 0, 0), 2), ((2, 0, 0, 0), 3)])
+    decoded = capture.decode_instance_registry(stable, instances, decoders=decoders)
+    buffers = {name: {"ref": store.put_bytes(capture.REGISTRY_KIND, value,
+                  media_type=capture.REGISTRY_MEDIA).to_dict(), "size_bytes": len(value)}
+               for name, value in zip(("StableIdMapPtr", "StableIdSemanticIdMapPtr"),
+                                      (stable, instances))}
+    info = {"idToLabels": {"0": "BACKGROUND", "3": paths["robot"]},
+            "instance_registry": {"source": capture.REGISTRY_SOURCE,
+                "render_product": "/Render/Product", "idToLabels": decoded, "buffers": buffers}}
+    return info, paths, decoders
+
+
+def registry_reader(store):
+    def read(ref, size):
+        with store.open_verified_file(ArtifactRef.from_dict(ref), max_bytes=size) as handle:
+            return handle.read(size + 1)
+    return read
+
+
+def test_registry_proves_fully_occluded_target_with_verified_native_id(tmp_path):
+    store = ArtifactStore(tmp_path / "store")
+    info, paths, decoders = registry_fixture(store)
+    resolved = capture.registry_mapping_info(info, read_buffer=registry_reader(store), decoders=decoders)
+    entries, _, reasons = capture.native_mapping(resolved, paths, np.full((2, 2), 3, dtype=np.uint32))
+    assert not reasons
+    assert {"object_id": 2, "entity_id": "object.a"} in entries
+    assert "2" not in info["idToLabels"]  # Original raw metadata unchanged.
+
+
+def test_registry_visible_ids_agree_and_conflict_is_closed(tmp_path):
+    info, paths, decoders = registry_fixture(ArtifactStore(tmp_path / "store"))
+    info["idToLabels"]["2"] = paths["object.a"]
+    resolved = capture.registry_mapping_info(info)
+    assert not capture.native_mapping(resolved, paths, np.full((2, 2), 2, dtype=np.uint32))[2]
+    info["idToLabels"]["2"] = "/World/Wrong"
+    with pytest.raises(ValueError, match="ID_PATH_CONFLICT"):
+        capture.registry_mapping_info(info)
+
+
+def test_missing_registry_keeps_missing_id_abstention():
+    info = {"idToLabels": {"0": "BACKGROUND"}}
+    assert capture.registry_mapping_info(info) is info
+    assert "NATIVE_ENTITY_IDS_INCOMPLETE" in capture.native_mapping(
+        info, {"a": "/World/A"}, np.zeros((2, 2), dtype=np.uint32))[2]
+
+
+@pytest.mark.parametrize("stable,instances", [(b"", bytes(32)), (bytes(4), b""),
+    (bytes(4), bytes(33)), (bytes(capture.MAX_METADATA_BYTES), bytes(32))])
+def test_registry_rejects_illegal_sizes_before_decoder(stable, instances):
+    def forbidden(*args):
+        pytest.fail("decoder called before byte bound check")
+    with pytest.raises(ValueError, match="SIZE_INVALID"):
+        capture.decode_instance_registry(stable, instances, decoders=(forbidden, forbidden))
+
+
+@pytest.mark.parametrize("size,pointer", [(0, 1), (-1, 1), (1048577, 1), (True, 1), (4, 0), (4, True)])
+def test_registry_rejects_invalid_native_host_pointer_before_read(size, pointer, monkeypatch):
+    import ctypes
+    monkeypatch.setattr(ctypes, "string_at", lambda *args: pytest.fail("unsafe pointer read"))
+    with pytest.raises(ValueError, match="SIZE_OR_POINTER_INVALID"):
+        capture.copy_registry_host_buffer({"outputs:dataPtr": pointer, "outputs:bufferSize": size, "outputs:cudaDeviceIndex": -1})
+
+
+def test_registry_host_snapshot_does_not_alias_native_memory():
+    import ctypes
+    original = ctypes.create_string_buffer(b"abcd")
+    copied = capture.copy_registry_host_buffer({"outputs:dataPtr": ctypes.addressof(original),
+                                                "outputs:bufferSize": 4, "outputs:cudaDeviceIndex": -1})
+    original[0] = b"z"
+    assert copied == b"abcd"
+
+
+def test_registry_recovery_redecodes_and_rejects_metadata_tampering(tmp_path):
+    store = ArtifactStore(tmp_path / "store")
+    info, _, decoders = registry_fixture(store)
+    info["instance_registry"]["idToLabels"]["2"] = "/World/Wrong"
+    with pytest.raises(ValueError, match="DECODE_MISMATCH"):
+        capture.registry_mapping_info(info, read_buffer=registry_reader(store), decoders=decoders)
+
+
+def test_registry_recovery_rejects_corrupt_binary_hash(tmp_path):
+    store = ArtifactStore(tmp_path / "store")
+    info, _, decoders = registry_fixture(store)
+    ref = ArtifactRef.from_dict(info["instance_registry"]["buffers"]["StableIdMapPtr"]["ref"])
+    store._path(ref.sha256, ref.media_type).write_bytes(b"corrupted")
+    with pytest.raises(Exception, match="hash|integrity|digest|SHA|mismatch"):
+        capture.registry_mapping_info(info, read_buffer=registry_reader(store), decoders=decoders)
+
+
+def test_registry_offline_decoder_needs_no_isaac(tmp_path):
+    store = ArtifactStore(tmp_path / "store")
+    info, _, _ = registry_fixture(store)
+    assert capture.registry_mapping_info(info, read_buffer=registry_reader(store))["idToLabels"] == (
+        info["instance_registry"]["idToLabels"])
+
+
+def test_registry_identifier_bounds_rejected():
+    import struct
+    with pytest.raises(ValueError, match="IDENTIFIER_BOUNDS"):
+        capture.decode_instance_registry(struct.pack("<I", 100), bytes(32))
+
+
+def test_registry_journal_recovery_consumes_binary_sources(tmp_path):
+    import json
+    from test_isaac_journal_recovery import fixture, pin
+    from datafarm.adapters.render.isaac.journal_recovery import recover_observation_capture
+    args = fixture(tmp_path)
+    store = args["store"]
+    info, _, _ = registry_fixture(store)
+    # Fixture IDs follow the actual same-ID registry, with invisible target and visible robot.
+    import struct
+    paths = capture.entity_prim_paths(args["graph"])
+    blobs = [paths["object.a"].encode(), paths["robot"].encode()]
+    stable = (struct.pack("<6I", 1, 0, 0, 0, len(blobs[0]), 48)
+              + struct.pack("<6I", 2, 0, 0, 0, len(blobs[1]), 48 + len(blobs[0]))
+              + b"".join(blobs) + struct.pack("<I", 2))
+    entry = info["instance_registry"]["buffers"]["StableIdMapPtr"]
+    entry.update(ref=store.put_bytes(capture.REGISTRY_KIND, stable,
+                                   media_type=capture.REGISTRY_MEDIA).to_dict(), size_bytes=len(stable))
+    info["instance_registry"]["idToLabels"] = {"0": "BACKGROUND", "1": "UNLABELLED",
+                                              "2": paths["object.a"], "3": paths["robot"]}
+    info["idToLabels"] = {"0": "BACKGROUND", "3": paths["robot"]}
+    native_ref = store.put_bytes("render.native-segmentation-info", json.dumps(info).encode(),
+        media_type="application/vnd.datafarm.native-renderer-info+json").to_dict()
+    buf = BytesIO()
+    labels = np.full((4, 4), 3, dtype=np.uint32)
+    np.save(buf, labels, allow_pickle=False)
+    seg = store.put_bytes("render.instance-labels", buf.getvalue(), media_type="application/x-npy").to_dict()
+    mapping, background, reasons = capture.native_mapping(capture.registry_mapping_info(info), paths, labels)
+    assert not reasons
+    for journal in args["journal_dir"].glob("frame-*.json"):
+        row = json.loads(journal.read_text())
+        row.update(native_info=native_ref, segmentation={"ref": seg}, native_mapping={
+            "labels": mapping, "background_ids": background, "reliable": True, "reason_codes": []})
+        journal.write_text(json.dumps(row))
+    pin(args)  # Synthetic fixture only; never repin actual evidence.
+    result = recover_observation_capture(**args)
+    assert result["capture_ref"]
+
+
+def test_live_registry_reads_same_render_product_and_publishes_snapshots(tmp_path, monkeypatch):
+    import ctypes
+    import types
+    store = ArtifactStore(tmp_path / "store")
+    info, _, decoders = registry_fixture(store)
+    memory = {}
+    for name, entry in info["instance_registry"]["buffers"].items():
+        memory[name] = ctypes.create_string_buffer(store.load_bytes(ArtifactRef.from_dict(entry["ref"])))
+    calls = []
+    class Native:
+        @staticmethod
+        def Get():
+            return Native()
+        def get_node_attributes(self, template, attributes, rp):
+            calls.append((template, attributes, rp))
+            return {"outputs:dataPtr": ctypes.addressof(memory[template]),
+                    "outputs:bufferSize": info["instance_registry"]["buffers"][template]["size_bytes"],
+                    "outputs:cudaDeviceIndex": -1}
+    module = types.ModuleType("omni.syntheticdata")
+    module.SyntheticData = Native
+    monkeypatch.setitem(sys.modules, "omni.syntheticdata", module)
+    monkeypatch.setattr(capture, "_registry_decoders", lambda: decoders)
+    camera = SimpleNamespace(_render_data=SimpleNamespace(render_product=SimpleNamespace(path="/Render/SameFrame")))
+    def publish(kind, raw, media):
+        return store.put_bytes(kind, raw, media_type=media).to_dict()
+    result = capture.capture_instance_registry(camera, publish)
+    assert result["idToLabels"] == info["instance_registry"]["idToLabels"]
+    assert all(c[2] == "/Render/SameFrame" for c in calls)
+    assert [c[0] for c in calls] == ["StableIdMapPtr", "StableIdSemanticIdMapPtr"]
+    assert len(result["buffers"]) == 2
+
+
+def test_live_registry_unavailable_does_not_invent_mapping(monkeypatch):
+    camera = SimpleNamespace()
+    assert capture.capture_instance_registry(camera, lambda *args: pytest.fail("no bytes to publish")) is None
+
+
+@pytest.mark.parametrize("pairs", [[((99, 0, 0, 0), 2), ((2, 0, 0, 0), 3)],
+                                    [((1, 0, 0, 0), 2), ((1, 0, 0, 0), 3)]])
+def test_registry_unknown_or_duplicate_stable_identity_is_rejected(tmp_path, pairs):
+    store = ArtifactStore(tmp_path / "store")
+    info, _, decoders = registry_fixture(store)
+    buffers = info["instance_registry"]["buffers"]
+    raw = [store.load_bytes(ArtifactRef.from_dict(entry["ref"])) for entry in buffers.values()]
+    import struct
+    raw[1] = b"".join(struct.pack("<8I", *key, semantic, 0, 0, 0) for key, semantic in pairs)
+    with pytest.raises(ValueError, match="STABLE_ID_INVALID"):
+        capture.decode_instance_registry(*raw, decoders=(decoders[0], lambda buf: pairs))
+
+
+def test_registry_duplicate_numeric_raw_ids_are_rejected(tmp_path):
+    info, paths, _ = registry_fixture(ArtifactStore(tmp_path / "store"))
+    info["idToLabels"].update({"2": paths["object.a"], "02": paths["object.a"]})
+    with pytest.raises(ValueError, match="INVALID_OR_DUPLICATE"):
+        capture.registry_mapping_info(info)
+
+
+@pytest.mark.parametrize("offset,length", [(0, 1), (23, 1), (24, 100), (25, 1)])
+def test_registry_identifier_label_offsets_are_bounded(offset, length):
+    import struct
+    stable = struct.pack("<6I", 1, 0, 0, 0, length, offset) + b"x" + struct.pack("<I", 1)
+    with pytest.raises(ValueError, match="BOUNDS_OR_DUPLICATE"):
+        capture.decode_instance_registry(stable, bytes(32))
+
+
+def test_registry_duplicate_identifier_entries_rejected():
+    import struct
+    stable = (struct.pack("<6I", 1, 0, 0, 0, 2, 48) * 2 + b"/A" + struct.pack("<I", 2))
+    with pytest.raises(ValueError, match="BOUNDS_OR_DUPLICATE"):
+        capture.decode_instance_registry(stable, bytes(32))
+
+
+def test_registry_empty_stable_table_cannot_label_instance():
+    with pytest.raises(ValueError, match="STABLE_ID_INVALID"):
+        capture.decode_instance_registry(bytes(4), bytes(32))
+
+
+def test_official_instance_decoder_disagreement_is_rejected(tmp_path):
+    store = ArtifactStore(tmp_path / "store")
+    info, _, decoders = registry_fixture(store)
+    raw = [store.load_bytes(ArtifactRef.from_dict(entry["ref"]))
+           for entry in info["instance_registry"]["buffers"].values()]
+    with pytest.raises(ValueError, match="INSTANCE_DECODE_MISMATCH"):
+        capture.decode_instance_registry(*raw, decoders=(decoders[0], lambda buf: []))
+
+
+@pytest.mark.parametrize("device", [None, 0, 1])
+def test_registry_nonhost_or_unconfirmed_pointer_not_dereferenced(device, monkeypatch):
+    import ctypes
+    monkeypatch.setattr(ctypes, "string_at", lambda *args: pytest.fail("nonhost dereference"))
+    with pytest.raises(ValueError, match="HOST_POINTER_UNCONFIRMED"):
+        capture.copy_registry_host_buffer({"outputs:dataPtr": 1, "outputs:bufferSize": 32,
+                                          "outputs:cudaDeviceIndex": device})

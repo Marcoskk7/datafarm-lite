@@ -113,6 +113,174 @@ def native_mapping(info, paths, labels):
     return mapping, background, sorted(set(reasons))
 
 
+
+REGISTRY_SOURCE = "isaac_rtx.StableIdMapPtr+StableIdSemanticIdMapPtr"
+REGISTRY_MEDIA = "application/octet-stream"
+REGISTRY_KIND = "render.native-instance-registry"
+
+
+def _registry_decoders():
+    # Official Lab decoder; never import Isaac/warp during CPU module import.
+    from isaaclab_ov.renderers.ovrtx_annotator_utils import (
+        decode_stable_id_map, decode_stable_id_semantic_id_map,
+    )
+    return decode_stable_id_map, decode_stable_id_semantic_id_map
+
+
+
+def _decode_registry_paths(buffer):
+    """Exact current native layout for CPU recovery, NOT a legacy/runtime fallback.
+
+    Mirrors v3.0.0 tools in source/isaaclab_ov/isaaclab_ov/renderers/
+    ovrtx_annotator_utils.py. Live capture must also use the official decoders.
+    """
+    raw = np.ascontiguousarray(buffer).view(np.uint8).reshape(-1)
+    count = int.from_bytes(raw[-4:].tobytes(), "little")
+    entry_dtype = np.dtype([("id", "<u4", (4,)), ("length", "<u4"), ("offset", "<u4")])
+    end = raw.size - 4
+    entries_end = count * entry_dtype.itemsize
+    if entries_end > end:
+        raise ValueError("NATIVE_REGISTRY_IDENTIFIER_BOUNDS_INVALID")
+    result = {}
+    for entry in raw[:entries_end].view(entry_dtype):
+        key = tuple(int(word) for word in entry["id"])
+        start = int(entry["offset"])
+        stop = start + int(entry["length"])
+        if start < entries_end or stop > end or key in result:
+            raise ValueError("NATIVE_REGISTRY_IDENTIFIER_BOUNDS_OR_DUPLICATE")
+        result[key] = raw[start:stop].tobytes().decode("utf-8").rstrip("\x00").rstrip()
+    return result
+
+
+def _decode_registry_instances(buffer):
+    # Same native 32-byte layout as official decode_stable_id_semantic_id_map.
+    entries = np.ascontiguousarray(buffer).view(np.uint8).reshape(-1).view("<u4").reshape(-1, 8)
+    return [(tuple(int(word) for word in row[:4]), int(row[4])) for row in entries]
+
+def decode_instance_registry(stable, instances, *, decoders=None):
+    """Decode same-frame host snapshots; array index -> ID is the native contract."""
+    if not isinstance(stable, bytes) or not isinstance(instances, bytes):
+        raise ValueError("NATIVE_REGISTRY_BYTES_REQUIRED")
+    if (len(stable) < 4 or not instances or len(instances) % 32
+            or len(stable) + len(instances) > MAX_METADATA_BYTES):
+        raise ValueError("NATIVE_REGISTRY_SIZE_INVALID")
+    decode_paths, decode_instances = decoders or (_decode_registry_paths, _decode_registry_instances)
+    bounded_paths = _decode_registry_paths(np.frombuffer(stable, dtype=np.uint8))
+    paths = bounded_paths if decoders is None else decode_paths(np.frombuffer(stable, dtype=np.uint8))
+    if paths != bounded_paths:
+        raise ValueError("NATIVE_REGISTRY_IDENTIFIER_DECODE_MISMATCH")
+    bounded_pairs = _decode_registry_instances(np.frombuffer(instances, dtype=np.uint8))
+    pairs = bounded_pairs if decoders is None else decode_instances(np.frombuffer(instances, dtype=np.uint8))
+    if pairs != bounded_pairs:
+        raise ValueError("NATIVE_REGISTRY_INSTANCE_DECODE_MISMATCH")
+    if len(pairs) != len(instances) // 32:
+        raise ValueError("NATIVE_REGISTRY_ENTRY_COUNT_INVALID")
+    result = {"0": "BACKGROUND", "1": "UNLABELLED"}
+    seen = set()
+    for index, (stable_id, _semantic_id) in enumerate(pairs):
+        stable_id = tuple(stable_id)
+        path = paths.get(stable_id)
+        if stable_id in seen or not isinstance(path, str) or not path.startswith("/"):
+            raise ValueError("NATIVE_REGISTRY_STABLE_ID_INVALID")
+        seen.add(stable_id)
+        result[str(index + 2)] = path
+    return result
+
+
+def copy_registry_host_buffer(attributes, *, remaining=MAX_METADATA_BYTES):
+    """Validate BEFORE dereferencing the documented native host pointer; copy immediately."""
+    import ctypes
+    if not isinstance(attributes, Mapping):
+        raise ValueError("NATIVE_REGISTRY_ATTRIBUTES_INVALID")
+    # SdRenderVarPtr documents dataPtr as host OR CUDA. Its default is not proof:
+    # require the actual device index (-1 for host) before ctypes dereference.
+    # https://docs.omniverse.nvidia.com/kit/docs/omni.syntheticdata/latest/
+    # GeneratedNodeDocumentation/OgnSdRenderVarPtr.html
+    if attributes.get("outputs:cudaDeviceIndex") != -1:
+        raise ValueError("NATIVE_REGISTRY_HOST_POINTER_UNCONFIRMED")
+    pointer = attributes.get("outputs:dataPtr")
+    size = attributes.get("outputs:bufferSize")
+    if (type(size) is not int or size <= 0 or size > remaining
+            or type(pointer) is not int or pointer <= 0):
+        raise ValueError("NATIVE_REGISTRY_SIZE_OR_POINTER_INVALID")
+    return ctypes.string_at(pointer, size)
+
+
+def capture_instance_registry(camera, publish):
+    """Read both map nodes for this render product only. No cross-frame ID cache."""
+    try:
+        from omni.syntheticdata import SyntheticData
+        rp = camera._render_data.render_product.path
+        decoders = _registry_decoders()
+    except (ImportError, AttributeError):
+        return None
+    snapshots = {}
+    remaining = MAX_METADATA_BYTES
+    for name in ("StableIdMapPtr", "StableIdSemanticIdMapPtr"):
+        try:
+            attributes = SyntheticData.Get().get_node_attributes(
+                name, ["outputs:dataPtr", "outputs:bufferSize", "outputs:cudaDeviceIndex"], rp)
+        except KeyError:
+            return None
+        if not attributes or (attributes.get("outputs:dataPtr") == 0
+                              and attributes.get("outputs:bufferSize") == 0):
+            return None
+        snapshots[name] = copy_registry_host_buffer(attributes, remaining=remaining)
+        remaining -= len(snapshots[name])
+    decoded = decode_instance_registry(*snapshots.values(), decoders=decoders)
+    return {"source": REGISTRY_SOURCE, "render_product": str(rp), "idToLabels": decoded,
+            "memory_space": "host", "cuda_device_index": -1,
+            "buffers": {name: {"ref": publish(REGISTRY_KIND, raw, REGISTRY_MEDIA),
+                               "size_bytes": len(raw)} for name, raw in snapshots.items()}}
+
+
+def registry_mapping_info(info, *, read_buffer=None, decoders=None):
+    """Merge explicit native IDs only after raw/registry consistency and byte verification.
+
+    Raw per-frame metadata remains unchanged on disk. Recovery must re-decode
+    the hash-verified buffers, not trust the persisted decoded table.
+    """
+    if not isinstance(info, Mapping) or "instance_registry" not in info:
+        return info
+    registry = info["instance_registry"]
+    if not isinstance(registry, Mapping) or registry.get("source") != REGISTRY_SOURCE:
+        raise ValueError("NATIVE_REGISTRY_SOURCE_INVALID")
+    decoded = registry.get("idToLabels")
+    if read_buffer is not None:
+        buffers = registry.get("buffers")
+        names = ("StableIdMapPtr", "StableIdSemanticIdMapPtr")
+        if not isinstance(buffers, Mapping) or set(buffers) != set(names):
+            raise ValueError("NATIVE_REGISTRY_BUFFERS_INVALID")
+        raw = []
+        remaining = MAX_METADATA_BYTES
+        for name in names:
+            entry = buffers[name]
+            size = entry.get("size_bytes")
+            if type(size) is not int or size <= 0 or size > remaining:
+                raise ValueError("NATIVE_REGISTRY_SIZE_INVALID")
+            value = read_buffer(entry["ref"], size)
+            if len(value) != size:
+                raise ValueError("NATIVE_REGISTRY_SIZE_MISMATCH")
+            raw.append(value)
+            remaining -= size
+        verified = decode_instance_registry(*raw, decoders=decoders)
+        if decoded != verified:
+            raise ValueError("NATIVE_REGISTRY_DECODE_MISMATCH")
+        decoded = verified
+    if not isinstance(decoded, Mapping):
+        raise ValueError("NATIVE_REGISTRY_MAPPING_INVALID")
+    native = info.get("idToLabels", {})
+    if not isinstance(native, Mapping):
+        raise ValueError("NATIVE_ID_TO_LABELS_INVALID")
+    seen = set()
+    for key, path in native.items():
+        if isinstance(key, bool) or not str(key).isdecimal() or int(key) in seen:
+            raise ValueError("NATIVE_ID_INVALID_OR_DUPLICATE")
+        seen.add(int(key))
+        if decoded.get(str(int(key))) != path:
+            raise ValueError("NATIVE_REGISTRY_ID_PATH_CONFLICT")
+    return {**info, "idToLabels": dict(decoded)}
+
 def measured_camera_world(view, graph, state, descriptor=None):
     """Physical mounts follow measured entities/links; virtual poses stay explicit."""
     if view["kind"] == "virtual":
@@ -544,18 +712,26 @@ class IsaacOnlineCapture:
                     row["raw_invalid_segmentation_ref"] = self._array_file(
                         "render.invalid-native-buffer", raw, "application/x-npy", "segmentation")
                 raise
-            info = camera.data.info.get(SEGMENTATION)
+            info = deepcopy(camera.data.info.get(SEGMENTATION) or {})
+            registry = capture_instance_registry(camera, self._put)
+            if registry is not None:
+                info["instance_registry"] = registry
             checked_metadata = self._metadata_file(info or {})
             checked_metadata.unlink()
-            mapping, background, reasons = native_mapping(info, self.paths, labels)
+            row["native_info"] = self._put_metadata("render.native-segmentation-info", info,
+                media="application/vnd.datafarm.native-renderer-info+json")
             row["segmentation"]["ref"] = self._array_file(
                 "render.instance-labels", labels, "application/x-npy", "segmentation")
+            try:
+                mapping, background, reasons = native_mapping(registry_mapping_info(info), self.paths, labels)
+            except ValueError as exc:
+                row["native_mapping"] = {"labels": [], "background_ids": [], "reliable": False,
+                                         "reason_codes": [str(exc)]}
+                raise
             del labels, raw_ids
             row["native_mapping"] = {"labels": mapping, "background_ids": background,
                                      "reliable": not reasons, "reason_codes": reasons}
             self._journal(view_id, row)
-            row["native_info"] = self._put_metadata("render.native-segmentation-info", info or {},
-                media="application/vnd.datafarm.native-renderer-info+json")
             row["status"] = "complete"
         except Exception as exc:
             row.update(status="partial", reason=f"{type(exc).__name__}: {exc}")

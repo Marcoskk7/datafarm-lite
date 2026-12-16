@@ -36,7 +36,8 @@ from PIL import Image
 
 from datafarm.adapters.render.isaac.online_capture import (
     MAPPING_SCHEMA, SCHEMA, entity_prim_paths, measured_camera_world,
-    native_labels, native_mapping, validate_capture_spec,
+    native_labels, native_mapping, validate_capture_spec, registry_mapping_info,
+    REGISTRY_KIND, REGISTRY_MEDIA, MAX_METADATA_BYTES,
 )
 from datafarm.expert.episode import validate_episode
 from datafarm.ir.common import pose
@@ -148,7 +149,7 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
         used += len(raw)
         return raw
 
-    def artifact(reference, *, kind=None, media=None):
+    def artifact(reference, *, kind=None, media=None, cap=None):
         validate_ref(reference, "original raw reference")
         r = ArtifactRef.from_dict(reference)
         _need((kind is None or r.kind == kind) and (media is None or r.media_type == media),
@@ -156,7 +157,7 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
         suffix = ".json" if r.media_type == "application/json" else ".blob"
         path = root / "sha256" / r.sha256[:2] / (r.sha256 + suffix)
         _need(path.resolve().is_relative_to(root), "foreign artifact path")
-        raw = read_file(path, max_bytes)
+        raw = read_file(path, min(max_bytes, cap) if cap is not None else max_bytes)
         _need(hashlib.sha256(raw).hexdigest() == r.sha256, "original artifact hash mismatch")
         consumed_artifacts[path] = (r.sha256, len(raw))
         return raw
@@ -273,7 +274,9 @@ def recover_observation_capture(*, store, episode_ref, graph, scene_ref, spec,
         labels = native_labels(labels, k["height"], k["width"])
         info = _json(artifact(row["native_info"], kind="render.native-segmentation-info",
                               media="application/vnd.datafarm.native-renderer-info+json"))
-        mapping, background, reasons = native_mapping(info, paths, labels)
+        resolved = registry_mapping_info(info, read_buffer=lambda ref, size: artifact(
+            ref, kind=REGISTRY_KIND, media=REGISTRY_MEDIA, cap=min(size, MAX_METADATA_BYTES)))
+        mapping, background, reasons = native_mapping(resolved, paths, labels)
         _need(not reasons and row.get("native_mapping") == {"labels": mapping, "background_ids": background,
               "reliable": True, "reason_codes": []}, "native mapping integrity mismatch")
         _need("raw_invalid_segmentation_ref" not in row, "invalid native buffer recorded")
