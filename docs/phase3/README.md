@@ -9,8 +9,9 @@ results remain recoverable from the fixed Git snapshot below.
 
 C6 independent wrist calibration, current-format C1 capture/readback, new native
 Q2/Q3 mapping/filtering, and clean-directory restoration have scoped passing
-records. Q4 is **not passed**: the new minimal interaction scene failed physical
-settling checks before usable interaction/occlusion evidence was obtained.
+records. Q4 is **not passed**: a revised minimal scene passed actual settling
+checks (654), but interaction captures 657/659 did not produce a verified
+release or bracketed transient occlusion. Their failed results remain retained.
 Current-source CI and the server full suite pass; Q4 and final review are still
 pending. See the [current final-gap matrix](iteration-04/05-isaac-lab-e2e.md#final-gap-verification-status-2026-12-16).
 The dated historical matrix below describes its original checkpoint, not the

@@ -23,7 +23,7 @@ not evidence of occlusion.
 | C1 single camera | 49 states / 48 actions; 13 periodic + one independent terminal RGB/segmentation sample; source pixels, time, extrinsics and tail [44,48] independently checked | Capture/readback only; execution timeout is not task success. |
 | Q2 full occlusion | New run642: target native ID known in all 14 samples, zero target pixels; quality rejects and downstream export refuses | New evidence only; historical unmapped-target runs remain unqualified. |
 | Q3 view selection | New run644: both views reliably mapped, overhead visible and side invisible; evaluator selects only overhead, 14 RGB samples independently read back from HDF5 | Original LOCAL_IK_NONCONVERGENCE retained; no grasp-success claim. |
-| Q4 transient interaction occlusion | New prepare/plan647 succeeded, but physical check648 failed: object drift 1.711437m and joint4 drift 0.878086rad | Initial scene is not admitted. Actual interaction, bracketed transient occlusion and quality consumption remain unverified. No thresholds or collision geometry were removed. |
+| Q4 transient interaction occlusion | Initial check648 failed; revised current-asset scene654 passed actual settling checks. Capture657 preserved 145 states/144 actions; capture659 preserved 159 states/158 actions, with closing reported blocked and no measured bilateral clamp | Both captures remain unqualified: opening request 0.072m exceeded the exact model maximum 0.07199978989218349m and was rejected. No verified release or bracketed transient occlusion; no robot limits, quality thresholds or collision geometry were relaxed. |
 | Independent restoration | Clean-directory restoration of the explicit asset/source closure, prepared dependencies, HDF5 and original evaluation result verified | Existing isolated interpreters reused; PRoot is weak path isolation, not a fresh runtime installation or strong sandbox. |
 
 Source `5fc58c6` passed both GitHub workflows
@@ -917,7 +917,7 @@ These are software regressions, not retained Q2/Q3 full-geometry acceptance.
 
 
 Final resource-repair validation (2026-12-16): fullsoftware567 SHA256
-`35dc38a5f64beb2f9cd5a2b30ca0406fa74ffa418c9ee41cd3c64bbe486a1b157`.
+`35dc38a5f64beb2f9cd5a2b30ca0406fa74ffa418c9ee41cd3c64be486a1b157`.
 The server tested the latest production/test content, not merely an earlier
 passing snapshot. CI on49756ed also passed both workflows
 [push](https://github.com/Marcoskk7/datafarm-lite/actions/runs/49632008261) and
