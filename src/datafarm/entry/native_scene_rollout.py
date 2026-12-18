@@ -86,8 +86,10 @@ def factory(config, *, seed):
     entry = prepared['assets'][robot['asset_id']]
     descriptor, _ = robot_descriptor(Path(entry['package']), entry['package_asset'])
     profile = ControlProfile.from_dict(settings['control_profile'])
-    model = native.build_scene(graph, packages, solver=settings.get('solver'))
-    host = native.NativeScene(model, graph, descriptor, settings['robot_profile'], profile)
+    clock_kwargs = ({'runtime_physics': settings['runtime_physics']}
+                    if 'runtime_physics' in settings else {})
+    model = native.build_scene(graph, packages, solver=settings.get('solver'), **clock_kwargs)
+    host = native.NativeScene(model, graph, descriptor, settings['robot_profile'], profile, **clock_kwargs)
     from datafarm.scene import layout as layout_tools
     if retained is None:
         nodes = layout_tools.resolve_nodes(layout, records)
@@ -131,7 +133,10 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
     runtime = store.load(ArtifactRef.from_dict(runtime_ref))
     if (runtime_ref != graph['runtime_profile'] or runtime['version'] != host.manifest['version']
             or runtime['binding_sha256'] != host.binding['binding_sha256']
-            or runtime['control_dt_s'] != native.DT or control_profile != host.profile
+            or runtime['control_dt_s'] != host.dt_s
+            or runtime.get('substeps') != host.manifest.get('substeps')
+            or runtime.get('runtime_physics') != host.manifest.get('runtime_physics')
+            or control_profile != host.profile
             or runtime.get('control_profile') != control_profile.to_dict()
             or runtime['solver'] != getattr(host, 'solver_config', None)
             or runtime['physics_dt_s'] != host.model.opt.timestep
@@ -182,7 +187,7 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
         task_ref=task_ref, request_ref=request_ref, original_request_ref=request['original_request_ref'],
         scene_ref=scene_ref, runtime_ref=runtime_ref, expert_ref=expert_ref, task_contract_ref=task_contract_ref,
         asset_refs=[row['record'] for row in graph['assets']], node_ids=list(host.nodes),
-        control_dt_s=native.DT, control_profile=control_profile.to_dict(),
+        control_dt_s=host.dt_s, control_profile=control_profile.to_dict(),
         initialization={'reset': 'host_owned', 'settle_steps': settle_steps, 'state_restore': 'unverified'},
         source_sha256={name: sha256_file(importlib.import_module(name).__file__) for name in
             ('datafarm.entry.native_scene_rollout', 'datafarm.adapters.sim.mujoco_runtime',
@@ -198,7 +203,7 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
         setup['execution_runtime'] = deepcopy(execution_runtime)
     host.reset(initial_joint_positions, settle_steps)
     recorder = EpisodeRecorder(setup, max_steps=control_profile.max_total_control_steps, max_bytes=max_bytes)
-    recorder.initial(host.snapshot(0, native.DT))
+    recorder.initial(host.snapshot(0, host.dt_s))
     host.recorder, host._cancel = recorder, cancelled
     capture, capture_result = None, None
     previous_callback = getattr(host, 'on_state_call', None)

@@ -17,6 +17,27 @@ DT = 1 / 120
 SUBSTEPS = 8
 
 
+def runtime_clock(runtime_physics=None):
+    """Validate an explicit clock without changing the historical module defaults."""
+    if runtime_physics is None:
+        return {'physics_dt_s': DT / SUBSTEPS, 'control_dt_s': DT, 'substeps': SUBSTEPS}
+    keys = {'physics_dt_s', 'control_dt_s', 'substeps'}
+    if not isinstance(runtime_physics, dict) or set(runtime_physics) != keys:
+        raise ValueError('runtime_physics requires physics_dt_s, control_dt_s and substeps')
+    clock = dict(runtime_physics)
+    for key in ('physics_dt_s', 'control_dt_s'):
+        value = clock[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f'{key} must be positive and finite')
+    substeps = clock['substeps']
+    if isinstance(substeps, bool) or not isinstance(substeps, int) or substeps < 1:
+        raise ValueError('substeps must be a positive integer')
+    period = clock['physics_dt_s'] * substeps
+    if not math.isfinite(period) or not math.isclose(period, clock['control_dt_s'], rel_tol=1e-12, abs_tol=0):
+        raise ValueError('control_dt_s must equal physics_dt_s * substeps')
+    return clock
+
+
 def xyzw(q):
     return [float(q[1]), float(q[2]), float(q[3]), float(q[0])]
 
@@ -25,21 +46,27 @@ def wxyz(q):
     return [q[3], *q[:3]]
 
 
-def build_scene(graph, packages, *, solver=None, replay_cameras=()):
+def build_scene(graph, packages, *, solver=None, replay_cameras=(), runtime_physics=None):
     import mujoco
     import numpy as np
 
     solver = solver or {}
-    if set(solver) - {'impratio', 'contact'}:
+    clock = runtime_clock(runtime_physics)
+    if set(solver) - {'impratio', 'contact', 'noslip_iterations'}:
         raise ValueError('unsupported native solver setting')
     spec = mujoco.MjSpec()
-    spec.option.timestep = DT / SUBSTEPS
+    spec.option.timestep = clock['physics_dt_s']
     spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     impratio = solver.get('impratio', 1.0)
     if not np.isfinite(impratio) or impratio <= 0:
         raise ValueError('impratio must be positive and finite')
     spec.option.impratio = impratio
+    if 'noslip_iterations' in solver:
+        noslip = solver['noslip_iterations']
+        if isinstance(noslip, bool) or not isinstance(noslip, int) or noslip < 0:
+            raise ValueError('noslip_iterations must be a nonnegative integer')
+        spec.option.noslip_iterations = noslip
     spec.worldbody.add_geom(name='ground', type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, .1])
     for camera in replay_cameras:
         intrinsic = camera['intrinsics']
@@ -107,14 +134,18 @@ def measured_frame_pose(graph, frame_id, state):
 
 
 class NativeScene:
-    def __init__(self, model, graph, descriptor, robot_profile, control_profile, *, recorder=None, cancelled=None):
+    def __init__(self, model, graph, descriptor, robot_profile, control_profile, *, recorder=None, cancelled=None, runtime_physics=None):
         import mujoco
 
         self.mj, self.model, self.data = mujoco, model, mujoco.MjData(model)
         self.graph, self.profile, self.recorder, self._cancel = graph, control_profile, recorder, cancelled
-        if control_profile.dt_s != DT or abs(model.opt.timestep * SUBSTEPS - DT) > 1e-12:
+        clock = runtime_clock(runtime_physics)
+        if (not math.isclose(control_profile.dt_s, clock['control_dt_s'], rel_tol=0, abs_tol=1e-12)
+                or not math.isclose(model.opt.timestep, clock['physics_dt_s'], rel_tol=0, abs_tol=1e-12)):
             raise ValueError('native model/control clocks differ')
-        self.dt_s, self.control_step, self.step_attempts = DT, 0, 0
+        self.runtime_physics = clock
+        self.dt_s, self.physics_dt_s, self.substeps = clock['control_dt_s'], clock['physics_dt_s'], clock['substeps']
+        self.control_step, self.step_attempts = 0, 0
         self.healthy, self.step_outcome_unknown = True, False
         self.command_pending = False
         self.deadline = None
@@ -146,8 +177,10 @@ class NativeScene:
         self.binding['binding_sha256'] = digest({k: v for k, v in self.binding.items() if k != 'binding_sha256'})
         self.joint_names = control_chain(self.binding)
         self.joint_speed_limits = {j['name']: j['limits']['velocity'] for j in descriptor['joints'] if j['limits']}
-        self.manifest = {'backend': 'mujoco_native', 'version': mujoco.__version__, 'substeps': SUBSTEPS,
+        self.manifest = {'backend': 'mujoco_native', 'version': mujoco.__version__, 'substeps': self.substeps,
                          'binding_sha256': self.binding['binding_sha256']}
+        if runtime_physics is not None:
+            self.manifest['runtime_physics'] = deepcopy(clock)
         self.manifest['sha256'] = digest(self.manifest)
         self.service = TCPMotionService(self.binding, self, self, control_profile)
         self.roots = {name: self.bodies[name + ('/' + descriptor['root_link'] if name == self.robot_node else '/asset_root')]
@@ -416,8 +449,8 @@ class NativeScene:
             ticks = []
             for _ in range(3):
                 check_cancelled()
-                self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
-                shadow_steps += SUBSTEPS
+                self.mj.mj_step(self.model, candidate, nstep=self.substeps)
+                shadow_steps += self.substeps
                 self.mj.mj_forward(self.model, candidate)
                 last_pose, last_width, tick = inspect(candidate, last_pose, last_width)
                 ticks.append(tick)
@@ -433,7 +466,7 @@ class NativeScene:
                 return proposed, dict(schema='native-control-governor/1', trials=trials,
                     adjusted=proposed != original, physical_state_mutated=False, limits_changed=False,
                     prediction_substeps=shadow_steps, prediction_candidates=len(trials),
-                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=24*len(candidates))
+                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=3*self.substeps*len(candidates))
         causes = sorted({c for t in trials for tick in [t, *t['stationary_command_horizon']] for c in tick['rejection_causes']})
         self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
             cause='controller_dynamic_response', rejection_causes=causes, search_exhausted=True,
@@ -448,7 +481,7 @@ class NativeScene:
     def _advance(self):
         import numpy as np
 
-        self.mj.mj_step(self.model, self.data, nstep=SUBSTEPS)
+        self.mj.mj_step(self.model, self.data, nstep=self.substeps)
         self.mj.mj_forward(self.model, self.data)
         if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
             raise ControlFault('SIMULATION_ERROR')
