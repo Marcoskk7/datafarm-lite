@@ -296,6 +296,15 @@ def materialize_routed_plan(store, result, responsibilities, proposal, out_dir, 
         obligations=[r for r in routed['capabilities'] if r['task_index']==index]
         actor_missing=[r for r in obligations if r['scope']=='actor' and r['status']=='missing']
         outer_missing=[r for r in obligations if r['scope']=='outer' and r['status']=='missing']
+        # Execution observations are pending, not pre-run Actor prerequisites.
+        # Preserve the declaration gap; never infer final quality or admission.
+        for obligation in outer_missing:
+            obligation['declaration_status'] = obligation['status']
+            obligation['status'] = 'pending'
+            obligation['evidence_stage'] = ('post_execution_quality' if obligation['kind']=='observation'
+                else 'initialization' if obligation['name']=='legal_initial_xy_variation'
+                else 'execution_recording')
+            obligation['blocks_dev_only'] = False
         status='needs_input' if table['unresolved'] else 'needs_actor_capability' if actor_missing else 'dev_inputs_ready'
         row={'task_id':entry['task_id'],'task_ref':entry['task_ref'],'scene_ref':entry['scene_ref'],
              'status':status,'actor_missing':actor_missing,'outer_missing':outer_missing,

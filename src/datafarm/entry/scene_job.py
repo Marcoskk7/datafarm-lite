@@ -26,7 +26,13 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
     expert_file, output = Path(expert_file), Path(output)
     if output.exists():
         raise ValueError('fresh job output required')
+    dev_only = config.get('dev_only', False)
+    if type(dev_only) is not bool:
+        raise ValueError('explicit boolean development mode required')
     runtime = config.get('expert_runtime')
+    if dev_only and (runtime is None or config.get('judge_freeze') is not None
+                     or config.get('task_contract_ref') is not None):
+        raise ValueError('DEV_ONLY requires PRoot and no formal Judge claim')
     runtime_metadata = None
     if runtime is not None:
         from datafarm.adapters.sandbox.scene_proot import MAX_SCENE_EXPERT_TIMEOUT_S, runtime_record
@@ -56,7 +62,7 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         store = resources['store']
         portable = resources.get('task_contract_ref')
         frozen = config.get('judge_freeze')
-        if runtime is not None:
+        if runtime is not None and not dev_only:
             if (not isinstance(frozen,dict) or set(frozen) != {'directory','sha256'} or portable is None):
                 raise ValueError('PRoot scene job requires an external live Judge freeze and contract')
         def verify_authority():
@@ -113,8 +119,10 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         recorder_entry = record_scene_episode
         if 'native_host' in resources:
             from datafarm.entry.native_scene_rollout import record_native_episode
-            if frozen is None or portable is None:
+            if not dev_only and (frozen is None or portable is None):
                 raise ValueError('native production requires a live external Judge freeze')
+            if dev_only:
+                resources['dev_only'] = True
             recorder_entry = record_native_episode
         if dependencies is not None and runtime_dependencies(runtime)!=dependencies:
             raise ValueError('selected runtime dependency manifest changed before recording')
