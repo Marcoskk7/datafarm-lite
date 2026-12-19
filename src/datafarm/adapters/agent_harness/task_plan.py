@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from datafarm.adapters.agent_harness.codex.structured import structured_call, validate_config
+from datafarm.adapters.llm import responses
 from datafarm.kernel.io import sha256_text
 from datafarm.task.planning import proposal_schema, validate_proposal
 
@@ -25,9 +26,14 @@ ROLE = "task-planner"
 
 
 class TaskPlanProvider:
-    def __init__(self, config: Mapping[str, Any], *, call: Any = structured_call,
-                 output_tokens: int = 5000) -> None:
-        self.config = validate_config(config)
+    def __init__(self, config: Mapping[str, Any], *, call: Any = None,
+                 output_tokens: int = 5000, transport: str = 'codex') -> None:
+        if transport not in ('codex', 'responses'):
+            raise ValueError('Explicit codex or responses planning transport required')
+        self.transport = transport
+        self.config = responses.validate_config(config) if transport == 'responses' else validate_config(config)
+        if call is None:
+            call = responses.structured_call if transport == 'responses' else structured_call
         if not callable(call) or type(output_tokens) is not int or not 1 <= output_tokens <= 16000:
             raise ValueError("planner needs a structured call and a bounded token budget")
         self.call, self.output_tokens = call, output_tokens

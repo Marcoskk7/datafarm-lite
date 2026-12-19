@@ -1,0 +1,57 @@
+"""Explicit FYP transport and typed materialization; scripted provider fixture."""
+import json
+from pathlib import Path
+import pytest
+from b_contract_fixtures import planning_fixture
+from datafarm.adapters.agent_harness.task_plan import TaskPlanProvider
+from datafarm.entry.task_plan import plan_request, materialize_plan
+
+
+def response_config(tmp_path):
+    return {'work_root':str(tmp_path/'responses'),'base_url':'https://example.invalid/v1',
+            'api_key_env':'TEST_PRIVATE_TOKEN','model':'fixed-test-model','timeout_s':10}
+
+
+def test_explicit_transport_preserves_default_and_rejects_unknown(tmp_path):
+    assert TaskPlanProvider({'work_root':str(tmp_path/'codex')}).transport=='codex'
+    p=TaskPlanProvider(response_config(tmp_path),transport='responses')
+    assert p.call.__module__=='datafarm.adapters.llm.responses'
+    with pytest.raises(ValueError,match='transport'):
+        TaskPlanProvider({},transport='arbitrary')
+
+
+def test_unseen_task_typed_projection_resume_and_immutable_inputs(tmp_path):
+    store,_,scene,cap,context,proposal=planning_fixture(tmp_path)
+    calls=[]
+    def scripted(req,**kw):
+        calls.append(req)
+        return kw['validator'](proposal,req)
+    args=dict(request_yaml=tmp_path/'request.yaml',scene_refs=[scene],capabilities=[cap],
+        scene_group_id=context['scene_group_id'],store=store,out_dir=tmp_path/'plan',
+        provider_config=response_config(tmp_path),approve_model=True,transport='responses',call=scripted)
+    result=plan_request(**args)
+    assert result['identity']['transport']=='responses' and len(calls)==1
+    index=materialize_plan(store,result,tmp_path/'plan')
+    row=next(x for x in index['tasks'] if x['status']=='planned')
+    public_path=tmp_path/'plan'/result['operation_id']/'inputs'/row['inputs']['public-task']
+    public=json.loads(public_path.read_text())
+    assert public['request_id']==context['request']['request_id']
+    assert set(r['id'] for k in ('goals','constraints','forbidden_shortcuts') for r in public[k])==set(
+        ['request.demand',*[r['id'] for k in ('goals','constraints','forbidden_shortcuts','variation')
+                           for r in context['request'].get(k,[])]])
+    assert plan_request(**args)==result and len(calls)==1
+    assert materialize_plan(store,result,tmp_path/'plan')==index
+    public_path.write_text('{}')
+    with pytest.raises(ValueError):materialize_plan(store,result,tmp_path/'plan')
+    assert len(calls)==1
+
+
+def test_failed_planner_never_reissues_paid_invocation(tmp_path):
+    store,_,scene,cap,context,proposal=planning_fixture(tmp_path);calls=[]
+    def broken(*a,**kw):calls.append(1);raise RuntimeError('explicit simulated model failure')
+    args=dict(request_yaml=tmp_path/'request.yaml',scene_refs=[scene],capabilities=[cap],
+        scene_group_id=context['scene_group_id'],store=store,out_dir=tmp_path/'plan',
+        provider_config=response_config(tmp_path),approve_model=True,transport='responses',call=broken)
+    with pytest.raises(RuntimeError):plan_request(**args)
+    with pytest.raises(RuntimeError,match='pending/failed'):plan_request(**args)
+    assert len(calls)==1

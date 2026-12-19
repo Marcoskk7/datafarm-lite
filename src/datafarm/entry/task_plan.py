@@ -22,7 +22,7 @@ SOURCE_MODULES = ("datafarm.entry.task_plan", "datafarm.adapters.inputs.request_
                   "datafarm.task.planning", "datafarm.task.request_profile", "datafarm.cap.public_task",
                   "datafarm.kernel.identifiers", "datafarm.kernel.schema", "datafarm.kernel.store", "datafarm.kernel.io",
                   "datafarm.ir.scene_graph", "datafarm.ir.asset_record", "datafarm.ir.common",
-                  "datafarm.grounding.quantities")
+                  "datafarm.grounding.quantities", "datafarm.adapters.llm.responses")
 
 
 def _source_pin() -> dict[str, str]:
@@ -41,7 +41,8 @@ def _bind_loaded_result(store: ArtifactStore, result: Mapping[str, Any]) -> dict
 def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]],
                  capabilities: list[Mapping[str, Any]], scene_group_id: str, store: ArtifactStore,
                  out_dir: str | Path, provider_config: Mapping[str, Any], approve_model: bool = False,
-                 max_model_calls: int = 1, output_tokens: int = 5000, call: Any = None) -> dict[str, Any]:
+                 max_model_calls: int = 1, output_tokens: int = 5000, call: Any = None,
+                 transport: str = 'codex') -> dict[str, Any]:
     """A bounded planning API. Configuration/approval are host arguments, never YAML fields.
 
     Completed calls are reused after validation. A pending/failed operation is not
@@ -54,7 +55,13 @@ def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]
         raise ValueError("invalid planning token budget")
     from datafarm.adapters.agent_harness.codex.structured import validate_config
 
-    validate_config(provider_config)
+    if transport not in ('codex', 'responses'):
+        raise ValueError('Explicit codex or responses planning transport required')
+    if transport == 'responses':
+        from datafarm.adapters.llm import responses
+        responses.validate_config(provider_config)
+    else:
+        validate_config(provider_config)
     if type(max_model_calls) is not int or max_model_calls < 1:
         raise ValueError("planning call budget must be a positive integer")
     request, request_ref = load_request(request_yaml, store)
@@ -64,7 +71,7 @@ def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]
     model_config = {k: v for k, v in provider_config.items() if k != "work_root"}
     # Host executable/config locators are represented by a digest, not copied to artifacts.
     identity = {"context_sha256": sha256_json(context), "source_sha256": sha256_json(pin),
-                "provider_config_sha256": sha256_json(model_config), "output_tokens": output_tokens}
+                "provider_config_sha256": sha256_json(model_config), "output_tokens": output_tokens, "transport": transport}
     operation_id = storage_key("task-plan", identity)
     folder = Path(out_dir) / operation_id
     cached = folder / "result.json"
@@ -105,7 +112,7 @@ def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]
         raise ValueError("a model proposal requires explicit host approval; YAML grants none")
     config = dict(provider_config)
     config["work_root"] = str(folder / "provider")
-    provider = TaskPlanProvider(config, output_tokens=output_tokens, **({"call": call} if call is not None else {}))
+    provider = TaskPlanProvider(config, output_tokens=output_tokens, transport=transport, call=call)
     recovered = None
     try:
         folder.mkdir(parents=True, exist_ok=False)
@@ -131,9 +138,13 @@ def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]
             caller_sha = sha256_text(Path(importlib.import_module("datafarm.adapters.agent_harness.task_plan").__file__)
                                      .read_text(encoding="utf-8"))
             # TaskPlanProvider 不经网关调用，传输指纹为 None；与 structured_call 用同一身份函数
-            port_identity = structured.call_identity(context, schema=proposal_schema(context), system=SYSTEM,
-                output_tokens=output_tokens, config=provider.config, source_digest=caller_sha, role=ROLE,
-                transport_fingerprint=None)
+            identity_args = dict(schema=proposal_schema(context), system=SYSTEM,
+                output_tokens=output_tokens, config=provider.config, source_digest=caller_sha, role=ROLE)
+            if transport == 'responses':
+                from datafarm.adapters.llm import responses
+                port_identity = responses.call_identity(context, **identity_args)
+            else:
+                port_identity = structured.call_identity(context, **identity_args, transport_fingerprint=None)
             receipt_dir = Path(config["work_root"]) / port_identity
             if (not (receipt_dir / "decision.json").is_file()
                     or read_json(receipt_dir / "receipt.json").get("status") != "complete"):
@@ -171,6 +182,36 @@ def plan_request(*, request_yaml: str | Path, scene_refs: list[Mapping[str, Any]
         raise
 
 
+def materialize_plan(store: ArtifactStore, result: Mapping[str, Any], out_dir: str | Path) -> dict[str, Any]:
+    """Publish verified plan refs as immutable consumer inputs, without model calls."""
+    result = _bind_loaded_result(store, result)
+    root = Path(out_dir) / result['operation_id'] / 'inputs'
+    table = store.load(ArtifactRef.from_dict(result['table_ref']))
+    publics = {store.load(ArtifactRef.from_dict(r))['task_id']: r for r in result['public_task_refs']}
+    entries = []
+    for entry in table['tasks']:
+        if entry['status'] != 'planned':
+            entries.append({'task_id': entry['task_id'], 'status': entry['status']})
+            continue
+        directory = root / entry['task_id']
+        public_ref = publics[entry['task_id']]
+        values = {'task-ref': entry['task_ref'], 'scene-ref': entry['scene_ref'],
+                  'task': store.load(ArtifactRef.from_dict(entry['task_ref'])),
+                  'scene': store.load(ArtifactRef.from_dict(entry['scene_ref'])),
+                  'public-task': store.load(ArtifactRef.from_dict(public_ref))}
+        paths = {}
+        for name, value in values.items():
+            target = directory / (name + '.json')
+            if any(p.is_symlink() for p in (target, *target.parents)):
+                raise ValueError('Planned consumer inputs cannot be symlinks')
+            write_once_json(target, value)
+            paths[name] = target.relative_to(root).as_posix()
+        entries.append({'task_id': entry['task_id'], 'status': 'planned', 'inputs': paths})
+    index = {'operation_id': result['operation_id'], 'table_ref': result['table_ref'], 'tasks': entries}
+    write_once_json(root / 'index.json', index)
+    return index
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Plan request tasks from explicit A SceneGraph refs; no execution")
     parser.add_argument("--request", required=True)
@@ -181,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--approve-model", action="store_true")
     parser.add_argument("--max-model-calls", type=int, default=1)
     parser.add_argument("--output-tokens", type=int, default=5000)
+    parser.add_argument("--transport", choices=("codex", "responses"), default="codex")
     args = parser.parse_args(argv)
     from datafarm.task.request_profile import object_fields
 
@@ -190,7 +232,9 @@ def main(argv: list[str] | None = None) -> int:
         result = plan_request(request_yaml=args.request, scene_refs=group["scene_refs"],
             capabilities=group["capabilities"], scene_group_id=group["scene_group_id"],
             store=ArtifactStore(args.store), out_dir=args.output, provider_config=read_json(args.provider_config),
-            approve_model=args.approve_model, max_model_calls=args.max_model_calls, output_tokens=args.output_tokens)
+            approve_model=args.approve_model, max_model_calls=args.max_model_calls, output_tokens=args.output_tokens,
+            transport=args.transport)
+        materialize_plan(ArtifactStore(args.store), result, args.output)
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (ValueError, RuntimeError, OSError) as exc:
