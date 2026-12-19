@@ -50,6 +50,33 @@ def configured_provider(config, factory=None):
     return getattr(importlib.import_module(module), name)(config)
 
 
+def compose_inputs(args):
+    # Explicit current originals only; no task-name inference or prior-run discovery.
+    originals = {k: read_json(getattr(args, k)) for k in ('task', 'scene', 'observations', 'cases')}
+    owners = read_json(args.requirement_owners) if args.requirement_owners else None
+    fields = ('store', 'initial_state', 'runtime_config')
+    supplied = [getattr(args, key) is not None for key in fields]
+    if any(supplied) and (not all(supplied) or owners is None):
+        raise ValueError('Public assembly requires store, initial-state, runtime-config and requirement-owners together')
+    if all(supplied):
+        if getattr(args, 'runtime_scene', None):
+            raise ValueError('Do not combine derived public assembly with a separate runtime-scene')
+        from datafarm.kernel.store import ArtifactStore
+        from datafarm.judge.input_assembly import assemble_public_input
+        paths = {k: getattr(args, k) for k in originals}
+        paths.update(initial_state=args.initial_state, runtime_config=args.runtime_config,
+                     requirement_owners=args.requirement_owners)
+        return assemble_public_input(**originals, requirement_owners=owners,
+            initial_state=read_json(args.initial_state), store=ArtifactStore(args.store),
+            runtime_config=read_json(args.runtime_config), public_paths=paths)
+    inputs = build_input(*[originals[k] for k in ('task', 'scene', 'observations', 'cases')],
+                         **({'requirement_owners': owners} if owners is not None else {}))
+    deps = {'input-' + k: getattr(args, k) for k in originals}
+    if args.requirement_owners:
+        deps['input-requirement-owners'] = args.requirement_owners
+    return {'inputs': inputs, 'runtime_scene': None, 'dependencies': deps}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog='python -m datafarm.entry.judge_cli', description=__doc__)
     subs = parser.add_subparsers(dest='command', required=True)
@@ -64,6 +91,12 @@ def main(argv=None) -> int:
     build.add_argument('--case-scene-root', type=Path, help='Explicit root for source-bound case scenes')
     build.add_argument('--dependencies', type=Path, help='Host mapping of dependency names to local files')
     build.add_argument('--max-candidates', type=int, default=3)
+    assemble = subs.add_parser('assemble', help='Validate and source-bind public inputs without a model call')
+    for flag in ('task', 'scene', 'observations', 'cases', 'store', 'initial-state',
+                 'runtime-config', 'requirement-owners', 'output'):
+        assemble.add_argument('--' + flag, type=Path, required=True)
+    for flag in ('store', 'initial-state', 'runtime-config', 'requirement-owners'):
+        build.add_argument('--' + flag, type=Path)
     for command in ('evaluate', 'verify', 'attach'):
         child = subs.add_parser(command)
         child.add_argument('--bundle', type=Path, required=True)
@@ -93,7 +126,7 @@ def main(argv=None) -> int:
                                help='Evaluate predicates diagnostically; preserve recorded execution failure/non-admission')
             child.add_argument('--classify-execution', action='store_true',
                                help='Append a source-bound execution classification reference; preserve raw JudgeResult')
-    for child in (build, *[subs.choices[name] for name in
+    for child in (build, assemble, *[subs.choices[name] for name in
                            ('evaluate', 'verify', 'attach', 'bind-episode-contract', 'evaluate-recorded')]):
         child.add_argument('--binary-geometry-policy', type=Path,
                            help='Explicit host-owned binary-geometry-policy/1; never read from Episode')
@@ -137,13 +170,27 @@ def main(argv=None) -> int:
                         output['classification_ref'] = classification_ref
                     write_json(args.output, output)
                 return 0
+            if args.command == 'assemble':
+                if args.output.exists():
+                    raise ValueError('Use a new assembly directory; original receipts are immutable')
+                composition = compose_inputs(args)
+                # Create only after every original/geometry/ownership binding validates.
+                args.output.mkdir(parents=True, exist_ok=False)
+                for key, value in composition.items():
+                    if key == 'dependencies':
+                        value = {k: str(p) for k, p in value.items()}
+                    write_json(args.output / (key.replace('_', '-') + '.json'), value)
+                print(json.dumps({'status': 'assembled', 'output': str(args.output),
+                    'model_called': False, 'judge_frozen': False, 'collection_authorized': False}))
+                return 0
             if args.command == 'build':
-                inputs = build_input(read_json(args.task), read_json(args.scene), read_json(args.observations),
-                                     read_json(args.cases))
-                # 连同确切输入文件存入冻结依赖，防止只绑定模型看见的摘要而丢失上游原件。
-                deps = {'input-' + k: getattr(args, k) for k in ('task', 'scene', 'observations', 'cases')}
+                composition = compose_inputs(args)
+                inputs, deps = composition['inputs'], composition['dependencies']
                 if args.dependencies:
-                    deps.update(read_json(args.dependencies))
+                    extra = read_json(args.dependencies)
+                    if not isinstance(extra, dict) or set(extra) & set(deps):
+                        raise ValueError('Extra dependencies must not replace public originals')
+                    deps.update(extra)
                 if args.runtime_scene:
                     deps['input-runtime-scene'] = args.runtime_scene
                 trust = read_json(args.responses_host_trust) if args.responses_host_trust else None
@@ -153,7 +200,7 @@ def main(argv=None) -> int:
                     from datafarm.judge.manifest import trusted_responses_execution
                     trusted_responses_execution({}, trust)  # validate host policy before a paid call
                 provider = configured_provider(read_json(args.provider_config), args.provider_factory)
-                result = JudgeCompiler(provider, max_candidates=args.max_candidates, trusted_responses=trust).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
+                result = JudgeCompiler(provider, max_candidates=args.max_candidates, trusted_responses=trust).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=composition['runtime_scene'] if composition['runtime_scene'] is not None else read_json(args.runtime_scene) if args.runtime_scene else None)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['status'] == 'frozen' else 2
             if args.command == 'evaluate':

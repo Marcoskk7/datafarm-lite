@@ -14,7 +14,7 @@ No reset/upstream wholesale merge/Phase4 dependency; old evidence remains immuta
 
 The thin wrapper delegates the retained `entry.e2e` stage process, locks and hash resume.
 It does NOT yet generate host-stage configs autonomously: that and the two pending
-Grounding/Actor entry points below remain implementation work, not delivered autonomy.
+Actor entry point below remain implementation work, not delivered autonomy.
 Existing CLI/tool modules stay authoritative; no second production stack.
 A dry plan verifies routing only and never counts as physics/model/admission evidence.
 Collection contains no request/planner/scene/Judge-build/Expert-development calls.
@@ -27,7 +27,7 @@ No fixture/fake/direct-host Expert/diagnostic evaluation can substitute in this 
 | request | entry.request_cli | sentence to request.yaml and original-source record |
 | scene | entry.scene_author_cli | request/robot/assets to validated scene; MuJoCo visual gate currently unsupported |
 | task-plan | entry.task_plan | YAML + real scene refs/capabilities to Task IR/public brief |
-| grounding | entry.phase35_grounding (pending) | robot/scenario checks and capabilities; simulation implementation stays G-owned |
+| grounding | entry.phase35_grounding | robot/scenario checks and capabilities; simulation implementation stays G-owned |
 | judge | entry.judge_cli build | source-bound observation/geometry and independent cases to reviewed freeze |
 | expert | entry.phase35_actor (pending) | current public inputs/workspace to actual FYP tools and original xh broker |
 | holdout | entry.expert_cli eval-holdout | frozen submission to original secret evaluation |
@@ -117,3 +117,61 @@ Real planner retry passed wire schema but failed because every requirement was
 both covered and unresolved; host validation correctly rejected overlap. Prompt
 now distinguishes semantic ambiguity from unavailable execution capability.
 No third model call at this checkpoint. Both original failures are preserved.
+
+
+## Current v2 caller checkpoint (not S2 acceptance)
+
+G/J/A first modules and A DEV_ONLY completion/source-normalization followups are
+integrated. `entry.judge_cli build` now accepts exact `--requirement-owners` and
+optional `--store --initial-state --runtime-config` together. It delegates existing
+`judge.input_assembly`, preserving all parent requirements, deriving only supported
+source geometry/clocks, and binding original paths as freeze dependencies. Extra
+operator dependencies cannot replace these originals. No model/threshold/physical
+success or formal trust is inferred from assembly.
+
+A separate deterministic receipt command uses the SAME composition function:
+
+```bash
+python -m datafarm.entry.judge_cli assemble \
+  --task <original-task.json> --scene <original-scene.json> \
+  --observations <observation-contract.json> --cases <independent-cases.json> \
+  --store <artifact-store> --initial-state <actual-initial-state.json> \
+  --runtime-config <bound-runtime.json> --requirement-owners <source-owners.json> \
+  --output <new-immutable-output-directory>
+```
+
+Actual remote CLI assembly passed with current public originals; this reuses the
+retained historical public task, NOT the new FYP r3 task. No Judge model, Reviewer,
+freeze, physics rerun or collection occurred. The two actual-material regression
+tests also pass when `PHASE35_V2_JUDGE_RUN` selects the explicitly supplied source
+materials. Their earlier skip was a missing test invocation input, not an accepted
+unsupported requirement.
+
+A adds `complete_dev` to end a successful author self-check without another model
+call or formal submission. It requires exact current source, all configured debug
+seeds and digest-bound execution readback. This is DEV_ONLY and cannot substitute
+for independent Judge/host acceptance. CRLF transport normalizes before immutable
+candidate-byte hashing. Original Broker, PRoot/formal gates, limits and hidden
+partition remain unchanged; real FYP tool execution still awaits caller lifecycle.
+
+Actual targeted invocation:
+`python -m pytest -q --tb=short tests/test_phase35_v2_judge_entry.py tests/test_phase35_judge_host_trust_cli.py tests/test_judge_cli_host_scene.py tests/test_judge_cli_measurement_policy.py`
+returned **73 passed / 1.34 s / rc0**.
+
+Actual caller combination (explicit public-material environment enabled):
+`python -m pytest -q --tb=short -rs tests/test_phase35_v2_judge_entry.py tests/test_phase35_v2_judge_assembly.py tests/test_phase35_v2_judge_ownership.py tests/test_phase35_v2_actor_completion.py tests/test_phase35_v2_actor_tools.py tests/test_phase35_v2_routing.py tests/test_e2e_runner.py`
+returned **135 passed / 28.33 s / rc0 / no skips**. Tests use scripted model/Broker
+ports except actual source-material assembly; they do not establish real autonomy.
+
+Preserved real results: planner r1/r2 failed host validation; r3 compiled but is
+`needs_capability`. Its new task is not silently reclassified. Native preparation
+formal entry passed DEV_ONLY (7.881 s wall, 7.38 s physics) at `f4966d9e`, with legal
+open/close/micro motion; task qualification and collection authorization are false.
+Actual configuration .002 s physics/.02 s control/10 steps, implicitfast/elliptic,
+Newton 100/impratio10/noslip0 remains unchanged.
+
+Remaining: automatic requirement ownership and host capability assembly, actual
+Actor entry with original ONE Broker lifecycle, native scene visual gate, real
+Judge/Reviewer freeze (autonomous3/3 already used; engineering0/2), secret Holdout,
+new-task migration, production reuse and independent multiview/HDF5 quality.
+These missing items block COMPLETE; old truths/failures and Phase4 are retained.
