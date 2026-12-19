@@ -224,3 +224,30 @@ def build_tool_session(*, provider, task, engine, library, config, ledger_dir,
         config=config,ledger_dir=ledger_dir,public_files=public_files,policy=policy,
         admit=admit,submit_guard=submit_guard,dev_only=dev_only,native=native,
         max_tools=max_tools,wall_s=wall_s)
+
+
+def build_tool_session_from_config(config, *, provider, task, engine, library,
+                                   policy, admit, submit_guard=None):
+    """JSON-config bridge for I0 entry; execution ports stay trusted Python objects.
+
+    This function neither reads an adapter/Judge nor launches a model or broker.
+    Search/round/whole-task limits are still the caller's pinned budgets; no
+    transport selector, task proposal, gate override or production-stage routing.
+    DEV_ONLY deliberately defaults true and never permits formal submit.
+    """
+    allowed = {'search', 'ledger_dir', 'public_files', 'dev_only', 'native', 'max_tools', 'wall_s'}
+    if (not isinstance(config, dict) or set(config)-allowed
+            or not {'search','ledger_dir','public_files'} <= set(config)):
+        raise ValueError('Explicit tool search/ledger/public manifest config required')
+    if not isinstance(config['search'], dict):
+        raise ValueError('Tool search must use existing SearchConfig fields')
+    if (not isinstance(config['ledger_dir'], str) or not Path(config['ledger_dir']).is_absolute()
+            or not isinstance(config['public_files'], dict)):
+        raise ValueError('Absolute private ledger and explicit public manifest required')
+    if not callable(getattr(provider, 'call', None)) or not isinstance(getattr(provider, 'config', None), dict):
+        raise ValueError('Existing explicit Responses provider config/call port required')
+    return build_tool_session(provider=provider, task=task, engine=engine, library=library,
+        config=config['search'], ledger_dir=config['ledger_dir'], public_files=config['public_files'],
+        policy=policy, admit=admit, submit_guard=submit_guard,
+        dev_only=config.get('dev_only', True), native=config.get('native', True),
+        max_tools=config.get('max_tools', 64), wall_s=config.get('wall_s', 600))

@@ -361,3 +361,50 @@ def test_static_ast_error_has_source_bound_repair_evidence_without_rollout(tmp_p
         new=s.state['candidate']
         assert apply(s,'patch_candidate',parent_sha256=new,old='None',new='0')['status']=='rejected'
     assert b.attempts==0
+
+
+def test_json_config_bridge_uses_existing_ports_without_launch(tmp_path):
+    from datafarm.adapters.agent_harness.cap_session import build_tool_session_from_config
+    original,b,kw=setup(tmp_path)
+    kw['provider'].call=lambda *a,**k:pytest.fail('factory cannot call model')
+    config={'search':kw['config'],'ledger_dir':str(kw['ledger_dir']),
+            'public_files':kw['public_files'],'max_tools':8,'wall_s':40}
+    ports={k:kw[k] for k in ('provider','task','engine','library','policy','admit')}
+    session=build_tool_session_from_config(config,**ports)
+    assert session.provider is kw['provider'] and session.engine is kw['engine']
+    assert session.dev_only is True and session.native is True
+    assert session.max_tools==8 and session.wall_s==40 and b.attempts==0
+    assert not (session.root/'state.json').exists()
+    with session.locked():
+        assert apply(session,'submit',sha256='f'*64)['status']=='rejected'
+
+
+@pytest.mark.parametrize('change',['override','relative','missing','search','provider'])
+def test_json_bridge_refuses_unsafe_or_implicit_config(tmp_path,change):
+    from datafarm.adapters.agent_harness.cap_session import build_tool_session_from_config
+    s,b,kw=setup(tmp_path)
+    config={'search':kw['config'],'ledger_dir':str(kw['ledger_dir']),'public_files':kw['public_files']}
+    kw['provider'].call=lambda *a,**k:pytest.fail('no paid call')
+    ports={k:kw[k] for k in ('provider','task','engine','library','policy','admit')}
+    if change=='override': config['isolation']='none'
+    if change=='relative': config['ledger_dir']='relative'
+    if change=='missing': del config['search']
+    if change=='search': config['search']=[]
+    if change=='provider': ports['provider']=SimpleNamespace(config={},decide=lambda *a:None)
+    with pytest.raises(ValueError): build_tool_session_from_config(config,**ports)
+    assert b.attempts==0
+
+
+def test_no_judge_proot_gate_still_rejects_even_with_dev_outcome():
+    from datafarm.expert.adapter import validate_proot_rollout
+    from datafarm.expert.util import ConfigError
+    from datafarm.expert.rollout import dev_outcome_file
+    options={'--factory':'/public/factory.py','--factory-sha256':'b'*64,'--config':'/public/runtime.json',
+        '--config-sha256':'a'*64,'--expert':'{run_dir}/expert_snapshot.py:Expert','--seed':'{seed}',
+        '--attempt-id':'{attempt_id}','--output':'{run_dir}/native-parent/native'}
+    raw={'isolation':{'rollout':{'mode':'proot','acknowledge_weak_isolation':True}},
+        'rollout':{'trusted_scene':{'entry':'datafarm.entry.scene_job','configuration_sha256':'a'*64,
+            'factory_sha256':'b'*64},'sim':{'argv':['/public/python','-m','datafarm.entry.scene_job',
+            *[v for pair in options.items() for v in pair]]},'dev_outcome':{'file':'execution.json'}},'verifier':{}}
+    assert dev_outcome_file(raw['rollout'],'dev')=='execution.json'
+    with pytest.raises(ConfigError,match='independently frozen structured Judge'): validate_proot_rollout(raw)
