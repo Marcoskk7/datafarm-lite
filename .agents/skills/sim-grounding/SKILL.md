@@ -5,6 +5,27 @@ description: Reconstruct and validate the task-relevant robot, cameras, scene an
 
 # Automatic scene and physics adaptation
 
+## Simulation-native Lite requests
+
+For a YAML-only request use the bound robot package, actual compiled scene and
+measured simulation readback. Record unavailable real calibration as unknown.
+Do not request real footage as a prerequisite or claim hardware correspondence.
+Use the authorized development workspace to read public robot/controller source,
+write task-specific diagnostics and run them through the configured simulator.
+Before handing off, measure task-relevant capabilities separately from static
+scene admission. Start with unloaded gripper response and small TCP motion for
+grasping, then check contact, lift, retention and release on development layouts.
+For doors measure hinge travel and handle reach; for multiple arms check each
+arm and their shared workspace. Use applicable checks only. Record the model,
+clock, reset, command and measured response including failures. Supply public
+capabilities and units through the supported public task fields. Preserve
+evidence in the run workspace, outside the private Judge and holdout trees.
+If a probe fails, classify the first failure and vary one explanatory factor.
+Do not spend Expert repairs on unresolved actuator or scene faults. Reuse results
+only for unchanged relevant model, physics, controller and scene inputs.
+
+## Additional steps for real evidence, when provided
+
 First read the complete input, and list the parameters that have evidence and the items that cannot be identified. Prefer reusing verifiable robot URDF/mesh,
 joint order/limits, gripper dimensions and existing calibration; these are device assets, not a requirement for the user to write a task adapter.
 A robot that is not among the deployment's assets arrives with the input as a URDF package: run `tools/check_robot_package.py` (links, joints,

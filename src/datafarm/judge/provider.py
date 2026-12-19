@@ -27,7 +27,13 @@ episode is the current source-bound judge-episode/1. Its top-level keys are exac
 schema_version, task_id, task_revision, scene_ref, node_ids, units, frame_id,
 control_dt_s, state_trace, actions, contacts, events and termination{status,
 reason_code,trace_complete}; contacts equals [s["contacts"] for s in state_trace].
-inputs.development_case_summary[*].layout shows these fields from a real episode.
+Each development_case_summary layout describes its development episode.
+For each key listed in copy_from_first_layout, copy that exact field from
+development_case_summary[0].layout. All other fields come from this layout.
+Revision development_windows are sparse diagnostics only. Each contact_preview
+shows at most six rows, pose_preview at most six entities. Missing samples never imply absence or continuity.
+Use the full runtime episode to establish event order. A detached state alone
+cannot date release. Preserve unknown prerequisites and known violations.
 All evidence_fields are JSON-encoded arrays of exact key segments, NOT dot
 paths: ["state_trace","entities","object.a","position_m"] keeps object.a intact.
 Each state_trace entry has exactly control_step, time_s, units, frame_id,

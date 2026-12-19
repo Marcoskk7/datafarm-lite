@@ -48,9 +48,75 @@ def model_inputs(inputs, composition=None):
         layout=episode_layout(c['episode']),
         scene_binding={'embedded_sha256': sha(c['scene_metadata'])} if 'scene_metadata' in c else c.get('scene_metadata_ref'))
         for c in inputs['development_cases']]
+    # Keep the first template verbatim for independent keyframe expansion.
+    # Only identical top-level fields are shared. Missing fields stay missing.
+    summaries = value['development_case_summary']
+    for row in summaries[1:]:
+        base = summaries[0]['layout']
+        layout = row['layout']
+        shared = [k for k in layout if k in base and sha(base[k]) == sha(layout[k])]
+        if shared:
+            row['copy_from_first_layout'] = shared
+            for key in shared:
+                del layout[key]
     if composition is not None:
         value['scene_composition'] = deepcopy(composition)
     return value
+
+
+def repair_evidence(cases, reports):
+    """Small temporal windows from failed public development cases only.
+
+    Contact changes are observations, never inferred release or grasp labels.
+    No selection of independent reviewer cases or holdout traces.
+    """
+    failed = {r['id'] for r in reports if not r['passed']}
+    evidence = []
+    for case in cases:
+        if case['id'] not in failed:
+            continue
+        states = case['episode'].get('state_trace')
+        # Malformed fixtures can be intentional error controls. An optional
+        # preview must not hide the original host error or invent observations.
+        if not states or not isinstance(states, list):
+            continue
+        from datafarm.ir.episode_state import validate_state
+        try:
+            for state in states:
+                validate_state(state)
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+        changes = []
+        previous = None
+        for i, state in enumerate(states):
+            contacts = state['contacts']
+            pairs = contacts['rows']
+            signature = (contacts['availability'], contacts['coverage'],
+                         None if pairs is None else frozenset(
+                             (r['body_a'], r['body_b'], r['dist_m'] <= 0) for r in pairs))
+            if i and signature != previous:
+                changes.append(i)
+            previous = signature
+        selected = {0, len(states)-1}
+        for i in changes[:2] + changes[-2:]:
+            selected.update((i-1, i))
+        rows = []
+        for i in sorted(selected):
+            state = states[i]
+            contacts = state['contacts']
+            pairs = contacts['rows']
+            rows.append(dict(control_step=state['control_step'], time_s=state['time_s'],
+                             tcp=state['robot'].get('tcp'), gripper=state['robot'].get('gripper'),
+                             pose_preview={name: {k: entity.get(k) for k in
+                                           ('availability','position_m','quaternion_xyzw')}
+                                           for name, entity in list(state['entities'].items())[:6]},
+                             availability=contacts['availability'], coverage=contacts['coverage'],
+                             row_count=None if pairs is None else len(pairs),
+                             contact_preview=None if pairs is None else pairs[:6]))
+        evidence.append(dict(id=case['id'], contact_changes=len(changes), samples=rows))
+        if len(evidence) == 2:
+            break
+    return evidence
 
 
 def episode_layout(episode):
@@ -560,6 +626,7 @@ class JudgeCompiler:
                     failure = dict(version=number, status='validation_failed', reason=str(exc))
                     if (folder / 'host-tests.json').exists():
                         failure['host_tests'] = read_json(folder / 'host-tests.json')
+                        failure['development_windows'] = repair_evidence(development_cases, failure['host_tests'])
                     write_json(folder / 'failure.json', failure)
                     state['attempts'].append(failure)
                     feedback = [dict(candidate=read_json(folder / 'candidate.json') if (folder / 'candidate.json').exists() else None,

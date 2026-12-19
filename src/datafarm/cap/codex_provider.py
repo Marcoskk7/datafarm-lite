@@ -85,7 +85,7 @@ submission once on hidden seeds, so write the check to match the task, not to pa
 '''
 
 
-def response_schema(role, api=None):
+def response_schema(role, api=None, *, allow_probe=False):
     text = {'type': 'string'}
     if role == 'distiller':
         skill = dict(type='object', additionalProperties=False,
@@ -104,6 +104,8 @@ def response_schema(role, api=None):
                  episode_id={'type':['string','null']},
                  event_ids={'type':'array','items':{'type':'integer'}},
                  proposal_applied_as_written={'type':['boolean','null']})
+    if allow_probe and role == 'actor':
+        props['action']['enum'].append('probe')
     return dict(type='object', additionalProperties=False, properties=props, required=list(props))
 
 
@@ -112,6 +114,8 @@ def public_request(request):
     allowed = {'role','task','skills','top_programs','residual_failures',
                'other_hypotheses_this_generation','inspected_evidence','inspections_remaining',
                'instruction','failed_examples','winner','observation_mode','self_check'}
+    if isinstance(request, dict) and request.get('role') == 'actor':
+        allowed.update(('development_probes','probes_remaining'))
     if not isinstance(request, dict) or set(request)-allowed:
         raise ValueError('Unexpected or private provider request fields')
     value = deepcopy(request)
@@ -146,6 +150,15 @@ def public_request(request):
     return value
 
 
+def validate_probe(value):
+    if (not isinstance(value.get('code'), str) or not value['code'].strip()
+            or len(value['code']) > 24000 or value.get('event_ids') != []
+            or any(value.get(k) is not None for k in ('check','episode_id','proposal_applied_as_written'))
+            or any(not isinstance(value.get(k), str) or not value[k].strip()
+                   for k in ('hypothesis','expected_failure'))):
+        raise ValueError('Invalid probe program or diagnostic evidence request')
+
+
 def validate_decision(value, request):
     if not isinstance(value, dict):
         raise ValueError('Codex did not return an object')
@@ -157,7 +170,11 @@ def validate_decision(value, request):
             from .library import SkillLibrary
             SkillLibrary.lint(value['skill'], request['task']['api'])
         return value
-    if value.get('action') == 'propose':
+    if value.get('action') == 'probe':
+        if role != 'actor' or not request.get('probes_remaining'):
+            raise ValueError('Probe unavailable')
+        validate_probe(value)
+    elif value.get('action') == 'propose':
         if (not isinstance(value.get('code'), str) or not 1 <= len(value['code']) <= 24000
                 or not isinstance(value.get('hypothesis'), str) or not value['hypothesis'].strip()
                 or not isinstance(value.get('expected_failure'), str) or not value['expected_failure'].strip()):
@@ -192,7 +209,15 @@ class CodexProvider:
 
     def decide(self, request):
         request = public_request(request)
-        schema = response_schema(request['role'], request.get('task', {}).get('api'))
-        return self.call(request, config=self.config, system=SYSTEM, schema=schema, validator=validate_decision,
+        enabled = bool(request.get('probes_remaining'))
+        schema = response_schema(request['role'], request.get('task', {}).get('api'), allow_probe=enabled)
+        system = SYSTEM
+        if enabled:
+            system += ('\nException for diagnostics: even without prior episodes, action=probe may supply '
+                       'a short executable task program in code, hypothesis and expected_failure. '
+                       'Set event_ids=[], episode_id/check/proposal_applied_as_written=null. '
+                       'The host runs this on a debug seed. Inspect development_probes before proposing. '
+                       'The first propose still follows the self_check contract.')
+        return self.call(request, config=self.config, system=system, schema=schema, validator=validate_decision,
                          role=request['role'], source_digest=digest(Path(__file__).read_text(encoding='utf-8')),
                          gateway=self.gateway)

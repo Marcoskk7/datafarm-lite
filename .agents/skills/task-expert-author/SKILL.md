@@ -5,6 +5,23 @@ description: Generate a new task adapter and expert, then improve the observatio
 
 # Write and iterate a new task expert
 
+## Phase 3 development mode
+
+Keep the outer coding agent responsible for reading the public robot API,
+running grounding diagnostics, and supplying a compatible skill library.
+Check retrieved-skills.json after retrieval. If empty, record cold start and
+check API compatibility rather than inventing a skill. Guidance never replaces
+writing the task expert. Keep independent Judge evidence private.
+
+When using the broker-backed CaP CLI, set max_probes to 2 in the search config
+for active development if the existing rollout and model budgets permit.
+The Actor can submit a short diagnostic expert via probe before proposing a
+candidate, then inspect its debug events. Save and compare actual measurements,
+not commanded state. The operator may supply --self-check for a known public
+development check. A probe never counts as a scored candidate or task success.
+The formal harness admission, execution sandbox and hidden tests still apply.
+For repeated collection use the frozen expert, not the development loop.
+
 The orchestration/task-design role first generates the adapter, brief, seeded init and an independent judge; only after
 review and freezing is the expert-harness started for the restricted author. The author role text is in prompts/roles/task-expert-author.md.
 The orchestrating agent configures the adapter; no human fills it in by hand.
