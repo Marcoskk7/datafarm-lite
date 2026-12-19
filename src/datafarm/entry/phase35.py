@@ -166,6 +166,12 @@ def capability_obligations(context, proposal, responsibilities):
     value=validate_responsibilities(responsibilities['proposal'],{'planning':context,'proposal':proposal})
     if responsibilities['source_proposal_sha256']!=sha256_json(proposal):
         raise ValueError('Capability routing differs from original proposal')
+    expected_owners=requirement_owners(context['request'],
+        {r['requirement_id']:r['owners'] for r in value['requirements']})
+    if responsibilities['requirement_owners']!=expected_owners or \
+            responsibilities.get('semantic_review')!='unverified' or \
+            responsibilities.get('collection_authorized') is not False:
+        raise ValueError('Responsibility source or verification status differs')
     members={m['scene_id']:m for m in context['members']};rows=[]
     for row in value['capabilities']:
         member=members[proposal['tasks'][row['task_index']]['scene_id']];cap=member['capabilities']
@@ -230,8 +236,20 @@ def main(argv=None):
     for name in ('request','scene-group','proposal','store','provider-config','output'):
         route.add_argument('--'+name,type=Path,required=True)
     route.add_argument('--approve-model',action='store_true')
+    materialize = sub.add_parser('materialize-routed', help='Retained task proposal plus verified responsibility result; no model')
+    for name in ('plan-result','responsibilities','proposal','store','output'):
+        materialize.add_argument('--'+name,type=Path,required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == 'materialize-routed':
+            from datafarm.kernel.io import read_json
+            from datafarm.kernel.store import ArtifactStore
+            from datafarm.entry.task_plan import materialize_routed_plan
+            import json
+            result=materialize_routed_plan(ArtifactStore(args.store),read_json(args.plan_result),
+                read_json(args.responsibilities),read_json(args.proposal),args.output)
+            print(json.dumps(result,ensure_ascii=False))
+            return 0
         if args.command == 'route-requirements':
             from datafarm.adapters.inputs.request_yaml import load_request
             from datafarm.kernel.store import ArtifactStore

@@ -212,6 +212,55 @@ def materialize_plan(store: ArtifactStore, result: Mapping[str, Any], out_dir: s
     return index
 
 
+def materialize_routed_plan(store, result, responsibilities, proposal, out_dir):
+    # Preserve original immutable task/table/proposal; only check strategy-side needs
+    # for public DEV preparation. Outer missing obligations cannot disappear.
+    from copy import deepcopy
+    from datafarm.entry.phase35 import capability_obligations
+    result=_bind_loaded_result(store,result)
+    table=store.load(ArtifactRef.from_dict(result['table_ref']))
+    request=store.load(ArtifactRef.from_dict(table['request_ref']))
+    caps=[store.load(ArtifactRef.from_dict(r)) for r in table['capability_refs']]
+    members=load_scene_group(store,table['scene_refs'],caps)
+    context=build_context(request,table['request_ref'],table['scene_group_id'],members)
+    if responsibilities['identity']['input_sha256'] != sha256_json(
+            {'planning':context,'proposal':proposal}):
+        raise ValueError('Routed materialization original context differs')
+    proposal=validate_proposal(proposal,context)
+    if sha256_json(proposal)!=result['proposal_sha256'] or table['identity']['proposal_sha256']!=result['proposal_sha256']:
+        raise ValueError('Routed materialization original proposal differs')
+    routed=capability_obligations(context,proposal,responsibilities)
+    root=Path(out_dir)/storage_key('routed-plan',{'table_ref':result['table_ref'],
+        'responsibility_sha256':sha256_json(responsibilities)})
+    rows=[]
+    for index,entry in enumerate(table['tasks']):
+        obligations=[r for r in routed['capabilities'] if r['task_index']==index]
+        actor_missing=[r for r in obligations if r['scope']=='actor' and r['status']=='missing']
+        outer_missing=[r for r in obligations if r['scope']=='outer' and r['status']=='missing']
+        status='needs_input' if table['unresolved'] else 'needs_actor_capability' if actor_missing else 'dev_inputs_ready'
+        row={'task_id':entry['task_id'],'task_ref':entry['task_ref'],'scene_ref':entry['scene_ref'],
+             'status':status,'actor_missing':actor_missing,'outer_missing':outer_missing,
+             'original_status':entry['status'],'collection_authorized':False}
+        if status=='dev_inputs_ready':
+            scoped=deepcopy(entry)
+            scoped['status']='planned'
+            scoped['needed_apis']=[r['name'] for r in obligations if r['scope']=='actor' and r['kind']=='api']
+            scoped['needed_observations']=[r['name'] for r in obligations if r['scope']=='actor' and r['kind']=='observation']
+            member=next(m for m in members if m['scene_id']==entry['scene_id'])
+            document=store.document(ArtifactRef.from_dict(entry['task_ref']))
+            public=project_public_task(document.payload,scoped,request,table['request_ref'],member)
+            ref=store.put_json('cap-public-task',public)
+            row['public_task_ref']=ref.to_dict()
+            write_once_json(root/entry['task_id']/'public-task.json',public)
+            write_once_json(root/entry['task_id']/'task.json',store.load(ArtifactRef.from_dict(entry['task_ref'])))
+        rows.append(row)
+    index={'source_table_ref':result['table_ref'],'source_proposal_sha256':result['proposal_sha256'],
+        'responsibility_sha256':sha256_json(responsibilities),'requirement_owners':routed['requirements'],
+        'tasks':rows,'semantic_review':'unverified','collection_authorized':False}
+    write_once_json(root/'index.json',index)
+    return index
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Plan request tasks from explicit A SceneGraph refs; no execution")
     parser.add_argument("--request", required=True)

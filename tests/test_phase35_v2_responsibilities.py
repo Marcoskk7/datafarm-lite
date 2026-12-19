@@ -37,7 +37,10 @@ def test_responsibility_rejects_source_loss_or_success_claim(tmp_path,bad):
 def test_recording_not_actor_api_but_outer_missing_preserved(tmp_path):
     c,p,v=fixture(tmp_path);p['tasks'][0]['needed_apis'].append('record.continuous')
     v['capabilities'].append({'task_index':0,'kind':'api','name':'record.continuous','owners':['host','quality']})
-    r={'proposal':v,'source_proposal_sha256':sha256_json(p),'requirement_owners':[]}
+    from datafarm.entry.phase35 import requirement_owners
+    r={'proposal':v,'source_proposal_sha256':sha256_json(p),
+       'requirement_owners':requirement_owners(c['request'],{x['requirement_id']:x['owners'] for x in v['requirements']}),
+       'semantic_review':'unverified','collection_authorized':False}
     out=capability_obligations(c,p,r)
     assert out['capabilities'][-1]['status']=='missing' and out['capabilities'][-1]['scope']=='outer'
     assert all(row['status']=='declared_available' for row in out['capabilities'][:-1])
