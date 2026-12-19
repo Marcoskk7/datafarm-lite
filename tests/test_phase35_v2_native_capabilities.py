@@ -114,7 +114,7 @@ def test_missing_state_fields_and_contact_coverage_not_fabricated(tmp_path):
     del state['entities'][entity]['position_m']
     state['contacts']=dict(availability='unavailable',coverage='unknown',rows=None)
     value=call(env); obs=observations(value)
-    for key in ('state.robot.tcp','state.robot.joints','state.robot.gripper','state.contacts',f'state.entities.{entity}.pose'):
+    for key in ('state.robot.tcp','state.robot.joints.j1','state.robot.joints.gripper_joint','state.robot.gripper','state.contacts',f'state.entities.{entity}.pose'):
         assert obs[key]['availability']=='unavailable' and obs[key]['reason']
     for key in ('state.contacts.force','state.contacts.position','state.contacts.normal'):
         assert obs[key]['availability']=='unavailable'
@@ -175,7 +175,7 @@ def test_inconsistent_live_clock_and_width_rejected(tmp_path):
     with pytest.raises(ValueError,match='range/binding differs'):
         call(env)
 
-@pytest.mark.parametrize('budget',[{'max_actions':31,'max_steps':100,'max_wall_s':5},{'max_actions':10,'max_steps':601,'max_wall_s':5},{'max_actions':10,'max_steps':100,'max_wall_s':11}])
+@pytest.mark.parametrize('budget',[{'max_actions':31,'max_steps':100,'max_wall_s':5},{'max_actions':10,'max_steps':601,'max_wall_s':5}])
 def test_budget_cannot_exceed_native_envelope(tmp_path,budget):
     store,ref,host,actions,_=fixture(tmp_path)
     with pytest.raises(ValueError,match='budgets exceed'):
@@ -283,3 +283,71 @@ def test_repeated_capability_reads_preserve_host_and_return_detached_records(tmp
     assert second['api']['robot.observe']!='mutated outside host'
     assert (env[2].graph,env[2].binding,env[-1])==before
     assert env[2].control_step==env[2].step_attempts==env[2].service.calls==0
+
+
+def test_program_wall_1500_is_not_single_motion_wall_30(tmp_path):
+    from dataclasses import replace
+    env=fixture(tmp_path)
+    env[2].profile=replace(env[2].profile,max_wall_time_s=30)
+    store,ref,host,actions,_=env
+    profile_before=host.profile.to_dict()
+    budget=dict(max_actions=10,max_steps=100,max_wall_s=1500)
+    value=native_from_host(store,ref,host,actions,budgets=budget)
+    assert value['control_budgets']==budget
+    assert 'max_wall_time_s <= 30' in value['api']['robot.move_tcp']
+    assert 'per-motion wall limit=30 s' in value['api']['robot.move_gripper']
+    assert 'whole-program wall allowance' in value['api']['robot.capabilities']
+    assert host.profile.to_dict()==profile_before  # no per-motion relaxation
+
+
+def test_stricter_approved_program_wall_is_preserved_not_enlarged(tmp_path):
+    env=fixture(tmp_path)
+    store,ref,host,actions,_=env
+    budget=dict(max_actions=10,max_steps=100,max_wall_s=2)
+    value=native_from_host(store,ref,host,actions,budgets=budget)
+    assert value['control_budgets']['max_wall_s']==2
+    assert host.profile.max_wall_time_s==10
+
+
+@pytest.mark.parametrize('wall',[0,-1,True,'1500',float('nan'),float('inf'),3601])
+def test_invalid_or_over_executor_program_wall_rejected(tmp_path,wall):
+    store,ref,host,actions,_=fixture(tmp_path)
+    with pytest.raises(ValueError):
+        native_from_host(store,ref,host,actions,budgets=dict(max_actions=10,max_steps=100,max_wall_s=wall))
+
+
+def test_mixed_robot_q_dq_units_are_per_named_joint_including_master(tmp_path):
+    value=call(fixture(tmp_path))
+    obs=observations(value)
+    assert 'state.robot.joints' not in obs  # raw vector mixes rad and m
+    assert obs['state.robot.joints.j1']['unit']=='rad'
+    assert obs['state.robot.joints.gripper_joint']['unit']=='m'
+    assert all(obs[f'state.robot.joints.j{i}']['availability']=='available' for i in range(1,7))
+    assert 'including mimic/master readback' in value['api']['robot.observe']
+    assert 'rad/s or m/s' in value['api']['robot.observe']
+
+
+def test_homogeneous_arm_only_joint_vector_keeps_rad_alias(tmp_path):
+    value=call(fixture(tmp_path,gripper=False))
+    obs=observations(value)
+    assert obs['state.robot.joints']['unit']=='rad'
+    assert obs['state.robot.joints']['availability']=='available'
+
+
+def test_mixed_joint_alias_selects_by_name_not_array_index(tmp_path):
+    env=fixture(tmp_path)
+    robot=env[-1]['robot']
+    robot['joint_names']=list(reversed(robot['joint_names']))
+    robot['q']=[0.01]*len(robot['joint_names'])
+    robot['dq']=[0.02]*len(robot['joint_names'])
+    obs=observations(call(env))
+    assert obs['state.robot.joints.j1']['unit']=='rad'
+    assert obs['state.robot.joints.gripper_joint']['unit']=='m'
+    assert all(o['availability']=='available' for k,o in obs.items() if k.startswith('state.robot.joints.'))
+
+
+def test_mixed_joint_missing_q_coverage_never_looks_measured(tmp_path):
+    env=fixture(tmp_path)
+    env[-1]['robot']['q']=[]
+    obs=observations(call(env))
+    assert all(o['availability']=='unavailable' for k,o in obs.items() if k.startswith('state.robot.joints.'))

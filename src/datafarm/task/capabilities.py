@@ -254,7 +254,8 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
 
     Read-only: no reset, physics step, model tuning or private config publication.
     The trusted caller supplies approved budgets; they are bounded here by the
-    remaining native motion envelope, not granted by this function. NativeScene
+    remaining native call/step envelope, not granted by this function. Whole-program
+    wall budget is independent of the per-motion profile deadline. NativeScene
     stores its SceneGraph in ``graph``. Source compatibility is not task success.
     """
     import keyword
@@ -308,9 +309,14 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
     remaining = live.get('remaining_control_steps')
     if (type(remaining) is not int or remaining < 0
             or approved['max_steps'] > remaining
-            or approved['max_actions'] > profile.max_calls - host.service.calls
-            or approved['max_wall_s'] > profile.max_wall_time_s):
+            or approved['max_actions'] > profile.max_calls - host.service.calls):
         raise ValueError('public budgets exceed remaining native envelope')
+    # scene_execution.run_expert bounds the entire program to <=3600 seconds.
+    # profile.max_wall_time_s bounds EACH motion from its own start timestamp.
+    # Caller must supply the stricter approved run/executor deadline; never
+    # substitute the per-motion value or enlarge an approved run budget here.
+    if approved['max_wall_s'] > 3600:
+        raise ValueError('public wall budget exceeds native program executor ceiling')
     bound_gripper = host.binding['semantics'].get('gripper')
     master = bound_gripper['master_joint'] if bound_gripper else None
     if bound_gripper and (not graph['robot'].get('gripper') or master not in controlled):
@@ -370,7 +376,22 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
                           and all(r[k] is None or r[k] in {n['node_id'] for n in graph['nodes']} for k in ('a', 'b'))
                           and all(isinstance(r[k], str) for k in ('body_a', 'body_b'))
                           for r in contacts.get('rows', [])))
-    arm = controlled - ({master} if master else set())
+    source_joints = {j['name']: j for j in host.binding['descriptor']['joints'] if j['type'] != 'fixed'}
+    native_names = list(host.binding['joint_names'])
+    if (len(native_names) != len(set(native_names)) or any(n not in source_joints
+            or source_joints[n]['type'] not in ('revolute', 'prismatic') for n in native_names)):
+        raise ValueError('native named joint type/unit coverage differs')
+    units = {n: 'm' if source_joints[n]['type'] == 'prismatic' else 'rad' for n in native_names}
+    # Native robot.q/dq include master AND passive/mimic joints. An arm-only
+    # revolute check must not assign rad to that mixed-unit raw vector.
+    result['observations'] = [o for o in result['observations']
+                              if o['id'] != 'state.robot.joints' and not o['id'].startswith('state.robot.joints.')]
+    if native_names and len(set(units.values())) == 1:
+        result['observations'].append(dict(id='state.robot.joints', availability='available',
+                                          unit=units[native_names[0]], frame_id=host.robot_node))
+    else:
+        result['observations'].extend(dict(id='state.robot.joints.'+n, availability='available',
+                                          unit=units[n], frame_id=host.robot_node) for n in native_names)
     for obs in result['observations']:
         oid = obs['id']
         ok = False
@@ -381,7 +402,7 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
             ok = (bound_gripper is not None and isinstance(g, Mapping) and is_finite_number(g.get('width_m'))
                   and g.get('width_range_m') == bound_gripper['width_range_m'])
         elif oid == 'state.robot.joints':
-            ok = joint_coverage(robot, arm, native_robot=True)
+            ok = joint_coverage(robot, native_names, native_robot=True)
         elif oid.startswith('state.robot.joints.'):
             ok = joint_coverage(robot, [oid.removeprefix('state.robot.joints.')], native_robot=True)
         elif oid == 'state.contacts':
@@ -436,11 +457,17 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
             'state.entities.<node>.joints[.name] -> entities[node].joints rows(name,q,dq,unit); '
             'state.entities.<node>.links -> entities[node].links[name]; state.contacts -> contacts.availability/coverage/rows '
             '(a,b,body_a,body_b,dist_m). Missing fields are unavailable, not zero. Contact coverage=' + str(contacts.get('coverage', 'unknown'))
-            + '. Snapshot time_s=control_step*control_dt_s, not necessarily absolute physics time after settling.'),
+            + '. Named joint q units from source descriptor=' + str(units)
+            + '; corresponding dq uses rad/s or m/s. Mixed raw q/dq arrays are not uniformly rad; '
+            + 'per-joint observation aliases select by joint_names, including mimic/master readback. '
+            + 'Snapshot time_s=control_step*control_dt_s, not necessarily absolute physics time after settling.'),
         'robot.capabilities': (
             'capabilities() reads live SceneActions availability/remaining_control_steps, TCP model frame, '
             'effective gripper width interval and speed policy. control_dt_s=' + str(live['control_dt_s'])
-            + '; measured_speed_policy=' + live['measured_speed_policy'] + '. Does not grant task qualification or collection.'),
+            + '; measured_speed_policy=' + live['measured_speed_policy']
+            + f'; control_budgets.max_wall_s={approved["max_wall_s"]} is whole-program wall allowance, '
+            + f'not per-motion max_wall_time_s={profile.max_wall_time_s}. '
+            + 'Caller enforces its approved run deadline independently. Does not grant task qualification or collection.'),
     }
     common = (f'max_control_steps <= {profile.max_control_steps}; settle_steps >= {profile.settle_steps}; '
               f'position_tolerance_m <= {profile.position_tolerance_m}; model position/velocity/numerical protections remain hard. ')
@@ -458,7 +485,7 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
             + f'tolerance default={min(.001, profile.position_tolerance_m)} m; settle_steps >= {profile.settle_steps}. '
             + "Full request requires schema_version='gripper-motion-request/1', width_m,speed_m_s,tolerance_m,settle_steps,max_control_steps; "
             + f'speed_m_s <= {profile.max_linear_speed_m_s}; tolerance_m <= {profile.position_tolerance_m}; '
-            + f'max_control_steps <= {profile.max_control_steps}. '
+            + f'max_control_steps <= {profile.max_control_steps}; per-motion wall limit={profile.max_wall_time_s} s. '
             + 'Request speeds are not model velocity limits. SETTLED/BLOCKED is not stable grasp/task success; original model protections retained.')
     result['api'] = api
     result['program_contract'] = dict(
