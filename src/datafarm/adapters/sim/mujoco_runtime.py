@@ -17,6 +17,40 @@ DT = 1 / 120
 SUBSTEPS = 8
 
 
+def runtime_clock(runtime_physics=None):
+    """Validate an explicit clock without changing the historical module defaults."""
+    if runtime_physics is None:
+        return {'physics_dt_s': DT / SUBSTEPS, 'control_dt_s': DT, 'substeps': SUBSTEPS}
+    keys = {'physics_dt_s', 'control_dt_s', 'substeps'}
+    if not isinstance(runtime_physics, dict) or set(runtime_physics) != keys:
+        raise ValueError('runtime_physics requires physics_dt_s, control_dt_s and substeps')
+    clock = dict(runtime_physics)
+    for key in ('physics_dt_s', 'control_dt_s'):
+        value = clock[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f'{key} must be positive and finite')
+    substeps = clock['substeps']
+    if isinstance(substeps, bool) or not isinstance(substeps, int) or substeps < 1:
+        raise ValueError('substeps must be a positive integer')
+    period = clock['physics_dt_s'] * substeps
+    if not math.isfinite(period) or not math.isclose(period, clock['control_dt_s'], rel_tol=1e-12, abs_tol=0):
+        raise ValueError('control_dt_s must equal physics_dt_s * substeps')
+    return clock
+
+
+def _prediction_fault(trials):
+    # Exploratory candidate failure does not prove every candidate position-unsafe.
+    causes = [{cause for tick in [trial, *trial['stationary_command_horizon']]
+               for cause in tick.get('hard_rejection_causes', tick['rejection_causes'])} for trial in trials]
+    union = set().union(*causes)
+    position_feasible = [i for i, reasons in enumerate(causes) if 'POSITION_UNSAFE' not in reasons]
+    reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR'
+              if union & {'NONFINITE_STATE', 'SIMULATION_WARNING'}
+              else 'CONTROL_POSITION_UNACHIEVABLE' if causes and not position_feasible
+              else 'CONTROL_SPEED_UNACHIEVABLE')
+    return reason, position_feasible
+
+
 def xyzw(q):
     return [float(q[1]), float(q[2]), float(q[3]), float(q[0])]
 
@@ -25,21 +59,27 @@ def wxyz(q):
     return [q[3], *q[:3]]
 
 
-def build_scene(graph, packages, *, solver=None, replay_cameras=()):
+def build_scene(graph, packages, *, solver=None, replay_cameras=(), runtime_physics=None):
     import mujoco
     import numpy as np
 
     solver = solver or {}
-    if set(solver) - {'impratio', 'contact'}:
+    clock = runtime_clock(runtime_physics)
+    if set(solver) - {'impratio', 'contact', 'noslip_iterations'}:
         raise ValueError('unsupported native solver setting')
     spec = mujoco.MjSpec()
-    spec.option.timestep = DT / SUBSTEPS
+    spec.option.timestep = clock['physics_dt_s']
     spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     impratio = solver.get('impratio', 1.0)
     if not np.isfinite(impratio) or impratio <= 0:
         raise ValueError('impratio must be positive and finite')
     spec.option.impratio = impratio
+    if 'noslip_iterations' in solver:
+        noslip = solver['noslip_iterations']
+        if isinstance(noslip, bool) or not isinstance(noslip, int) or noslip < 0:
+            raise ValueError('noslip_iterations must be a nonnegative integer')
+        spec.option.noslip_iterations = noslip
     spec.worldbody.add_geom(name='ground', type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, .1])
     for camera in replay_cameras:
         intrinsic = camera['intrinsics']
@@ -107,14 +147,18 @@ def measured_frame_pose(graph, frame_id, state):
 
 
 class NativeScene:
-    def __init__(self, model, graph, descriptor, robot_profile, control_profile, *, recorder=None, cancelled=None):
+    def __init__(self, model, graph, descriptor, robot_profile, control_profile, *, recorder=None, cancelled=None, runtime_physics=None):
         import mujoco
 
         self.mj, self.model, self.data = mujoco, model, mujoco.MjData(model)
         self.graph, self.profile, self.recorder, self._cancel = graph, control_profile, recorder, cancelled
-        if control_profile.dt_s != DT or abs(model.opt.timestep * SUBSTEPS - DT) > 1e-12:
+        clock = runtime_clock(runtime_physics)
+        if (not math.isclose(control_profile.dt_s, clock['control_dt_s'], rel_tol=0, abs_tol=1e-12)
+                or not math.isclose(model.opt.timestep, clock['physics_dt_s'], rel_tol=0, abs_tol=1e-12)):
             raise ValueError('native model/control clocks differ')
-        self.dt_s, self.control_step, self.step_attempts = DT, 0, 0
+        self.runtime_physics = clock
+        self.dt_s, self.physics_dt_s, self.substeps = clock['control_dt_s'], clock['physics_dt_s'], clock['substeps']
+        self.control_step, self.step_attempts = 0, 0
         self.healthy, self.step_outcome_unknown = True, False
         self.command_pending = False
         self.deadline = None
@@ -146,8 +190,10 @@ class NativeScene:
         self.binding['binding_sha256'] = digest({k: v for k, v in self.binding.items() if k != 'binding_sha256'})
         self.joint_names = control_chain(self.binding)
         self.joint_speed_limits = {j['name']: j['limits']['velocity'] for j in descriptor['joints'] if j['limits']}
-        self.manifest = {'backend': 'mujoco_native', 'version': mujoco.__version__, 'substeps': SUBSTEPS,
+        self.manifest = {'backend': 'mujoco_native', 'version': mujoco.__version__, 'substeps': self.substeps,
                          'binding_sha256': self.binding['binding_sha256']}
+        if runtime_physics is not None:
+            self.manifest['runtime_physics'] = deepcopy(clock)
         self.manifest['sha256'] = digest(self.manifest)
         self.service = TCPMotionService(self.binding, self, self, control_profile)
         self.roots = {name: self.bodies[name + ('/' + descriptor['root_link'] if name == self.robot_node else '/asset_root')]
@@ -329,6 +375,12 @@ class NativeScene:
         slop = self.profile.measured_joint_position_slop
         bounds = {name: self.binding['effective_position_limits'][name] for name in joint_limits}
         shadow_steps = 0
+        report_speed = self.profile.measured_speed_policy == 'report'
+        # Requested/profile speed caps are advisory only under report. Source
+        # robot speeds remain independent hard bounds, including passive fingers.
+        model_speeds = self._model_speed_limits() if report_speed else {}
+        if report_speed:
+            self._check_model_motion()
 
         def check_cancelled():
             if self.cancelled():
@@ -368,12 +420,38 @@ class NativeScene:
             dp, dr = pose_error(last_pose, current_pose)
             positions = {name: float(data.qpos[self.joints[self.robot_prefix+name].qposadr[0]]) for name in joint_limits}
             signed = {name: float(data.qvel[self.joints[self.robot_prefix+name].dofadr[0]]) for name in joint_limits}
+            # All bound joints are facts only here; passive mimic joints are
+            # not new command targets and their measurements are never idealized.
+            observed_joints = {}
+            for joint in self.binding['descriptor']['joints']:
+                name = joint['name']
+                if name not in self.binding['joint_index']:
+                    continue
+                live = self.joints[self.robot_prefix+name]
+                q = float(data.qpos[live.qposadr[0]])
+                mimic = joint['mimic']
+                residual = None
+                if mimic:
+                    master = self.joints[self.robot_prefix+mimic['joint']]
+                    residual = q-mimic['offset']-mimic['multiplier']*float(data.qpos[master.qposadr[0]])
+                observed_joints[name] = dict(q=q, dq=float(data.qvel[live.dofadr[0]]),
+                    qpos_address=int(live.qposadr[0]), dof_address=int(live.dofadr[0]),
+                    observation_index=self.binding['joint_index'][name],
+                    effective_bounds=self.binding['effective_position_limits'][name],
+                    mimic_residual=residual, commanded=name in joint_limits)
             warnings = data.warning.number.tolist()
             finite_state = bool(np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()
                                 and np.isfinite(data.ctrl).all() and np.isfinite([dp, dr]).all())
-            position_ok = all(bounds[n] is None or bounds[n][0]-slop <= q <= bounds[n][1]+slop for n,q in positions.items())
+            position_violations = [dict(joint=n, measured=q, lower=bounds[n][0], upper=bounds[n][1],
+                below_limit=max(0., bounds[n][0]-q), above_limit=max(0., q-bounds[n][1]),
+                qpos_address=int(self.joints[self.robot_prefix+n].qposadr[0]),
+                dof_address=int(self.joints[self.robot_prefix+n].dofadr[0]), observation_index=indices[n])
+                for n,q in positions.items() if bounds[n] is not None
+                and not bounds[n][0]-slop <= q <= bounds[n][1]+slop]
+            position_ok = not position_violations
             width = self._gripper_width(data) if gripper_width_limit is not None else None
             width_delta = abs(width-last_width) if width is not None else None
+            finite_state = finite_state and (width is None or math.isfinite(width))
             width_safe = (width is None or (math.isfinite(width)
                           and width_delta <= gripper_width_limit*self.dt_s+1e-6))
             causes = []
@@ -383,14 +461,30 @@ class NativeScene:
             if not position_ok: causes.append('POSITION_UNSAFE')
             if dp/self.dt_s > linear_limit+1e-6 or dr/self.dt_s > angular_limit+1e-6: causes.append('TCP_SPEED_UNSAFE')
             if any(abs(signed[n]) > v+1e-6 for n,v in joint_limits.items()): causes.append('JOINT_SPEED_UNSAFE')
+            model_speed_violations = [dict(joint=n, measured=abs(observed_joints[n]['dq']), limit=v)
+                for n,v in model_speeds.items() if abs(observed_joints[n]['dq']) > v+1e-6]
+            model_position_violations = [dict(joint=n, measured=row['q'], limits=row['effective_bounds'])
+                for n,row in observed_joints.items() if report_speed and row['effective_bounds'] is not None
+                and not row['effective_bounds'][0]-slop <= row['q'] <= row['effective_bounds'][1]+slop]
+            if model_speed_violations: causes.append('MODEL_JOINT_SPEED_UNSAFE')
+            if model_position_violations and 'POSITION_UNSAFE' not in causes: causes.append('POSITION_UNSAFE')
+            advisory = [cause for cause in causes if report_speed and cause in
+                        ('GRIPPER_WIDTH_SPEED_UNSAFE', 'TCP_SPEED_UNSAFE', 'JOINT_SPEED_UNSAFE')]
+            hard_causes = [cause for cause in causes if cause not in advisory]
             return current_pose, width, dict(gripper_width_m=width,
                 gripper_width_velocity_m_s=width_delta/self.dt_s if width_delta is not None else None,
                 gripper_width_limit_m_s=gripper_width_limit, gripper_width_safe=width_safe,
                 gripper_width_displacement_slop_m=1e-6, linear_m_s=dp/self.dt_s, angular_rad_s=dr/self.dt_s,
                 joint_velocity={n:abs(v) for n,v in signed.items()}, signed_joint_velocity=signed,
                 joint_position=positions, position_bounds=bounds, measured_position_slop=slop,
-                position_safe=bool(position_ok), finite_state=finite_state, warnings=warnings,
-                rejection_causes=causes, acceptable=not causes)
+                position_safe=bool(position_ok), position_violations=position_violations,
+                observed_joint_state=observed_joints,
+                finite_state=finite_state, warnings=warnings,
+                rejection_causes=causes, hard_rejection_causes=hard_causes,
+                advisory_speed_causes=advisory, measured_speed_policy=self.profile.measured_speed_policy,
+                model_joint_speed_limits=model_speeds, model_speed_violations=model_speed_violations,
+                model_position_violations=model_position_violations,
+                acceptable=not hard_causes)
 
         trials = []
         candidates = [('scaled_reference', f, {**original, **{n:measured[n]+f*(original[n]-measured[n]) for n in joint_limits}})
@@ -416,8 +510,8 @@ class NativeScene:
             ticks = []
             for _ in range(3):
                 check_cancelled()
-                self.mj.mj_step(self.model, candidate, nstep=SUBSTEPS)
-                shadow_steps += SUBSTEPS
+                self.mj.mj_step(self.model, candidate, nstep=self.substeps)
+                shadow_steps += self.substeps
                 self.mj.mj_forward(self.model, candidate)
                 last_pose, last_width, tick = inspect(candidate, last_pose, last_width)
                 ticks.append(tick)
@@ -433,22 +527,65 @@ class NativeScene:
                 return proposed, dict(schema='native-control-governor/1', trials=trials,
                     adjusted=proposed != original, physical_state_mutated=False, limits_changed=False,
                     prediction_substeps=shadow_steps, prediction_candidates=len(trials),
-                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=24*len(candidates))
+                    prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=3*self.substeps*len(candidates))
         causes = sorted({c for t in trials for tick in [t, *t['stationary_command_horizon']] for c in tick['rejection_causes']})
+        reason, position_feasible = _prediction_fault(trials)
+        mapping = {name: dict(observation_index=indices[name],
+            qpos_address=int(self.joints[self.robot_prefix+name].qposadr[0]),
+            dof_address=int(self.joints[self.robot_prefix+name].dofadr[0]),
+            measured=measured[name], previous_reference=previous[name], requested_reference=original[name],
+            effective_bounds=bounds[name], compiled_bounds=self.joints[self.robot_prefix+name].range.tolist())
+            for name in joint_limits}
         self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
             cause='controller_dynamic_response', rejection_causes=causes, search_exhausted=True,
+            reason_code=reason, position_nonrejecting_candidate_indices=position_feasible,
+            joint_mapping=mapping, position_feasibility_scope='observed_ticks_only_early_exit_not_global',
             global_infeasibility_proven=False, candidate_targets=original, trials=trials,
             prediction_substeps=shadow_steps, prediction_elapsed_s=time.monotonic()-started,
             linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
-        reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR' if any(c in causes for c in ('NONFINITE_STATE','SIMULATION_WARNING'))
-                  else 'CONTROL_POSITION_UNACHIEVABLE' if 'POSITION_UNSAFE' in causes
-                  else 'CONTROL_SPEED_UNACHIEVABLE')
         raise ControlFault(reason)
+
+    def _model_speed_limits(self):
+        # Native URDF descriptor and host source limits, never request/profile caps.
+        descriptors = {joint['name']: joint for joint in self.binding['descriptor']['joints']}
+        limits = {}
+        for name in self.binding['joint_names']:
+            source = descriptors[name]['limits']
+            velocity = source['velocity'] if source is not None else None
+            host_limit = self.joint_speed_limit(name)
+            if (velocity is None or not math.isfinite(velocity) or velocity <= 0
+                    or not math.isfinite(host_limit) or host_limit <= 0):
+                raise ControlFault('CAPABILITY_UNAVAILABLE')
+            limits[name] = min(velocity, host_limit)
+        return limits
+
+    def _check_model_motion(self):
+        # Measured report-policy safety stays hard on model position/velocity.
+        import numpy as np
+
+        if (self.data.warning.number.any() or not np.isfinite(self.data.qpos).all()
+                or not np.isfinite(self.data.qvel).all() or not np.isfinite(self.data.ctrl).all()):
+            raise ControlFault('SIMULATION_ERROR')
+        violations = []
+        speeds = self._model_speed_limits()
+        for name in self.binding['joint_names']:
+            q, dq = self.read_joint(self.robot_prefix+name)
+            bounds = self.binding['effective_position_limits'][name]
+            slop = self.profile.measured_joint_position_slop
+            if bounds is not None and not bounds[0]-slop <= q <= bounds[1]+slop:
+                violations.append(dict(joint=name, kind='position', measured=q, limits=bounds))
+            if abs(dq) > speeds[name]+1e-6:
+                violations.append(dict(joint=name, kind='velocity', measured=abs(dq), limit=speeds[name]))
+        if violations:
+            self.emit(dict(kind='model_motion_limit', control_step=self.control_step,
+                           measured_speed_policy='report', violations=violations))
+            raise ControlFault('SIMULATION_ERROR')
+
 
     def _advance(self):
         import numpy as np
 
-        self.mj.mj_step(self.model, self.data, nstep=SUBSTEPS)
+        self.mj.mj_step(self.model, self.data, nstep=self.substeps)
         self.mj.mj_forward(self.model, self.data)
         if self.data.warning.number.any() or not np.isfinite(self.data.qpos).all():
             raise ControlFault('SIMULATION_ERROR')
@@ -502,6 +639,8 @@ class NativeScene:
         try:
             self._advance()
             self.control_step += 1
+            if self.profile.measured_speed_policy == 'report':
+                self._check_model_motion()
             self.command_pending = False
             if self.recorder is not None:
                 self.recorder.measured(self.snapshot(self.control_step, self.dt_s))

@@ -33,7 +33,6 @@ class XHEngine:
             raise ValueError('Invalid broker wait budget')
         self.expert_class,self.trace_relative = expert_class,trace
         self.timeout_s,self.poll_s = timeout_s,poll_s
-        self.episodes = {}
         if observation_mode not in ('primitive_trace','privileged_state'):
             raise ValueError('Unsupported observation mode')
         self.observation_mode = observation_mode
@@ -109,11 +108,38 @@ class XHEngine:
             raise ValueError('Primitive trace has invalid or duplicate event IDs')
         return primitives or boundaries
 
+    @staticmethod
+    def _evidence(trace):
+        # Digest and return the exact same complete author-visible projection.
+        return [{key: row[key] for key in (
+            'event_id', 'api', 'error', 'result', 'call_id', 'start_step', 'end_step', 'before', 'after',
+        ) if key in row} for row in trace if row['event'] == 'primitive']
+
+    @staticmethod
+    def _require_evidence_hashes(saved):
+        if not isinstance(saved, dict) or not {'evidence_sha256','broker_result_sha256'} <= set(saved):
+            raise ValueError('Legacy debug cache lacks evidence hashes; refused without backfill or rerun')
+        if any(not isinstance(saved[key], str) or not re.fullmatch(r'[0-9a-f]{64}', saved[key])
+               for key in ('evidence_sha256','broker_result_sha256')):
+            raise ValueError('Persisted debug evidence hashes are invalid')
+
+    def probe(self, code, seed):
+        # Separate broker identity: a diagnostic can never be reused as a candidate.
+        return self._evaluate(code, [seed], 'debug', diagnostic=True)
+
     def evaluate(self, code, seeds, phase):
+        return self._evaluate(code, seeds, phase)
+
+    def _evaluate(self, code, seeds, phase, *, diagnostic=False):
+        if (phase not in ('debug','validation','verification') or not isinstance(seeds, (list, tuple))
+                or not seeds or any(type(seed) is not int or seed < 0 for seed in seeds)
+                or len(set(seeds)) != len(seeds)):
+            raise ValueError('Invalid development phase or seed schedule')
         name=self._source(code);episodes=[]
+        note = 'CaP probe' if diagnostic else 'CaP '+phase
         for seed in seeds:
             reply=self._request('rollout',{'seed':seed,'file':name,'class':self.expert_class,
-                                          'note':'CaP '+phase,'hypothesis':'candidate '+source_digest(code)})
+                                          'note':note,'hypothesis':'candidate '+source_digest(code)})
             raw=self._result(reply['attempt_id'])
             if (raw.get('attempt_id') != reply['attempt_id'] or raw.get('seed') != seed
                     or raw.get('expert_sha256') != source_digest(code)):
@@ -131,24 +157,71 @@ class XHEngine:
                        'reason_code':(fields.get('reason_code') if cls=='executed'
                                       else str(raw.get('detail',''))[:300] if cls=='expert_error' else None)}
             episode={'episode_id':raw['attempt_id'],'phase':phase,'seed':seed,'execution':execution,
-                     'trace':[{key: r[key] for key in (
-                         'event_id', 'api', 'error', 'result', 'call_id', 'start_step', 'end_step',
-                         'before', 'after',
-                     ) if key in r} for r in trace if r['event'] == 'primitive']}
-            self.episodes[raw['attempt_id']] = [r for r in trace if r['event'] == 'primitive']
-            episodes.append(episode)
+                     'trace':self._evidence(trace)}
             if self.observation_mode == 'privileged_state':
                 from .state_feedback import feedback
                 episode['privileged_state'] = feedback(trace, cls=='expert_error')
+            if phase == 'debug':
+                # Persist only an authorized reference, not copied evaluation evidence.
+                reference = self.cache/'episodes'/(raw['attempt_id']+'.json')
+                saved = {
+                    'episode_id':raw['attempt_id'], 'source':name, 'sha256':source_digest(code),
+                    'seed':seed, 'request_id':reply['request_id'], 'note':note,
+                    'evidence_sha256':digest(episode['trace']), 'broker_result_sha256':digest(raw)}
+                if reference.exists():
+                    previous = read_json(reference)
+                    self._require_evidence_hashes(previous)
+                    if previous != saved:
+                        raise ValueError('Persisted debug evidence changed; refused without backfill or rerun')
+                else:
+                    write_json(reference, saved)
+            episodes.append(episode)
         return {'episodes':episodes}
 
     def inspect(self, episode_id, event_ids):
-        records=self.episodes[episode_id]
+        if (not isinstance(episode_id, str) or not re.fullmatch(r'[Aa]-[0-9]+', episode_id)
+                or not isinstance(event_ids, list) or not 1 <= len(event_ids) <= 6
+                or any(type(i) is not int or i < 0 for i in event_ids)
+                or len(set(event_ids)) != len(event_ids)):
+            raise ValueError('Invalid debug episode or inspect event budget')
+        reference = self.cache/'episodes'/(episode_id+'.json')
+        if not reference.is_file():
+            raise ValueError('Only an evaluated debug episode can be inspected')
+        saved = read_json(reference)
+        self._require_evidence_hashes(saved)
+        if (not isinstance(saved, dict) or set(saved) != {'episode_id','source','sha256','seed','request_id','note','evidence_sha256','broker_result_sha256'}
+                or saved['note'] not in ('CaP debug','CaP probe')
+                or saved['episode_id'] != episode_id or type(saved['seed']) is not int or saved['seed'] < 0
+                or not isinstance(saved['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', saved['sha256'])
+                or saved['source'] != 'cap-'+saved['sha256']+'.py'):
+            raise ValueError('Persisted debug reference was modified')
+        source = self.workspace/saved['source']
+        if source_digest(source.read_text(encoding='utf-8')) != saved['sha256']:
+            raise ValueError('Content-addressed expert source was modified')
+        args = {'seed':saved['seed'], 'file':saved['source'], 'class':self.expert_class,
+                'note':saved['note'], 'hypothesis':'candidate '+saved['sha256']}
+        rid = 'cap-'+digest({'kind':'rollout','args':args})[:32]
+        if saved['request_id'] != rid:
+            raise ValueError('Persisted debug reference is not bound to its request')
+        # Read an existing response only: inspect must never enqueue another rollout.
+        reply = read_json(self.round/'broker/responses'/(rid+'.json'))
+        if reply.get('request_id') != rid or reply.get('status') != 'accepted' or reply.get('attempt_id') != episode_id:
+            raise ValueError('Debug episode is not bound to an accepted broker request')
+        raw = self._result(episode_id)
+        if (raw.get('attempt_id') != episode_id or raw.get('seed') != saved['seed']
+                or raw.get('expert_sha256') != saved['sha256'] or raw.get('counted') is not True
+                or raw.get('outcome_class') not in ('executed','expert_error','judged')):
+            raise ValueError('Broker outcome is not bound to the debug reference')
+        if digest(raw) != saved['broker_result_sha256']:
+            raise ValueError('Broker result digest changed since debug evaluation')
+        records = self._evidence(self._trace(raw))
         selected=[r for r in records if r['event_id'] in event_ids]
         if {r['event_id'] for r in selected} != set(event_ids):
             raise ValueError('Unknown primitive event ID')
         if len(str(selected))>24000:
             raise ValueError('Selected evidence exceeds the context budget; inspect fewer events')
+        if digest(records) != saved['evidence_sha256']:
+            raise ValueError('Debug evidence digest changed since evaluation')
         return selected
 
     def submit(self, code):

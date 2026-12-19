@@ -8,6 +8,7 @@ skill-verification episodes. The frozen Judge is never consulted here; it scores
 final draft once, on hidden holdout seeds, after submission. No simulator, judge,
 hidden seed file or model credential is imported by this coordinator.
 """
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 import math
 from pathlib import Path
@@ -32,7 +33,12 @@ class SearchConfig:
     population_schedule: str = 'sequential'
     require_skill_attestation: bool = False
 
+    # Opt in per deployment. Each probe also consumes a provider call and a broker rollout.
+    max_probes: int = 0
+
     def validate(self):
+        if type(self.max_probes) is not int or self.max_probes < 0:
+            raise ValueError('max_probes must be a nonnegative integer')
         if self.observation_mode not in ('primitive_trace','privileged_state') or self.population_schedule not in ('sequential','generation'):
             raise ValueError('Unsupported observation mode or population schedule')
         if type(self.require_skill_attestation) is not bool:
@@ -106,6 +112,7 @@ class SearchRunner:
         self.provider,self.engine,self.library = provider,engine,library
         self.config = (config or SearchConfig()).validate()
         self.calls = 0
+        self.probes = []
         self.proposal_metadata = {}
         if not callable(checker):
             raise ValueError('checker must run the author self-check')
@@ -114,8 +121,8 @@ class SearchRunner:
         self.root = None
 
     def ask(self, request, root):
-        request = {**request, 'observation_mode': self.config.observation_mode}
-        if isinstance(request.get('task'), dict) and 'profile' in request['task']:
+        request = deepcopy({**request, 'observation_mode': self.config.observation_mode})
+        if self.config.observation_mode == 'privileged_state':
             from .codex_provider import public_request
             request = public_request(request)
         if self.calls >= self.config.max_model_calls:
@@ -130,6 +137,49 @@ class SearchRunner:
         write_json(directory/'decision.json',decision)
         return decision
 
+    def probe(self, decision, root):
+        """Run an unscored diagnostic through the existing broker on one public debug seed."""
+        from .codex_provider import validate_probe
+        validate_probe(decision)
+        code = decision['code']
+        sha = source_digest(code)
+        if len(self.probes) >= self.config.max_probes:
+            raise ValueError('Probe budget exhausted')
+        if any(row['sha256'] == sha for row in self.probes):
+            raise ValueError('Duplicate diagnostic program')
+        folder = root / 'probes' / f'{len(self.probes)+1:03d}'
+        seeds = self.config.debug_seeds[:1]
+        record = dict(sha256=sha, hypothesis=decision['hypothesis'],
+                      expected_failure=decision['expected_failure'], seed=seeds[0])
+        write_json(folder / 'intent.json', record)
+        write_source(folder / 'probe.py', code)
+        # Reserve before execution: an interrupted rollout is not a free retry.
+        record['status'] = 'pending'
+        self.probes.append(record)
+        write_json(folder / 'record.json', record)
+        try:
+            probe = getattr(self.engine, 'probe', None)
+            result = (probe(code, seeds[0]) if callable(probe)
+                      else self.engine.evaluate(code, seeds, 'debug'))
+            episode, = checked_episodes(result, seeds, 'debug')
+            if self.config.observation_mode == 'privileged_state':
+                from .state_feedback import validate_feedback
+                validate_feedback(episode.get('privileged_state'))
+        except Exception as exc:
+            record.update(status='unresolved', error_type=type(exc).__name__)
+            write_json(folder / 'record.json', record)
+            raise
+        write_json(folder / 'episode.json', episode)
+        trace = episode.get('trace', [])
+        # Expose event IDs for follow-up inspect, never a verdict or the unbounded raw trace.
+        record.update(status='completed', episode_id=episode['episode_id'], execution=episode['execution'],
+                      event_count=len(trace), recent_events=[
+                          {k: event[k] for k in ('event_id','api','start_step','end_step') if k in event}
+                          for event in trace[-8:]])
+        if 'privileged_state' in episode:
+            record['privileged_state'] = episode['privileged_state']
+        write_json(folder / 'record.json', record)
+
     def program(self, task, history, skills, root, role='actor', siblings=()):
         top = sorted(history,key=rank,reverse=True)[:3]
         allowed = {e['episode_id'] for c in history for e in c['debug']['episodes']}
@@ -142,23 +192,44 @@ class SearchRunner:
             # The actor writes the self-check once; afterwards it sees (but cannot change) it.
             request['self_check'] = ({'status':'required'} if self.self_check is None
                                      else {'status':'frozen','source':self.self_check})
-        for i in range(self.config.max_inspections+1):
-            request['inspections_remaining'] = self.config.max_inspections-i
+        remaining = self.config.max_inspections
+        if role == 'actor' and self.config.max_probes:
+            allowed.update(row['episode_id'] for row in self.probes if row.get('status') == 'completed')
+            request['instruction'] += (' Before proposing, you may run a minimal diagnostic via action=probe.'
+                ' Use the task program contract and measured readback. This costs one debug rollout.'
+                ' Never count diagnostic evidence as success. Use inspect for selected event details.')
+        while True:
+            request['inspections_remaining'] = min(remaining, max(0, self.config.max_model_calls-self.calls-1))
+            if role == 'actor' and self.config.max_probes:
+                request['development_probes'] = list(self.probes)
+                request['probes_remaining'] = min(self.config.max_probes-len(self.probes),
+                                                  max(0, self.config.max_model_calls-self.calls-1))
+                if history or self.proposal_metadata:
+                    request['probes_remaining'] = 0
             decision = self.ask(request,root)
+            if decision.get('action') == 'probe':
+                if role != 'actor' or not request.get('probes_remaining'):
+                    raise ValueError('Diagnostic probe not authorized or budget exhausted')
+                self.probe(decision, root)
+                allowed.add(self.probes[-1]['episode_id'])
+                continue
             if decision.get('action') == 'propose':
                 code,hypothesis = decision.get('code'),decision.get('hypothesis')
                 if (not isinstance(code,str) or not 1 <= len(code) <= 24000
                         or not isinstance(hypothesis,str) or not hypothesis.strip()):
                     raise ValueError('Invalid program proposal')
+                if role == 'actor' and any(row['sha256'] == source_digest(code) for row in self.probes):
+                    raise ValueError('A diagnostic program cannot be promoted unchanged to a scored candidate')
                 self.adopt_self_check(decision.get('check'), role)
                 self.proposal_metadata[source_digest(code)] = decision
                 return code,hypothesis
             episode = decision.get('episode_id'); events = decision.get('event_ids')
-            if (decision.get('action') != 'inspect' or i == self.config.max_inspections
+            if (decision.get('action') != 'inspect' or not request['inspections_remaining']
                     or not isinstance(episode,str) or episode not in allowed
                     or not isinstance(events,list) or not 1 <= len(events) <= 6
-                    or any(type(k) is not int or k < 0 for k in events)):
+                    or any(type(k) is not int or k < 0 for k in events) or len(set(events)) != len(events)):
                 raise ValueError('Only this search history can be inspected, within the inspection budget')
+            remaining -= 1
             request['inspected_evidence'].append({'episode_id':episode,
                                                 'events':self.engine.inspect(episode,events)})
 
@@ -206,6 +277,8 @@ class SearchRunner:
             write_source(root/'self_check.py',self.self_check)
         skills = self.library.retrieve(task)
         write_json(root/'retrieved-skills.json',skills)
+        if hasattr(self.library, 'retrieval_report'):
+            write_json(root/'skill-retrieval.json',self.library.retrieval_report)
         history=[];seen=set();exhausted=False
         for generation in range(self.config.max_generations+1):
             siblings=[]
@@ -243,6 +316,7 @@ class SearchRunner:
         if 'profile' in task:
             report.update(task_id=task['task_id'], task_revision=task['task_revision'],
                           request_id=task['request_id'], request_sha256=task['request_sha256'])
+        report.update(development_probes=len(self.probes), retrieved_skills=len(skills))
         write_json(root/'report.json',report)
         return report
 

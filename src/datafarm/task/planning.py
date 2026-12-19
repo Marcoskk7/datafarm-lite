@@ -9,7 +9,7 @@ from datafarm.ir import asset_record, scene_graph
 from datafarm.kernel.artifacts import ArtifactDocument, ArtifactRef, IRKind
 from datafarm.kernel.identifiers import storage_key
 from datafarm.kernel.io import sha256_json
-from datafarm.kernel.schema import canonical_json_bytes
+from datafarm.kernel.schema import IDENTIFIER_PATTERN, canonical_json_bytes
 from datafarm.kernel.store import ArtifactStore
 from datafarm.task.request_profile import (
     logical_id, object_fields, reference, string_list, text, validate_request, validate_task_payload,
@@ -130,23 +130,33 @@ def proposal_schema(context: Mapping[str, Any]) -> dict[str, Any]:
     # The model selects source IDs and exact bindings, not replacement requirement text or numbers.
     requirement_ids = ["request.demand"] + [i["id"] for name in
         ("goals", "constraints", "forbidden_shortcuts", "variation") for i in context["request"].get(name, [])]
-    text_schema = {"type": "string"}
-    ids = {"type": "array", "items": {"type": "string", "enum": requirement_ids}}
-    role = {"type": "object", "additionalProperties": False, "properties":
-            {k: text_schema for k in ("role", "node_id", "frame_id")}, "required": ["role", "node_id", "frame_id"]}
-    props = {"name": text_schema, "scene_id": {"type": "string", "enum": [m["scene_id"] for m in context["members"]]},
-             "requirement_ids": ids, "roles": {"type": "array", "items": role},
-             "needed_apis": {"type": "array", "items": text_schema},
-             "needed_observations": {"type": "array", "items": text_schema},
-             "episode_count": {"type": "integer", "minimum": 1}}
+    # Expose the existing host bounds. Missing capabilities remain expressible.
+    text_schema = {"type": "string", "minLength": 1, "maxLength": 12000,
+                   "pattern": r"^(?![\s\S]*\u0000)[\s\S]*\S[\s\S]*$"}
+    identifier = {"type": "string", "pattern": "^" + IDENTIFIER_PATTERN.pattern + "$"}
+    ids = {"type": "array", "minItems": 1, "maxItems": 256,
+           "items": {"type": "string", "enum": requirement_ids}}
+    nodes = sorted({n["node_id"] for m in context["members"] for n in m["nodes"]})
+    frames = sorted({f for m in context["members"] for f in m["frame_ids"]})
+    role = {"type": "object", "additionalProperties": False, "properties": {
+            "role": identifier, "node_id": {"type": "string", "enum": nodes},
+            "frame_id": {"type": "string", "enum": frames}},
+            "required": ["role", "node_id", "frame_id"]}
+    props = {"name": {**text_schema, "maxLength": 256},
+             "scene_id": {"type": "string", "enum": [m["scene_id"] for m in context["members"]]},
+             "requirement_ids": ids,
+             "roles": {"type": "array", "minItems": 1, "maxItems": 128, "items": role},
+             "needed_apis": {"type": "array", "maxItems": 256, "items": text_schema},
+             "needed_observations": {"type": "array", "maxItems": 256, "items": identifier},
+             "episode_count": {"type": "integer", "minimum": 1, "maximum": 100000}}
     task = {"type": "object", "additionalProperties": False, "properties": props, "required": list(props)}
     unresolved = {"type": "object", "additionalProperties": False,
                   "properties": {"requirement_id": {"type": "string", "enum": requirement_ids}, "reason": text_schema},
                   "required": ["requirement_id", "reason"]}
     return {"type": "object", "additionalProperties": False,
             "properties": {"schema": {"type": "string", "enum": [PROPOSAL_SCHEMA]},
-                           "tasks": {"type": "array", "items": task},
-                           "unresolved": {"type": "array", "items": unresolved}},
+                           "tasks": {"type": "array", "minItems": 1, "maxItems": 128, "items": task},
+                           "unresolved": {"type": "array", "maxItems": 256, "items": unresolved}},
             "required": ["schema", "tasks", "unresolved"]}
 
 

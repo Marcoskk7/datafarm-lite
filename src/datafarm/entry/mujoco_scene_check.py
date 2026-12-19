@@ -20,7 +20,7 @@ from datafarm.simulation.tcp_control import ControlProfile
 
 
 def runtime_profile(runtime, config, bundle, settle_steps):
-    return {**runtime.manifest, 'physics_dt_s': runtime.model.opt.timestep, 'control_dt_s': native.DT,
+    return {**runtime.manifest, 'physics_dt_s': runtime.model.opt.timestep, 'control_dt_s': runtime.dt_s,
             'asset_bundle': bundle, 'control_profile': ControlProfile.from_dict(config['control_profile']).to_dict(),
             'initial_joint_positions': config['initial_joint_positions'],
             'settle_steps': settle_steps, 'solver': config.get('solver', {})}
@@ -56,9 +56,9 @@ def advance(runtime, steps):
 def settle_scene(runtime, seconds, tolerances):
     model = runtime.model
     steps = round(seconds / model.opt.timestep)
-    start = runtime.snapshot(0, native.DT)
+    start = runtime.snapshot(0, runtime.dt_s)
     advance(runtime, steps)
-    end = runtime.snapshot(0, native.DT)
+    end = runtime.snapshot(0, runtime.dt_s)
     initial = penetration_summary(start['contacts']['rows'], tolerances.penetration_tol)
     final = penetration_summary(end['contacts']['rows'], tolerances.penetration_tol)
     new_contacts = added_contacts(initial, final)
@@ -133,7 +133,7 @@ def placement_probes(runtime, spec, nodes, records, args):
             data.qacc_warmstart[dof:dof + 6] = 0
             mj.mj_forward(model, data)
             advance(runtime, round(args.probe_s / model.opt.timestep))
-            state = runtime.snapshot(0, native.DT)
+            state = runtime.snapshot(0, runtime.dt_s)
             entity = state['entities'][node_id]
             rest = entity['position_m']
             speed = math.hypot(*entity['linear_velocity_m_s'])
@@ -171,17 +171,20 @@ def check(args, spec, store, prepared, records, planned):
     (work / 'check.json').unlink(missing_ok=True)
     if args.mujoco_config is None:
         raise ValueError('native check requires --mujoco-config with robot, control and initial joint profiles')
-    if set(args.launcher) - {'--headless'} or args.solver_substeps not in (None, native.SUBSTEPS):
-        raise ValueError('native check uses CPU MuJoCo with eight solver substeps; Isaac launcher flags are unsupported')
+    if set(args.launcher) - {'--headless'}:
+        raise ValueError('native check uses CPU MuJoCo; Isaac launcher flags are unsupported')
     for key in ('settle_s', 'probe_s', 'drift_tol', 'speed_tol', 'joint_tol_active', 'joint_tol_passive', 'penetration_tol'):
         value = getattr(args, key)
         if not math.isfinite(value) or (value <= 0 if key in ('settle_s', 'probe_s') else value < 0):
             raise ValueError(f'invalid native check setting: {key}')
     config = json.loads(args.mujoco_config.read_bytes())
-    settle_steps = round(args.settle_s / native.DT)
-    if not 1 <= settle_steps <= 1200 or not math.isclose(args.settle_s, settle_steps * native.DT, abs_tol=1e-9):
+    clock = native.runtime_clock(config.get('runtime_physics'))
+    if args.solver_substeps not in (None, clock['substeps']):
+        raise ValueError('native solver substeps must match the configured runtime clock')
+    settle_steps = round(args.settle_s / clock['control_dt_s'])
+    if not 1 <= settle_steps <= 1200 or not math.isclose(args.settle_s, settle_steps * clock['control_dt_s'], abs_tol=1e-9):
         raise ValueError('native settle duration must span 1 to 1200 complete control periods')
-    if round(args.probe_s / (native.DT / native.SUBSTEPS)) < 1:
+    if round(args.probe_s / clock['physics_dt_s']) < 1:
         raise ValueError('native placement probes require at least one physics step')
     robot = spec['robot']
     prepared_robot = prepared['assets'][robot['asset_id']]
@@ -193,9 +196,11 @@ def check(args, spec, store, prepared, records, planned):
     robot_node = dict(node_id=robot['node_id'], asset_id=robot['asset_id'], semantic_tag='robot',
                       pose=planned['robot_base_pose'])
     preliminary = {'nodes': [robot_node, *nodes]}
-    model = native.build_scene(preliminary, packages, solver=config.get('solver'))
+    model = native.build_scene(preliminary, packages, solver=config.get('solver'),
+                               runtime_physics=config.get('runtime_physics'))
     runtime = native.NativeScene(model, preliminary, descriptor, config['robot_profile'],
-                                 ControlProfile.from_dict(config['control_profile']))
+                                 ControlProfile.from_dict(config['control_profile']),
+                                 runtime_physics=config.get('runtime_physics'))
     runtime.reset(config['initial_joint_positions'], 0)
     settle, penetration, contacts = settle_scene(runtime, args.settle_s, args)
     probes = placement_probes(runtime, spec, nodes, records, args)

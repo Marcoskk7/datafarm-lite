@@ -69,7 +69,7 @@ def probe() -> tuple[bool, str]:
     if not exe:
         return False, "bwrap not found"
     cmd = [exe, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-pid",
-           "--die-with-parent", "--cap-drop", "ALL", "--", "/bin/true"]
+           "--unshare-ipc", "--unshare-net", "--die-with-parent", "--cap-drop", "ALL", "--", "/bin/true"]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:

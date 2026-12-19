@@ -296,7 +296,19 @@ def agent_sandbox(adapter: TaskAdapter, paths: RoundPaths, *, override: str | No
                        system_ro=tuple(iso.get("system_ro") or SandboxSpec.system_ro),
                        dev="minimal", share_net=bool(iso.get("share_net", True)),
                        run_as=(int(run_as["uid"]), int(run_as["gid"])) if run_as else None,
-                       cwd=str(paths.workspace), empty_file=str(paths.harness / ".xh-empty"))
+                       cwd=str(paths.workspace), empty_file=str(paths.harness / ".xh-empty"),
+                       proot_bin=iso.get("proot_bin", ""))
+    if iso.get("mode") == "process":
+        if override not in (None, "process"):
+            raise HarnessError("Cannot override explicit process author")
+        return spec
+    if override == "process":
+        raise HarnessError("process cannot override author isolation")
+    if iso.get("mode") == "proot":
+        if override not in (None, "proot"):
+            raise HarnessError("Explicit PRoot author cannot switch to another backend")
+        # No readonly enforcement or real UID switch: retain truthful probe audit.
+        return resolve_spec(spec, fallback=None, allow_degraded=False).replace(ro_soft=True)
     if override:
         return resolve_spec(spec, fallback=None, allow_degraded=True)
     return resolve_spec(spec, fallback=iso.get("fallback"),
@@ -449,6 +461,19 @@ class RoundRunner:
 
     def _probe_isolation(self) -> bool:
         paths = self.paths
+        if self.sandbox.mode == "process":
+            if self.agent_backend.name != "cap-tools-responses":
+                raise HarnessError("process author supports only the trusted Phase35 receipt waiter")
+            for directory in (paths.workspace, paths.requests):
+                if not directory.is_dir() or not os.access(directory, os.W_OK | os.X_OK):
+                    raise HarnessError("process workspace unavailable")
+            self.state.data["isolation"]["agent"] = {
+                "mode": "process", "security_boundary": False, "workspace_ready": True,
+                "acknowledge_weak_isolation": True, "readonly_enforced": False,
+                "network_isolated": False, "pid_isolated": False, "uid_isolated": False}
+            self.state.save()
+            self.events.emit("process_workspace_ready", security_boundary=False)
+            return True
         if self.sandbox.mode == "none":
             self.state.data["isolation"]["agent"] = {"mode": "none", "ok": False}
             self.state.violation("isolation", "agent ran without OS isolation", utc_now(self._now()))
@@ -462,10 +487,22 @@ class RoundRunner:
         writable = [str(paths.workspace), str(paths.requests)]
         env = sandbox_env(self._base_env(), [])
         result = run_probe(self.sandbox, masked=masked, readonly_dirs=readonly, writable_dirs=writable, env=env)
+        if self.sandbox.mode == "proot":
+            # The generic parser does not require every mask to emit a line.
+            hidden = {line.split(" ", 1)[1] for line in result.lines if line.startswith("HIDDEN ")}
+            missing = set(masked) - hidden
+            if missing:
+                result.ok = False
+                result.error = "PRoot mask evidence incomplete"
         summary = {"mode": result.mode, "ok": result.ok, "degraded": result.degraded,
                    "checked_masks": len(masked), "leaks": len(result.leaks), "umounted": len(result.umounted),
                    "writable_readonly": len(result.writable_readonly),
                    "unwritable_workspace": len(result.unwritable_workspace), "error": result.error}
+        if self.sandbox.mode == "proot":
+            summary.update(acknowledge_weak_isolation=True, security_boundary=False,
+                           readonly_enforced=False, network_isolated=False,
+                           pid_isolated=False, uid_isolated=False, ro_soft=True,
+                           functional_path_probe=result.ok)
         self.state.data["isolation"]["agent"] = summary
         if not result.ok:
             self.state.violation("isolation", f"agent sandbox probe failed: {summary}", utc_now(self._now()))
@@ -513,7 +550,7 @@ class RoundRunner:
         if stop == "flagged_for_human":
             return "flagged_for_human"
         if stop == "done":
-            return "completed"
+            return "error" if getattr(self.agent_backend, "dev_only", False) else "completed"
         if stop == "infra_exhausted":
             return "infra_exhausted"
         now = self._now()
@@ -563,6 +600,21 @@ class RoundRunner:
             if session.get("fatal"):
                 self.fatal = session["fatal"]
                 continue
+            # Trusted backend result, never guest stdout or author self-certification.
+            development = (getattr(self.agent_backend, "result", None)
+                           if getattr(self.agent_backend, "dev_only", False) else None)
+            if isinstance(development, dict) and development.get("status") == "dev_completed":
+                if (session.get("failed") or session.get("api_outage") or self.fatal or
+                        self.interrupted or not self.state.data["manifest"].get("ok", True) or
+                        development.get('formal_submission') is not False or
+                        development.get('collection_eligible') is not False or
+                        development.get('formal_evaluation') != 'NOT_EVALUATED' or
+                        self.state.data['submissions'] or self.broker.in_flight_ids()):
+                    self.fatal = 'Invalid DEV completion; formal or unresolved work exists'
+                    continue
+                self.state.data['development_result'] = development
+                self.state.save()
+                return 'dev_completed'
             if session.get("api_outage"):
                 outage = self.state.data.get("outage") or {"started_at": session["started_at_ts"], "retries": 0}
                 outage["retries"] = int(outage["retries"]) + 1
@@ -791,6 +843,8 @@ class RoundRunner:
     # ------------------------------------------------------------------ 收尾
 
     def _auto_final(self) -> None:
+        if getattr(self.agent_backend, 'dev_only', False):
+            return  # All DEV exits, including timeout/budget failure, retain no formal submission.
         if any(s.get("final") for s in self.state.data["submissions"]):
             return
         policy = self.adapter.expert_policy
@@ -819,7 +873,8 @@ class RoundRunner:
             abandoned = self.broker.drain(self.drain_timeout_s, sleep_s=min(5.0, self.poll_interval_s))
             if abandoned:
                 self.events.emit("rollouts_abandoned", attempts=abandoned)
-            if reason not in ("invalid_tamper", "error", "cost_unknown", "flagged_for_human"):
+            if (not getattr(self.agent_backend, "dev_only", False) and
+                    reason not in ("invalid_tamper", "error", "cost_unknown", "flagged_for_human", "dev_completed")):
                 self._auto_final()
         if hasattr(self, "guard") and state.data["manifest"].get("start_digest"):
             ok, _ = self.guard.check("end")

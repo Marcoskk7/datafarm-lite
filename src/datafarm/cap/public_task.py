@@ -18,7 +18,7 @@ def validate_public_task(value: Any) -> dict[str, Any]:
     object_fields(value, {"profile", "task_id", "task_revision", "request_id", "request_sha256", "scene_id",
                           "name", "instruction", "roles", "goals", "constraints", "forbidden_shortcuts",
                           "parameters", "api", "program_contract", "observations", "control_budgets",
-                          "frame_ids", "joint_facts"}, label="public task")
+                          "frame_ids", "joint_facts"}, {"public_sources"}, label="public task")
     if value["profile"] != PROFILE:
         raise ValueError("unsupported public task profile")
     for key in ("task_id", "task_revision", "request_id", "scene_id"):
@@ -62,6 +62,22 @@ def validate_public_task(value: Any) -> dict[str, Any]:
         raise ValueError("public executable task needs an actual API")
     if any(o["frame_id"] not in frames for o in value["observations"]):
         raise ValueError("public observation has an unknown frame")
+    sources = value.get("public_sources", [])
+    if not isinstance(sources,list) or len(sources)>128:
+        raise ValueError("Public sources must be a bounded list")
+    source_ids=set()
+    from datafarm.task.request_profile import reference
+    for source in sources:
+        object_fields(source,{"id","file_id","source_ref","selector","unit","frame_id","availability"},label="public source")
+        logical_id(source["id"],label="public source observation")
+        logical_id(source["file_id"],label="public source file")
+        reference(source["source_ref"],"public geometry source",kind="public-source-geometry")
+        if (source["id"] in source_ids or source["frame_id"] not in frames
+                or source["availability"]!="source_resolved" or source["unit"]!="m"
+                or not isinstance(source["selector"],list) or len(source["selector"]) not in (2,3)
+                or source["selector"][0]!="geometry" or any(not isinstance(k,str) or not k for k in source["selector"])):
+            raise ValueError("Invalid exact source descriptor")
+        source_ids.add(source["id"])
     joints = value["joint_facts"]
     if not isinstance(joints, list) or len(joints) > 1024:
         raise ValueError("public joints must be a bounded list")
@@ -97,7 +113,7 @@ def validate_public_task(value: Any) -> dict[str, Any]:
 
 def project_public_task(task_payload: Mapping[str, Any], entry: Mapping[str, Any],
                         request: Mapping[str, Any], request_ref: Mapping[str, Any],
-                        member: Mapping[str, Any]) -> dict[str, Any]:
+                        member: Mapping[str, Any], *, public_sources=None) -> dict[str, Any]:
     from datafarm.task.request_profile import validate_request, validate_task_payload
 
     request = validate_request(request)
@@ -127,6 +143,7 @@ def project_public_task(task_payload: Mapping[str, Any], entry: Mapping[str, Any
             or payload["forbidden_shortcuts"] != request.get("forbidden_shortcuts", [])):
         raise ValueError("task semantics or thresholds differ from the accepted request")
     available_obs = {o["id"] for o in capability["observations"] if o["availability"] == "available"}
+    available_obs |= {s["id"] for s in (public_sources or [])}
     if (not set(entry["needed_apis"]) <= set(capability["api"])
             or not set(entry["needed_observations"]) <= available_obs):
         raise ValueError("planned entry requires an unavailable capability")
@@ -140,4 +157,5 @@ def project_public_task(task_payload: Mapping[str, Any], entry: Mapping[str, Any
         "forbidden_shortcuts": request.get("forbidden_shortcuts", []),
         "parameters": [{k: deepcopy(v) for k, v in p.items() if k != "evidence_ref"} for p in payload["parameters"]],
         **{key: capability[key] for key in ("api", "program_contract", "observations", "control_budgets")},
-        "frame_ids": member["frame_ids"], "joint_facts": member["joint_facts"]})
+        "frame_ids": member["frame_ids"], "joint_facts": member["joint_facts"],
+        **({"public_sources": deepcopy(public_sources)} if public_sources else {})})

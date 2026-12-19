@@ -33,7 +33,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
-from datafarm.expert.adapter import TaskAdapter, validate_proot_rollout, validate_trusted_scene_rollout
+from datafarm.expert.adapter import TaskAdapter, validate_weak_rollout, validate_trusted_scene_rollout
 from datafarm.adapters.sandbox import PROBE_SCRIPT, job_wrapper_bash, make_empty_file
 from datafarm.expert.util import ConfigError, HarnessError, get_dotted
 from datafarm.ir.execution_outcome import classify_execution, classify_result
@@ -231,7 +231,7 @@ def build_job_script(adapter: TaskAdapter, spec: AttemptSpec, *, masked: Sequenc
     timeout_s = int(sim.get("timeout_s", 3600))
     writable = [str(spec.run_dir / d) for d in sim.get("writable_run_subdirs", ["native", "native_workdir"])]
     writable += adapter.shell_paths(iso.get("writable", []))
-    trusted_bwrap = 'trusted_scene' in cfg and iso.get('mode') != 'proot'
+    trusted_bwrap = 'trusted_scene' in cfg and iso.get('mode') not in ('proot','process')
     if trusted_bwrap:
         # Validate the unexpanded host-owned command before any outer bypass.
         validate_trusted_scene_rollout(adapter.raw)
@@ -241,11 +241,14 @@ def build_job_script(adapter: TaskAdapter, spec: AttemptSpec, *, masked: Sequenc
         if isolation_override not in (None, 'bwrap'):
             raise ConfigError('trusted bwrap scene cannot override its strong guest boundary')
     mode = isolation_override or iso.get("mode", "bwrap")
-    if mode == 'proot':
-        validate_proot_rollout(adapter.raw)
-        if isolation_override not in (None, 'proot'):
+    if mode in ('proot','process'):
+        validate_weak_rollout(adapter.raw, purpose=spec.purpose)
+        if mode == 'process' and (sim_argv != [a.format(**values) for a in sim['argv']]
+                                  or sim_cwd != str(spec.run_dir)):
+            raise ConfigError('process scene expansion changed its pinned command')
+        if mode != iso.get('mode'):
             raise ConfigError('PRoot rollout cannot override its boundary')
-    elif iso.get('mode') == 'proot':
+    elif iso.get('mode') in ('proot','process'):
         raise ConfigError('PRoot rollout cannot downgrade its explicit boundary')
     fallback = None if isolation_override else iso.get("fallback")
     run_as = iso.get("run_as")
@@ -259,12 +262,12 @@ def build_job_script(adapter: TaskAdapter, spec: AttemptSpec, *, masked: Sequenc
 }
 xh_sandboxed() { local cwd="$1"; shift; (cd "$cwd" && "$@"); }
 """
-    elif mode == 'proot':
+    elif mode in ('proot','process'):
         # The trusted scene host owns physics/Judge. Only its expert enters PRoot.
         # No mask probe is claimed for this explicitly acknowledged weak boundary.
-        wrapper = """xh_pick_backend() { XH_BACKEND=proot; return 0; }
+        wrapper = """xh_pick_backend() { XH_BACKEND=SELECTED; return 0; }
 xh_sandboxed() { local cwd="$1"; shift; (cd "$cwd" && "$@"); }
-"""
+""".replace("SELECTED", mode)
     else:
         wrapper = job_wrapper_bash(mode=mode, fallback=fallback, base=iso.get("base", "root_ro"),
                                    dev=iso.get("dev", "host"),
@@ -337,12 +340,12 @@ xh_sandboxed() { local cwd="$1"; shift; (cd "$cwd" && "$@"); }
         "if ! xh_pick_backend; then ISO=unavailable; fi",
         'if [ "$ISO" = ok ] && [ "$XH_BACKEND" = none ]; then ISO=none; fi',
         ('if false; then' if trusted_bwrap else
-         'if [ "$ISO" = ok ] && [ "$XH_BACKEND" != proot ]; then'),
+         'if [ "$ISO" = ok ] && [ "$XH_BACKEND" != process ] && [ "$XH_BACKEND" != proot ]; then'),
         f"  xh_sandboxed \"$RUN_DIR\" /bin/sh -c {shlex.quote(PROBE_SCRIPT)} xh-probe {probe_args} "
         '> "$RUN_DIR/isolation-probe.txt" 2>&1',
         '  if grep -qE "^(LEAK|UMOUNTED) " "$RUN_DIR/isolation-probe.txt"; then ISO=failed; fi',
         "fi",
-        'if [ "$ISO" = ok ] && [ "$XH_BACKEND" = proot ]; then ISO=weak; SECURITY_BOUNDARY=false; fi',
+        'if [ "$ISO" = ok ] && { [ "$XH_BACKEND" = process ] || [ "$XH_BACKEND" = proot ]; }; then ISO=weak; SECURITY_BOUNDARY=false; fi',
         'if [ "$ISO" = ok ] || [ "$ISO" = none ] || [ "$ISO" = weak ]; then',
         "  START=$(date +%s)",
         f"  xh_sandboxed {_q(sim_cwd)} timeout --kill-after=30 {timeout_s} "

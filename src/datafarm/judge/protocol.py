@@ -84,10 +84,41 @@ def normalize_task(raw):
                 original=deepcopy(raw))
 
 
-def build_input(task, scene, observations, cases):
+def validate_requirement_owners(rows, task):
+    "Consume explicit parent responsibility; never infer it from text."
+    check(isinstance(rows, list) and bool(rows), 'Explicit requirement owners required')
+    check(all(isinstance(r, dict) and isinstance(r.get('id'), str) for r in rows),
+          'Requirement responsibility rows invalid')
+    originals = {r['id']: r['text'] for r in task['requirements']}
+    check(len(rows) == len(originals) and {r.get('id') for r in rows} == set(originals),
+          'Requirement responsibility inventory differs')
+    for row in rows:
+        check(set(row) == {'id', 'text', 'owners', 'status'} and
+              row['text'] == originals[row['id']] and row['status'] == 'unverified',
+              'Requirement responsibility changed source text/status')
+        owners = row['owners']
+        check(isinstance(owners, list) and bool(owners) and all(isinstance(o,str) for o in owners)
+              and len(set(owners)) == len(owners) and
+              all(o in {'task','environment','quality','batch','host'} for o in owners),
+              'Invalid requirement responsibility')
+    return deepcopy(rows)
+
+
+def scored_requirements(inputs):
+    rows = inputs.get('requirement_owners')
+    if rows is None:
+        return inputs['task']['requirements']
+    validate_requirement_owners(rows, inputs['task'])
+    ids = {r['id'] for r in rows if 'task' in r['owners']}
+    return [r for r in inputs['task']['requirements'] if r['id'] in ids]
+
+
+def build_input(task, scene, observations, cases, *, requirement_owners=None):
     from .episode_input import validate_observation_spec
     value = dict(schema_version=BUILD_SCHEMA, task=normalize_task(task), scene=deepcopy(scene),
                  observations=deepcopy(observations), development_cases=deepcopy(cases))
+    if requirement_owners is not None:
+        value['requirement_owners'] = validate_requirement_owners(requirement_owners, value['task'])
     finite_tree(value)
     private_fields(value)
     validate_observation_spec(observations)
@@ -142,7 +173,8 @@ def validate_candidate(candidate, inputs):
     conditions, thresholds = candidate['conditions'], candidate['thresholds']
     check(isinstance(conditions, list) and bool(conditions), 'Condition list missing')
     check(isinstance(thresholds, list), 'Threshold list missing')
-    requirements = {r['id'] for r in inputs['task']['requirements']}
+    requirements = {r['id'] for r in scored_requirements(inputs)}
+    original_requirements = {r['id'] for r in inputs['task']['requirements']}
     covered, condition_ids, threshold_ids = set(), [], []
     for spec in thresholds:
         threshold_ids.append(identifier(spec.get('id')))
@@ -151,7 +183,8 @@ def validate_candidate(candidate, inputs):
         text(spec.get('basis'))
         check(spec.get('origin') in ('provided', 'derived'), 'Invalid threshold origin')
         check(isinstance(spec.get('requirement_ids'), list) and bool(spec['requirement_ids'])
-              and set(spec['requirement_ids']) <= requirements, 'Unbound threshold requirements')
+              and set(spec['requirement_ids']) <= original_requirements
+              and bool(set(spec['requirement_ids']) & requirements), 'Unbound threshold requirements')
     check(len(set(threshold_ids)) == len(threshold_ids), 'Duplicate threshold IDs')
     for condition in conditions:
         condition_ids.append(identifier(condition.get('id')))
@@ -169,6 +202,8 @@ def validate_candidate(candidate, inputs):
     check(covered == requirements, 'Requirements not fully covered')
     indexed = {t['id']: t for t in thresholds}
     for name, supplied in inputs['task']['provided_thresholds'].items():
+        if not set(supplied['requirement_ids']) & requirements:
+            continue
         got = indexed.get(name, {})
         check(got.get('origin') == 'provided' and got.get('value') == supplied['value']
               and got.get('unit') == supplied['unit'] and got.get('basis') == supplied['basis']

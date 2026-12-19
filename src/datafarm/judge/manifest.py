@@ -188,7 +188,8 @@ def validate_responses_execution(value, execution, *, expected_request=None,
     check(receipt.get('model') == config.get('model') and receipt.get('base_url') == config.get('base_url')
           and body.get('reasoning') == ({'effort': config['reasoning_effort']}
               if config.get('reasoning_effort') else None), 'Responses configuration semantics differ')
-    tokens = 8000 if role == 'judge_author' else 12000
+    from .provider import judge_output_tokens
+    tokens = judge_output_tokens(role, config)
     check(type(body.get('max_output_tokens')) is int and body['max_output_tokens'] == tokens
           and receipt.get('output_token_budget') == tokens, 'Responses Judge token allowance differs')
     if expected_config is not None:

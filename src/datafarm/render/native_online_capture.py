@@ -139,6 +139,9 @@ def validate_request(request):
         if not isinstance(cid, str) or not cid:
             raise ValueError("explicit camera_id required")
         ids.append(cid)
+        if "near_clip_m" in camera and (not is_finite_number(camera["near_clip_m"])
+                                         or camera["near_clip_m"] <= 0):
+            raise ValueError("finite positive camera near_clip_m required")
         intr = camera.get("intrinsics", {})
         if any(not is_finite_number(intr.get(k)) or intr[k] <= 0 for k in ("fx", "fy")):
             raise ValueError("finite positive focal lengths required")
@@ -164,6 +167,9 @@ def validate_request(request):
         distortion = camera.get("distortion", {})
         if distortion.get("model") != "none" or distortion.get("coefficients", []) != []:
             raise ValueError("online native RGB requires undistorted calibration")
+    for cid in ids:
+        if cid in (".", "..") or any(c in cid for c in ("/", "\\", "\x00")):
+            raise ValueError("camera ID cannot be a file/HDF5 path")
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate capture camera IDs")
     result = deepcopy(request)
@@ -212,6 +218,18 @@ def live_state(host):
     return result
 
 
+def clipping_planes(model, camera):
+    # Effective visualization planes in metres; never mutate the physics model.
+    # A request override is not pixel verification: task surfaces may be clipped.
+    near = camera.get("near_clip_m", float(model.vis.map.znear * model.stat.extent))
+    far = float(model.vis.map.zfar * model.stat.extent)
+    if not is_finite_number(near) or not is_finite_number(far) or not 0 < near < far:
+        raise ValueError("invalid camera/model visual clipping planes")
+    return {"near_clip_m": float(near), "far_clip_m": far,
+            "near_origin": "explicit_camera_request" if "near_clip_m" in camera
+                           else "model_visual_znear_times_extent"}
+
+
 def render_rgb(host, camera, state, renderer):
     """Only visualization scene cameras are written; model/data are not restored.
 
@@ -227,10 +245,8 @@ def render_rgb(host, camera, state, renderer):
     free = mujoco.MjvCamera()
     free.type = mujoco.mjtCamera.mjCAMERA_FREE
     renderer.update_scene(host.data, camera=free)
-    near = float(host.model.vis.map.znear * host.model.stat.extent)
-    far = float(host.model.vis.map.zfar * host.model.stat.extent)
-    if not 0 < near < far:
-        raise ValueError("invalid original model visual clipping planes")
+    planes = clipping_planes(host.model, camera)
+    near, far = planes["near_clip_m"], planes["far_clip_m"]
     width, height = intrinsic["width"], intrinsic["height"]
     for eye in renderer.scene.camera:
         eye.pos[:] = world[:3, 3]
@@ -261,6 +277,10 @@ class NativeOnlineCapture:
         self.cameras = [deepcopy(graph_cameras[c] if isinstance(c, str) else c)
                         for c in self.request["cameras"]]
         validate_request({**self.request, "cameras": self.cameras})
+        # Test renderers may supply no visualization model. Missing evidence
+        # stays explicit; never invent calibration or backfill historical rows.
+        self.clipping = {c["camera_id"]: clipping_planes(self.model, c)
+                         for c in self.cameras} if hasattr(self.model, "vis") else {}
         self.episode_id = episode_id
         self.scene_ref, self.runtime_ref, self.expert_ref = map(deepcopy, (scene_ref, runtime_ref, expert_ref))
         self.sources = deepcopy(source_sha256)
@@ -354,6 +374,8 @@ class NativeOnlineCapture:
                    "raster_calibration": {"mode": "free_camera_pinhole_frustum",
                        "frustum_width_semantics": "half_width", "resampling": "none"}, "T_world_camera_opencv": None,
                    "image": None, "status": "error", "reason": "", "write_finished": False}
+            if camera["camera_id"] in self.clipping:
+                row["clipping_planes"] = deepcopy(self.clipping[camera["camera_id"]])
             self.sequence += 1
             pixels = None
             try:

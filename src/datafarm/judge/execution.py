@@ -16,6 +16,9 @@ MATH = {'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'fabs', 'f
         'isfinite', 'hypot', 'degrees', 'radians', 'pi', 'inf', 'isclose',
         'fsum', 'ulp', 'nextafter', 'frexp', 'ldexp', 'prod', 'dist', 'copysign',
         'isnan', 'isinf', 'log', 'log2', 'log10', 'log1p', 'exp', 'expm1', 'trunc', 'modf', 'e', 'tau'}
+HOST_FACTS = {'contact_fact', 'detachment_fact', 'relative_pose_fact',
+              'halfspace_relation', 'support_plane_relation', 'window_fact', 'boundary_fact'}
+RESERVED_HELPERS = {'result', 'geometry'} | HOST_FACTS
 ALLOWED = {ast.Module, ast.FunctionDef, ast.arguments, ast.arg, ast.Import, ast.alias, ast.Return,
            ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.If, ast.For, ast.While,
            ast.Break, ast.Continue, ast.Pass, ast.Try, ast.ExceptHandler, ast.Raise,
@@ -46,7 +49,7 @@ def audit_source(source):
     for node in ast.walk(tree):
         check(type(node) in ALLOWED, 'Forbidden syntax: ' + type(node).__name__)
         if isinstance(node, ast.Name):
-            check(not (isinstance(node.ctx, ast.Store) and node.id in {'result', 'geometry'}), 'Do not assign host evidence/result helpers')
+            check(not (isinstance(node.ctx, ast.Store) and node.id in RESERVED_HELPERS), 'Do not assign host evidence/result helpers')
             check(not node.id.startswith('__') and node.id not in {'open', 'eval', 'exec', 'compile', 'getattr', 'setattr',
                   'globals', 'locals', 'vars', 'input', 'breakpoint', 'help', 'type', 'object', 'memoryview'}, 'Forbidden name')
         if isinstance(node, ast.Import):
@@ -56,17 +59,17 @@ def audit_source(source):
                   'Forbidden attribute: ' + node.attr)
         if isinstance(node, ast.Call):
             check(isinstance(node.func, ast.Attribute) or
-                  (isinstance(node.func, ast.Name) and node.func.id in {*SAFE_BUILTINS, *functions, 'result', 'geometry'}),
+                  (isinstance(node.func, ast.Name) and node.func.id in {*SAFE_BUILTINS, *functions, *RESERVED_HELPERS}),
                   'Forbidden call target')
         if isinstance(node, ast.FunctionDef):
-            check(node.name not in {'result', 'geometry'}, 'Use host-provided helpers; do not redefine result/geometry')
+            check(node.name not in RESERVED_HELPERS, 'Use host-provided helpers; do not redefine result/geometry')
             check(not node.name.startswith('__') and not node.decorator_list and node.returns is None,
                   'Decorators and annotations are not supported')
             check(not node.args.defaults and not node.args.kw_defaults and not node.args.kwonlyargs
                   and node.args.vararg is None and node.args.kwarg is None and not node.args.posonlyargs,
                   'Only positional function parameters supported')
         if isinstance(node, ast.arg):
-            check(node.annotation is None and not node.arg.startswith('__') and node.arg not in {'result', 'geometry'}, 'Invalid parameter')
+            check(node.annotation is None and not node.arg.startswith('__') and node.arg not in RESERVED_HELPERS, 'Invalid parameter')
     return tree
 
 

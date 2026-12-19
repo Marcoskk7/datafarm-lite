@@ -19,7 +19,7 @@ from datafarm.kernel.io import append_jsonl, read_json, utc_now
 STATE_SCHEMA = "datafarm.expert-harness.state/1"
 EVENT_SCHEMA = "datafarm.expert-harness.event/1"
 
-TERMINAL = frozenset({"completed", "flagged_for_human", "wall_exhausted", "usd_exhausted",
+TERMINAL = frozenset({"completed", "dev_completed", "flagged_for_human", "wall_exhausted", "usd_exhausted",
                       "rollouts_exhausted", "sessions_exhausted", "stalled", "infra_exhausted",
                       "invalid_tamper", "error"})
 ACTIVE = frozenset({"prepared", "running", "paused_model_down"})
