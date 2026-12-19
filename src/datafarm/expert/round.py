@@ -513,7 +513,7 @@ class RoundRunner:
         if stop == "flagged_for_human":
             return "flagged_for_human"
         if stop == "done":
-            return "completed"
+            return "error" if getattr(self.agent_backend, "dev_only", False) else "completed"
         if stop == "infra_exhausted":
             return "infra_exhausted"
         now = self._now()
@@ -563,6 +563,21 @@ class RoundRunner:
             if session.get("fatal"):
                 self.fatal = session["fatal"]
                 continue
+            # Trusted backend result, never guest stdout or author self-certification.
+            development = (getattr(self.agent_backend, "result", None)
+                           if getattr(self.agent_backend, "dev_only", False) else None)
+            if isinstance(development, dict) and development.get("status") == "dev_completed":
+                if (session.get("failed") or session.get("api_outage") or self.fatal or
+                        self.interrupted or not self.state.data["manifest"].get("ok", True) or
+                        development.get('formal_submission') is not False or
+                        development.get('collection_eligible') is not False or
+                        development.get('formal_evaluation') != 'NOT_EVALUATED' or
+                        self.state.data['submissions'] or self.broker.in_flight_ids()):
+                    self.fatal = 'Invalid DEV completion; formal or unresolved work exists'
+                    continue
+                self.state.data['development_result'] = development
+                self.state.save()
+                return 'dev_completed'
             if session.get("api_outage"):
                 outage = self.state.data.get("outage") or {"started_at": session["started_at_ts"], "retries": 0}
                 outage["retries"] = int(outage["retries"]) + 1
@@ -791,6 +806,8 @@ class RoundRunner:
     # ------------------------------------------------------------------ 收尾
 
     def _auto_final(self) -> None:
+        if getattr(self.agent_backend, 'dev_only', False):
+            return  # All DEV exits, including timeout/budget failure, retain no formal submission.
         if any(s.get("final") for s in self.state.data["submissions"]):
             return
         policy = self.adapter.expert_policy
@@ -819,7 +836,8 @@ class RoundRunner:
             abandoned = self.broker.drain(self.drain_timeout_s, sleep_s=min(5.0, self.poll_interval_s))
             if abandoned:
                 self.events.emit("rollouts_abandoned", attempts=abandoned)
-            if reason not in ("invalid_tamper", "error", "cost_unknown", "flagged_for_human"):
+            if (not getattr(self.agent_backend, "dev_only", False) and
+                    reason not in ("invalid_tamper", "error", "cost_unknown", "flagged_for_human", "dev_completed")):
                 self._auto_final()
         if hasattr(self, "guard") and state.data["manifest"].get("start_digest"):
             ok, _ = self.guard.check("end")

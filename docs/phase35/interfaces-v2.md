@@ -189,3 +189,9 @@ Targeted remote test: `python -m pytest -q --tb=short tests/test_phase35_v2_resp
 Actual remote FYP responsibility run at `332cf289`: `PRUN-20261219-1405-v2-responsibility`, actual model `gpt-6.1-sol`, rc0, 22.8549s wall (21.742s provider), 3036 input / 653 output tokens. Exactly five original requirements assigned; two true strategy-side missing geometry descriptors and seven outer recording/camera/layout obligations retained. No Expert, Reviewer, simulator or collection call. Original third task proposal retained byte-for-byte. Subsequent deterministic formal materialization reports `needs_actor_capability`, not planned or successful.
 
 Targeted source/owner/materialization tests: `python -m pytest -q --tb=short tests/test_phase35_v2_responsibility_materialize.py tests/test_phase35_v2_responsibilities.py tests/test_phase35_v2_task_plan.py tests/test_phase35_v2_routing.py`: **38 passed / 7.43s / rc0**. Scripted provider tests do not substitute for the separate real FYP result.
+
+## Original RoundRunner DEV completion boundary
+
+The trusted `AgentBackend.dev_only` and source-bound `result` may terminate a development session as `dev_completed`, never `completed`. A fatal/failed/outage session, tampered manifest, interrupted host, formal submission or unresolved rollout cannot be masked by this result. Formal backends do not read this property. All DEV exits suppress automatic final submission; existing formal submission and admission paths remain unchanged.
+
+Remote command: `python -m pytest -q --tb=short tests/test_phase35_v2_round_dev_completion.py tests/test_expert_harness_round.py tests/test_expert_harness_core.py tests/test_expert_harness_broker.py`. Actual: 74 passed, 42 subtests passed in 27.89s. Software fixtures only; real FYP tool execution, Judge freeze, secret Holdout and data admission remain unverified.
