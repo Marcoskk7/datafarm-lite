@@ -128,18 +128,19 @@ def public_request(request):
     if value.get('observation_mode') != 'privileged_state':
         raise ValueError('This provider requires explicit privileged_state mode')
     # Defensive rejection: state is privileged physics, not privileged evaluation.
-    forbidden = {'judge','judge_source','hidden_seeds','heldout','evaluation_seeds','api_key','password',
+    forbidden = {'judge','judge_source','judge_code','provider_sessions','hidden_seeds','heldout','evaluation_seeds','api_key','password',
                  'credentials','image_inputs','images','image_url','video','frame_map'}
     def check(item):
         if isinstance(item, dict):
-            if set(item) & forbidden:
+            if any(not isinstance(key, str) or key.lower().replace('-', '_') in forbidden for key in item):
                 raise ValueError('Private evaluation, credential or visual input in provider context')
             for child in item.values(): check(child)
-        elif isinstance(item, list):
+        elif isinstance(item, (list, tuple)):
             for child in item: check(child)
         elif isinstance(item, float) and not math.isfinite(item):
             raise ValueError('Non-finite state feedback')
     check(value)
+    digest(value)  # Reject non-JSON/non-finite context before any provider call.
     if value['role'] == 'verifier' and any(value.get(k) for k in ('top_programs','residual_failures','failed_examples','winner','inspected_evidence')):
         raise ValueError('Verifier cannot inherit proposer history or source')
     check_state = value.get('self_check')
@@ -151,7 +152,7 @@ def public_request(request):
 
 
 def validate_probe(value):
-    if (not isinstance(value.get('code'), str) or not value['code'].strip()
+    if (not isinstance(value, dict) or not isinstance(value.get('code'), str) or not value['code'].strip()
             or len(value['code']) > 24000 or value.get('event_ids') != []
             or any(value.get(k) is not None for k in ('check','episode_id','proposal_applied_as_written'))
             or any(not isinstance(value.get(k), str) or not value[k].strip()
@@ -190,7 +191,8 @@ def validate_decision(value, request):
     elif value.get('action') == 'inspect':
         ids = value.get('event_ids')
         if (not isinstance(value.get('episode_id'), str) or not isinstance(ids, list)
-                or not 1 <= len(ids) <= 6 or any(type(i) is not int or i < 0 for i in ids)):
+                or not 1 <= len(ids) <= 6 or any(type(i) is not int or i < 0 for i in ids)
+                or len(set(ids)) != len(ids)):
             raise ValueError('Invalid inspect request')
     else:
         raise ValueError('Unknown decision action')
