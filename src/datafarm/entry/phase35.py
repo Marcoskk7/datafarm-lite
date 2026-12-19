@@ -289,6 +289,7 @@ def main(argv=None):
     materialize = sub.add_parser('materialize-routed', help='Retained task proposal plus verified responsibility result; no model')
     for name in ('plan-result','responsibilities','proposal','store','output'):
         materialize.add_argument('--'+name,type=Path,required=True)
+    materialize.add_argument('--native-inputs',type=Path,help='Checked native source paths/budgets; no model or physics step')
     native = sub.add_parser('native-capabilities', help='Read checked native source capabilities without reset/step or model')
     for name in ('work','layout','check','native-config','budgets','output'):
         native.add_argument('--'+name,type=Path,required=True)
@@ -308,7 +309,8 @@ def main(argv=None):
             from datafarm.entry.task_plan import materialize_routed_plan
             import json
             result=materialize_routed_plan(ArtifactStore(args.store),read_json(args.plan_result),
-                read_json(args.responsibilities),read_json(args.proposal),args.output)
+                read_json(args.responsibilities),read_json(args.proposal),args.output,
+                native_inputs=read_json(args.native_inputs) if args.native_inputs else None)
             print(json.dumps(result,ensure_ascii=False))
             return 0
         if args.command == 'route-requirements':

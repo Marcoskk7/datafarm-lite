@@ -212,7 +212,7 @@ def materialize_plan(store: ArtifactStore, result: Mapping[str, Any], out_dir: s
     return index
 
 
-def materialize_routed_plan(store, result, responsibilities, proposal, out_dir):
+def materialize_routed_plan(store, result, responsibilities, proposal, out_dir, *, native_inputs=None):
     # Preserve original immutable task/table/proposal; only check strategy-side needs
     # for public DEV preparation. Outer missing obligations cannot disappear.
     from copy import deepcopy
@@ -230,8 +230,67 @@ def materialize_routed_plan(store, result, responsibilities, proposal, out_dir):
     if sha256_json(proposal)!=result['proposal_sha256'] or table['identity']['proposal_sha256']!=result['proposal_sha256']:
         raise ValueError('Routed materialization original proposal differs')
     routed=capability_obligations(context,proposal,responsibilities)
+    # Original planner context/table/responsibility pins remain immutable. A new
+    # source-read capability is supplemental evidence, NOT rewritten history.
+    current_members={m['scene_id']:deepcopy(m) for m in members}
+    source_sets={}
+    native_refs={}
+    if native_inputs is not None:
+        from datafarm.entry.phase35_grounding import checked_factory
+        from datafarm.entry.scene_rollout import SceneActions
+        from datafarm.task.capabilities import native_from_host
+        from datafarm.judge.input_assembly import source_geometry
+        required={'work','layout','check','native_config','budgets','class_name'}
+        if not isinstance(native_inputs,dict) or set(native_inputs)!=required:
+            raise ValueError('Explicit source-checked native inputs required')
+        inputs={k:sha256_file(Path(v)/'prepared.json' if k=='work' else Path(v))
+                for k,v in native_inputs.items() if k in {'work','layout','check','native_config'}}
+        factory,settings,checked=checked_factory(Path(native_inputs['work']),Path(native_inputs['layout']),
+            Path(native_inputs['check']),Path(native_inputs['native_config']))
+        scene_ref=checked['scene_graph']
+        matched=[m for m in members if m['scene_ref']==scene_ref]
+        if len(matched)!=1:raise ValueError('Native supplemental scene differs from original task table')
+        member=current_members[matched[0]['scene_id']]
+        host=factory()
+        cap=native_from_host(store,scene_ref,host,SceneActions(host,host,host),
+            budgets=native_inputs['budgets'],class_name=native_inputs['class_name'])
+        if host.control_step or host.step_attempts or host.service.calls:
+            raise ValueError('Supplemental capability read unexpectedly stepped physics')
+        if any(sha256_file(Path(native_inputs[k])/'prepared.json' if k=='work' else Path(native_inputs[k]))!=v
+               for k,v in inputs.items()):raise ValueError('Native source changed during materialization')
+        member['capabilities']=cap
+        native_refs[member['scene_id']]={'source_sha256':{name:sha256_file(importlib.import_module(name).__file__) for name in ('datafarm.entry.task_plan','datafarm.task.capabilities','datafarm.judge.input_assembly','datafarm.entry.phase35_grounding','datafarm.adapters.sim.mujoco_runtime','datafarm.entry.scene_rollout')},'capability_ref':store.put_json('task-capabilities',cap).to_dict(),
+            'inputs':inputs,'budgets':deepcopy(native_inputs['budgets']),
+            'initialization':'compiled_initialization_unsettled','reset_called':False,'control_steps':0,
+            'task_qualified':False,'collection_authorized':False}
+        geometry=source_geometry(store,scene_ref)
+        # Geometry contains only checked public asset/MJCF/graph references.
+        # Private store paths are in dependencies, never exported to the author.
+        document={'source_scene_ref':scene_ref,'geometry':geometry['geometry']}
+        ref=store.put_json('public-source-geometry',document).to_dict()
+        descriptors=[]
+        for node_id,g in document['geometry'].items():
+            if g['status']!='source_resolved':continue
+            selector=['geometry',node_id]
+            descriptors.append({'id':'state.entities.'+node_id+'.geometry','file_id':'scene-geometry',
+                'source_ref':ref,'selector':selector,'unit':'m','frame_id':node_id,'availability':'source_resolved'})
+            if g['source_motion']=='stationary' and g['support_plane_local'] is not None:
+                descriptors.append({'id':'state.entities.'+node_id+'.support_surface','file_id':'scene-geometry',
+                    'source_ref':ref,'selector':selector+['support_plane_local'],'unit':'m',
+                    'frame_id':node_id,'availability':'source_resolved'})
+        source_sets[member['scene_id']]=(document,descriptors)
+        for row in routed['capabilities']:
+            if row['scope']!='actor' or row['source_scene_ref']!=scene_ref:continue
+            available=(row['name'] in cap['api'] if row['kind']=='api' else any(
+                o['id']==row['name'] and o['availability']=='available' for o in cap['observations']))
+            source=next((d for d in descriptors if d['id']==row['name']),None) if row['kind']=='observation' else None
+            row['original_availability']=row['status']
+            if available:
+                row.update(status='declared_available',availability_basis='current source-checked native read; no reset or task qualification')
+            elif source is not None:
+                row.update(status='declared_available',availability_basis='exact static source via read_public; NOT robot.observe',public_source=source)
     root=Path(out_dir)/storage_key('routed-plan',{'table_ref':result['table_ref'],
-        'responsibility_sha256':sha256_json(responsibilities)})
+        'responsibility_sha256':sha256_json(responsibilities),'native_evidence':native_refs})
     rows=[]
     for index,entry in enumerate(table['tasks']):
         obligations=[r for r in routed['capabilities'] if r['task_index']==index]
@@ -246,16 +305,24 @@ def materialize_routed_plan(store, result, responsibilities, proposal, out_dir):
             scoped['status']='planned'
             scoped['needed_apis']=[r['name'] for r in obligations if r['scope']=='actor' and r['kind']=='api']
             scoped['needed_observations']=[r['name'] for r in obligations if r['scope']=='actor' and r['kind']=='observation']
-            member=next(m for m in members if m['scene_id']==entry['scene_id'])
+            member=current_members[entry['scene_id']]
+            sources=source_sets.get(entry['scene_id'],(None,[]))[1]
             document=store.document(ArtifactRef.from_dict(entry['task_ref']))
-            public=project_public_task(document.payload,scoped,request,table['request_ref'],member)
+            public=project_public_task(document.payload,scoped,request,table['request_ref'],member,public_sources=sources)
             ref=store.put_json('cap-public-task',public)
             row['public_task_ref']=ref.to_dict()
             write_once_json(root/entry['task_id']/'public-task.json',public)
             write_once_json(root/entry['task_id']/'task.json',store.load(ArtifactRef.from_dict(entry['task_ref'])))
+            if sources:
+                source_doc=source_sets[entry['scene_id']][0]
+                write_once_json(root/entry['task_id']/'public-geometry.json',source_doc)
+                file=root/entry['task_id']/'public-geometry.json'
+                row['public_files']={'scene-geometry':{'root':str(file.parent.resolve()),
+                    'path':file.name,'sha256':sha256_file(file)}}
         rows.append(row)
     index={'source_table_ref':result['table_ref'],'source_proposal_sha256':result['proposal_sha256'],
         'responsibility_sha256':sha256_json(responsibilities),'requirement_owners':routed['requirements'],
+        'native_evidence':native_refs,
         'tasks':rows,'semantic_review':'unverified','collection_authorized':False}
     write_once_json(root/'index.json',index)
     return index
