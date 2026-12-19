@@ -345,3 +345,19 @@ def test_model_context_binding_and_explicit_no_h_decide(tmp_path):
     bound=read_json(s.root/'calls/0001/context-binding.json')
     assert bound['request_sha256']==digest(read_json(s.root/'calls/0001/request.json'))
     assert 'Choose exactly ONE tool' in bound['system']
+
+
+def test_static_ast_error_has_source_bound_repair_evidence_without_rollout(tmp_path):
+    s,b,_=setup(tmp_path)
+    with s.locked():
+        broken=CODE.replace('return None','return actions.teleport()')
+        apply(s,'write_candidate',code=broken,parent_sha256=None,self_check=CHECK)
+        sha=s.state['candidate'];r=apply(s,'check_candidate',sha256=sha)
+        assert r['result']['audit']['ok'] is False
+        assert s.view()['last_tool_result']['result']['audit']['violations'][-1]['rule']=='api'
+        assert s.state['read_evidence']==[{'candidate_sha256':sha,'kind':'static_check',
+                                         'digest':digest(r['result']['audit'])}]
+        assert apply(s,'patch_candidate',parent_sha256=sha,old='actions.teleport()',new='None')['status']=='ok'
+        new=s.state['candidate']
+        assert apply(s,'patch_candidate',parent_sha256=new,old='None',new='0')['status']=='rejected'
+    assert b.attempts==0

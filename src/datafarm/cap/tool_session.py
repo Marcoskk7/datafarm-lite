@@ -294,7 +294,11 @@ class ToolSession:
                     'text':text[offset:offset+limit],'next_offset':offset+limit if offset+limit<len(text) else None}
         if tool in ('write_candidate','patch_candidate'): return self._write(args,meta)
         if tool=='check_candidate':
-            return {'sha256':args['sha256'],'audit':self._check(self._source(args['sha256'])),
+            sha=args['sha256'];report=self._check(self._source(sha))
+            if not report['ok'] and sha==s['candidate']:
+                ref={'candidate_sha256':sha,'kind':'static_check','digest':digest(report)}
+                if ref not in s['read_evidence']: s['read_evidence'].append(ref)
+            return {'sha256':sha,'audit':report,
                     'control_budgets':self.task['control_budgets'],
                     'remaining_candidates':self.candidate_limit-len(s['versions']),
                     'budget_status':'host admission callback + original broker at execution',
