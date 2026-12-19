@@ -58,6 +58,8 @@ def main(argv=None) -> int:
         build.add_argument('--' + flag, type=Path, required=True)
     build.add_argument('--provider-factory', choices=['datafarm.entry.research_provider:build_judge_provider'],
                        help='Explicit existing Responses transport; default remains Codex')
+    build.add_argument('--responses-host-trust', type=Path,
+                       help='Explicit independently reviewed host trust; absent means fixture-only')
     build.add_argument('--runtime-scene', type=Path, help='Explicit checked-graph-bound verifier runtime policy')
     build.add_argument('--case-scene-root', type=Path, help='Explicit root for source-bound case scenes')
     build.add_argument('--dependencies', type=Path, help='Host mapping of dependency names to local files')
@@ -144,8 +146,14 @@ def main(argv=None) -> int:
                     deps.update(read_json(args.dependencies))
                 if args.runtime_scene:
                     deps['input-runtime-scene'] = args.runtime_scene
+                trust = read_json(args.responses_host_trust) if args.responses_host_trust else None
+                if trust is not None:
+                    if args.provider_factory != 'datafarm.entry.research_provider:build_judge_provider':
+                        raise ValueError('Responses host trust requires the explicit Responses factory')
+                    from datafarm.judge.manifest import trusted_responses_execution
+                    trusted_responses_execution({}, trust)  # validate host policy before a paid call
                 provider = configured_provider(read_json(args.provider_config), args.provider_factory)
-                result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
+                result = JudgeCompiler(provider, max_candidates=args.max_candidates, trusted_responses=trust).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['status'] == 'frozen' else 2
             if args.command == 'evaluate':

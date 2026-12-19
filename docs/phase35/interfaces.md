@@ -17,3 +17,14 @@ Probes consume bounded model/broker budgets; debug only, never scored. Skill sna
 ## Measured V0
 H: PYTHONPATH=src:tests python -m pytest -q -rs $(cat "$PKG/reference/cloud/tests.txt") ->286passed1skip(bwrap unavailable)19subtests rc0.
 B: same list existing files ->273passed19subtests rc0. Entry/provider regression initially failed missing jsonschema, failure retained. Dependencies installed task-local outside Git; no shared environment edits. Full regression/model/physical results pending.
+
+### Explicit Judge Responses host trust
+The formal Judge CLI `build` accepts `--responses-host-trust PATH` only with
+`--provider-factory datafarm.entry.research_provider:build_judge_provider`.
+The existing host-trust schema and official source/callable pins are validated
+before any provider call. Absence remains fixture-only; live transport, a model
+name or the operator's own success claim never supplies independent host review.
+This transport review is distinct from the independent task Judge Reviewer and
+from Expert/PRoot security or strict training admission.
+Remote contract test: `python -m pytest -q tests/test_phase35_judge_host_trust_cli.py tests/test_phase35_entry.py tests/test_judge_responses_provenance.py tests/test_phase35_judge_current_materials.py`:
+53 passed, 1 skipped (bwrap unavailable), exit 0. No model/physics claim.
