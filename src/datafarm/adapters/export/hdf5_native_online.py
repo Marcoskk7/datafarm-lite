@@ -271,6 +271,16 @@ def _validate(payload, episode_ref, store, path, digest):
             _same(row[key], callback[key], "frame callback " + key)
         _check(callback["kind"] == kind, "frame callback kind")
         _same(row["intrinsics"], camera["intrinsics"], "camera calibration")
+        planes = row.get("clipping_planes")
+        if planes is not None:
+            _check(isinstance(planes, dict) and _number(planes.get("near_clip_m")) and
+                   _number(planes.get("far_clip_m")) and
+                   0 < planes["near_clip_m"] < planes["far_clip_m"], "camera clipping planes")
+            origin = ("explicit_camera_request" if "near_clip_m" in camera else
+                      "model_visual_znear_times_extent")
+            _check(planes.get("near_origin") == origin, "camera clipping origin")
+            if "near_clip_m" in camera:
+                _check(planes["near_clip_m"] == camera["near_clip_m"], "camera near clip mismatch")
         _check(row["intrinsics_sha256"] == sha256_json(camera["intrinsics"]), "intrinsics hash")
         _same(row["raster_calibration"], {"mode": "free_camera_pinhole_frustum", "frustum_width_semantics": "half_width", "resampling": "none"}, "raster calibration")
         transform = np.asarray(row["T_world_camera_opencv"], dtype=np.float64)
@@ -364,6 +374,12 @@ def write_native_online_hdf5(payload, output, *, episode_ref, store,
                     group = handle.create_group(f"frames/{cid}/online")
                     group.attrs["camera_calibration"] = _json(camera)
                     group.attrs["mapping_semantics"] = "image at current state; preceding action [s-1,s), initial has none"
+                    planes = [r.get("clipping_planes") for r in rows]
+                    group.attrs["clipping_evidence"] = (
+                        "recorded_not_pixel_verified" if all(p is not None for p in planes) else "unverified")
+                    for key in ("near_clip_m", "far_clip_m"):
+                        group.create_dataset(key, data=np.asarray(
+                            [p[key] if p is not None else math.nan for p in planes], dtype=np.float64))
                     intrinsic = camera["intrinsics"]
                     rgb = group.create_dataset("rgb", shape=(len(rows), intrinsic["height"],
                                                             intrinsic["width"], 3), dtype=np.uint8)
