@@ -92,7 +92,12 @@ def _evaluate(payload):
             if (record['geometry_id'], record['control_step'], record['substep_index']) == (geometry_id, control_step, substep_index):
                 return record['vertices_world_m']
         raise ValueError('Requested numeric geometry evidence unavailable')
-    scope = {'__builtins__': allowed, 'math': math, 'result': result, 'geometry': geometry}
+    from datafarm.judge.public_facts import contact_fact, detachment_fact, relative_pose_fact
+    from datafarm.judge.geometry_relations import halfspace_relation, support_plane_relation
+    scope = {'__builtins__': allowed, 'math': math, 'result': result, 'geometry': geometry,
+             'contact_fact': contact_fact, 'detachment_fact': detachment_fact,
+             'relative_pose_fact': relative_pose_fact, 'halfspace_relation': halfspace_relation,
+             'support_plane_relation': support_plane_relation}
     exec(compile(tree, '<generated-judge>', 'exec'), scope)
     return scope['evaluate'](episode, payload['contract'], payload['scene'])
 

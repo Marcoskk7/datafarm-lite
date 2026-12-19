@@ -64,6 +64,22 @@ def model_inputs(inputs, composition=None):
     return value
 
 
+
+def restore_layout(summaries, index):
+    # Restore only explicitly shared keys; never fill absent fields from case zero.
+    check(type(index) is int and 0 <= index < len(summaries), 'Invalid layout index')
+    row = summaries[index]
+    layout = deepcopy(row['layout'])
+    shared = row.get('copy_from_first_layout', [])
+    check(isinstance(shared, list) and all(isinstance(k, str) for k in shared)
+          and len(set(shared)) == len(shared), 'Invalid shared layout keys')
+    base = summaries[0]['layout']
+    check(all(k in base and k not in layout for k in shared), 'Ambiguous shared layout key')
+    for key in shared:
+        layout[key] = deepcopy(base[key])
+    return layout
+
+
 def repair_evidence(cases, reports):
     """Small temporal windows from failed public development cases only.
 
@@ -93,7 +109,9 @@ def repair_evidence(cases, reports):
             pairs = contacts['rows']
             signature = (contacts['availability'], contacts['coverage'],
                          None if pairs is None else frozenset(
-                             (r['body_a'], r['body_b'], r['dist_m'] <= 0) for r in pairs))
+                             (tuple(sorted(((r['a'] or '', r['body_a']),
+                                            (r['b'] or '', r['body_b'])))), r['dist_m'] <= 0)
+                             for r in pairs))
             if i and signature != previous:
                 changes.append(i)
             previous = signature
@@ -105,7 +123,11 @@ def repair_evidence(cases, reports):
             state = states[i]
             contacts = state['contacts']
             pairs = contacts['rows']
-            rows.append(dict(control_step=state['control_step'], time_s=state['time_s'],
+            rows.append(dict(state_index=i, control_step=state['control_step'], time_s=state['time_s'],
+                             frame_id=state['frame_id'], units=deepcopy(state['units']),
+                             source=['state_trace', i],
+                             contact_preview_complete=pairs is not None and len(pairs) <= 6,
+                             pose_preview_complete=len(state['entities']) <= 6,
                              tcp=state['robot'].get('tcp'), gripper=state['robot'].get('gripper'),
                              pose_preview={name: {k: entity.get(k) for k in
                                            ('availability','position_m','quaternion_xyzw')}
@@ -113,7 +135,10 @@ def repair_evidence(cases, reports):
                              availability=contacts['availability'], coverage=contacts['coverage'],
                              row_count=None if pairs is None else len(pairs),
                              contact_preview=None if pairs is None else pairs[:6]))
-        evidence.append(dict(id=case['id'], contact_changes=len(changes), samples=rows))
+        evidence.append(dict(id=case['id'], episode_sha256=sha(case['episode']),
+                             state_count=len(states), sparse=len(selected) < len(states),
+                             contact_changes=len(changes), samples=rows,
+                             semantics='diagnostic snapshots only; no release, continuity or support conclusion'))
         if len(evidence) == 2:
             break
     return evidence

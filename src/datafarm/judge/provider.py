@@ -31,9 +31,36 @@ Each development_case_summary layout describes its development episode.
 For each key listed in copy_from_first_layout, copy that exact field from
 development_case_summary[0].layout. All other fields come from this layout.
 Revision development_windows are sparse diagnostics only. Each contact_preview
-shows at most six rows, pose_preview at most six entities. Missing samples never imply absence or continuity.
+shows at most six rows, pose_preview at most six entities. Completeness flags describe
+preview truncation only, not sensor coverage. source and episode_sha256 bind the
+diagnostic samples. Missing samples never imply absence or continuity.
 Use the full runtime episode to establish event order. A detached state alone
 cannot date release. Preserve unknown prerequisites and known violations.
+A release must be bound to THIS contact-to-detached transition after retained
+grasp/lift/transport/lowering history. Persistent detachment or an old gripper
+opening cannot create a later release after detached relocation. At cycle-end
+sampling, events in the same control step have unknown substep order. Do not
+require instantaneous table support at release: allow natural settling delay as
+the current task permits. Necessary pre-grasp alignment and permitted empty-grasp
+retries are not transport drops; a real airborne transport drop remains sticky
+when the task requires it, even after regrasp. On a complete known trace, absent
+lift or absent new detachment is False, not invented missing evidence. Missing
+prerequisites remain None; never blanket-convert None to False or True.
+Host-provided measurement helpers (do NOT define, assign or shadow them):
+contact_fact(state, node_id, body_names) -> contact True/False/None; explicit
+opposing BODY names are required, not primitive names or inferred grasp labels.
+detachment_fact(previous, current, node_id, body_names) -> detached_transition
+True/False/None and its adjacent snapshot interval; not intentional release,
+bilateral grasp, transport history, support, or within-cycle ordering.
+relative_pose_fact(state, node_id, reference_id) -> position_in_reference_m and
+rotation_angle_rad, or None with reason/source; origins are not geometric centres.
+halfspace_relation(vertices, planes) measures the ENTIRE complete boundary; planes
+are {normal: unit 3-vector, offset_m: number}, n.x <= offset_m.
+support_plane_relation(vertices, plane, centre_of_mass, support_region_planes)
+measures signed gap and COM projection, physical_support_verified remains None.
+Use geometry(...) for trusted full vertices when available. Never guess missing
+vertices, COM, collision shape, contact force, or cavity from root/AABB.
+These helpers do not decide task success: compose task-specific logic yourself.
 All evidence_fields are JSON-encoded arrays of exact key segments, NOT dot
 paths: ["state_trace","entities","object.a","position_m"] keeps object.a intact.
 Each state_trace entry has exactly control_step, time_s, units, frame_id,
