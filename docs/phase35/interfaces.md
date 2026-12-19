@@ -1,0 +1,19 @@
+# Phase 3.5 integration contracts
+B=b4c760cf2fe25a6ab3e6eb70d7eea35da8c9318f. H/S0=1b75a2761da098095d6db6f0b55ac4839ad93f15. All execution remote; evidence outside Git. No Isaac, training, main/Phase4 edits or subsequent push.
+
+## Exclusive paths
+```json
+{"G":["src/datafarm/grounding/**","src/datafarm/adapters/sim/**","tests/test_phase35_grounding*.py"],"A":["src/datafarm/cap/**","tests/test_phase35_actor*.py"],"J":["src/datafarm/judge/**","tests/test_phase35_judge*.py"],"Q":["src/datafarm/render/native_online_capture.py","src/datafarm/adapters/export/hdf5_native_online.py","tests/test_phase35_quality*.py"],"I0":["src/datafarm/entry/**","tests/test_phase35_entry.py","docs/phase35/interfaces.md"]}
+```
+Shared-file requests go I0. Independent worktrees branch S0; I0 reviews commits and evidence, V read-only S1. No recursive agents. Actor excludes Judge/holdout; Reviewer excludes Actor hidden material.
+
+## Existing formal path
+CaP CLI -> explicit provider -> CodexProvider -> SearchRunner/SkillLibrary -> XHEngine public broker -> expert harness -> scene_job.execute_job -> native_scene_rollout.factory/record_native_episode -> isolated Expert IPC -> source-bound Judge -> native capture/HDF5. Historical custom scripts not evidence of active formal path.
+Judge CLI retains Codex default, explicit --provider-factory datafarm.entry.research_provider:build_judge_provider selects existing Responses transport. Unknown factory rejected; no fallback. Reversible layout compression; preview not full verdict. Judge independent of Expert self-check.
+
+## Invariants
+Probes consume bounded model/broker budgets; debug only, never scored. Skill snapshot/injection recorded. Unknown contact not zero. Grounding cache binds assets/model/controller/clock/collision/check. Fresh reset+actual module/SHA every run. PRoot weak security_boundary=false, never bwrap PASS or strict training admission.
+
+## Measured V0
+H: PYTHONPATH=src:tests python -m pytest -q -rs $(cat "$PKG/reference/cloud/tests.txt") ->286passed1skip(bwrap unavailable)19subtests rc0.
+B: same list existing files ->273passed19subtests rc0. Entry/provider regression initially failed missing jsonschema, failure retained. Dependencies installed task-local outside Git; no shared environment edits. Full regression/model/physical results pending.

@@ -7,6 +7,7 @@ provider-config 可通过环境变量名显式绑定 FYP；私人凭证不写入
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 from pathlib import Path
 
@@ -39,12 +40,24 @@ def build_provider(config, *, gateway=None) -> JudgeCodexProvider:
                               transport_fingerprint=transport, gateway=gateway)
 
 
+def configured_provider(config, factory=None):
+    # Operator-selected existing transport; no implicit fallback.
+    if factory is None:
+        return build_provider(config)
+    if factory != 'datafarm.entry.research_provider:build_judge_provider':
+        raise ValueError('Unsupported Judge provider factory')
+    module, name = factory.split(':', 1)
+    return getattr(importlib.import_module(module), name)(config)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog='python -m datafarm.entry.judge_cli', description=__doc__)
     subs = parser.add_subparsers(dest='command', required=True)
     build = subs.add_parser('build')
     for flag in ('task', 'scene', 'observations', 'cases', 'provider-config', 'work'):
         build.add_argument('--' + flag, type=Path, required=True)
+    build.add_argument('--provider-factory', choices=['datafarm.entry.research_provider:build_judge_provider'],
+                       help='Explicit existing Responses transport; default remains Codex')
     build.add_argument('--runtime-scene', type=Path, help='Explicit checked-graph-bound verifier runtime policy')
     build.add_argument('--case-scene-root', type=Path, help='Explicit root for source-bound case scenes')
     build.add_argument('--dependencies', type=Path, help='Host mapping of dependency names to local files')
@@ -131,7 +144,7 @@ def main(argv=None) -> int:
                     deps.update(read_json(args.dependencies))
                 if args.runtime_scene:
                     deps['input-runtime-scene'] = args.runtime_scene
-                provider = build_provider(read_json(args.provider_config))
+                provider = configured_provider(read_json(args.provider_config), args.provider_factory)
                 result = JudgeCompiler(provider, max_candidates=args.max_candidates).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=read_json(args.runtime_scene) if args.runtime_scene else None)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['status'] == 'frozen' else 2
