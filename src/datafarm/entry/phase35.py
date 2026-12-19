@@ -184,6 +184,56 @@ def capability_obligations(context, proposal, responsibilities):
         'capabilities':rows,'semantic_review':'unverified','collection_authorized':False}
 
 
+def native_capability_inputs(work, layout_path, check_path, native_config, budgets, output, *, class_name=None):
+    """Read exact checked native runtime into the retained capability schema.
+
+    No reset, physics step, model call, task success or collection authorization.
+    These compiled-initialization facts do not replace dynamic qualification.
+    """
+    from datafarm.entry.phase35_grounding import checked_factory
+    from datafarm.entry.scene_rollout import SceneActions
+    from datafarm.task.capabilities import native_from_host
+    from datafarm.kernel.io import read_json, sha256_file, sha256_json
+    from datafarm.kernel.identifiers import write_once_json
+    from datafarm.kernel.artifacts import ArtifactRef
+    from datafarm.kernel.store import ArtifactStore
+    from copy import deepcopy
+    import importlib
+    paths = {"prepared": Path(work)/"prepared.json", "layout": Path(layout_path),
+             "check": Path(check_path), "native_config": Path(native_config)}
+    inputs = {name: sha256_file(path) for name, path in paths.items()}
+    modules = ("datafarm.entry.phase35", "datafarm.entry.phase35_grounding",
+               "datafarm.task.capabilities", "datafarm.entry.scene_rollout",
+               "datafarm.adapters.sim.mujoco_runtime", "datafarm.entry.mujoco_scene_check")
+    source = {name: sha256_file(importlib.import_module(name).__file__) for name in modules}
+    identity = {"inputs": inputs, "sources": source, "budgets": deepcopy(budgets),
+                "class_name": class_name, "collection_authorized": False}
+    output = Path(output)
+    if output.exists() and any(output.iterdir()):
+        raise ValueError("Capability output already used; inspect original receipt, do not replay")
+    write_once_json(output/"intent.json", identity)
+    factory, settings, checked = checked_factory(Path(work), Path(layout_path), Path(check_path), Path(native_config))
+    host = factory()
+    actions = SceneActions(host, host, host)
+    store = ArtifactStore(Path(work)/"store")
+    capability = native_from_host(store, checked["scene_graph"], host, actions,
+                                  budgets=budgets, class_name=class_name)
+    if any(sha256_file(paths[name]) != digest for name, digest in inputs.items()):
+        raise ValueError("Native capability source changed during read")
+    if host.control_step or host.step_attempts or host.service.calls:
+        raise ValueError("Native capability reader unexpectedly executed physics/actions")
+    reference = store.put_json("task-capabilities", capability).to_dict()
+    result = {"status": "compiled_capability_inputs", "scene_ref": checked["scene_graph"],
+              "capability_ref": reference, "capability_sha256": sha256_json(capability),
+              "initialization": "compiled_initialization_unsettled", "reset_called": False,
+              "control_steps": 0, "step_attempts": 0, "task_qualified": False,
+              "collection_authorized": False, "formal_task_success": "not_evaluated",
+              "inputs_unchanged": True}
+    write_once_json(output/"capabilities.json", capability)
+    write_once_json(output/"result.json", result)
+    return result
+
+
 def routed_config(config, purpose):
     """Reuse e2e ordering/resume/locks with pinned current source and safe routes."""
     if purpose not in ('develop', 'collect'):
@@ -239,8 +289,19 @@ def main(argv=None):
     materialize = sub.add_parser('materialize-routed', help='Retained task proposal plus verified responsibility result; no model')
     for name in ('plan-result','responsibilities','proposal','store','output'):
         materialize.add_argument('--'+name,type=Path,required=True)
+    native = sub.add_parser('native-capabilities', help='Read checked native source capabilities without reset/step or model')
+    for name in ('work','layout','check','native-config','budgets','output'):
+        native.add_argument('--'+name,type=Path,required=True)
+    native.add_argument('--class-name')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'native-capabilities':
+            from datafarm.kernel.io import read_json
+            import json
+            result = native_capability_inputs(args.work,args.layout,args.check,args.native_config,
+                read_json(args.budgets),args.output,class_name=args.class_name)
+            print(json.dumps(result,ensure_ascii=False))
+            return 0
         if args.command == 'materialize-routed':
             from datafarm.kernel.io import read_json
             from datafarm.kernel.store import ArtifactStore
