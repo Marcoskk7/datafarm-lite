@@ -38,6 +38,19 @@ def runtime_clock(runtime_physics=None):
     return clock
 
 
+def _prediction_fault(trials):
+    # Exploratory candidate failure does not prove every candidate position-unsafe.
+    causes = [{cause for tick in [trial, *trial['stationary_command_horizon']]
+               for cause in tick['rejection_causes']} for trial in trials]
+    union = set().union(*causes)
+    position_feasible = [i for i, reasons in enumerate(causes) if 'POSITION_UNSAFE' not in reasons]
+    reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR'
+              if union & {'NONFINITE_STATE', 'SIMULATION_WARNING'}
+              else 'CONTROL_POSITION_UNACHIEVABLE' if causes and not position_feasible
+              else 'CONTROL_SPEED_UNACHIEVABLE')
+    return reason, position_feasible
+
+
 def xyzw(q):
     return [float(q[1]), float(q[2]), float(q[3]), float(q[0])]
 
@@ -401,10 +414,35 @@ class NativeScene:
             dp, dr = pose_error(last_pose, current_pose)
             positions = {name: float(data.qpos[self.joints[self.robot_prefix+name].qposadr[0]]) for name in joint_limits}
             signed = {name: float(data.qvel[self.joints[self.robot_prefix+name].dofadr[0]]) for name in joint_limits}
+            # All bound joints are facts only here; passive mimic joints are
+            # not new command targets and their measurements are never idealized.
+            observed_joints = {}
+            for joint in self.binding['descriptor']['joints']:
+                name = joint['name']
+                if name not in self.binding['joint_index']:
+                    continue
+                live = self.joints[self.robot_prefix+name]
+                q = float(data.qpos[live.qposadr[0]])
+                mimic = joint['mimic']
+                residual = None
+                if mimic:
+                    master = self.joints[self.robot_prefix+mimic['joint']]
+                    residual = q-mimic['offset']-mimic['multiplier']*float(data.qpos[master.qposadr[0]])
+                observed_joints[name] = dict(q=q, dq=float(data.qvel[live.dofadr[0]]),
+                    qpos_address=int(live.qposadr[0]), dof_address=int(live.dofadr[0]),
+                    observation_index=self.binding['joint_index'][name],
+                    effective_bounds=self.binding['effective_position_limits'][name],
+                    mimic_residual=residual, commanded=name in joint_limits)
             warnings = data.warning.number.tolist()
             finite_state = bool(np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()
                                 and np.isfinite(data.ctrl).all() and np.isfinite([dp, dr]).all())
-            position_ok = all(bounds[n] is None or bounds[n][0]-slop <= q <= bounds[n][1]+slop for n,q in positions.items())
+            position_violations = [dict(joint=n, measured=q, lower=bounds[n][0], upper=bounds[n][1],
+                below_limit=max(0., bounds[n][0]-q), above_limit=max(0., q-bounds[n][1]),
+                qpos_address=int(self.joints[self.robot_prefix+n].qposadr[0]),
+                dof_address=int(self.joints[self.robot_prefix+n].dofadr[0]), observation_index=indices[n])
+                for n,q in positions.items() if bounds[n] is not None
+                and not bounds[n][0]-slop <= q <= bounds[n][1]+slop]
+            position_ok = not position_violations
             width = self._gripper_width(data) if gripper_width_limit is not None else None
             width_delta = abs(width-last_width) if width is not None else None
             width_safe = (width is None or (math.isfinite(width)
@@ -422,7 +460,9 @@ class NativeScene:
                 gripper_width_displacement_slop_m=1e-6, linear_m_s=dp/self.dt_s, angular_rad_s=dr/self.dt_s,
                 joint_velocity={n:abs(v) for n,v in signed.items()}, signed_joint_velocity=signed,
                 joint_position=positions, position_bounds=bounds, measured_position_slop=slop,
-                position_safe=bool(position_ok), finite_state=finite_state, warnings=warnings,
+                position_safe=bool(position_ok), position_violations=position_violations,
+                observed_joint_state=observed_joints,
+                finite_state=finite_state, warnings=warnings,
                 rejection_causes=causes, acceptable=not causes)
 
         trials = []
@@ -468,14 +508,20 @@ class NativeScene:
                     prediction_substeps=shadow_steps, prediction_candidates=len(trials),
                     prediction_elapsed_s=time.monotonic()-started, maximum_prediction_substeps=3*self.substeps*len(candidates))
         causes = sorted({c for t in trials for tick in [t, *t['stationary_command_horizon']] for c in tick['rejection_causes']})
+        reason, position_feasible = _prediction_fault(trials)
+        mapping = {name: dict(observation_index=indices[name],
+            qpos_address=int(self.joints[self.robot_prefix+name].qposadr[0]),
+            dof_address=int(self.joints[self.robot_prefix+name].dofadr[0]),
+            measured=measured[name], previous_reference=previous[name], requested_reference=original[name],
+            effective_bounds=bounds[name], compiled_bounds=self.joints[self.robot_prefix+name].range.tolist())
+            for name in joint_limits}
         self.emit(dict(kind='control_prediction_rejected', control_step=self.control_step,
             cause='controller_dynamic_response', rejection_causes=causes, search_exhausted=True,
+            reason_code=reason, position_nonrejecting_candidate_indices=position_feasible,
+            joint_mapping=mapping, position_feasibility_scope='observed_ticks_only_early_exit_not_global',
             global_infeasibility_proven=False, candidate_targets=original, trials=trials,
             prediction_substeps=shadow_steps, prediction_elapsed_s=time.monotonic()-started,
             linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
-        reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR' if any(c in causes for c in ('NONFINITE_STATE','SIMULATION_WARNING'))
-                  else 'CONTROL_POSITION_UNACHIEVABLE' if 'POSITION_UNSAFE' in causes
-                  else 'CONTROL_SPEED_UNACHIEVABLE')
         raise ControlFault(reason)
 
     def _advance(self):
