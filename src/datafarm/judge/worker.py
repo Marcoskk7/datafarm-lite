@@ -92,14 +92,28 @@ def _evaluate(payload):
             if (record['geometry_id'], record['control_step'], record['substep_index']) == (geometry_id, control_step, substep_index):
                 return record['vertices_world_m']
         raise ValueError('Requested numeric geometry evidence unavailable')
-    from datafarm.judge.public_facts import contact_fact, detachment_fact, relative_pose_fact
+    from datafarm.judge.public_facts import contact_fact, detachment_fact, relative_pose_fact, window_fact, boundary_fact
     from datafarm.judge.geometry_relations import halfspace_relation, support_plane_relation
     scope = {'__builtins__': allowed, 'math': math, 'result': result, 'geometry': geometry,
              'contact_fact': contact_fact, 'detachment_fact': detachment_fact,
              'relative_pose_fact': relative_pose_fact, 'halfspace_relation': halfspace_relation,
-             'support_plane_relation': support_plane_relation}
+             'support_plane_relation': support_plane_relation, 'window_fact': window_fact,
+             'boundary_fact': boundary_fact}
     exec(compile(tree, '<generated-judge>', 'exec'), scope)
-    return scope['evaluate'](episode, payload['contract'], payload['scene'])
+    value = scope['evaluate'](episode, payload['contract'], payload['scene'])
+    from datafarm.judge.episode_input import unavailable_conditions
+    unavailable = unavailable_conditions(episode,payload['contract'],payload.get('geometry_evidence'))
+    if unavailable:
+        from datafarm.judge.protocol import validate_result
+        value = validate_result(value,payload['contract'])
+        # Missing prerequisites cannot be asserted true OR false by the source.
+        # Other conditions retain actual results; None/error ABI stays unchanged.
+        predicates = dict(value['predicate_results'])
+        predicates.update({name:None for name in unavailable})
+        metrics = dict(value['metrics'])
+        metrics['host_missing_evidence'] = unavailable
+        value = result(predicates,metrics,value['reason_code'])
+    return value
 
 
 def _rss_bytes():

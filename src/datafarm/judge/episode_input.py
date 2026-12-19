@@ -234,6 +234,10 @@ def validate_input(value, contract, *, geometry_evidence=None):
     catalog = validated_geometry_catalog(value) if status == "completed" else {}
     if geometry_evidence is not None:
         validate_geometry_receipt(geometry_evidence, value)
+    deferred = 'requirement_owners' in contract
+    if deferred:
+        from .protocol import validate_requirement_owners
+        validate_requirement_owners(contract['requirement_owners'], {'requirements':contract['requirements']})
     for condition in contract["conditions"] if status == "completed" else []:
         for field in condition["evidence_fields"]:
             if field not in contract["observations"]["available_fields"]:
@@ -243,9 +247,10 @@ def validate_input(value, contract, *, geometry_evidence=None):
                 if (len(parts) != 4 or geometry_evidence is None or
                         not any(parts == ['geometry', r['geometry_id'], str(r['control_step']),
                                           str(r['substep_index'])] for r in geometry_evidence['records'])):
-                    raise ValueError('required requested numeric geometry unavailable')
+                    if not deferred:
+                        raise ValueError('required requested numeric geometry unavailable')
                 continue
-            if not path_exists(value, field, geometry_catalog=catalog):
+            if not path_exists(value, field, geometry_catalog=catalog) and not deferred:
                 raise ValueError("required full-trajectory evidence unavailable")
     from .protocol import finite_tree
     finite_tree(value)
@@ -517,3 +522,30 @@ def validate_geometry_receipt(receipt, episode):
                     any(type(x) not in (int,float) or not math.isfinite(x) for x in v) for v in vertices)):
             raise ValueError('derived geometry requires finite numeric vertices')
     return receipt
+
+
+def unavailable_conditions(value, contract, geometry_evidence=None):
+    """After source validation, locate missing condition prerequisites.
+
+    Only explicit responsibility enables this. Legacy contracts remain strict.
+    Missing data never proves success; independent measured False survives.
+    """
+    if 'requirement_owners' not in contract:
+        return {}
+    catalog = validated_geometry_catalog(value)
+    unavailable = {}
+    for condition in contract['conditions']:
+        missing = []
+        for field in condition['evidence_fields']:
+            parts = json.loads(field)
+            if parts[0] == 'geometry':
+                present = geometry_evidence is not None and any(parts ==
+                    ['geometry',r['geometry_id'],str(r['control_step']),str(r['substep_index'])]
+                    for r in geometry_evidence['records'])
+            else:
+                present = path_exists(value,field,geometry_catalog=catalog)
+            if not present:
+                missing.append(field)
+        if missing:
+            unavailable[condition['id']] = missing
+    return unavailable

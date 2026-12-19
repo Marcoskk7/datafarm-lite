@@ -101,3 +101,60 @@ def relative_pose_fact(state, node_id, reference_id):
     return dict(fact, position_in_reference_m=[sum(rotation[j][i]*delta[j] for j in range(3)) for i in range(3)],
                 rotation_angle_rad=2*math.acos(min(1, abs(sum(a*b for a,b in zip(q,rq))))),
                 reason='measured pose relation')
+
+
+def window_fact(states, node_id, control_dt_s):
+    """Threshold-free sampled window; unknown channels do not erase other facts."""
+    fact = dict(duration_s=None, maximum_origin_drift_m=None, maximum_rotation_drift_rad=None,
+                maximum_linear_speed_m_s=None, maximum_angular_speed_rad_s=None,
+                interval_steps=None, source=[], unknown=[],
+                semantics='sampled origin window only; not stability or between-sample continuity')
+    if not isinstance(states, list) or not states:
+        return dict(fact, unknown=['window unavailable'])
+    a, b = states[0].get('control_step'), states[-1].get('control_step')
+    fact['interval_steps'] = [a,b]
+    valid_dt = type(control_dt_s) in (int,float) and math.isfinite(control_dt_s) and control_dt_s > 0
+    if valid_dt and all(type(s.get('control_step')) is int and
+            s['control_step'] == a+i and type(s.get('time_s')) in (int,float) and
+            math.isfinite(s['time_s']) and abs(s['time_s']-s['control_step']*control_dt_s) <= 1e-10
+            for i,s in enumerate(states)):
+        fact['duration_s'] = (b-a)*control_dt_s
+    else:
+        fact['unknown'].append('adjacent control clock unavailable')
+    entities = [s.get('entities', {}).get(node_id) for s in states]
+    poses = [_pose(e) if s.get('frame_id') == 'world' and
+             s.get('units') == {'length':'m','angle':'rad','time':'s'} else None
+             for s,e in zip(states,entities)]
+    if all(p is not None for p in poses):
+        p0,q0 = poses[0]
+        fact['maximum_origin_drift_m'] = max(math.dist(p,p0) for p,q in poses)
+        fact['maximum_rotation_drift_rad'] = max(2*math.acos(min(1,abs(sum(x*y for x,y in zip(q,q0))))) for p,q in poses)
+    else:
+        fact['unknown'].append('world poses unavailable')
+    for field, metric in [('linear_velocity_m_s','maximum_linear_speed_m_s'),
+                          ('angular_velocity_rad_s','maximum_angular_speed_rad_s')]:
+        vectors = [e.get(field) if isinstance(e,dict) and e.get('availability') == 'available' else None for e in entities]
+        if all(isinstance(v,list) and len(v)==3 and all(type(x) in (int,float) and math.isfinite(x) for x in v)
+               for v in vectors) and all(p is not None for p in poses):
+            fact[metric] = max(math.sqrt(sum(x*x for x in v)) for v in vectors)
+        else:
+            fact['unknown'].append(field+' unavailable')
+    fact['source'] = [['state_trace',s['control_step'],'entities',node_id] for s in states]
+    return fact
+
+
+def boundary_fact(state, node_id, vertices_local_m, source):
+    """Transform complete supplied local vertices; caller must retain source seal."""
+    from .keyframes import rotate
+    from .geometry_relations import halfspace_relation
+    fact = dict(vertices_world_m=None, source=source,
+                pose_source=['entities',node_id], control_step=state.get('control_step'),
+                time_s=state.get('time_s'), reason='source boundary/world pose unavailable')
+    pose = _pose(state.get('entities',{}).get(node_id))
+    if vertices_local_m is None or pose is None or state.get('frame_id') != 'world' or \
+            state.get('units') != {'length':'m','angle':'rad','time':'s'}:
+        return fact
+    halfspace_relation(vertices_local_m,[{'normal':[0,0,1],'offset_m':0}])
+    p,q = pose
+    return dict(fact, vertices_world_m=[[x+y for x,y in zip(p,rotate(q,v))] for v in vertices_local_m],
+                reason='supplied complete boundary transformed; no force/support conclusion')

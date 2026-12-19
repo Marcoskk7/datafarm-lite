@@ -50,6 +50,9 @@ def model_inputs(inputs, composition=None):
         for c in inputs['development_cases']]
     # Keep the first template verbatim for independent keyframe expansion.
     # Only identical top-level fields are shared. Missing fields stay missing.
+    if 'requirement_owners' in inputs:
+        from .protocol import scored_requirements
+        value['task_requirement_ids'] = [r['id'] for r in scored_requirements(inputs)]
     summaries = value['development_case_summary']
     for row in summaries[1:]:
         base = summaries[0]['layout']
@@ -167,6 +170,8 @@ def contract_for(candidate, inputs, identity, composition=None):
         runtime = validate_composition_record(inputs, composition)
         contract['scene_sha256'] = sha(runtime)
         contract['scene_composition_sha256'] = sha(composition)
+    if 'requirement_owners' in inputs:
+        contract['requirement_owners'] = deepcopy(inputs['requirement_owners'])
     contract['source_binding'] = deepcopy(inputs['observations']['source_binding'])
     return contract
 
@@ -233,7 +238,9 @@ def test_cases(source, contract, scene, cases, *, scene_root=None):
         deterministic = sha(verdict) == sha(repeated)
         matched = deterministic and verdict['outcome'] == expected and all(verdict['predicate_results'].get(v) is False for v in violations)
         reports.append(dict(id=case['id'], expected=expected, violates=violations, deterministic=deterministic,
-                            passed=matched, result=verdict))
+                            passed=matched, result=verdict,
+                            known_violations=[k for k,v in verdict['predicate_results'].items() if v is False],
+                            unknown_conditions=[k for k,v in verdict['predicate_results'].items() if v is None]))
     return reports
 
 
@@ -346,6 +353,8 @@ def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases
                         ('cases', cases), ('validation', reports), ('author-execution', author),
                         ('reviewer-execution', reviewer), ('review', read_json(folder / 'review.json'))]:
         immutable_json(bundle / (name + '.json'), value)
+    if (folder / 'reviewer-evidence.json').exists():
+        immutable_json(bundle / 'reviewer-evidence.json', read_json(folder / 'reviewer-evidence.json'))
     contract.update(judge_ref=ref(bundle / 'judge.py', 'judge-source', 'text/x-python'),
                     negative_controls_ref=ref(bundle / 'cases.json', 'judge-controls'),
                     validation_ref=ref(bundle / 'validation.json', 'judge-validation'),
@@ -367,7 +376,13 @@ def freeze(folder, candidate, contract, inputs, author, reviewer, reports, cases
         check(file_sha(target) == expected and file_sha(path) == expected, 'Dependency changed at freeze copy boundary')
         copied.append(target.resolve())
     # 原始部署依赖也必须保护：只验证包内副本会漏掉运行中实际使用的资产被替换。
-    protected = sorted(p.resolve() for p in bundle.iterdir() if p.is_file()) + copied + list(dependencies.values()) + runtime_dependencies()
+    review_originals = []
+    if (bundle / 'reviewer-evidence.json').exists():
+        from .input_assembly import verify_evidence_index
+        index = read_json(bundle / 'reviewer-evidence.json')
+        verify_evidence_index(index)
+        review_originals = [Path(row['path']) for row in index]
+    protected = sorted(p.resolve() for p in bundle.iterdir() if p.is_file()) + copied + list(dependencies.values()) + review_originals + runtime_dependencies()
     baseline = build_manifest([str(p) for p in protected], extra={'freeze_id': contract['freeze_id']})
     check(all(v['kind'] == 'file' for v in baseline['entries'].values()), 'Frozen dependency missing or not regular')
     frozen = dict(schema_version='judge-freeze/1', freeze_id=contract['freeze_id'],
@@ -393,6 +408,9 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
     baseline = frozen['manifest']
     current = build_manifest(baseline['entries'], extra=baseline.get('extra'))
     check(not diff_manifests(baseline, current) and current['digest'] == baseline['digest'], 'Frozen judge dependency changed')
+    if (bundle / 'reviewer-evidence.json').exists():
+        from .input_assembly import verify_evidence_index
+        verify_evidence_index(read_json(bundle / 'reviewer-evidence.json'))
     contract = read_json(bundle / 'task-contract.json')
     check(contract['schema_version'] == CONTRACT_SCHEMA and contract['freeze_id'] == frozen['freeze_id'], 'Contract mismatch')
     from .episode_input import validate_observation_spec
@@ -400,7 +418,8 @@ def verify_bundle(bundle, expected_sha256=None, *, allow_fixture=False):
     check(contract.get('source_binding') == contract['observations']['source_binding'], 'Contract source binding differs')
     from .protocol import build_input
     inputs = read_json(bundle / 'input.json')
-    check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases']) == inputs,
+    check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases'],
+                     requirement_owners=inputs.get('requirement_owners')) == inputs,
           'Frozen input uses an obsolete or invalid /1 layout')
     check(contract['task_id'] == inputs['task']['task_id'] and contract['task_version'] == inputs['task']['task_version'],
           'Frozen task identity differs')
@@ -528,7 +547,8 @@ class JudgeCompiler:
                 dependencies[name] = Path(path).resolve(strict=True)
         check(inputs.get('schema_version') == BUILD_SCHEMA, 'Unsupported build input version')
         from .protocol import build_input
-        check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases']) == inputs,
+        check(build_input(inputs['task']['original'], inputs['scene'], inputs['observations'], inputs['development_cases'],
+                     requirement_owners=inputs.get('requirement_owners')) == inputs,
               'Build input normalization changed or missing')
         private_fields(inputs)
         composition = validate_composition(inputs, runtime_scene) if runtime_scene is not None else None
@@ -582,6 +602,13 @@ class JudgeCompiler:
                     check(author.get('role') == 'judge_author', 'Wrong author execution role')
                     missing_caps = validate_candidate(candidate, inputs)
                     if candidate['missing_inputs'] or missing_caps:
+                        # Diagnostic only: no Reviewer/freeze or evidence relaxation.
+                        if candidate['missing_inputs'] and not missing_caps:
+                            audit_source(candidate['source'])
+                            contract = contract_for(candidate, inputs, identity, composition)
+                            reports = test_cases(candidate['source'], contract, selected_scene, development_cases)
+                            immutable_json(folder / 'host-tests.json', reports)
+                            state['diagnostic_host_tests'] = reports
                         state.update(status='needs_input' if candidate['missing_inputs'] else 'needs_capability',
                                      missing_inputs=candidate['missing_inputs'], missing_capabilities=missing_caps)
                         write_json(state_path, state)
@@ -592,8 +619,14 @@ class JudgeCompiler:
                     immutable_json(folder / 'host-tests.json', reports)
                     check(all(r['passed'] for r in reports), 'Host case mismatch')
                     # reviewer 只看当前候选和原输入，不传作者会话、解释或上一版修订历史。
+                    from .input_assembly import evidence_index
+                    originals = {'input': work / 'input.json', 'candidate': folder / 'candidate.json',
+                                 'host-tests': folder / 'host-tests.json', **dependencies}
+                    review_index = evidence_index(originals)
+                    immutable_json(folder / 'reviewer-evidence.json', review_index)
                     review, reviewer = self._complete(work, 'judge_reviewer',
-                        dict(inputs=model_inputs(inputs, composition), candidate=candidate, host_tests=reports))
+                        dict(inputs=model_inputs(inputs, composition), candidate=candidate, host_tests=reports,
+                             public_evidence_index=review_index))
                     immutable_json(folder / 'review.json', review)
                     immutable_json(folder / 'reviewer-execution.json', reviewer)
                     check(reviewer.get('role') == 'judge_reviewer', 'Wrong reviewer execution role')

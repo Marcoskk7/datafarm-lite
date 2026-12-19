@@ -17,7 +17,7 @@ MATH = {'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'fabs', 'f
         'fsum', 'ulp', 'nextafter', 'frexp', 'ldexp', 'prod', 'dist', 'copysign',
         'isnan', 'isinf', 'log', 'log2', 'log10', 'log1p', 'exp', 'expm1', 'trunc', 'modf', 'e', 'tau'}
 HOST_FACTS = {'contact_fact', 'detachment_fact', 'relative_pose_fact',
-              'halfspace_relation', 'support_plane_relation'}
+              'halfspace_relation', 'support_plane_relation', 'window_fact', 'boundary_fact'}
 RESERVED_HELPERS = {'result', 'geometry'} | HOST_FACTS
 ALLOWED = {ast.Module, ast.FunctionDef, ast.arguments, ast.arg, ast.Import, ast.alias, ast.Return,
            ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.If, ast.For, ast.While,
