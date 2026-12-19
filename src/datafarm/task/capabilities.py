@@ -386,10 +386,11 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
     # revolute check must not assign rad to that mixed-unit raw vector.
     result['observations'] = [o for o in result['observations']
                               if o['id'] != 'state.robot.joints' and not o['id'].startswith('state.robot.joints.')]
-    if native_names and len(set(units.values())) == 1:
-        result['observations'].append(dict(id='state.robot.joints', availability='available',
-                                          unit=units[native_names[0]], frame_id=host.robot_node))
-    else:
+    uniform_units = bool(native_names) and len(set(units.values())) == 1
+    result['observations'].append(dict(id='state.robot.joints', availability='available',
+        unit=units[native_names[0]] if uniform_units else 'per_joint: rad or m; dq rad/s or m/s',
+        frame_id=host.robot_node))
+    if not uniform_units:
         result['observations'].extend(dict(id='state.robot.joints.'+n, availability='available',
                                           unit=units[n], frame_id=host.robot_node) for n in native_names)
     for obs in result['observations']:
@@ -402,7 +403,10 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
             ok = (bound_gripper is not None and isinstance(g, Mapping) and is_finite_number(g.get('width_m'))
                   and g.get('width_range_m') == bound_gripper['width_range_m'])
         elif oid == 'state.robot.joints':
-            ok = joint_coverage(robot, native_names, native_robot=True)
+            # Aggregate covers every actual native joint, including passive/mimic
+            # readback; unknown extras lack a source type/unit and are not covered.
+            ok = (bool(native_names) and joint_coverage(robot, native_names, native_robot=True)
+                  and set(robot['joint_names']) == set(native_names))
         elif oid.startswith('state.robot.joints.'):
             ok = joint_coverage(robot, [oid.removeprefix('state.robot.joints.')], native_robot=True)
         elif oid == 'state.contacts':
@@ -458,7 +462,10 @@ def native_from_host(store, scene_ref, host, actions, *, budgets, class_name=Non
             'state.entities.<node>.links -> entities[node].links[name]; state.contacts -> contacts.availability/coverage/rows '
             '(a,b,body_a,body_b,dist_m). Missing fields are unavailable, not zero. Contact coverage=' + str(contacts.get('coverage', 'unknown'))
             + '. Named joint q units from source descriptor=' + str(units)
-            + '; corresponding dq uses rad/s or m/s. Mixed raw q/dq arrays are not uniformly rad; '
+            + '; corresponding dq uses rad/s or m/s. Source joint types by joint_names='
+            + str({n: source_joints[n]['type'] for n in native_names})
+            + '. Mixed raw q/dq arrays are not uniformly rad; aggregate state.robot.joints covers '
+            + 'robot.joint_names/q/dq only when all native joint names and finite q/dq are complete; '
             + 'per-joint observation aliases select by joint_names, including mimic/master readback. '
             + 'Snapshot time_s=control_step*control_dt_s, not necessarily absolute physics time after settling.'),
         'robot.capabilities': (

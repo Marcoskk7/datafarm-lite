@@ -114,7 +114,7 @@ def test_missing_state_fields_and_contact_coverage_not_fabricated(tmp_path):
     del state['entities'][entity]['position_m']
     state['contacts']=dict(availability='unavailable',coverage='unknown',rows=None)
     value=call(env); obs=observations(value)
-    for key in ('state.robot.tcp','state.robot.joints.j1','state.robot.joints.gripper_joint','state.robot.gripper','state.contacts',f'state.entities.{entity}.pose'):
+    for key in ('state.robot.tcp','state.robot.joints','state.robot.joints.j1','state.robot.joints.gripper_joint','state.robot.gripper','state.contacts',f'state.entities.{entity}.pose'):
         assert obs[key]['availability']=='unavailable' and obs[key]['reason']
     for key in ('state.contacts.force','state.contacts.position','state.contacts.normal'):
         assert obs[key]['availability']=='unavailable'
@@ -319,7 +319,12 @@ def test_invalid_or_over_executor_program_wall_rejected(tmp_path,wall):
 def test_mixed_robot_q_dq_units_are_per_named_joint_including_master(tmp_path):
     value=call(fixture(tmp_path))
     obs=observations(value)
-    assert 'state.robot.joints' not in obs  # raw vector mixes rad and m
+    assert obs['state.robot.joints']['availability']=='available'
+    assert obs['state.robot.joints']['unit']=='per_joint: rad or m; dq rad/s or m/s'
+    assert len(obs['state.robot.joints']['unit'])<=80
+    validate_capabilities(value,value['scene_ref'])
+    assert 'Source joint types by joint_names=' in value['api']['robot.observe']
+    assert "'gripper_joint': 'prismatic'" in value['api']['robot.observe']
     assert obs['state.robot.joints.j1']['unit']=='rad'
     assert obs['state.robot.joints.gripper_joint']['unit']=='m'
     assert all(obs[f'state.robot.joints.j{i}']['availability']=='available' for i in range(1,7))
@@ -341,6 +346,8 @@ def test_mixed_joint_alias_selects_by_name_not_array_index(tmp_path):
     robot['q']=[0.01]*len(robot['joint_names'])
     robot['dq']=[0.02]*len(robot['joint_names'])
     obs=observations(call(env))
+    assert obs['state.robot.joints']['availability']=='available'
+    assert obs['state.robot.joints']['unit']=='per_joint: rad or m; dq rad/s or m/s'
     assert obs['state.robot.joints.j1']['unit']=='rad'
     assert obs['state.robot.joints.gripper_joint']['unit']=='m'
     assert all(o['availability']=='available' for k,o in obs.items() if k.startswith('state.robot.joints.'))
@@ -351,3 +358,36 @@ def test_mixed_joint_missing_q_coverage_never_looks_measured(tmp_path):
     env[-1]['robot']['q']=[]
     obs=observations(call(env))
     assert all(o['availability']=='unavailable' for k,o in obs.items() if k.startswith('state.robot.joints.'))
+
+
+@pytest.mark.parametrize('defect',['q_missing','dq_missing','q_short','dq_nan','q_bool',
+                                   'missing_master','duplicate_name','unknown_extra'])
+def test_aggregate_requires_all_native_named_joint_q_dq_coverage(tmp_path,defect):
+    env=fixture(tmp_path)
+    robot=env[-1]['robot']
+    if defect=='q_missing':
+        del robot['q']
+    elif defect=='dq_missing':
+        del robot['dq']
+    elif defect=='q_short':
+        robot['q'].pop()
+    elif defect=='dq_nan':
+        robot['dq'][-1]=float('nan')
+    elif defect=='q_bool':
+        robot['q'][-1]=True
+    elif defect=='missing_master':
+        i=robot['joint_names'].index('gripper_joint')
+        robot['joint_names']=robot['joint_names'][:i]+robot['joint_names'][i+1:]
+        robot['q'].pop(i); robot['dq'].pop(i)
+    elif defect=='duplicate_name':
+        robot['joint_names']=robot['joint_names'][:-1]+[robot['joint_names'][0]]
+    elif defect=='unknown_extra':
+        robot['joint_names']=robot['joint_names']+['untyped_extra']
+        robot['q'].append(0); robot['dq'].append(0)
+    value=call(env)
+    aggregate=observations(value)['state.robot.joints']
+    assert aggregate['availability']=='unavailable' and aggregate['reason']
+    assert aggregate['unit']=='per_joint: rad or m; dq rad/s or m/s'
+    assert observations(value)['state.robot.joints.gripper_joint']['unit']=='m'
+    validate_capabilities(value,value['scene_ref'])
+    assert env[2].step_attempts==env[2].control_step==env[2].service.calls==0
