@@ -175,3 +175,9 @@ Actor entry with original ONE Broker lifecycle, native scene visual gate, real
 Judge/Reviewer freeze (autonomous3/3 already used; engineering0/2), secret Holdout,
 new-task migration, production reuse and independent multiview/HDF5 quality.
 These missing items block COMPLETE; old truths/failures and Phase4 are retained.
+
+## Source-bound outer responsibility routing
+
+`entry.phase35 route-requirements --request <YAML> --scene-group <bound-group.json> --proposal <exact-retained-proposal.json> --store <store> --provider-config <host-private-config> --output <new-run> --approve-model` adds one bounded explicit outer compiler decision through the existing Responses port. It does not regenerate the existing task proposal. Exact original requirement IDs/text and every needed API/observation name must be assigned; missing/duplicate/invented IDs or capability names reject. Task/environment/quality/batch/host responsibility stays unverified. Robot callable/strategy observation needs are separated from outer capture/record/reset/batch obligations; unavailable fields stay missing. Original proposal, requirement counts, physics, task truth and strict gates remain unchanged. Cached decisions require original terminal receipt verification; pending/failed requests are not resent. This is NOT yet autonomous all-stage configuration or formal acceptance.
+
+Targeted remote test: `python -m pytest -q --tb=short tests/test_phase35_v2_responsibilities.py tests/test_phase35_v2_routing.py tests/test_phase35_v2_task_plan.py`: **32 passed / 6.07s / rc0**, scripted provider only. Actual FYP route remains UNTESTED at this source checkpoint.
