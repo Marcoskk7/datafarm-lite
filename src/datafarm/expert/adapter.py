@@ -471,7 +471,7 @@ class TaskAdapter:
                 if which == "agent":
                     validate_proot_author(iso, agent)
                 else:
-                    validate_proot_rollout(raw)
+                    validate_proot_rollout(raw, purpose='dev' if rollout.get('dev_only') is True else None)
             if iso.get("mode") not in ISOLATION_MODES:
                 raise ConfigError(f"isolation.{which}.mode must be one of {ISOLATION_MODES}")
             if iso.get("fallback") == "proot":
@@ -538,7 +538,7 @@ def validate_proot_author(iso, agent):
     return True
 
 
-def validate_proot_rollout(raw):
+def validate_proot_rollout(raw, *, purpose=None):
     """PRoot routes a trusted scene host, never an arbitrary simulator or author."""
     iso = raw.get('isolation', {}).get('rollout', {})
     if (set(iso) != {'mode','acknowledge_weak_isolation'} or iso.get('mode') != 'proot'
@@ -563,6 +563,22 @@ def validate_proot_rollout(raw):
         raise ConfigError('PRoot scene argv must contain exact trusted options')
     if any(options[k] != v for k,v in expected.items() if v is not None):
         raise ConfigError('PRoot scene config/factory pin mismatch')
+    # Host-owned adapter flag is source-pinned; author requests cannot set it.
+    # Omitted/non-dev purpose never inherits the development exemption.
+    dev_only = rollout.get('dev_only', False)
+    if type(dev_only) is not bool:
+        raise ConfigError('rollout.dev_only must be an explicit host-owned boolean')
+    if dev_only:
+        if purpose != 'dev':
+            raise ConfigError('DEV_ONLY PRoot cannot authorize formal/holdout/submit work')
+        dev = rollout.get('dev_outcome')
+        rel = dev.get('file') if isinstance(dev, Mapping) else None
+        if (not isinstance(dev, Mapping) or set(dev) != {'schema', 'file'}
+                or dev.get('schema') != 'execution-summary/1' or not isinstance(rel, str) or not rel
+                or Path(rel).is_absolute() or '..' in Path(rel).parts
+                or rel in ('.', './') or any(c in rel for c in '\r\n\x00')):
+            raise ConfigError('DEV_ONLY PRoot requires a valid relative execution-summary/1 dev_outcome')
+        return True
     if 'judge_bundle' not in raw.get('verifier', {}) or rollout.get('verdict',{}).get('schema') != 'judge-result/1':
         raise ConfigError('PRoot scene rollout requires an independently frozen structured Judge')
     return True
