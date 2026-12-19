@@ -80,3 +80,34 @@ def test_binding_observation_index_is_not_assumed_to_be_qpos_address(tmp_path):
     tick = evidence['trials'][-1]['observed_joint_state']['slide']
     assert tick['qpos_address'] == 7 and tick['dof_address'] == 6 and tick['observation_index'] == 0
     assert tick['q'] == evidence['trials'][-1]['joint_position']['slide']
+
+
+def test_formal_scene_actions_propagates_native_prediction_rejection_without_dispatch():
+    import numpy as np
+    from datafarm.entry.scene_rollout import SceneActions
+    from test_native_gripper_width_governor import make_host, set_finger_lag
+    host = make_host()
+    set_finger_lag(host, 1)
+    qpos, qvel, before_time = host.data.qpos.copy(), host.data.qvel.copy(), host.data.time
+    parameters = {key: getattr(host.model, key).copy() for key in
+                  ('jnt_range', 'eq_data', 'eq_solref', 'eq_solimp', 'actuator_gainprm',
+                   'actuator_biasprm', 'body_mass', 'geom_contype', 'geom_conaffinity')}
+    # Identical narrow port instantiated by native_scene_rollout.record_native_episode.
+    # This real MuJoCo fixture does not claim factory/isolated-Expert admission.
+    actions = SceneActions(host, host, host)
+    result = actions.move_gripper(0)
+    assert result['reason_code'] == 'CONTROL_SPEED_UNACHIEVABLE'
+    assert result['status'] == 'error' and actions.results == [result]
+    assert result['start_step'] == result['end_step'] == 0
+    assert host.control_step == host.step_attempts == 0 and not host.step_outcome_unknown
+    np.testing.assert_array_equal(qpos, host.data.qpos)
+    np.testing.assert_array_equal(qvel, host.data.qvel)
+    assert before_time == host.data.time
+    for key, values in parameters.items():
+        np.testing.assert_array_equal(values, getattr(host.model, key))
+    receipt = next(event for event in host.events if event['kind'] == 'control_attempt_result')
+    assert receipt['failure_stage'] == 'prediction'
+    assert receipt['applied'] is False and receipt['step_called'] is False
+    assert receipt['step_attempts'] == 0 and receipt['raw_post'] is None
+    assert actions._calls[0]['api'] == 'move_gripper'
+    assert actions._calls[0]['start_step'] == actions._calls[0]['end_step'] == 0
