@@ -270,7 +270,8 @@ while time.monotonic()<deadline:
         status=r.get('status')
         if status in ('dev_completed','submitted'):
             text=json.dumps({'status':status,'candidate_sha256':r.get('candidate_sha256'),
-                'formal_evaluation':'NOT_EVALUATED','formal_submission':status=='submitted'})
+                'formal_evaluation':'NOT_EVALUATED','formal_submission':status=='submitted',
+                'isolation_mode':'proot','security_boundary':False})
             print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':text}}),flush=True)
             print(json.dumps({'type':'turn.completed','usage':{}}),flush=True)
             raise SystemExit(0)
@@ -286,7 +287,9 @@ class ToolSessionBackend(AgentBackend):
     """Narrow existing SessionRunner bridge: ONE host loop, guest receipt waiter.
 
     I0 injects the existing ToolSession and original round isolation preflight
-    callback. This does NOT create/tick Broker or change adapter/gates/finalize.
+    callback. Explicit PRoot checks launch/masks/workspace only: weak path
+    translation, NOT a security boundary. No readonly/PID/net/UID guarantee.
+    This does NOT create/tick Broker or change adapter/gates/finalize.
     ``outcome`` is host-authenticated; entry must handle dev_completed without
     state.stop=done or RoundRunner._auto_final. Unresolved host threads are fenced
     persistently and never restarted, even if they eventually return.
@@ -342,6 +345,31 @@ class ToolSessionBackend(AgentBackend):
         return self.tool_session.binding['dev_only']
 
     @property
+    def security_boundary(self):
+        return False
+
+    def _proot_proof(self, spec):
+        # I0's trusted callback must check current runner host/lifecycle/source,
+        # then return its ORIGINAL actually executed launch/HIDDEN/workspace probe.
+        # A saved JSON/config alone is not authorization. No second probe here.
+        proof = self.isolation_check(spec)
+        counts = ('checked_masks', 'leaks', 'umounted', 'writable_readonly', 'unwritable_workspace')
+        if (not isinstance(proof, dict) or proof.get('mode') != 'proot'
+                or proof.get('ok') is not True or proof.get('degraded') is not False
+                or proof.get('acknowledge_weak_isolation') is not True
+                or proof.get('security_boundary') is not False
+                or proof.get('functional_path_probe') is not True or proof.get('ro_soft') is not True
+                or any(proof.get(k) is not False for k in
+                       ('readonly_enforced', 'network_isolated', 'pid_isolated', 'uid_isolated'))
+                or proof.get('error') is not None
+                or any(type(proof.get(k)) is not int or proof[k] < 0 for k in counts)
+                or proof['checked_masks'] < 1 or proof['leaks'] != 0
+                or proof['umounted'] != 0 or proof['unwritable_workspace'] != 0):
+            raise ValueError('Actual PRoot launch/mask/workspace isolation preflight required; no host loop launched')
+        digest(proof)  # finite JSON evidence; never includes provider credentials.
+        return deepcopy(proof)
+
+    @property
     def result(self):
         """Trusted post-context ToolSession return for I0's narrow lifecycle hook.
 
@@ -378,12 +406,13 @@ class ToolSessionBackend(AgentBackend):
                 raise ValueError('Formal result differs from original guarded submission')
         elif state.get('submission') or state.get('dev_completion'):
             raise ValueError('Budget result conflicts with settled completion')
-        return deepcopy(result)
+        return {**deepcopy(result), 'isolation_mode': 'proot', 'security_boundary': False}
 
     def _public(self,record):
         result=record.get('outcome') or {}
         value={k:result[k] for k in ('candidate_sha256','calls','tools','formal_evaluation') if k in result}
-        value.update(binding_sha256=self.binding_sha,status=record['status'])
+        value.update(binding_sha256=self.binding_sha,status=record['status'],
+                     isolation_mode='proot',security_boundary=False)
         # No private paths, provider config, errors, raw evidence or source.
         write_json(self.receipt_path,value)
 
@@ -410,12 +439,9 @@ class ToolSessionBackend(AgentBackend):
             raise ValueError('Original canonical round workspace required')
         if spec.resume_id and spec.resume_id!='cap-tools-'+self.binding_sha[:24]:
             raise ValueError('Resume ID differs from this original tool session')
-        # Must be the result of original TaskAdapter/agent_sandbox/_probe_isolation,
-        # not a request to downgrade a failed gate. No model or thread before this.
-        proof=self.isolation_check(spec)
-        if (not isinstance(proof,dict) or proof.get('mode') not in ('bwrap','sandbox-exec')
-                or proof.get('ok') is not True or proof.get('degraded') is not False):
-            raise ValueError('Original author isolation preflight failed/unsupported; no host loop launched')
+        # Explicit project PRoot authorization; actual checks before any model/thread.
+        # Never fall back to none/bwrap or claim strong isolation.
+        proof=self._proot_proof(spec)
         self.tool_session.root.mkdir(parents=True,exist_ok=True)
         fd=os.open(self.tool_session.root/'agent-backend.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
         original_admit=self.tool_session.admit
@@ -427,8 +453,8 @@ class ToolSessionBackend(AgentBackend):
                 raise RuntimeError('Persisted unresolved host execution; inspect IDs, never restart')
             if existing and existing['status']=='budget_exhausted':
                 raise RuntimeError('Existing tool budget exhausted; cannot reset on resume')
-            # broker/responses is already read-only in original author sandbox.
-            # Guest-writable workspace config is hash-bound in argv, not authority.
+            # PRoot has no enforced readonly. Guest receipt/config is NOT authority;
+            # completion is cross-checked against host-private ToolSession state.
             nonce=uuid.uuid4().hex
             self.receipt_path=self.tool_session.engine.round/'broker/responses'/('cap-tools-'+nonce+'.json')
             self.config_path=workspace/('cap-tools-wait-'+nonce+'.json')
@@ -440,11 +466,13 @@ class ToolSessionBackend(AgentBackend):
             self._stop=threading.Event();self._active=True
             if existing:
                 self.outcome=deepcopy(existing['outcome'])
-                self._persist({**existing,'session_calls':0,'session_tools':0,'receipts':[]})
+                self._persist({**existing,'session_calls':0,'session_tools':0,'receipts':[],
+                               'isolation_proof':proof,'security_boundary':False})
                 self._public(self._record)
             else:
                 record={'status':'running','outcome':None,'session_index':spec.index,
-                        'session_calls':0,'session_tools':0,'receipts':[]}
+                        'session_calls':0,'session_tools':0,'receipts':[],
+                        'isolation_proof':proof,'security_boundary':False}
                 self._persist(record)
                 # Stop is checked at every original admission and before/after
                 # a paid response. It cannot interrupt in-flight network/physics.
