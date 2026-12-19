@@ -69,11 +69,15 @@ def test_native_supplement_does_not_delete_outer_missing_or_old_table(tmp_path,m
     monkeypatch.setattr(entry,'checked_factory',lambda *args:(lambda:host,{}, {'scene_graph':scene}))
     monkeypatch.setattr(rollout,'SceneActions',lambda *args:None)
     monkeypatch.setattr(caps,'native_from_host',lambda *args,**kw:cap)
-    monkeypatch.setattr(assembly,'source_geometry',lambda *args:{'geometry':{}})
+    node=next(n for n in store.load(ArtifactRef.from_dict(scene))['nodes'] if n['semantic_tag']!='robot')
+    monkeypatch.setattr(assembly,'source_geometry',lambda *args:{'geometry':{node['node_id']:
+        {'status':'source_resolved','source_motion':'stationary','support_plane_local':{'normal':[0,0,1],'offset_m':0.1}}}})
     out=materialize_routed_plan(store,result,r,p,tmp_path/'native-out',native_inputs=inputs(tmp_path))
     row=out['tasks'][0]
     assert row['status']=='dev_inputs_ready' and len(row['outer_missing'])==1
     assert out['native_evidence'] and out['collection_authorized'] is False
+    assert row['public_file_refs']['scene-geometry']['kind']=='public-source-geometry'
+    assert 'root' not in row['public_file_refs']['scene-geometry']
     assert store.load(ArtifactRef.from_dict(result['table_ref']))==table
     assert all(v['reset_called'] is False for v in out['native_evidence'].values())
 

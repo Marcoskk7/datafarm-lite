@@ -316,9 +316,7 @@ def materialize_routed_plan(store, result, responsibilities, proposal, out_dir, 
             if sources:
                 source_doc=source_sets[entry['scene_id']][0]
                 write_once_json(root/entry['task_id']/'public-geometry.json',source_doc)
-                file=root/entry['task_id']/'public-geometry.json'
-                row['public_files']={'scene-geometry':{'root':str(file.parent.resolve()),
-                    'path':file.name,'sha256':sha256_file(file)}}
+                row['public_file_refs']={'scene-geometry':sources[0]['source_ref']}
         rows.append(row)
     index={'source_table_ref':result['table_ref'],'source_proposal_sha256':result['proposal_sha256'],
         'responsibility_sha256':sha256_json(responsibilities),'requirement_owners':routed['requirements'],

@@ -81,8 +81,10 @@ def verify_materialized_input(config, public, adapter):
            for name,sha in evidence['source_sha256'].items()):
         raise ValueError('Materialized native implementation changed; re-read sources without regenerating task')
     manifest=config['tools']['public_files']
-    for key,item in row.get('public_files',{}).items():
-        if manifest.get(key)!=item:raise ValueError('Public source manifest differs from materialized Task')
+    for key,reference in row.get('public_file_refs',{}).items():
+        item=manifest.get(key)
+        if item is None or read_json(Path(item['root'])/item['path'])!=store.load(ArtifactRef.from_dict(reference)):
+            raise ValueError('Public source manifest differs from materialized Task')
     for descriptor in public.get('public_sources',[]):
         document=store.load(ArtifactRef.from_dict(descriptor['source_ref']))
         item=manifest.get(descriptor['file_id'])
