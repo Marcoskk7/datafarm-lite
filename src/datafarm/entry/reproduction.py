@@ -43,14 +43,14 @@ def selected_expert_runtime(value):
     """Dictionary API retained for existing callers; CLI pins the original JSON path."""
     if value is None:
         return None, None
-    from datafarm.adapters.sandbox.scene_proot import validate_runtime, runtime_record
+    from datafarm.adapters.sandbox.scene_runtime import validate_runtime, runtime_record
     config = validate_runtime(value)
     return config, runtime_record(config)
 
 
 def runtime_dependency_record(value):
     if value is None: return None
-    from datafarm.adapters.sandbox.scene_proot import runtime_dependencies
+    from datafarm.adapters.sandbox.scene_runtime import runtime_dependencies
     return runtime_dependencies(value)
 
 
@@ -61,6 +61,9 @@ def expert_runtime_binding(path):
     raw = path.read_bytes()
     configuration, record = selected_expert_runtime(json.loads(raw))
     dependencies = runtime_dependency_record(configuration)
+    if configuration['mode'] == 'process':
+        return {'mode':'process', 'document':{'path':str(path),'sha256':hashlib.sha256(raw).hexdigest()},
+                'configuration':configuration,'runtime':record,'dependencies':dependencies}
     if not dependencies['stdlib_files']:
         raise ValueError('explicit expert stdlib has no runtime files')
     return {'mode': 'proot', 'document': {'path': str(path), 'sha256': hashlib.sha256(raw).hexdigest()},
@@ -104,7 +107,7 @@ def runtime_inputs(inputs):
 
 def episode_runtime(record, dependencies):
     if record is None: return None
-    from datafarm.adapters.sandbox.scene_proot import dependency_identity
+    from datafarm.adapters.sandbox.scene_runtime import dependency_identity
     return record if dependencies is None else {**record, 'dependencies': dependency_identity(dependencies)}
 
 
@@ -188,7 +191,7 @@ with tempfile.TemporaryDirectory(prefix='datafarm-proot-compat-') as d:
 def audit_expert_execution(run, inputs, setup=None):
     """Mode/hash agreement across preflight, bound deployment, Broker and Episode."""
     binding, runtime, record, dependencies = runtime_inputs(inputs)
-    mode = 'bwrap' if runtime is None else 'proot'
+    mode = 'bwrap' if runtime is None else runtime['mode']
     config = read(run/'deployment-config.json')
     if runtime is None:
         if inputs.get('execution_profile', 'strong-bwrap') != 'strong-bwrap':
@@ -204,7 +207,18 @@ def audit_expert_execution(run, inputs, setup=None):
         if setup is not None and setup.get('execution_runtime') != episode_runtime(record, dependencies):
             raise ValueError('Episode expert execution runtime hash/mode differs')
         legacy = binding is None and 'execution_profile' not in inputs
-        if legacy:
+        if mode == 'process':
+            rows = {r['check_id']: r for r in proof['checks']}
+            required = ('worker.ipc', 'worker.ipc-timeout', 'resource.closure', 'native-egl')
+            if (inputs.get('execution_profile') != 'PROCESS'
+                    or proof.get('expert_runtime') != (binding or runtime)
+                    or any(k not in rows or rows[k]['status'] != 'PASS' or rows[k]['required'] is not True
+                           for k in required)
+                    or rows['worker.ipc']['actual'] != {'mode':'process','isolation':'weak',
+                                                        'security_boundary':False,'runtime':record}
+                    or rows['worker.ipc-timeout']['actual'] != {'calls':1,'timeout_s':2}):
+                raise ValueError('process preflight identity or evidence differs')
+        elif legacy:
             # Historical I04 dictionary runs have IPC/dependency evidence, not full PROOT_COMPAT canaries.
             # Verify available evidence without rewriting it or awarding the newer execution profile.
             rows = {r['check_id']: r for r in proof['checks']}
@@ -236,12 +250,12 @@ def audit_expert_execution(run, inputs, setup=None):
     job = read(run/'broker/harness-job.json')
     if job['isolation_backend'] != mode or job['sim_exit'] != 0 or read(run/'broker-exit.json')['exit'] != 0:
         raise ValueError('production Broker isolation/exit differs')
-    if mode == 'proot' and (job.get('isolation') != 'weak' or job.get('security_boundary') is not False):
+    if mode != 'bwrap' and (job.get('isolation') != 'weak' or job.get('security_boundary') is not False):
         raise ValueError('PRoot Broker must explicitly report weak isolation')
     if mode == 'bwrap' and (job.get('isolation') != 'ok' or job.get('security_boundary') is not None):
         raise ValueError('default Broker bwrap boundary differs')
-    return {'mode': mode, 'security_boundary': False if mode == 'proot' else None,
-            'profile': ('legacy-proot-dictionary' if binding is None and 'execution_profile' not in inputs else 'PROOT_COMPAT') if mode == 'proot' else 'strong-bwrap',
+    return {'mode': mode, 'security_boundary': False if mode != 'bwrap' else None,
+            'profile': 'PROCESS' if mode == 'process' else ('legacy-proot-dictionary' if binding is None and 'execution_profile' not in inputs else 'PROOT_COMPAT') if mode == 'proot' else 'strong-bwrap',
             'runtime': episode_runtime(record, dependencies)}
 
 
@@ -258,7 +272,7 @@ def preflight(root, profile, level, *, restored=None, output_root=None, run_proo
             suggested_fix=fix, required=required))
     for row in env['checks']:
         bwrap_only = runtime is not None and row['name'] in ('tool:bwrap', 'bwrap-namespaces')
-        add(row['name'], row['level'], row['status'], 'diagnostic only for explicit PROOT_COMPAT' if bwrap_only else 'selected profile prerequisite', row['detail'], fix=row.get('remedy'), required=False if bwrap_only else row['required'])
+        add(row['name'], row['level'], row['status'], 'diagnostic only for explicit weak runtime' if bwrap_only else 'selected profile prerequisite', row['detail'], fix=row.get('remedy'), required=False if bwrap_only else row['required'])
     git = subprocess.run(['git','-C',str(root),'rev-parse','HEAD'],capture_output=True,text=True)
     add('code.sha',0,'PASS' if git.returncode==0 else 'FAIL','full Git SHA',git.stdout.strip(),fix='use pinned complete checkout')
     if output_root:
@@ -275,7 +289,7 @@ def preflight(root, profile, level, *, restored=None, output_root=None, run_proo
         if profile=='native-mujoco':
             import tempfile
             from datafarm.adapters.agent_harness.scene_execution import run_expert
-            if runtime is not None:
+            if runtime is not None and runtime['mode']=='proot':
                 try:
                     actual = probe_proot_compat(runtime)
                     add('proot.compat',3,'PASS','actual nonroot ptrace/rootfs/mapping/timeout/exit',actual)
@@ -294,7 +308,7 @@ def preflight(root, profile, level, *, restored=None, output_root=None, run_proo
                     if runtime is not None and (selected_expert_runtime(runtime)[1] != runtime_metadata or runtime_dependency_record(runtime) != dependencies):
                         raise ValueError('selected PRoot runtime changed during preflight')
                     if actions.calls != 1: raise ValueError('worker did not complete actual IPC')
-                    add('worker.ipc',3,'PASS','actual selected-runtime worker observes and returns', {'mode':'proot','isolation':'weak','security_boundary':False,'runtime':runtime_metadata} if runtime is not None else 'actual IPC complete; strong bwrap allowlist/network/PID isolation')
+                    add('worker.ipc',3,'PASS','actual selected-runtime worker observes and returns', {'mode':runtime['mode'],'isolation':'weak','security_boundary':False,'runtime':runtime_metadata} if runtime is not None else 'actual IPC complete; strong bwrap allowlist/network/PID isolation')
                 except Exception as exc:
                     add('worker.ipc',3,'FAIL','real selected-runtime IPC',type(exc).__name__+': '+str(exc),fix='inspect explicit worker interpreter/mounts/loader; no automatic fallback')
                 if runtime is not None:
@@ -335,7 +349,7 @@ def preflight(root, profile, level, *, restored=None, output_root=None, run_proo
     states=[r['status'] for r in checks if r['required']]
     status='FAIL' if 'FAIL' in states else 'BLOCKED' if 'BLOCKED' in states else 'PASS'
     return dict(schema='datafarm.reproduction-preflight/1',profile=profile,level=level,status=status,checks=checks,
-        expert_runtime=binding if binding is not None else runtime, expert_runtime_record=runtime_metadata, expert_runtime_dependencies=dependencies, execution_profile='PROOT_COMPAT' if runtime is not None else 'strong-bwrap',
+        expert_runtime=binding if binding is not None else runtime, expert_runtime_record=runtime_metadata, expert_runtime_dependencies=dependencies, execution_profile=('PROCESS' if runtime['mode']=='process' else 'PROOT_COMPAT') if runtime is not None else 'strong-bwrap',
         environment_fingerprint=inventory(),scope='explicit bounded infrastructure checks; no task capability or visual acceptance')
 
 
@@ -385,7 +399,7 @@ def native_deployment_config(work, task, contract, bundle, anchor, *, expert_run
     if retained_scene is not None:
         result['retained_scene'] = retained_scene
     if expert_runtime is not None:
-        from datafarm.adapters.sandbox.scene_proot import validate_runtime
+        from datafarm.adapters.sandbox.scene_runtime import validate_runtime
         result['expert_runtime'] = validate_runtime(expert_runtime)
         if runtime_dependencies is not None: result['expert_runtime_dependencies'] = runtime_dependencies
     return result
@@ -442,7 +456,7 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
     elif inputs.get('scene_mode') is not None:
         raise ValueError('unknown reproduction scene mode')
     binding, runtime_config, runtime_metadata, dependencies = runtime_inputs(inputs)
-    mode = 'proot' if runtime_config is not None else 'bwrap'
+    mode = runtime_config['mode'] if runtime_config is not None else 'bwrap'
     if runtime_config is None and setup.get('execution_runtime') is not None:
         raise ValueError('default bwrap Episode cannot carry a weak runtime')
     if runtime_config is not None and setup.get('execution_runtime') != episode_runtime(runtime_metadata, dependencies):
@@ -453,7 +467,7 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
     adapter=read(run/'adapter.json'); trusted=adapter['rollout']['trusted_scene']
     configuration=sha256_file(run/'deployment-config.json')
     expected_trusted={'configuration_sha256':configuration,'entry':'datafarm.entry.scene_job','factory_sha256':inputs['factory_sha256']}
-    isolation={'mode':'bwrap'} if runtime_config is None else {'mode':'proot','acknowledge_weak_isolation':True}
+    isolation={'mode':'bwrap'} if runtime_config is None else {'mode':mode,'acknowledge_weak_isolation':True}
     if runtime_config is None: expected_trusted['expert_isolation']='bwrap'
     if trusted!=expected_trusted or adapter['isolation']['rollout']!=isolation:
         raise ValueError('Broker trusted configuration/source differs')
@@ -461,28 +475,29 @@ def audit_deployment_inputs(run, store, setup, roots, inputs, bundle, anchor):
     flags=[('--config',str(run/'deployment-config.json')),('--config-sha256',configuration),('--factory-sha256',inputs['factory_sha256']),('--expert','{run_dir}/expert_snapshot.py:{expert_class}')]
     if runtime_config is None: flags.append(('--expert-isolation','bwrap'))
     else:
-        from datafarm.expert.adapter import validate_proot_rollout
+        from datafarm.expert.adapter import validate_weak_rollout
         from datafarm.expert.util import ConfigError
-        try: validate_proot_rollout(adapter)
+        try: validate_weak_rollout(adapter)
         except ConfigError as exc: raise ValueError('PRoot Broker configuration differs: '+str(exc)) from exc
-        if '--expert-isolation' in argv: raise ValueError('PRoot Broker cannot claim bwrap execution')
+        if mode == 'proot' and '--expert-isolation' in argv: raise ValueError('PRoot Broker cannot claim bwrap execution')
         expected_argv=[inputs['python'],'-m','datafarm.entry.scene_job',
             '--factory',str(Path(inputs['root'])/'src/datafarm/entry/native_scene_rollout.py'),
             '--factory-sha256',inputs['factory_sha256'],'--config',str(run/'deployment-config.json'),
             '--expert','{run_dir}/expert_snapshot.py:{expert_class}','--seed','{seed}',
             '--attempt-id','{attempt_id}','--output','{run_dir}/native-parent/native',
             '--config-sha256',configuration]
+        if mode == 'process': expected_argv += ['--expert-isolation','process']
         if argv != expected_argv: raise ValueError('PRoot Broker trusted argv differs')
     for flag,value in flags:
         if argv.count(flag)!=1 or argv[argv.index(flag)+1]!=value:
             raise ValueError('Broker execution configuration differs: '+flag)
     job=read(run/'broker/harness-job.json')
-    if mode == 'proot' and (job.get('isolation_backend')!='proot' or job.get('isolation')!='weak' or job.get('security_boundary') is not False):
+    if mode != 'bwrap' and (job.get('isolation_backend')!=mode or job.get('isolation')!='weak' or job.get('security_boundary') is not False):
         raise ValueError('Broker PRoot weak-isolation receipt differs')
     if job['seed']!=101 or job['purpose']!='dev' or job['attempt_id']!=setup['attempt_id']:
         raise ValueError('Broker authorized seed/attempt differs')
     return {'expert_sha256':digest,'runtime_binding':'PASS','configuration_sha256':configuration,'locator_mapping':'PASS',
-            'expert_isolation':mode,'security_boundary':False if mode == 'proot' else None}
+            'expert_isolation':mode,'security_boundary':False if mode != 'bwrap' else None}
 
 def native(restored,output,*,resume=False,expert_runtime=None,retained_checked_scene=False):
     if Path(output).exists() and not resume:raise ValueError('fresh output required; explicit --resume for owned run')
@@ -503,7 +518,7 @@ def native(restored,output,*,resume=False,expert_runtime=None,retained_checked_s
     inputs['environment']=sha256_json({'python':sys.version,'packages':inventory()['packages']})
     if runtime is not None:
         inputs['expert_runtime']=binding if binding is not None else runtime
-        inputs['execution_profile']='PROOT_COMPAT'
+        inputs['execution_profile']='PROCESS' if runtime['mode']=='process' else 'PROOT_COMPAT'
         if binding is None:
             inputs.update(expert_runtime_record=runtime_metadata, expert_runtime_dependencies=dependencies)
     stages=Stages(output,inputs,resume);out=stages.output;run=roots['run'];work=out/'scene'
@@ -574,7 +589,7 @@ def native(restored,output,*,resume=False,expert_runtime=None,retained_checked_s
     write_new(out/'deployment-config.json',config)
     from datafarm.entry.scene_job import bind_scene_adapter
     from datafarm.expert.rollout import LocalRolloutBackend,AttemptSpec,prepare_run_dir
-    raw={'schema':'datafarm.expert-harness.adapter/1','identity_profile':'datafarm.logical-identity/1','task_id':store.load(__import__('datafarm.kernel.artifacts',fromlist=['ArtifactRef']).ArtifactRef.from_dict(task))['payload']['task_id'],'rollout':{'backend':'local'},'verifier':{},'expert':{},'isolation':{'rollout':{'mode':'bwrap'} if runtime is None else {'mode':'proot','acknowledge_weak_isolation':True}}}
+    raw={'schema':'datafarm.expert-harness.adapter/1','identity_profile':'datafarm.logical-identity/1','task_id':store.load(__import__('datafarm.kernel.artifacts',fromlist=['ArtifactRef']).ArtifactRef.from_dict(task))['payload']['task_id'],'rollout':{'backend':'local'},'verifier':{},'expert':{},'isolation':{'rollout':{'mode':'bwrap'} if runtime is None else {'mode':runtime['mode'],'acknowledge_weak_isolation':True}}}
     factory=ROOT/'src/datafarm/entry/native_scene_rollout.py'
     bound=bind_scene_adapter(raw,factory=factory,factory_sha256=sha256_file(factory),config=out/'deployment-config.json',store_root=store.root,contract_ref_document=out/'contract-ref.json',bundle=bundle,anchor=anchor)
     write_new(out/'adapter.json',bound)
@@ -807,7 +822,7 @@ def audit_run_integrity(run, store, payload, episode_ref):
     if value is not None:
         metadata=value.get('runtime', inputs.get('expert_runtime_record', {}))
         runtime_sources=metadata.get('launcher_source_sha256') if isinstance(metadata,dict) else None
-        if (not isinstance(runtime_sources,dict) or 'scene_proot.py' not in runtime_sources
+        if (not isinstance(runtime_sources,dict) or ('scene_runtime.py' if metadata.get('mode')=='process' else 'scene_proot.py') not in runtime_sources
                 or any(not isinstance(name,str) or Path(name).name!=name or not name.endswith('.py')
                        or not isinstance(digest,str) or len(digest)!=64
                        for name,digest in runtime_sources.items())):
@@ -916,8 +931,8 @@ def verify_native(run, *, emit_samples=False):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest='command',required=True)
-    p=sub.add_parser('preflight');p.add_argument('--profile',choices=['core','native-mujoco','isaac-lab','isaac-rtx'],required=True);p.add_argument('--level',type=int,choices=range(5),default=0);p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--restored',type=Path);p.add_argument('--output-root',type=Path);p.add_argument('--run-proof',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged PRoot JSON; omitted means strong bwrap')
-    p=sub.add_parser('native');p.add_argument('--restored',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged PRoot JSON with nonroot run_as when host is root')
+    p=sub.add_parser('preflight');p.add_argument('--profile',choices=['core','native-mujoco','isaac-lab','isaac-rtx'],required=True);p.add_argument('--level',type=int,choices=range(5),default=0);p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--restored',type=Path);p.add_argument('--output-root',type=Path);p.add_argument('--run-proof',type=Path);p.add_argument('--output',type=Path,required=True);p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged process or PRoot JSON; omitted means strong bwrap')
+    p=sub.add_parser('native');p.add_argument('--restored',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--expert-runtime',type=Path,help='explicit acknowledged process or PRoot JSON with nonroot run_as when host is root')
     p.add_argument('--retained-checked-scene', action='store_true', help='opt in to authenticated historical tabletop qualification; no fresh scene plan/check')
     p=sub.add_parser('verify');p.add_argument('--run',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     args=parser.parse_args(argv)

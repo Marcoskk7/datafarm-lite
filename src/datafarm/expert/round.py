@@ -298,6 +298,12 @@ def agent_sandbox(adapter: TaskAdapter, paths: RoundPaths, *, override: str | No
                        run_as=(int(run_as["uid"]), int(run_as["gid"])) if run_as else None,
                        cwd=str(paths.workspace), empty_file=str(paths.harness / ".xh-empty"),
                        proot_bin=iso.get("proot_bin", ""))
+    if iso.get("mode") == "process":
+        if override not in (None, "process"):
+            raise HarnessError("Cannot override explicit process author")
+        return spec
+    if override == "process":
+        raise HarnessError("process cannot override author isolation")
     if iso.get("mode") == "proot":
         if override not in (None, "proot"):
             raise HarnessError("Explicit PRoot author cannot switch to another backend")
@@ -455,6 +461,19 @@ class RoundRunner:
 
     def _probe_isolation(self) -> bool:
         paths = self.paths
+        if self.sandbox.mode == "process":
+            if self.agent_backend.name != "cap-tools-responses":
+                raise HarnessError("process author supports only the trusted Phase35 receipt waiter")
+            for directory in (paths.workspace, paths.requests):
+                if not directory.is_dir() or not os.access(directory, os.W_OK | os.X_OK):
+                    raise HarnessError("process workspace unavailable")
+            self.state.data["isolation"]["agent"] = {
+                "mode": "process", "security_boundary": False, "workspace_ready": True,
+                "acknowledge_weak_isolation": True, "readonly_enforced": False,
+                "network_isolated": False, "pid_isolated": False, "uid_isolated": False}
+            self.state.save()
+            self.events.emit("process_workspace_ready", security_boundary=False)
+            return True
         if self.sandbox.mode == "none":
             self.state.data["isolation"]["agent"] = {"mode": "none", "ok": False}
             self.state.violation("isolation", "agent ran without OS isolation", utc_now(self._now()))

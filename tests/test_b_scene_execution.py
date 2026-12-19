@@ -238,7 +238,13 @@ def test_job_binds_source_and_output(tmp_path, monkeypatch):
         (tmp_path / "broker" / name).mkdir(parents=True)
     engine = XHEngine(tmp_path, "Expert", "primitive.jsonl", observation_mode="privileged_state")
     code = p.read_text()
-    monkeypatch.setattr(engine, "_request", lambda *args: {"attempt_id": "A-0001"})
+    def accept_request(kind, args):
+        from datafarm.cap.io import digest, write_json
+        rid = "cap-" + digest({"kind":kind, "args":args})[:32]
+        reply = {"request_id":rid, "status":"accepted", "attempt_id":"A-0001"}
+        write_json(tmp_path/"broker/responses"/(rid+".json"), reply)
+        return reply
+    monkeypatch.setattr(engine, "_request", accept_request)
     monkeypatch.setattr(engine, "_result", lambda _: {
         "attempt_id": "A-0001", "seed": 3, "expert_sha256": source_digest(code),
         "counted": True, "outcome_class": "executed", "run_dir": str(output.parent.parent),

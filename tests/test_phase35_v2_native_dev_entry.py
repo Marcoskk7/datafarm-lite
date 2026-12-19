@@ -34,9 +34,9 @@ def test_dev_marker_is_boolean(tmp_path,value):
     with pytest.raises(ValueError,match='boolean'):validate_config(cfg,seed=101)
 
 
-def test_dev_scene_requires_proot_before_factory(tmp_path):
+def test_dev_scene_requires_runtime_before_factory(tmp_path):
     called=[]
-    with pytest.raises(ValueError,match='requires PRoot'):
+    with pytest.raises(ValueError,match='requires explicit execution runtime'):
         execute_job({'family':'dev.single','dev_only':True},lambda *a,**k:called.append(1),
             tmp_path/'expert.py',101,'dev.attempt',tmp_path/'out')
     assert called==[]

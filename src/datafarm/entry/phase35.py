@@ -236,7 +236,7 @@ def native_capability_inputs(work, layout_path, check_path, native_config, budge
 
 def routed_config(config, purpose):
     """Reuse e2e ordering/resume/locks with pinned current source and safe routes."""
-    if purpose not in ('develop', 'collect'):
+    if purpose not in ('develop', 'collect', 'dev-only'):
         raise ValueError('Explicit develop or collect purpose required')
     names = [s.id for s in config.stages]
     expected = list(ROUTES)
@@ -246,6 +246,10 @@ def routed_config(config, purpose):
         raise ValueError('Phase35 stage order differs from development/freeze/collection path')
     required = {'task-plan', 'grounding', 'judge', 'expert', 'holdout'} if purpose == 'develop' else {
         'collect', 'evaluate', 'quality', 'export'}
+    if purpose == 'dev-only':
+        required = {'task-plan', 'grounding', 'expert'}
+        if set(names) - required - {'request', 'scene'}:
+            raise ValueError('DEV_ONLY cannot judge, submit, use holdout or collect')
     if not required <= set(names):
         raise ValueError('Missing required Phase35 responsibilities: ' + ','.join(sorted(required-set(names))))
     if purpose == 'collect' and set(names) - {'collect', 'evaluate', 'quality', 'export'}:
@@ -263,9 +267,17 @@ def routed_config(config, purpose):
             raise ValueError('Stage must delegate the retained exact entry: ' + stage.id)
         if any(flag in command for flag in ('--force', '--fake', '--diagnose-execution')):
             raise ValueError('No fake/force/diagnostic substitution in the Phase35 route')
+        if stage.id == 'expert':
+            if purpose == 'dev-only':
+                if '--require-dev-only' not in command:
+                    command += ('--require-dev-only',)
+            elif '--require-dev-only' in command:
+                raise ValueError('DEV_ONLY cannot run as formal development')
+            elif '--require-formal' not in command:
+                command += ('--require-formal',)
         if '--isolation' in command and command[command.index('--isolation')+1:][:1] == ('none',):
             raise ValueError('No unisolated Expert fallback')
-        stages.append(replace(stage, inputs=tuple(dict.fromkeys((*stage.inputs, *sources))),
+        stages.append(replace(stage, command=command, inputs=tuple(dict.fromkeys((*stage.inputs, *sources))),
                               requires_approval=stage.requires_approval or stage.id in {
                                   'request', 'scene', 'task-plan', 'judge', 'expert'}))
     return replace(config, stages=tuple(stages))
@@ -277,7 +289,7 @@ def main(argv=None):
     run = sub.add_parser('run')
     run.add_argument('--config', type=Path, required=True)
     run.add_argument('--work', type=Path, required=True)
-    run.add_argument('--purpose', choices=('develop', 'collect'), required=True)
+    run.add_argument('--purpose', choices=('develop', 'collect', 'dev-only'), required=True)
     run.add_argument('--request', type=Path)
     run.add_argument('--stop-after')
     run.add_argument('--dry-run', action='store_true')

@@ -74,7 +74,7 @@ def resolve_spec(spec: SandboxSpec, *, fallback: str | Sequence[str] | None, all
 
 
 def wrap(spec: SandboxSpec, command: Sequence[str]) -> list[str]:
-    if spec.mode == "none":
+    if spec.mode in ("none", "process"):
         return list(command)
     backend = BACKENDS.get(spec.mode)
     if backend is None:

@@ -1,4 +1,4 @@
-"""OS-isolated expert IPC; runtime/measurement/Judge authority stays in the host."""
+"""Bounded expert IPC; runtime/measurement/Judge authority stays in the host."""
 from contextlib import nullcontext
 import json
 import math
@@ -41,7 +41,7 @@ def precheck_expert(source, class_name=None):
 
 def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576, class_name=None, runtime=None,
                expected_source=None, execution_deadline=None):
-    """Explicit PRoot or legacy bwrap; no automatic isolation fallback."""
+    """Explicit process, PRoot or legacy bwrap; no automatic isolation fallback."""
     if runtime is None and (os.name != 'posix' or not probe_available('bwrap')[0]):
         raise RuntimeError('SCENE_EXPERT_ISOLATION_UNAVAILABLE')
     if (type(max_calls) is not int or not 1 <= max_calls <= 100000 or
@@ -59,7 +59,12 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
     precheck_expert(source, class_name)
     worker = Path(__file__).with_name('scene_worker.py').resolve()
     guest_env = {'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'}
-    if runtime is not None:
+    process = isinstance(runtime, dict) and runtime.get('mode') == 'process'
+    if process:
+        from datafarm.adapters.sandbox.scene_runtime import process_command
+        _, guest_env = python_runtime()
+        launch = process_command(runtime, source, worker, class_name)
+    elif runtime is not None:
         from datafarm.adapters.sandbox.scene_proot import expert_command
         launch = expert_command(runtime, source, worker, timeout_s=timeout_s, class_name=class_name)
     else:
@@ -73,9 +78,11 @@ def run_expert(expert_file, actions, *, timeout_s, max_calls, max_bytes=1048576,
     deadline = time.monotonic()+timeout_s
     if execution_deadline is not None:
         deadline = min(deadline, execution_deadline)
-    with launch as command:
+    with launch as launched:
+        cwd, command = launched if process else (None, launched)
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                env=guest_env, start_new_session=True)
+                                env=guest_env, start_new_session=True,
+                                cwd=cwd)
         messages = queue.Queue(maxsize=2)
         stopped = threading.Event()
         def reader():

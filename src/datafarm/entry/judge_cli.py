@@ -90,6 +90,10 @@ def main(argv=None) -> int:
     build.add_argument('--runtime-scene', type=Path, help='Explicit checked-graph-bound verifier runtime policy')
     build.add_argument('--case-scene-root', type=Path, help='Explicit root for source-bound case scenes')
     build.add_argument('--dependencies', type=Path, help='Host mapping of dependency names to local files')
+    build.add_argument('--reviewer-original', action='append', default=[],
+                       choices=('task','scene','observations','cases','requirement_owners'),
+                       help='Repeat for each public JSON original to include in the Reviewer request')
+    build.add_argument('--reviewer-max-bytes', type=int, help='Total complete original byte budget')
     build.add_argument('--max-candidates', type=int, default=3)
     assemble = subs.add_parser('assemble', help='Validate and source-bind public inputs without a model call')
     for flag in ('task', 'scene', 'observations', 'cases', 'store', 'initial-state',
@@ -186,6 +190,12 @@ def main(argv=None) -> int:
             if args.command == 'build':
                 composition = compose_inputs(args)
                 inputs, deps = composition['inputs'], composition['dependencies']
+                inline_options = {}
+                if args.reviewer_original or args.reviewer_max_bytes is not None:
+                    ids = [k if k in deps else 'input-' + k.replace('_','-') for k in args.reviewer_original]
+                    if not ids or not set(ids) <= deps.keys() or not args.reviewer_max_bytes:
+                        raise ValueError('Select available public originals and a positive byte limit')
+                    inline_options = dict(reviewer_public_ids=ids, reviewer_max_bytes=args.reviewer_max_bytes)
                 if args.dependencies:
                     extra = read_json(args.dependencies)
                     if not isinstance(extra, dict) or set(extra) & set(deps):
@@ -200,7 +210,7 @@ def main(argv=None) -> int:
                     from datafarm.judge.manifest import trusted_responses_execution
                     trusted_responses_execution({}, trust)  # validate host policy before a paid call
                 provider = configured_provider(read_json(args.provider_config), args.provider_factory)
-                result = JudgeCompiler(provider, max_candidates=args.max_candidates, trusted_responses=trust).build(inputs, args.work, deps, scene_root=args.case_scene_root, runtime_scene=composition['runtime_scene'] if composition['runtime_scene'] is not None else read_json(args.runtime_scene) if args.runtime_scene else None)
+                result = JudgeCompiler(provider, max_candidates=args.max_candidates, trusted_responses=trust).build(inputs, args.work, deps, **inline_options, scene_root=args.case_scene_root, runtime_scene=composition['runtime_scene'] if composition['runtime_scene'] is not None else read_json(args.runtime_scene) if args.runtime_scene else None)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['status'] == 'frozen' else 2
             if args.command == 'evaluate':

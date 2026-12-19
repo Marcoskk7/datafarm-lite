@@ -77,3 +77,23 @@ def test_current_r3_selected_originals_inline_without_old_truth_rebinding():
     assert json.loads(rows[1]['content'])['tasks'][0]['status']=='needs_capability'
     assert json.loads(rows[1]['content'])['semantic_review']=='unverified'
     assert all(r['complete'] and 'reviewed' not in r for r in rows)
+
+
+def test_compiler_review_request_full_original_and_prepaid_budget(tmp_path):
+    from test_judge_composition import OfflineFixture, inputs
+    from datafarm.judge.compiler import JudgeCompiler
+    import json
+    data,candidate,_=inputs()
+    provider=OfflineFixture(candidate,data['development_cases'])
+    compiler=JudgeCompiler(provider,max_candidates=1)
+    task=tmp_path/'original.json'
+    task.write_text(json.dumps(data['task']['original'],indent=2)+'\n')
+    with pytest.raises(ValueError,match='byte limit'):
+        compiler.build(data,tmp_path/'small',{'task':task},reviewer_public_ids=['task'],reviewer_max_bytes=1)
+    assert not provider.calls
+    compiler.build(data,tmp_path/'ok',{'task':task},reviewer_public_ids=['task'],
+                   reviewer_max_bytes=task.stat().st_size)
+    author,reviewer=provider.calls
+    assert 'public_originals' not in author[1]
+    original,=reviewer[1]['public_originals']
+    assert original['content']==task.read_text() and original['complete'] and 'path' not in original

@@ -209,7 +209,7 @@ def build_tool_session(*, provider, task, engine, library, config, ledger_dir,
 
     I0 holds round_lock and ticks its ONE Broker while a bounded worker runs this
     model-driven loop. No new backend/simulator/gateway or precompiled tool list.
-    This trusted outer host does not waive RoundRunner's author PRoot gate.
+    This trusted host still checks the selected author runtime.
     Whole-task admission and formal freeze remain injected original host checks.
     Never use this development factory in frozen collection.
     """
@@ -271,7 +271,7 @@ while time.monotonic()<deadline:
         if status in ('dev_completed','submitted'):
             text=json.dumps({'status':status,'candidate_sha256':r.get('candidate_sha256'),
                 'formal_evaluation':'NOT_EVALUATED','formal_submission':status=='submitted',
-                'isolation_mode':'proot','security_boundary':False})
+                'isolation_mode':r['isolation_mode'],'security_boundary':False})
             print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':text}}),flush=True)
             print(json.dumps({'type':'turn.completed','usage':{}}),flush=True)
             raise SystemExit(0)
@@ -299,7 +299,7 @@ class ToolSessionBackend(AgentBackend):
     uses_stdin_prompt = False
 
     def __init__(self, *, tool_session, isolation_check, python=sys.executable,
-                 join_timeout_s=1, guest_wait_s=600):
+                 join_timeout_s=1, guest_wait_s=600, execution_mode="proot"):
         import math
         from datafarm.adapters.llm import responses
         from datafarm.cap.tool_session import ToolSession
@@ -315,6 +315,9 @@ class ToolSessionBackend(AgentBackend):
         if cfg['call_log'] is not True or Path(cfg['work_root']).is_relative_to(tool_session.engine.round):
             raise ValueError('Responses evidence/key must remain on private host outside round')
         super().__init__({'model':cfg['model']})
+        if execution_mode not in ("process", "proot"):
+            raise ValueError("Explicit author execution mode required")
+        self.execution_mode = execution_mode
         self.tool_session,self.isolation_check=tool_session,isolation_check
         self.python,self.join_timeout_s,self.guest_wait_s=str(python),join_timeout_s,guest_wait_s
         self.outcome=None
@@ -324,7 +327,7 @@ class ToolSessionBackend(AgentBackend):
         self._mutex=threading.Lock()
         self._stop=threading.Event()
         self._private=tool_session.root/'agent-backend.json'
-        self.binding_sha=digest({'tool_session':tool_session.binding_sha,'python':self.python,
+        self.binding_sha=digest({'tool_session':tool_session.binding_sha,'python':self.python,'mode':execution_mode,
                                 'join_timeout_s':join_timeout_s,'guest_wait_s':guest_wait_s,
                                 'backend_source_sha256':__import__('hashlib').sha256(Path(__file__).read_bytes()).hexdigest()})
 
@@ -348,11 +351,19 @@ class ToolSessionBackend(AgentBackend):
     def security_boundary(self):
         return False
 
-    def _proot_proof(self, spec):
+    def _execution_proof(self, spec):
         # I0's trusted callback must check current runner host/lifecycle/source,
         # then return its ORIGINAL actually executed launch/HIDDEN/workspace probe.
         # A saved JSON/config alone is not authorization. No second probe here.
         proof = self.isolation_check(spec)
+        if self.execution_mode == "process":
+            if (not isinstance(proof, dict) or proof.get("mode") != "process"
+                    or proof.get("workspace_ready") is not True
+                    or proof.get("acknowledge_weak_isolation") is not True
+                    or any(proof.get(k) is not False for k in
+                           ("security_boundary","readonly_enforced","network_isolated","pid_isolated","uid_isolated"))):
+                raise ValueError("process workspace preflight required")
+            return deepcopy(proof)
         counts = ('checked_masks', 'leaks', 'umounted', 'writable_readonly', 'unwritable_workspace')
         if (not isinstance(proof, dict) or proof.get('mode') != 'proot'
                 or proof.get('ok') is not True or proof.get('degraded') is not False
@@ -410,13 +421,13 @@ class ToolSessionBackend(AgentBackend):
                 raise ValueError('Formal result differs from original guarded submission')
         elif state.get('submission') or state.get('dev_completion'):
             raise ValueError('Budget result conflicts with settled completion')
-        return {**deepcopy(result), 'isolation_mode': 'proot', 'security_boundary': False}
+        return {**deepcopy(result), 'isolation_mode': self.execution_mode, 'security_boundary': False}
 
     def _public(self,record):
         result=record.get('outcome') or {}
         value={k:result[k] for k in ('candidate_sha256','calls','tools','formal_evaluation') if k in result}
         value.update(binding_sha256=self.binding_sha,status=record['status'],
-                     isolation_mode='proot',security_boundary=False)
+                     isolation_mode=self.execution_mode,security_boundary=False)
         # No private paths, provider config, errors, raw evidence or source.
         write_json(self.receipt_path,value)
 
@@ -465,9 +476,9 @@ class ToolSessionBackend(AgentBackend):
             raise ValueError('Original canonical round workspace required')
         if spec.resume_id and spec.resume_id!='cap-tools-'+self.binding_sha[:24]:
             raise ValueError('Resume ID differs from this original tool session')
-        # Explicit project PRoot authorization; actual checks before any model/thread.
+        # Explicit execution mode; actual checks before any model/thread.
         # Never fall back to none/bwrap or claim strong isolation.
-        proof=self._proot_proof(spec)
+        proof=self._execution_proof(spec)
         self.tool_session.root.mkdir(parents=True,exist_ok=True)
         fd=os.open(self.tool_session.root/'agent-backend.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
         original_admit=self.tool_session.admit

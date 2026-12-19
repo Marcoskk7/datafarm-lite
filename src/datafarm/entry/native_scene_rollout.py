@@ -134,8 +134,8 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
     if type(dev_only) is not bool:
         raise ValueError('explicit boolean development mode required')
     if dev_only and (task_contract_ref is not None or execution_runtime is None
-                     or execution_runtime.get('mode') != 'proot'):
-        raise ValueError('DEV_ONLY requires real PRoot metadata and no frozen contract claim')
+                     or execution_runtime.get('mode') not in ('proot', 'process')):
+        raise ValueError('DEV_ONLY requires real execution metadata and no frozen contract claim')
     host = native_host
     graph = store.load(ArtifactRef.from_dict(scene_ref))
     from datafarm.ir import scene_graph
@@ -216,9 +216,9 @@ def record_native_episode(*, store, task_ref, scene_ref, runtime_ref, expert_ref
     if dev_only:
         setup['development_only'] = True
     if execution_runtime is not None:
-        if (execution_runtime.get('mode') != 'proot' or execution_runtime.get('security_boundary') is not False
+        if (execution_runtime.get('mode') not in ('proot', 'process') or execution_runtime.get('security_boundary') is not False
                 or execution_runtime.get('acknowledge_weak_isolation') is not True):
-            raise ValueError('explicit weak PRoot execution metadata required')
+            raise ValueError('explicit weak execution metadata required')
         setup['execution_runtime'] = deepcopy(execution_runtime)
     host.reset(initial_joint_positions, settle_steps)
     recorder = EpisodeRecorder(setup, max_steps=control_profile.max_total_control_steps, max_bytes=max_bytes)

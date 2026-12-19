@@ -30,7 +30,9 @@ from b_contract_fixtures import state
 
 CODE = 'class ToyExpert:\n    def next_plan(self, observation):\n        return None\n'
 CHECK = 'def check(episode):\n    return episode["trace"][0]["result"].get("ok") is True\n'
-PROOT = '/opt/data/private/datafarm-lite/bin/proot'
+import shutil
+PROOT = os.getenv('PROOT') or shutil.which('proot')
+MODES = ['process', pytest.param('proot', marks=pytest.mark.skipif(not PROOT, reason='optional PRoot unavailable'))]
 
 
 def software_outcome(spec, source):
@@ -46,8 +48,11 @@ def software_outcome(spec, source):
                    'controlled software fixture; NOT physics or task acceptance')
 
 
-def fixture(tmp_path, *, deny=False):
-    runtime, env = python_runtime()
+def fixture(tmp_path, *, mode, deny=False):
+    runtime, env = python_runtime() if mode == 'proot' else ([], {})
+    iso = {'mode':mode, 'acknowledge_weak_isolation':True, 'base':'allowlist'}
+    if mode == 'proot':
+        iso.update(proot_bin=PROOT, extra_ro=[src for src, _, _ in runtime])
     private = tmp_path/'private'; private.mkdir()
     provider_root = private/'provider'; provider_root.mkdir()
     ledger = private/'tool-ledger'; ledger.mkdir()
@@ -59,8 +64,7 @@ def fixture(tmp_path, *, deny=False):
         'agent': {'model': 'scripted-software-fixture', 'python': str(Path(sys.executable).resolve()), 'env': env},
         'budgets': {'max_usd': None, 'max_sessions': 1, 'wall_per_session_s': 30,
                     'total_wall_s': 60, 'max_counted_rollouts': 6, 'max_concurrent_rollouts': 1},
-        'isolation': {'agent': {'mode': 'proot', 'acknowledge_weak_isolation': True,
-                                'proot_bin': PROOT, 'extra_ro': [src for src, _, _ in runtime]}},
+        'isolation': {'agent': iso},
     })
     paths = RoundPaths(tmp_path/'round')
     prepare_round(adapter, paths.root, clock=Clock(), round_id='original-round-software-fixture')
@@ -125,13 +129,13 @@ def fixture(tmp_path, *, deny=False):
     def current_proof(spec):
         assert Path(spec.cwd)==paths.workspace
         assert runner.state.status=='running' and runner.state.data['run_host']==socket.gethostname()
-        assert runner.adapter.sha256==adapter.sha256 and runner.sandbox.mode=='proot'
+        assert runner.adapter.sha256==adapter.sha256 and runner.sandbox.mode==mode
         assert not runner.interrupted and not runner.fatal
         assert runner.guard.check('tool-author-preflight')[0]
         assert runner._probe_isolation() # ORIGINAL, not a JSON authorization or mock success.
         if deny: runner.approve_agent_spend=False # Test original admission rejects BEFORE dispatch.
         return deepcopy(runner.state.data['isolation']['agent'])
-    backend = ToolSessionBackend(tool_session=tools,isolation_check=current_proof,
+    backend = ToolSessionBackend(tool_session=tools,isolation_check=current_proof,execution_mode=mode,
         python=str(Path(sys.executable).resolve()),guest_wait_s=20,join_timeout_s=1)
     rollout = FakeRolloutBackend(outcome_fn=software_outcome)
     runner = RoundRunner(paths,adapter,clock=Clock(),agent_backend=backend,rollout_backend=rollout,
@@ -157,20 +161,24 @@ def execute(runner):
     return result,probes,brokers
 
 
-def test_original_round_actual_proot_prompt_tool_repair_and_dev_exit(tmp_path):
-    runner,backend,tools,rollout,calls,private=fixture(tmp_path)
+@pytest.mark.parametrize('mode', MODES)
+def test_original_round_prompt_tool_repair_and_dev_exit(tmp_path, mode):
+    runner,backend,tools,rollout,calls,private=fixture(tmp_path,mode=mode)
     result,probes,brokers=execute(runner)
     assert result['status']=='dev_completed', result
     assert len(brokers)==1 and brokers[0] is runner.broker
-    assert len(probes)==2
+    assert len(probes)==(2 if mode=='proot' else 0)
     for row in probes:
         assert str(private) in row['masked']
         assert row['result']['ok'] is True and row['result']['leaks']==[]
         assert all('HIDDEN '+path in row['result']['lines'] for path in row['masked'])
     proof=runner.state.data['isolation']['agent']
-    assert proof['mode']=='proot' and proof['security_boundary'] is False
+    assert proof['mode']==mode and proof['security_boundary'] is False
     assert proof['readonly_enforced'] is False and proof['network_isolated'] is False
-    assert proof['writable_readonly']>0 and proof['unwritable_workspace']==0
+    if mode == 'proot':
+        assert proof['writable_readonly']>0 and proof['unwritable_workspace']==0
+    else:
+        assert proof['workspace_ready'] and 'checked_masks' not in proof
     assert len(rollout.launched)==2 and runner.broker.counted()==2
     assert len(calls)==14 and not runner.broker.in_flight_ids()
     assert runner.state.data['sessions'][0]['exit_code']==0
@@ -201,10 +209,11 @@ def test_original_round_actual_proot_prompt_tool_repair_and_dev_exit(tmp_path):
     assert read_json(tools.root/'state.json')==before and len(calls)==14 and len(rollout.launched)==2
 
 
-def test_original_round_actual_proot_admission_denial_no_dispatch(tmp_path):
-    runner,backend,tools,rollout,calls,private=fixture(tmp_path,deny=True)
+@pytest.mark.parametrize('mode', MODES)
+def test_original_round_admission_denial_no_dispatch(tmp_path, mode):
+    runner,backend,tools,rollout,calls,private=fixture(tmp_path,mode=mode,deny=True)
     result,probes,brokers=execute(runner)
-    assert len(probes)==2 and all(p['result']['ok'] for p in probes)
+    assert len(probes)==(2 if mode=='proot' else 0) and all(p['result']['ok'] for p in probes)
     assert len(brokers)==1 and not calls and not rollout.launched
     assert result['status']!='dev_completed' and backend.result is None
     assert not runner.state.data['submissions']

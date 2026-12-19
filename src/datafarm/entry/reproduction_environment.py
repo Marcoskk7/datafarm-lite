@@ -490,8 +490,8 @@ def probe_environment(root: Path, profile: str, level: int = 1, *, expert_runtim
     runtime_metadata = None
     if expert_runtime is not None:
         if profile != 'native-mujoco':
-            raise EnvironmentError('explicit PRoot runtime requires native-mujoco profile')
-        from datafarm.adapters.sandbox.scene_proot import runtime_record
+            raise EnvironmentError('explicit worker runtime requires native-mujoco profile')
+        from datafarm.adapters.sandbox.scene_runtime import runtime_record
         runtime_metadata = runtime_record(expert_runtime)
     checks = []
     def check(name, status, detail, *, at=0, required=True, remedy=None):
@@ -547,7 +547,7 @@ finally: r.close()"""
             if runtime_metadata is None:
                 check("bwrap-namespaces", "PASS" if not result["returncode"] else "BLOCKED",result,at=2,remedy="enable production namespaces or explicitly select acknowledged PRoot; never implicitly fall back")
             else:
-                check("expert-runtime.proot", "PASS", runtime_metadata, at=2,
+                check("expert-runtime."+runtime_metadata["mode"], "PASS", runtime_metadata, at=2,
                       remedy="metadata/path/hash check only; L3 actual IPC required; not strong isolation")
         elif profile.startswith("isaac"):
             check("isaac-runtime", "BLOCKED", "L2 does not initialize Kit or infer physics/RTX readiness from imports; execute hardware-specific L3 smoke separately",at=2,remedy="run independent Isaac physics and RTX canaries on supported hardware")

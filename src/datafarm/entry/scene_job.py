@@ -32,14 +32,15 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
     runtime = config.get('expert_runtime')
     if dev_only and (runtime is None or config.get('judge_freeze') is not None
                      or config.get('task_contract_ref') is not None):
-        raise ValueError('DEV_ONLY requires PRoot and no formal Judge claim')
+        raise ValueError('DEV_ONLY requires explicit execution runtime and no formal Judge claim')
     runtime_metadata = None
     if runtime is not None:
-        from datafarm.adapters.sandbox.scene_proot import MAX_SCENE_EXPERT_TIMEOUT_S, runtime_record
+        from datafarm.adapters.sandbox.scene_runtime import runtime_record
+        max_expert_timeout = 1800
         runtime_metadata = runtime_record(runtime)
     dependencies=config.get('expert_runtime_dependencies')
     if dependencies is not None:
-        from datafarm.adapters.sandbox.scene_proot import runtime_dependencies, dependency_identity
+        from datafarm.adapters.sandbox.scene_runtime import runtime_dependencies, dependency_identity
         if runtime is None or dependencies != runtime_dependencies(runtime):
             raise ValueError('selected runtime dependency manifest differs before execution')
         runtime_metadata={**runtime_metadata,'dependencies':dependency_identity(dependencies)}
@@ -64,14 +65,14 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
         frozen = config.get('judge_freeze')
         if runtime is not None and not dev_only:
             if (not isinstance(frozen,dict) or set(frozen) != {'directory','sha256'} or portable is None):
-                raise ValueError('PRoot scene job requires an external live Judge freeze and contract')
+                raise ValueError('Weak scene job requires an external live Judge freeze and contract')
         def verify_authority():
             if runtime_metadata is not None:
-                from datafarm.adapters.sandbox.scene_proot import runtime_record
+                from datafarm.adapters.sandbox.scene_runtime import runtime_record
                 current=runtime_record(runtime)
                 expected_runtime={k:v for k,v in runtime_metadata.items() if k!='dependencies'}
                 if current != expected_runtime:
-                    raise ValueError('PRoot execution runtime changed during job')
+                    raise ValueError('Selected execution runtime changed during job')
             if frozen is not None:
                 from datafarm.judge.contract_binding import verify_contract
                 verify_contract(store, portable, task_ref=resources['task_ref'], scene_ref=resources['scene_ref'],
@@ -86,8 +87,8 @@ def execute_job(config, factory, expert_file, seed, attempt_id, output, class_na
                 not 0 < budget['timeout_s'] <= 3600 or type(budget['max_calls']) is not int or
                 not 1 <= budget['max_calls'] <= 100000):
             raise ValueError('explicit expert wall/call budgets required')
-        if runtime is not None and budget['timeout_s'] > MAX_SCENE_EXPERT_TIMEOUT_S:
-            raise ValueError(f'PRoot expert timeout exceeds {MAX_SCENE_EXPERT_TIMEOUT_S} seconds')
+        if runtime is not None and budget['timeout_s'] > max_expert_timeout:
+            raise ValueError(f'Expert timeout exceeds {max_expert_timeout} seconds')
         upstream_cancel = resources.get('cancelled')
         if upstream_cancel is not None and not callable(upstream_cancel):
             raise ValueError('cancellation probe must be callable')
@@ -151,7 +152,7 @@ def main(argv=None):
     parser.add_argument('--expert', required=True, help='snapshotted file:class or function source file')
     parser.add_argument('--factory-sha256',required=True)
     parser.add_argument('--config-sha256', required=True)
-    parser.add_argument('--expert-isolation', choices=('bwrap', 'proot'))
+    parser.add_argument('--expert-isolation', choices=('bwrap', 'proot', 'process'))
     parser.add_argument('--seed',type=int,required=True)
     parser.add_argument('--attempt-id',required=True)
     args=parser.parse_args(argv)
@@ -169,7 +170,10 @@ def main(argv=None):
         frozen = config_value.get('judge_freeze')
         if not isinstance(frozen, dict) or set(frozen) != {'directory', 'sha256'}:
             parser.error('trusted bwrap scene requires an external live Judge freeze')
-    if args.expert_isolation == 'proot' and config_value.get('expert_runtime') is None:
+    selected = (config_value.get('expert_runtime') or {}).get('mode')
+    if (args.expert_isolation == 'process' or selected == 'process') and args.expert_isolation != selected:
+        parser.error('explicit process selection and matching configuration required')
+    if args.expert_isolation == 'proot' and selected != 'proot':
         parser.error('explicit PRoot expert runtime required')
     spec=importlib.util.spec_from_file_location('deployment_scene_factory',args.factory)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
@@ -253,11 +257,14 @@ def bind_scene_adapter(raw, *, factory, factory_sha256, config, store_root, cont
         if (result.get('isolation', {}).get('rollout', {}).get('mode') == 'bwrap'
                 or result.get('rollout', {}).get('trusted_scene', {}).get('expert_isolation') == 'bwrap'):
             raise ValueError('trusted bwrap scene cannot bind a weak expert runtime')
-        from datafarm.adapters.sandbox.scene_proot import validate_runtime
+        from datafarm.adapters.sandbox.scene_runtime import validate_runtime
         validate_runtime(runtime)
+        requested = result.get('isolation', {}).get('rollout', {})
+        if requested and requested != {'mode':runtime['mode'], 'acknowledge_weak_isolation':True}:
+            raise ValueError('explicit runtime differs from requested isolation')
         if config_value.get('judge_freeze') != {'directory':str(Path(bundle).resolve()),'sha256':anchor}:
-            raise ValueError('PRoot config must pin the same live Judge freeze')
-        result.setdefault('isolation', {})['rollout'] = {'mode':'proot', 'acknowledge_weak_isolation':True}
+            raise ValueError('Selected runtime config must pin the same live Judge freeze')
+        result.setdefault('isolation', {})['rollout'] = {'mode':runtime['mode'], 'acknowledge_weak_isolation':True}
         result['rollout']['trusted_scene'] = {'entry':'datafarm.entry.scene_job',
             'configuration_sha256':configuration_sha256, 'factory_sha256':factory_sha256}
     else:
@@ -284,6 +291,8 @@ def bind_scene_adapter(raw, *, factory, factory_sha256, config, store_root, cont
     result['rollout']['sim']['argv'] += ['--config-sha256',configuration_sha256]
     if runtime is None:
         result['rollout']['sim']['argv'] += ['--expert-isolation', 'bwrap']
+    elif runtime['mode'] == 'process':
+        result['rollout']['sim']['argv'] += ['--expert-isolation', 'process']
     # prepare_run_dir creates only the parent; the entry owns a fresh native directory.
     result['rollout']['judge']=[{'name':'generated-judge','argv':[sys.executable,'-m','datafarm.entry.judge_cli',
         'evaluate-recorded','--store',str(Path(store_root).resolve()),'--bundle',str(Path(bundle).resolve()),

@@ -41,6 +41,7 @@ def test_unseen_task_typed_projection_resume_and_immutable_inputs(tmp_path):
                            for r in context['request'].get(k,[])]])
     assert plan_request(**args)==result and len(calls)==1
     assert materialize_plan(store,result,tmp_path/'plan')==index
+    public_path.chmod(0o600)  # simulate tampering as the file owner, including non-root CI
     public_path.write_text('{}')
     with pytest.raises(ValueError):materialize_plan(store,result,tmp_path/'plan')
     assert len(calls)==1

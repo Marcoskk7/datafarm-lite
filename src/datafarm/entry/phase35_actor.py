@@ -1,4 +1,4 @@
-"""Toolized Expert author through the ORIGINAL RoundRunner, PRoot and ONE Broker.
+"""Toolized Expert author through the original RoundRunner and one Broker.
 
 Accepts a generated public-task file and an already prepared source-bound adapter;
 no handwritten task registry, parallel simulator, Judge waiver or ledger reset.
@@ -194,8 +194,9 @@ def build_runner(config, *, round_dir, adapter_path=None, approve_agent_spend=Fa
             or not {'provider','public_task','library','engine','tools','task_work','store','routed_index'}<=set(config)):
         raise ValueError('Explicit generated public task, provider, library, engine, tools and task work required')
     paths=RoundPaths(Path(round_dir).resolve());adapter=load_round_adapter(paths,adapter_path)
-    if adapter.isolation('agent').get('mode')!='proot' or adapter.isolation('rollout').get('mode')!='proot':
-        raise ValueError('Phase35 author and rollout must use explicitly configured PRoot only')
+    mode = adapter.isolation('agent').get('mode')
+    if mode not in ('process','proot') or adapter.isolation('rollout').get('mode') != mode:
+        raise ValueError('Phase35 author and rollout must select the same explicit process or PRoot mode')
     public=verify_public_binding(read_json(config['public_task']),adapter)
     verify_materialized_input(config,public,adapter)
     provider_config=responses.validate_config(config['provider']);responses._tokens(provider_config.get('output_tokens'))
@@ -235,25 +236,25 @@ def build_runner(config, *, round_dir, adapter_path=None, approve_agent_spend=Fa
         submit_guard=frozen_submit_guard(public,adapter,dev_only=dev_only))
     def current_proof(spec):
         if (Path(spec.cwd)!=paths.workspace or runner.state.data.get('run_host')!=socket.gethostname()
-                or runner.state.status!='running' or runner.sandbox.mode!='proot'
+                or runner.state.status!='running' or runner.sandbox.mode!=mode
                 or runner.adapter.sha256!=adapter.sha256 or runner.interrupted or runner.fatal):
             raise ValueError('Current original author lifecycle differs')
         ok,_=runner.guard.check('tool-author-preflight')
-        if not ok or not runner._probe_isolation():raise ValueError('Current original PRoot probe failed')
+        if not ok or not runner._probe_isolation():raise ValueError('Author runtime preflight failed')
         # Rerun ORIGINAL probe under original round lock, including resume. Never
         # accept the old JSON proof merely because another host once passed.
         return deepcopy(runner.state.data['isolation']['agent'])
     from datafarm.adapters.sandbox.python_runtime import python_runtime
-    runtime,runtime_env=python_runtime()
+    runtime,runtime_env=python_runtime() if mode == 'proot' else ([], {})
     executable=config.get('python',str(Path(sys.executable).resolve()))
     if executable!=str(Path(sys.executable).resolve()):
         raise ValueError('Author waiter must use the current resolved interpreter')
     mapped={Path(p).resolve() for p in adapter._paths(adapter.isolation('agent').get('extra_ro',[]))}
     if any(Path(source).resolve() not in mapped for source,_,_ in runtime):
         raise ValueError('Original author extra_ro must cover its resolved Python runtime')
-    if adapter.agent.get('env',{}).get('LD_LIBRARY_PATH')!=runtime_env['LD_LIBRARY_PATH']:
+    if mode == 'proot' and adapter.agent.get('env',{}).get('LD_LIBRARY_PATH')!=runtime_env.get('LD_LIBRARY_PATH'):
         raise ValueError('Original author must pin its current Python runtime library path')
-    backend=ToolSessionBackend(tool_session=tools,isolation_check=current_proof,
+    backend=ToolSessionBackend(tool_session=tools,isolation_check=current_proof, execution_mode=mode,
         python=executable,
         guest_wait_s=config.get('guest_wait_s',adapter.budgets.wall_per_session_s))
     runner=RoundRunner(paths,adapter,clock=Clock(),agent_backend=backend,
@@ -273,6 +274,11 @@ def task_lock(work):
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--config',type=Path,required=True);p.add_argument('--round-dir',type=Path,required=True)
+    policy = p.add_mutually_exclusive_group()
+    policy.add_argument('--require-formal', action='store_true',
+                        help='Reject development sessions before entering the formal route')
+    policy.add_argument('--require-dev-only', action='store_true',
+                   help='Require a non-submitting tool session and a dev-only rollout adapter')
     p.add_argument('--adapter',type=Path);p.add_argument('--prepare',action='store_true')
     p.add_argument('--approve-agent-spend',action='store_true');p.add_argument('--approve-gpu',action='store_true')
     args=p.parse_args(argv)
@@ -285,7 +291,19 @@ def main(argv=None):
                 prepare_round(TaskAdapter.load(args.adapter),args.round_dir,clock=Clock())
             runner=build_runner(config,round_dir=args.round_dir,adapter_path=args.adapter,
                 approve_agent_spend=args.approve_agent_spend,approve_gpu=args.approve_gpu)
+            if args.require_dev_only and (runner.agent_backend.dev_only is not True
+                    or runner.adapter.rollout.get('dev_only') is not True
+                    or 'judge_bundle' in runner.adapter.verifier):
+                raise ValueError('DEV_ONLY requires an explicit development adapter and non-submitting tools')
+            if args.require_formal and (runner.agent_backend.dev_only is not False
+                    or runner.adapter.rollout.get('dev_only') is True
+                    or 'judge_bundle' not in runner.adapter.verifier):
+                raise ValueError('Formal route requires submitting tools and a frozen adapter')
             result=runner.run();print(json.dumps(result,ensure_ascii=False))
+            if args.require_formal and result.get('status') != 'completed':
+                return 2
+            if args.require_dev_only and result.get('status') != 'dev_completed':
+                return 2
             return int(result.get('exit_code',0)) or (0 if result.get('status') in ('completed','dev_completed') else 2)
     except (ValueError,OSError) as exc:
         p.exit(2,f'{type(exc).__name__}: {exc}\n')

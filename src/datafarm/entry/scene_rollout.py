@@ -271,7 +271,7 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
                    "datafarm.simulation.tcp_control", "datafarm.expert.episode", "datafarm.ir.episode_state",
                    "datafarm.adapters.agent_harness.scene_execution", "datafarm.adapters.agent_harness.scene_worker",
                    "datafarm.adapters.sandbox.proot", "datafarm.adapters.sandbox.proot_exec",
-                   "datafarm.adapters.sandbox.scene_proot", "datafarm.adapters.sandbox.model",
+                   "datafarm.adapters.sandbox.scene_runtime", "datafarm.adapters.sandbox.scene_proot", "datafarm.adapters.sandbox.model",
                    "datafarm.adapters.sandbox.registry", "datafarm.adapters.sandbox.bwrap",
                    "datafarm.adapters.sandbox.unshare", "datafarm.adapters.sandbox.jobwrapper")}}
     from datafarm.kernel.measurement_transport import binding
@@ -283,10 +283,10 @@ def record_scene_episode(*, store, task_ref, scene_ref, prepared, asset_roots,
         setup["source_sha256"]["datafarm.kernel.measurement_transport"] = sha256_file(
             importlib.import_module("datafarm.kernel.measurement_transport").__file__)
     if execution_runtime is not None:
-        if (not isinstance(execution_runtime,dict) or execution_runtime.get('mode') != 'proot'
+        if (not isinstance(execution_runtime,dict) or execution_runtime.get('mode') not in ('proot', 'process')
                 or execution_runtime.get('security_boundary') is not False
                 or execution_runtime.get('acknowledge_weak_isolation') is not True):
-            raise ValueError('explicit weak PRoot execution metadata required')
+            raise ValueError('explicit weak execution metadata required')
         setup['execution_runtime'] = deepcopy(execution_runtime)
     profile = control_profile.to_dict() if hasattr(control_profile, "to_dict") else control_profile
     recorder = EpisodeRecorder(setup, max_steps=profile["max_total_control_steps"], max_bytes=max_bytes)

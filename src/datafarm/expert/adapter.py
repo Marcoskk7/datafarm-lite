@@ -27,7 +27,7 @@ HOLDOUT_SCHEMA = "datafarm.expert-harness.holdout-seeds/1"
 
 AGENT_BACKENDS = ("claude", "codex", "codex-metered", "fake")
 ROLLOUT_BACKENDS = ("command", "local", "fake")
-ISOLATION_MODES = ("bwrap", "unshare", "none", "proot")
+ISOLATION_MODES = ("bwrap", "unshare", "none", "proot", "process")
 ISOLATION_BASES = ("allowlist", "root_ro")
 JUDGE_POINTS = ("release", "settled", "terminal", "any")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -448,12 +448,14 @@ class TaskAdapter:
         if rollout.get("backend") not in ROLLOUT_BACKENDS:
             raise ConfigError(f"rollout.backend must be one of {ROLLOUT_BACKENDS}")
         if rollout.get("backend") in ("command", "local"):
-            for key in ("sim", "judge", "verdict"):
+            dev_worker = (rollout.get("dev_only") is True and
+                          self.isolation("rollout").get("mode") in ("process", "proot"))
+            for key in (("sim",) if dev_worker else ("sim", "judge", "verdict")):
                 if key not in rollout:
                     raise ConfigError(f"rollout.{key} is required for backend {rollout['backend']}")
             if not isinstance(rollout["sim"].get("argv"), list) or not rollout["sim"]["argv"]:
                 raise ConfigError("rollout.sim.argv must be a non-empty list")
-            if not rollout["verdict"].get("file") or not rollout["verdict"].get("success"):
+            if not dev_worker and (not rollout["verdict"].get("file") or not rollout["verdict"].get("success")):
                 raise ConfigError("rollout.verdict needs 'file' and 'success'")
         if "dev_outcome" in rollout:
             # 开发 rollout 只记录执行（不经 Judge）；冻结 Judge 只判定最终稿（holdout）。
@@ -467,6 +469,18 @@ class TaskAdapter:
             raise ConfigError("rollout.submit.argv is required for the command backend")
         for which in ("agent", "rollout"):
             iso = self.isolation(which)
+            if iso.get("mode") == "process":
+                if (set(iso) - {'mode','acknowledge_weak_isolation','base'}
+                        or iso.get('acknowledge_weak_isolation') is not True
+                        or ('base' in iso and (which != 'agent' or iso['base'] != 'allowlist'))):
+                    raise ConfigError("process requires explicit acknowledgement without fallback or mounts")
+                if which == "agent":
+                    if agent.get("auth") or agent.get("env"):
+                        raise ConfigError("process waiter cannot inherit author credentials or custom environment")
+                else:
+                    validate_weak_rollout(raw, purpose='dev' if rollout.get('dev_only') is True else None)
+            if iso.get("fallback") == "process":
+                raise ConfigError("process cannot be a fallback")
             if iso.get("mode") == "proot":
                 if which == "agent":
                     validate_proot_author(iso, agent)
@@ -484,7 +498,7 @@ class TaskAdapter:
             if run_as is not None and not (isinstance(run_as, dict) and isinstance(run_as.get("uid"), int)
                                            and isinstance(run_as.get("gid"), int)):
                 raise ConfigError(f"isolation.{which}.run_as must be null or {{uid, gid}}")
-        if 'trusted_scene' in rollout and self.isolation('rollout').get('mode') != 'proot':
+        if 'trusted_scene' in rollout and self.isolation('rollout').get('mode') not in ('proot','process'):
             validate_trusted_scene_rollout(raw)
         policy = self.expert_policy
         if not policy.get("allowed_imports"):
@@ -539,9 +553,15 @@ def validate_proot_author(iso, agent):
 
 
 def validate_proot_rollout(raw, *, purpose=None):
-    """PRoot routes a trusted scene host, never an arbitrary simulator or author."""
+    if raw.get('isolation', {}).get('rollout', {}).get('mode') != 'proot':
+        raise ConfigError('PRoot explicitly required')
+    return validate_weak_rollout(raw, purpose=purpose)
+
+
+def validate_weak_rollout(raw, *, purpose=None):
+    """Only the pinned scene host may launch a weak worker."""
     iso = raw.get('isolation', {}).get('rollout', {})
-    if (set(iso) != {'mode','acknowledge_weak_isolation'} or iso.get('mode') != 'proot'
+    if (set(iso) != {'mode','acknowledge_weak_isolation'} or iso.get('mode') not in ('process','proot')
             or iso.get('acknowledge_weak_isolation') is not True):
         raise ConfigError('PRoot rollout needs explicit weak isolation and no fallback/readonly options')
     rollout = raw.get('rollout', {})
@@ -556,6 +576,8 @@ def validate_proot_rollout(raw, *, purpose=None):
     expected = {'--factory':None,'--factory-sha256':trusted['factory_sha256'],
                 '--config':None,'--config-sha256':trusted['configuration_sha256'],
                 '--expert':None,'--seed':None,'--attempt-id':None,'--output':None}
+    if iso['mode'] == 'process':
+        expected['--expert-isolation'] = 'process'
     if len(argv[3:]) != 2*len(expected):
         raise ConfigError('PRoot scene argv has unexpected or missing options')
     options = dict(zip(argv[3::2],argv[4::2]))

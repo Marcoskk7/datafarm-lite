@@ -306,7 +306,7 @@ def runtime_dependencies():
         'adapters/agent_harness/codex/__init__.py', 'adapters/agent_harness/codex/structured.py',
         'adapters/agent_harness/codex/fyp_gateway.py', 'entry/codex_gateway.py',
         'adapters/sandbox/__init__.py', 'adapters/sandbox/proot.py', 'adapters/sandbox/proot_exec.py',
-        'adapters/sandbox/scene_proot.py', 'adapters/sandbox/model.py',
+        'adapters/sandbox/scene_runtime.py', 'adapters/sandbox/scene_proot.py', 'adapters/sandbox/model.py',
         'adapters/sandbox/registry.py', 'adapters/sandbox/bwrap.py', 'adapters/sandbox/unshare.py',
         'adapters/sandbox/jobwrapper.py', 'ir/episode_state.py',
         'adapters/agent_harness/scene_execution.py', 'adapters/agent_harness/scene_worker.py', 'entry/scene_job.py',
@@ -529,8 +529,21 @@ class JudgeCompiler:
         write_json(path, ledger)
         return value, execution
 
-    def build(self, inputs, work, dependencies=None, *, scene_root=None, runtime_scene=None):
+    def build(self, inputs, work, dependencies=None, *, scene_root=None, runtime_scene=None,
+              reviewer_public_ids=(), reviewer_max_bytes=None):
         dependencies = {k: Path(v).resolve(strict=True) for k, v in (dependencies or {}).items()}
+        if {'input','candidate','host-tests'} & dependencies.keys():
+            raise ValueError('Dependency shadows a reserved Reviewer original')
+        inline = None
+        if reviewer_public_ids or reviewer_max_bytes is not None:
+            from .input_assembly import evidence_index, reviewer_inline_evidence
+            selected = list(reviewer_public_ids)
+            check(set(selected) <= dependencies.keys(), 'Unknown Reviewer public file')
+            inline = reviewer_inline_evidence(evidence_index({k:dependencies[k] for k in selected}),
+                                               selected, max_total_bytes=reviewer_max_bytes)
+            for row in inline:
+                private_fields(strict_json_loads(row['content']))
+                row.pop('path')
         if getattr(self.provider, 'kind', None) == RESPONSES_KIND:
             import inspect
             from .manifest import trusted_responses_execution, OFFICIAL_IDENTITIES
@@ -569,6 +582,10 @@ class JudgeCompiler:
                                             for p in runtime_dependencies()})
         if composition is not None:
             identity_fields['composition'] = composition
+        if inline is not None:
+            check(all(dependency_pins[r['id']] == r['sha256'] for r in inline), 'Reviewer original changed')
+            identity_fields['policy']['reviewer_public_ids'] = selected
+            identity_fields['policy']['reviewer_max_bytes'] = reviewer_max_bytes
         identity = sha(identity_fields)
         work = Path(work)
         work.mkdir(parents=True, exist_ok=True)
@@ -624,9 +641,12 @@ class JudgeCompiler:
                                  'host-tests': folder / 'host-tests.json', **dependencies}
                     review_index = evidence_index(originals)
                     immutable_json(folder / 'reviewer-evidence.json', review_index)
-                    review, reviewer = self._complete(work, 'judge_reviewer',
-                        dict(inputs=model_inputs(inputs, composition), candidate=candidate, host_tests=reports,
-                             public_evidence_index=review_index))
+                    payload = dict(inputs=model_inputs(inputs, composition), candidate=candidate,
+                                   host_tests=reports, public_evidence_index=review_index)
+                    if inline is not None:
+                        verify_dependency_pins(dependencies, dependency_pins)
+                        payload['public_originals'] = inline
+                    review, reviewer = self._complete(work, 'judge_reviewer', payload)
                     immutable_json(folder / 'review.json', review)
                     immutable_json(folder / 'reviewer-execution.json', reviewer)
                     check(reviewer.get('role') == 'judge_reviewer', 'Wrong reviewer execution role')
