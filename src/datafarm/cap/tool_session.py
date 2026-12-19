@@ -330,12 +330,21 @@ class ToolSession:
                 report['violations'].append({'line':0,'rule':'native_ast','detail':str(exc)})
         try: tree=ast.parse(code)
         except SyntaxError: return report
+        # Only existing scene_worker.Actions public methods map to robot.*.
+        # Generic IPC request/complete, raw state/reset and invented methods are
+        # not capabilities. Legacy tasks retain exact direct-key semantics.
+        native_methods = {'observe','observe_with_budget','capabilities','report_budget_rejection',
+                          'move_tcp','move_gripper','project_target'}
         for node in ast.walk(tree):
-            if (isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute)
-                    and isinstance(node.func.value,ast.Name) and node.func.value.id=='actions'
-                    and node.func.attr not in self.task['api']):
-                report['ok']=False
-                report['violations'].append({'line':node.lineno,'rule':'api','detail':'unavailable actions.'+node.func.attr})
+            target = node if self.native else (node.func if isinstance(node, ast.Call) else None)
+            if (isinstance(target,ast.Attribute) and isinstance(target.value,ast.Name)
+                    and target.value.id=='actions'):
+                method=target.attr
+                key='robot.'+method if self.native else method
+                if key not in self.task['api'] or self.native and method not in native_methods:
+                    report['ok']=False
+                    report['violations'].append({'line':node.lineno,'rule':'api',
+                        'detail':'unavailable actions.'+method+' (capability '+key+')'})
         return report
 
     def _write(self,args,metadata):

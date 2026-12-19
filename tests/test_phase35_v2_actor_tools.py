@@ -440,3 +440,89 @@ def test_author_instruction_aggregate_budget_refuses_without_truncating_history(
     assert (s.root/'author-instructions/000001.json').read_bytes()==first
     assert not (s.root/'author-instructions/000002.json').exists()
     assert not (s.root/'state.json').exists()
+
+
+NATIVE_CODE='class Expert:\n    def run(self, actions):\n        actions.observe()\n        actions.move_tcp({})\n'
+
+
+def native_check_session(tmp_path,api,*,native=True):
+    public=task();public['api']=api
+    s,b,kw=setup(tmp_path,task=public,native=native)
+    return s,b
+
+
+def test_native_robot_capability_matches_existing_scene_actions(tmp_path):
+    s,b=native_check_session(tmp_path,{'robot.observe':'measured state','robot.move_tcp':'bounded TCP'})
+    report=s._check(NATIVE_CODE)
+    assert report['ok'],report
+    assert b.attempts==0
+
+
+@pytest.mark.parametrize('method',['observe','observe_with_budget','capabilities','report_budget_rejection',
+                                   'move_tcp','move_gripper','project_target'])
+def test_native_mapping_only_declared_robot_method(tmp_path,method):
+    s,b=native_check_session(tmp_path,{'robot.'+method:'declared SceneActions operation'})
+    code='class Expert:\n    def run(self, actions):\n        actions.'+method+'()\n'
+    assert s._check(code)['ok']
+    # A plain key must not accidentally grant a native robot operation.
+    s.task['api']={method:'legacy only'}
+    assert any(v['rule']=='api' for v in s._check(code)['violations'])
+    assert b.attempts==0
+
+
+@pytest.mark.parametrize('method',['teleport','state','raw_state','reset','step','request'])
+def test_native_unknown_raw_state_reset_and_ipc_not_authorized_even_if_declared(tmp_path,method):
+    s,b=native_check_session(tmp_path,{'robot.'+method:'not a public SceneActions method'})
+    code='class Expert:\n    def run(self, actions):\n        actions.'+method+'()\n'
+    report=s._check(code)
+    assert not report['ok'] and any(v['rule']=='api' for v in report['violations'])
+    assert b.attempts==0
+
+
+@pytest.mark.parametrize('native,api,ok',[
+    (False,{'observe':'legacy measured','move_tcp':'legacy TCP'},True),
+    (False,{'robot.observe':'native measured','robot.move_tcp':'native TCP'},False),
+    (True,{'observe':'legacy measured','move_tcp':'legacy TCP'},False),
+])
+def test_native_vs_legacy_direct_api_key_contract_unchanged(tmp_path,native,api,ok):
+    s,b=native_check_session(tmp_path,api,native=native)
+    assert s._check(NATIVE_CODE)['ok'] is ok and b.attempts==0
+
+
+@pytest.mark.parametrize('code',[
+    NATIVE_CODE+'\nimport os\n',
+    NATIVE_CODE.replace('actions.observe()','actions.__dict__'),
+    NATIVE_CODE.replace('actions.observe()','open("private")'),
+    NATIVE_CODE.replace('actions.observe()','yield 1'),
+])
+def test_native_mapping_does_not_relax_original_ast(tmp_path,code):
+    s,b=native_check_session(tmp_path,{'robot.observe':'measured','robot.move_tcp':'TCP'})
+    assert not s._check(code)['ok'] and b.attempts==0
+
+
+@pytest.mark.parametrize('attribute',['state','raw_state','reset','step','request','teleport'])
+def test_native_private_state_or_alias_access_is_not_an_action_capability(tmp_path,attribute):
+    s,b=native_check_session(tmp_path,{'robot.'+attribute:'not authorized'})
+    code='class Expert:\n    def run(self, actions):\n        value = actions.'+attribute+'\n'
+    assert any(v['rule']=='api' for v in s._check(code)['violations'])
+    assert b.attempts==0
+
+
+def test_native_method_list_matches_actual_worker_public_methods(tmp_path):
+    import ast
+    from datafarm.adapters.agent_harness import scene_worker
+    tree=ast.parse(Path(scene_worker.__file__).read_text())
+    cls=next(n for n in ast.walk(tree) if isinstance(n,ast.ClassDef) and n.name=='Actions')
+    methods={n.name for n in cls.body if isinstance(n,ast.FunctionDef)}-{'request'}
+    expected={'observe','observe_with_budget','capabilities','report_budget_rejection',
+              'move_tcp','move_gripper','project_target'}
+    assert methods==expected
+    s,b=native_check_session(tmp_path,{'robot.'+name:'existing' for name in methods})
+    code='class Expert:\n    def run(self, actions):\n'+''.join('        actions.'+name+'()\n' for name in sorted(methods))
+    assert s._check(code)['ok'] and b.attempts==0
+
+
+def test_legacy_attribute_access_still_uses_original_call_only_check(tmp_path):
+    s,b=native_check_session(tmp_path,{'observe':'legacy'},native=False)
+    code='class Expert:\n    def run(self, actions):\n        value = actions.state\n        actions.observe()\n'
+    assert s._check(code)['ok'] and b.attempts==0
