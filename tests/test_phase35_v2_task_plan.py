@@ -86,3 +86,11 @@ def test_wire_schema_keeps_missing_capabilities_and_unseen_task(tmp_path):
     proposal['tasks'][0]['needed_observations'].append('geometry.new-measurement')
     Draft202012Validator(proposal_schema(context)).validate(proposal)
     assert validate_proposal(proposal, context) == proposal
+
+def test_covered_unresolved_are_exclusive_and_capability_unknown_retained(tmp_path):
+    from datafarm.task.planning import validate_proposal
+    *_, context, proposal = planning_fixture(tmp_path)
+    proposal['tasks'][0]['needed_observations'].append('geometry.required-but-unavailable')
+    assert validate_proposal(proposal, context) == proposal
+    proposal['unresolved'] = [{'requirement_id':'goal.place','reason':'No exact geometry declared'}]
+    with pytest.raises(ValueError, match='already covered'): validate_proposal(proposal, context)

@@ -95,3 +95,25 @@ response and failure remain immutable. Retry uses changed source identity, not o
 Remote targeted command: `python -m pytest -q tests/test_phase35_v2_task_plan.py tests/test_phase35_v2_routing.py`.
 Actual result: 21 passed in 2.93s, rc0. Earlier malformed test-path invocations ran
 no tests (rc4), not software acceptance failures. Real retry remains UNTESTED at commit.
+
+
+### Native preparation entry and development boundary
+
+`python -m datafarm.entry.phase35_grounding --work <prepared-scene> --layout <layout.json> --check <check.json> --native-config <run-config.json> --probes <public-probes.json> --output <fresh-evidence-directory> --purpose dev-only`
+
+The entry verifies prepared assets/check/runtime bindings before creating a fresh
+host. It delegates `grounding.native_preparation -> SceneActions -> NativeScene`,
+records samples/source hashes and never authorizes collection. Legal open/close
+and micro-motion may establish `dev_capability_ready` for DEV_ONLY tools. They do
+not establish `task_qualified` or task success. Manipulation qualification keeps
+required grasp/lift/hold/release evidence. Missing a complete policy therefore does
+not require I0 to supply a winning policy before restricted development starts.
+Existing intent/result is refused for readback, not automatically replayed.
+
+G integration scope: five files, same S0 ancestry, no main/Phase4 changes.
+Actual software command: `python -m pytest -q tests/test_phase35_v2_grounding_entry.py tests/test_phase35_v2_grounding_preparation.py tests/test_phase35_v2_multifinger_channels.py tests/test_phase35_v2_task_plan.py tests/test_phase35_v2_routing.py tests/test_e2e_runner.py`.
+Result: 90 passed in 10.54s, rc0; software/CPU-fixture evidence only.
+Real planner retry passed wire schema but failed because every requirement was
+both covered and unresolved; host validation correctly rejected overlap. Prompt
+now distinguishes semantic ambiguity from unavailable execution capability.
+No third model call at this checkpoint. Both original failures are preserved.

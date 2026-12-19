@@ -23,7 +23,13 @@ Do not put explanatory sentences in needed_observations. All source requirements
 stay in requirement_ids or unresolved; a short display name does not replace them.
 Do not invent measurements, joint names or callable APIs.
 Declare needed APIs/observations even when unavailable; the host records needs_capability.
-Every request requirement must be covered or explicitly unresolved. Report ambiguity
+Every requirement must be covered OR unresolved, never both. The union must equal
+all original source requirement IDs. Unresolved means a semantic ambiguity that
+prevents assigning the requirement to any task, not a missing execution capability.
+For a clear requirement with unavailable API/observation, keep it covered and name
+the missing capability in needed_apis/needed_observations; the host marks it missing.
+Do not include prose in needed_apis: use an exact callable name or a concise name
+for a needed unavailable capability. Never guess missing evidence. Report ambiguity
 as unresolved, not as a convenient goal. No stage graph is prescribed or executed.
 Separate task count from episode count. No registry of prebuilt tasks or plate-specific
 policy. Do not access tools, shell, network, other sessions, hidden seeds or Judge code.
