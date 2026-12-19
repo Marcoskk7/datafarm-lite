@@ -65,13 +65,31 @@ def _verified(store, reference, dependencies):
 def _primitive(store, record, reference, dependencies):
     result = dict(status='unknown', reason='exact primitive box source unavailable',
                   source_asset_record=reference, vertices_local_m=None,
-                  centre_of_mass_local_m=None, support_plane_local=None)
+                  centre_of_mass_local_m=None, support_plane_local=None,
+                  source_motion='unknown',
+                  support_plane_semantics='local geometric face only; not stationary support or support force')
     files = [f for f in record['files'] if f['format'] == 'mjcf']
-    if record['collision']['kind'] != 'primitive' or len(files) != 1:
+    if len(files) != 1:
         return result
     ref = files[0]['artifact']
     root = ET.fromstring(_verified(store, ref, dependencies))
     bodies = root.findall('./worldbody/body')
+    if len(bodies) == 1:
+        body = bodies[0]
+        result.update(source_mjcf=ref, body_name=body.get('name'))
+        # Source root motion is independent of AssetRecord.joints and geometry
+        # resolution. Includes/defaults/nested bodies are outside this narrow
+        # declaration; never infer stationary from an empty record joint list.
+        if (root.find('default') is None and not root.findall('.//include')
+                and not body.findall('.//body')):
+            joints = body.findall('./joint')
+            free_count = len(body.findall('./freejoint')) + sum(j.get('type') == 'free' for j in joints)
+            if free_count == 1 and len(joints) == sum(j.get('type') == 'free' for j in joints):
+                result['source_motion'] = 'free'
+            elif free_count == 0:
+                result['source_motion'] = 'jointed' if joints else 'stationary'
+    if record['collision']['kind'] != 'primitive':
+        return result
     geoms = root.findall('.//geom')
     if len(bodies) != 1 or len(geoms) != 1 or geoms[0] not in list(bodies[0]):
         return result
@@ -114,6 +132,8 @@ def source_geometry(store, scene):
     explicit referenced records and the existing exact primitive parser are read.
     Vertices/planes are in each node's source-root local axes, in metres; neither
     initial world pose nor dynamic/COM/force/success evidence is inferred.
+    source_motion declares only unique MJCF root-body freejoint/joint topology;
+    stationary is a source declaration, not measured immobility or applied setup.
     For an in-memory graph, the caller must pin its original separately; each row
     carries its canonical graph digest. A store reference is also indexed here.
     """

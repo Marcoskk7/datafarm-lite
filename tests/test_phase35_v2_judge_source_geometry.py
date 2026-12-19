@@ -38,6 +38,7 @@ def test_source_only_exact_local_geometry_identity_units_and_dependencies(tmp_pa
     assert set(out['geometry'])=={n['node_id'] for n in graph['nodes']}
     g=out['geometry'][node['node_id']]
     assert g['status']=='source_resolved' and g['units']=='m'
+    assert g['source_motion']=='stationary'
     assert g['node_id']==g['frame_id']==node['node_id'] and g['asset_id']==node['asset_id']
     assert g['source_root_frame_id']==node['asset_id']
     assert g['source_scene_graph_sha256']==sha(graph)
@@ -105,6 +106,9 @@ def test_current_source_scene_only_and_assembly_share_exact_parser(monkeypatch):
     assert {k:v['status'] for k,v in out['geometry'].items()}=={
         'robot.airbot':'unknown','object.table':'source_resolved','object.box':'source_resolved'}
     assert out['geometry']['object.box']['half_extents_m']==[.025,.025,.025]
+    assert out['geometry']['object.box']['source_motion']=='free'
+    assert out['geometry']['object.table']['source_motion']=='stationary'
+    assert out['geometry']['robot.airbot']['source_motion']=='unknown'
     assert out['geometry']['object.table']['support_plane_local']['offset_m']==.72
     assert verify_evidence_index(out['evidence_index'])
     # Assembly regression supplies its own public task originals; geometry itself
@@ -118,3 +122,44 @@ def test_current_source_scene_only_and_assembly_share_exact_parser(monkeypatch):
     assembled,_=assemble()
     assert calls==[sha(graph)]
     assert assembled['runtime_scene']['host_numeric_policy']['public_input_mapping']['geometry']==out['geometry']
+
+
+
+@pytest.mark.parametrize('joint,expected',[
+    ('<freejoint name="free"/>','free'),
+    ('<joint name="free" type="free"/>','free'),
+    ('<joint name="slide" type="slide"/>','jointed'),
+    ('<joint name="hinge"/>','jointed'),
+    ('','stationary')])
+def test_root_xml_motion_not_empty_record_joint_list(tmp_path,joint,expected):
+    xml=BOX.replace('<geom',joint+'<geom')
+    store,graph,node,entry,_=fixture(tmp_path,xml)
+    assert store.load(ArtifactRef.from_dict(entry['record']))['joints']==[]
+    g=source_geometry(store,graph)['geometry'][node['node_id']]
+    assert g['status']=='source_resolved' and len(g['vertices_local_m'])==8
+    assert g['source_motion']==expected
+    assert g['support_plane_local']['offset_m']==.08
+    assert g['support_plane_semantics']=='local geometric face only; not stationary support or support force'
+    assert g['centre_of_mass_local_m'] is None and 'physical_support_verified' not in g
+    if expected=='free':assert g['source_motion']!='stationary'
+
+
+@pytest.mark.parametrize('xml',[
+    BOX.replace('<worldbody>','<default/><worldbody>'),
+    BOX.replace('<worldbody>','<include file="not-read.xml"/><worldbody>'),
+    BOX.replace('<geom','<body name="nested"><geom').replace('/></body>','/></body></body>'),
+    BOX.replace('</worldbody>','<body name="second"/></worldbody>'),
+    BOX.replace('<geom','<freejoint/><joint type="slide"/><geom'),
+    BOX.replace('<geom','<freejoint/><freejoint/><geom')])
+def test_ambiguous_source_root_motion_never_stationary(tmp_path,xml):
+    store,graph,node,_,_=fixture(tmp_path,xml)
+    g=source_geometry(store,graph)['geometry'][node['node_id']]
+    assert g['source_motion']=='unknown'
+
+
+def test_motion_independent_of_unsupported_geometry_kind(tmp_path):
+    xml=BOX.replace('<geom','<freejoint/><geom')
+    store,graph,node,_,_=fixture(tmp_path,xml,collision='mesh')
+    g=source_geometry(store,graph)['geometry'][node['node_id']]
+    assert g['source_motion']=='free' and g['status']=='unknown'
+    assert g['vertices_local_m'] is None and g['support_plane_local'] is None
