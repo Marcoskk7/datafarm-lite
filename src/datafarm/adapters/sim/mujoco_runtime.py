@@ -41,7 +41,7 @@ def runtime_clock(runtime_physics=None):
 def _prediction_fault(trials):
     # Exploratory candidate failure does not prove every candidate position-unsafe.
     causes = [{cause for tick in [trial, *trial['stationary_command_horizon']]
-               for cause in tick['rejection_causes']} for trial in trials]
+               for cause in tick.get('hard_rejection_causes', tick['rejection_causes'])} for trial in trials]
     union = set().union(*causes)
     position_feasible = [i for i, reasons in enumerate(causes) if 'POSITION_UNSAFE' not in reasons]
     reason = ('CONTROL_PREDICTION_NUMERICAL_ERROR'
@@ -375,6 +375,12 @@ class NativeScene:
         slop = self.profile.measured_joint_position_slop
         bounds = {name: self.binding['effective_position_limits'][name] for name in joint_limits}
         shadow_steps = 0
+        report_speed = self.profile.measured_speed_policy == 'report'
+        # Requested/profile speed caps are advisory only under report. Source
+        # robot speeds remain independent hard bounds, including passive fingers.
+        model_speeds = self._model_speed_limits() if report_speed else {}
+        if report_speed:
+            self._check_model_motion()
 
         def check_cancelled():
             if self.cancelled():
@@ -445,6 +451,7 @@ class NativeScene:
             position_ok = not position_violations
             width = self._gripper_width(data) if gripper_width_limit is not None else None
             width_delta = abs(width-last_width) if width is not None else None
+            finite_state = finite_state and (width is None or math.isfinite(width))
             width_safe = (width is None or (math.isfinite(width)
                           and width_delta <= gripper_width_limit*self.dt_s+1e-6))
             causes = []
@@ -454,6 +461,16 @@ class NativeScene:
             if not position_ok: causes.append('POSITION_UNSAFE')
             if dp/self.dt_s > linear_limit+1e-6 or dr/self.dt_s > angular_limit+1e-6: causes.append('TCP_SPEED_UNSAFE')
             if any(abs(signed[n]) > v+1e-6 for n,v in joint_limits.items()): causes.append('JOINT_SPEED_UNSAFE')
+            model_speed_violations = [dict(joint=n, measured=abs(observed_joints[n]['dq']), limit=v)
+                for n,v in model_speeds.items() if abs(observed_joints[n]['dq']) > v+1e-6]
+            model_position_violations = [dict(joint=n, measured=row['q'], limits=row['effective_bounds'])
+                for n,row in observed_joints.items() if report_speed and row['effective_bounds'] is not None
+                and not row['effective_bounds'][0]-slop <= row['q'] <= row['effective_bounds'][1]+slop]
+            if model_speed_violations: causes.append('MODEL_JOINT_SPEED_UNSAFE')
+            if model_position_violations and 'POSITION_UNSAFE' not in causes: causes.append('POSITION_UNSAFE')
+            advisory = [cause for cause in causes if report_speed and cause in
+                        ('GRIPPER_WIDTH_SPEED_UNSAFE', 'TCP_SPEED_UNSAFE', 'JOINT_SPEED_UNSAFE')]
+            hard_causes = [cause for cause in causes if cause not in advisory]
             return current_pose, width, dict(gripper_width_m=width,
                 gripper_width_velocity_m_s=width_delta/self.dt_s if width_delta is not None else None,
                 gripper_width_limit_m_s=gripper_width_limit, gripper_width_safe=width_safe,
@@ -463,7 +480,11 @@ class NativeScene:
                 position_safe=bool(position_ok), position_violations=position_violations,
                 observed_joint_state=observed_joints,
                 finite_state=finite_state, warnings=warnings,
-                rejection_causes=causes, acceptable=not causes)
+                rejection_causes=causes, hard_rejection_causes=hard_causes,
+                advisory_speed_causes=advisory, measured_speed_policy=self.profile.measured_speed_policy,
+                model_joint_speed_limits=model_speeds, model_speed_violations=model_speed_violations,
+                model_position_violations=model_position_violations,
+                acceptable=not hard_causes)
 
         trials = []
         candidates = [('scaled_reference', f, {**original, **{n:measured[n]+f*(original[n]-measured[n]) for n in joint_limits}})
@@ -524,6 +545,43 @@ class NativeScene:
             linear_limit_m_s=linear_limit, angular_limit_rad_s=angular_limit))
         raise ControlFault(reason)
 
+    def _model_speed_limits(self):
+        # Native URDF descriptor and host source limits, never request/profile caps.
+        descriptors = {joint['name']: joint for joint in self.binding['descriptor']['joints']}
+        limits = {}
+        for name in self.binding['joint_names']:
+            source = descriptors[name]['limits']
+            velocity = source['velocity'] if source is not None else None
+            host_limit = self.joint_speed_limit(name)
+            if (velocity is None or not math.isfinite(velocity) or velocity <= 0
+                    or not math.isfinite(host_limit) or host_limit <= 0):
+                raise ControlFault('CAPABILITY_UNAVAILABLE')
+            limits[name] = min(velocity, host_limit)
+        return limits
+
+    def _check_model_motion(self):
+        # Measured report-policy safety stays hard on model position/velocity.
+        import numpy as np
+
+        if (self.data.warning.number.any() or not np.isfinite(self.data.qpos).all()
+                or not np.isfinite(self.data.qvel).all() or not np.isfinite(self.data.ctrl).all()):
+            raise ControlFault('SIMULATION_ERROR')
+        violations = []
+        speeds = self._model_speed_limits()
+        for name in self.binding['joint_names']:
+            q, dq = self.read_joint(self.robot_prefix+name)
+            bounds = self.binding['effective_position_limits'][name]
+            slop = self.profile.measured_joint_position_slop
+            if bounds is not None and not bounds[0]-slop <= q <= bounds[1]+slop:
+                violations.append(dict(joint=name, kind='position', measured=q, limits=bounds))
+            if abs(dq) > speeds[name]+1e-6:
+                violations.append(dict(joint=name, kind='velocity', measured=abs(dq), limit=speeds[name]))
+        if violations:
+            self.emit(dict(kind='model_motion_limit', control_step=self.control_step,
+                           measured_speed_policy='report', violations=violations))
+            raise ControlFault('SIMULATION_ERROR')
+
+
     def _advance(self):
         import numpy as np
 
@@ -581,6 +639,8 @@ class NativeScene:
         try:
             self._advance()
             self.control_step += 1
+            if self.profile.measured_speed_policy == 'report':
+                self._check_model_motion()
             self.command_pending = False
             if self.recorder is not None:
                 self.recorder.measured(self.snapshot(self.control_step, self.dt_s))
