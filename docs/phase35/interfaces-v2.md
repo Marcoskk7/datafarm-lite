@@ -1,0 +1,83 @@
+# Phase35 v2: source, routes and responsibility contracts
+
+Behavior reference: PyRUA-Lean DataFarm `d788388632848576cc33f0de3775df2cefa76b80`.
+Construction baseline B: `b4c760cf2fe25a6ab3e6eb70d7eea35da8c9318f`.
+Imported H: `1b75a2761da098095d6db6f0b55ac4839ad93f15`.
+Retained implementation before v2: `f17b1b2c3798e04e53a65f93b1b3b40001d21b61`.
+No reset/upstream wholesale merge/Phase4 dependency; old evidence remains immutable.
+
+## Current executable routing
+
+`python -m datafarm.entry.phase35 run --purpose develop --config <host-stage-config> --request <request.yaml> --work <new-task-run> --approve-model`
+
+`python -m datafarm.entry.phase35 run --purpose collect --config <frozen-stage-config> --work <collection-run>`
+
+The thin wrapper delegates the retained `entry.e2e` stage process, locks and hash resume.
+It does NOT yet generate host-stage configs autonomously: that and the two pending
+Grounding/Actor entry points below remain implementation work, not delivered autonomy.
+Existing CLI/tool modules stay authoritative; no second production stack.
+A dry plan verifies routing only and never counts as physics/model/admission evidence.
+Collection contains no request/planner/scene/Judge-build/Expert-development calls.
+Every imported Python product file is an explicit stage dependency (conservative invalidation).
+Individual stage modules retain Judge freeze, original Expert AST/isolation and quality checks.
+No fixture/fake/direct-host Expert/diagnostic evaluation can substitute in this wrapper.
+
+| stage | retained module / planned entry | produced / consumed |
+|---|---|---|
+| request | entry.request_cli | sentence to request.yaml and original-source record |
+| scene | entry.scene_author_cli | request/robot/assets to validated scene; MuJoCo visual gate currently unsupported |
+| task-plan | entry.task_plan | YAML + real scene refs/capabilities to Task IR/public brief |
+| grounding | entry.phase35_grounding (pending) | robot/scenario checks and capabilities; simulation implementation stays G-owned |
+| judge | entry.judge_cli build | source-bound observation/geometry and independent cases to reviewed freeze |
+| expert | entry.phase35_actor (pending) | current public inputs/workspace to actual FYP tools and original xh broker |
+| holdout | entry.expert_cli eval-holdout | frozen submission to original secret evaluation |
+| collect | entry.scene_job | compatible frozen resources/Expert/fresh reset to Episode |
+| evaluate | entry.judge_cli evaluate-recorded | Episode and original frozen contract to formal result |
+| quality | entry.observation_quality_cli | original state/cameras to independent quality evidence |
+| export | entry.episode_export | archival HDF5 (does not itself grant training admission) |
+
+## Shared field and boundary mapping
+
+Use existing `task-request/1`, `request-task/1`, `datafarm.cap.public-task/1`,
+`judge-build-input/1`, `task-contract/1`, `Episode IR`, ArtifactRef and original broker identity.
+No parallel Task/Scene schema. `requirement_owners(request, assignments)` preserves exact
+source IDs/text and explicitly checks task/environment/quality/batch/host responsibility.
+It reports unverified until the assigned original consumer supplies actual evidence.
+I0/compiled outer task owns assignment; J owns task-only observation projection and complete
+parent routing, not deletion of camera/layout/host obligations. Do not fit default thresholds.
+A receives only public capabilities, original task and its own development evidence; never
+Judge implementation/reviewer truth/holdout. J/Reviewer receive enough original task and
+geometry/time/evidence independently; neither signs on behalf of another execution.
+
+## Fixed R01–R12 implementation/evidence matrix (initial checkpoint)
+
+```csv
+id,reference,lite_actual_entry,status_before_v2,owner,write_scope,positive_negative_evidence
+R01,U2 U0,entry/task_plan task/planning,IMPLEMENTED_PARTIAL_NO_AUTO_PRODUCTION_CONFIG,I0,entry and docs,original requirements retention and dropped-ID rejection
+R02,U1 U5,entry/mujoco_scene_check simulation/grounding,IMPLEMENTED_PARTIAL_DYNAMIC_TASK_NOT_CLOSED,G,simulation adapters/sim and own tests,staticPASS/dynamicFAIL and dependency invalidation
+R03,U3 U4 U6 U7,entry/cap_session expert/round cap/xh,PARTIAL_STRUCTURED_ONLY_PROOT_AUTHOR_GATE,A,cap expert session and own tests,FYPread-write-run-inspect-patch vs path/state-write refusal
+R04,U0 U4 U7,cap/search entry/research_provider,PARTIAL_NO_REAL_REPAIR_CHAIN,A,cap and own tests,source diff and real rerun vs unchanged-candidate dedup
+R05,U0 Lite,cap/library public_task,IMPLEMENTED_NO_FRESH_FYP_CONSUMPTION,A,cap and own tests,cold/hit/filter with actual sent guidance
+R06,U0 U8 G2,judge/protocol compiler entry/judge_cli,PARTIAL_ALL_LAYERS_SENT_TO_TASK_JUDGE,J,judge and own tests,all parents routed vs missing evidence unknown
+R07,G0 G1 F1,kernel/episode_measurements judge/public_facts,IMPLEMENTED_PARTIAL_TASK_COMPOSITION,J,judge and own tests,common facts two tasks and release temporal negatives
+R08,U0 U8 U3,judge/compiler expert/holdout broker,RETAINED_FORMAL_FREEZE_NOT_OBTAINED,J A V,disjoint judge and expert scopes,dependency invalidation and hidden feedback isolation
+R09,U2,scene_job native_scene_rollout,RETAINED_NO_CURRENT_QUALIFIED_REUSE,I0 A Q,entry cap quality disjoint,2fresh layouts sameSHA zero-development vs mismatch refusal
+R10,U1 Lite,native_scene_rollout render export,PARTIAL_CAMERA_EGL_ONLY,Q,render export quality and own tests,state-invariant multiview HDF5 vs occluded/misaligned/truncated
+R11,project_v2,simulation/robot_binding robot_semantics,UNVERIFIED_MULTIFINGER_BOUNDARY,G,simulation and own tests,two independent channels/contacts vs unsupported capability
+R12,U3 U8 Lite,e2e cap request identities,PARTIAL_RESTART_ISSUES_RETAINED,I0 A Q V,entry cap quality disjoint,request reuse/corrupted export rebuild vs double-paid repeat
+```
+
+Scopes are mutually exclusive: I0 alone edits entry/shared field mapping; G simulation and
+adapters/sim; A cap/Expert development tools; J judge; Q render/export/quality; V read-only.
+Any kernel/shared schema change is proposed to I0 first. Test files use role-specific names.
+Same-file conflicts are resolved by I0 serial integration, never concurrent shared-tree edits.
+All workers start from the same S0; G->J->A integration, then V/Q from S1; S2 after verification.
+
+## Actual tests and limitations
+
+Remote S0 routing tests + retained e2e: `python -m pytest -q -rs tests/test_phase35_v2_routing.py tests/test_e2e_runner.py`: 53 passed, rc0.
+These are deterministic software tests, not FYP/physics/complete pipeline evidence.
+Pre-v2 combination at f17b1b2c: 253 passed, 1 skipped, 30.66s; not a final full-suite result.
+Real Judge attempts remain 3 autonomous calls, no freeze, no independent Reviewer execution.
+No retry counter reset on taskbook migration. H publication auth blocker remains separate.
+Full exact argv, module files, raw results, failures and machine paths live outside public Git.
