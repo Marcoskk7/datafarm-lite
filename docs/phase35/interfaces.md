@@ -28,3 +28,11 @@ This transport review is distinct from the independent task Judge Reviewer and
 from Expert/PRoot security or strict training admission.
 Remote contract test: `python -m pytest -q tests/test_phase35_judge_host_trust_cli.py tests/test_phase35_entry.py tests/test_judge_responses_provenance.py tests/test_phase35_judge_current_materials.py`:
 53 passed, 1 skipped (bwrap unavailable), exit 0. No model/physics claim.
+
+### Judge output allowance
+Operator config `output_tokens` can raise both Judge roles up to the existing
+Responses limit 16000. Legacy role floors (Author8000/Reviewer12000) remain:
+a shorter generic CaP budget never reduces them. The same helper validates
+actual API body and receipt allowance; config/source hashes invalidate old builds.
+Invalid/noninteger/out-of-range values fail. Increasing allowance is not a task,
+threshold, truth, schema, independent Reviewer or retry-count amendment.

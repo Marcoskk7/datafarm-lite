@@ -229,6 +229,15 @@ def role_system(role, schema):
     )
 
 
+def judge_output_tokens(role, config):
+    """Explicit host budget; legacy role defaults preserved."""
+    check(role in ("judge_author", "judge_reviewer"), "Unknown judge role")
+    value = config.get("output_tokens", 12000 if role == "judge_reviewer" else 8000)
+    check(type(value) is int and 1 <= value <= 16000, "Judge output_tokens must be an integer in [1,16000]")
+    # A short generic CaP budget must not lower the existing Judge role floor.
+    return max(value, 12000 if role == "judge_reviewer" else 8000)
+
+
 class JudgeCodexProvider:
     """Independent Judge roles; CLI or explicitly injected Responses provenance.
 
@@ -258,7 +267,7 @@ class JudgeCodexProvider:
             finite_tree(value)
             return value
         # 审查需要输出独立的完整状态反例，不能沿用 CaP 短决策的 5000-token 上限。
-        tokens = 12000 if role == 'judge_reviewer' else 8000
+        tokens = judge_output_tokens(role, self.config)
         value, folder = self.call(request, config=self.config, system=system, schema=schema, validator=validate,
                                   role=role, output_tokens=tokens,
                                   source_digest=digest(Path(__file__).read_text(encoding='utf-8')),
