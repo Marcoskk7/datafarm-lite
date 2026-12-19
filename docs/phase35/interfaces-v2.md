@@ -81,3 +81,17 @@ Pre-v2 combination at f17b1b2c: 253 passed, 1 skipped, 30.66s; not a final full-
 Real Judge attempts remain 3 autonomous calls, no freeze, no independent Reviewer execution.
 No retry counter reset on taskbook migration. H publication auth blocker remains separate.
 Full exact argv, module files, raw results, failures and machine paths live outside public Git.
+
+
+### v2 task-planner wire/host contract repair
+
+The retained provider supports explicit `--transport responses`; Codex remains the default.
+The model's proposal schema now exposes existing display-name (256-character),
+logical-ID and collection bounds. It preserves novel canonical capability names,
+unknown evidence, all source requirement IDs, and existing host validation.
+This repairs schema/input assembly, not a generated Expert or Judge.
+Real first invocation completed at the model but failed host validation; its original
+response and failure remain immutable. Retry uses changed source identity, not overwrite.
+Remote targeted command: `python -m pytest -q tests/test_phase35_v2_task_plan.py tests/test_phase35_v2_routing.py`.
+Actual result: 21 passed in 2.93s, rc0. Earlier malformed test-path invocations ran
+no tests (rc4), not software acceptance failures. Real retry remains UNTESTED at commit.

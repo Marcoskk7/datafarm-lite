@@ -55,3 +55,34 @@ def test_failed_planner_never_reissues_paid_invocation(tmp_path):
     with pytest.raises(RuntimeError):plan_request(**args)
     with pytest.raises(RuntimeError,match='pending/failed'):plan_request(**args)
     assert len(calls)==1
+
+
+@pytest.mark.parametrize('bad_field,bad_value', [
+    ('name', 'x' * 257), ('name', '   '), ('name', 'bad\x00name'),
+    ('role', 'AIRBOT two-finger grasping and transport robot'),
+    ('observation', 'Needed capability, with no supplied observation ID: geometry'),
+    ('episode_count', 100001),
+])
+def test_wire_schema_rejects_same_host_invalid_values(tmp_path, bad_field, bad_value):
+    from jsonschema import Draft202012Validator
+    from copy import deepcopy
+    from datafarm.task.planning import proposal_schema, validate_proposal
+    *_, context, proposal = planning_fixture(tmp_path)
+    candidate = deepcopy(proposal)
+    t = candidate['tasks'][0]
+    if bad_field == 'role': t['roles'][0]['role'] = bad_value
+    elif bad_field == 'observation': t['needed_observations'] = [bad_value]
+    else: t[bad_field] = bad_value
+    assert list(Draft202012Validator(proposal_schema(context)).iter_errors(candidate))
+    with pytest.raises(ValueError): validate_proposal(candidate, context)
+
+
+def test_wire_schema_keeps_missing_capabilities_and_unseen_task(tmp_path):
+    from jsonschema import Draft202012Validator
+    from datafarm.task.planning import proposal_schema, validate_proposal
+    *_, context, proposal = planning_fixture(tmp_path)
+    proposal['tasks'][0]['name'] = 'Unseen manipulation'
+    proposal['tasks'][0]['roles'][0]['role'] = 'new-manipulation.role'
+    proposal['tasks'][0]['needed_observations'].append('geometry.new-measurement')
+    Draft202012Validator(proposal_schema(context)).validate(proposal)
+    assert validate_proposal(proposal, context) == proposal
