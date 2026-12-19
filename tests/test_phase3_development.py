@@ -28,8 +28,12 @@ class Measured(Engine):
 
 
 def test_probe_then_inspect_then_propose(tmp_path):
-    actions = iter([diagnostic(), diagnostic(action='inspect', code=None, episode_id='e0', event_ids=[0]),
-                    diagnostic(action='propose', code='repaired', check=CHECK)])
+    probe = diagnostic()
+    candidate_code = 'repaired after inspecting the measured obstruction'
+    assert candidate_code != probe['code']  # Never promote a diagnostic unchanged.
+    actions = iter([probe, diagnostic(action='inspect', code=None, episode_id='e0', event_ids=[0]),
+                    diagnostic(action='propose', code=candidate_code, check=CHECK,
+                               hypothesis='repair the obstruction measured by probe and inspect')])
     requests = []
 
     def call(request, schema, validator, **kw):
@@ -54,7 +58,9 @@ def test_probe_then_inspect_then_propose(tmp_path):
     assert requests[2]['inspected_evidence'][0]['events'][0]['result']['reason'] == 'blocked'
     assert [x for x in engine.executions if x[0] == 'micro'] == [('micro', 0, 'debug')]
     assert 'success' not in read_json(root/'probes/001/episode.json')
-    assert (root/'program.py').read_text() == 'repaired'
+    assert (root/'program.py').read_text() == candidate_code
+    assert (root/'program.py').read_text() != (root/'probes/001/probe.py').read_text()
+    assert any(code == candidate_code and phase == 'debug' for code, _, phase in engine.executions)
 
 
 @pytest.mark.parametrize('updates', [dict(check=CHECK), dict(episode_id='hidden'),
