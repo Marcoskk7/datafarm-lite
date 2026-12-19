@@ -206,3 +206,21 @@ if __name__ == '__main__':
     if len(sys.argv) != 3 or sys.argv[1] != '--worker':
         raise SystemExit('Use opt-in host factory, not a second standalone Actor')
     raise SystemExit(worker(sys.argv[2]))
+
+
+def build_tool_session(*, provider, task, engine, library, config, ledger_dir,
+                       public_files, policy, admit, submit_guard=None, dev_only=True,
+                       native=True, max_tools=64, wall_s=600):
+    """Explicit interactive attachment for I0's original round/host lifecycle.
+
+    I0 holds round_lock and ticks its ONE Broker while a bounded worker runs this
+    model-driven loop. No new backend/simulator/gateway or precompiled tool list.
+    This trusted outer host does not waive RoundRunner's author PRoot gate.
+    Whole-task admission and formal freeze remain injected original host checks.
+    Never use this development factory in frozen collection.
+    """
+    from datafarm.cap.tool_session import ToolSession
+    return ToolSession(provider=provider,task=task,engine=engine,library=library,
+        config=config,ledger_dir=ledger_dir,public_files=public_files,policy=policy,
+        admit=admit,submit_guard=submit_guard,dev_only=dev_only,native=native,
+        max_tools=max_tools,wall_s=wall_s)
