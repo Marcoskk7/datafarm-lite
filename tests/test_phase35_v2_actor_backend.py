@@ -225,3 +225,65 @@ def test_private_bridge_tamper_rejected_on_resume(tmp_path):
     with pytest.raises(ValueError,match='binding changed'):
         with b.session(spec,tmp_path): pass
     assert len(calls)==3 and broker.attempts==1
+
+
+@pytest.mark.parametrize('formal',[False,True])
+def test_lifecycle_result_and_dev_only_come_from_host_tool_return(tmp_path,formal):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,formal=formal)
+    assert b.dev_only is (not formal) and b.result is None
+    info,parsed,_=supervised(b,broker,spec,tmp_path)
+    assert info.exit_code==0
+    result=b.result
+    assert result==b.outcome and result['status']==('submitted' if formal else 'dev_completed')
+    # Guest text and mutable cached outcome are not lifecycle authority.
+    b.outcome={'status':'submitted','candidate_sha256':'f'*64}
+    assert b.result==result
+    result['status']='forged'
+    assert b.result['status']==('submitted' if formal else 'dev_completed')
+    # Runtime mutation cannot change bound DEV_ONLY mode.
+    s.dev_only=formal
+    assert b.dev_only is (not formal)
+    with pytest.raises(AttributeError): b.dev_only=formal
+    assert len(calls)==3
+
+
+def test_lifecycle_result_never_accepts_guest_or_private_only_fake_completion(tmp_path):
+    from datafarm.cap.io import digest
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    supervised(b,broker,spec,tmp_path)
+    actual=b.result
+    # A freshly hashed bridge record still cannot contradict actual ToolSession.
+    record=read_json(s.root/'agent-backend.json')
+    record['record']['outcome']['candidate_sha256']='f'*64
+    record['record_sha256']=digest(record['record'])
+    write_json(s.root/'agent-backend.json',record)
+    with pytest.raises(ValueError,match='source/call counters'): _=b.result
+    assert actual['formal_submission'] is False and len(calls)==3 and broker.attempts==1
+
+
+def test_lifecycle_unresolved_and_original_admit_denial_have_no_result(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,admit=lambda k:(_ for _ in ()).throw(RuntimeError('denied')))
+    supervised(b,broker,spec,tmp_path)
+    b.outcome={'status':'dev_completed'}
+    assert b.dev_only is True and b.result is None and not calls
+
+
+def test_lifecycle_thread_timeout_late_return_remains_no_result(tmp_path):
+    entered,released=threading.Event(),threading.Event()
+    def hang(context): entered.set();released.wait(3);return action('resume')
+    b,s,broker,spec,calls=backend_fixture(tmp_path,call=hang,wait=.1,join=.05)
+    supervised(b,broker,spec,tmp_path,wall=1)
+    assert entered.is_set() and b.result is None
+    released.set();b.thread.join(3)
+    assert not b.thread.is_alive() and b.result is None and len(calls)==1
+
+
+def test_lifecycle_completed_restart_result_same_no_recharge(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    supervised(b,broker,spec,tmp_path);before=b.result
+    resumed=ToolSessionBackend(tool_session=s,isolation_check=b.isolation_check,python=sys.executable,
+                               join_timeout_s=.2,guest_wait_s=5)
+    spec.index=2;spec.resume_id='cap-tools-'+b.binding_sha[:24]
+    supervised(resumed,broker,spec,tmp_path)
+    assert resumed.result==before and resumed.dev_only is True
+    assert len(calls)==3 and broker.attempts==1

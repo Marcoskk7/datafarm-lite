@@ -336,6 +336,50 @@ class ToolSessionBackend(AgentBackend):
             raise ValueError('Host bridge source/config/record binding changed')
         return value['record']
 
+    @property
+    def dev_only(self):
+        # Immutable mode from this session's source-bound host configuration.
+        return self.tool_session.binding['dev_only']
+
+    @property
+    def result(self):
+        """Trusted post-context ToolSession return for I0's narrow lifecycle hook.
+
+        Never derive completion from guest stdout or mutable ``outcome``.
+        Cross-check private bridge receipt with settled ToolSession state. An
+        active/unresolved thread cannot signal completion, including late return.
+        DEV completion is NOT formal round done/submission/qualification.
+        """
+        from datafarm.expert.util import read_regular_nofollow
+        if self._active or self.thread is not None and self.thread.is_alive():
+            return None
+        if not self._private.exists(): return None
+        record=self._read_record()
+        if record['status'] not in ('dev_completed','submitted','budget_exhausted'): return None
+        result=record.get('outcome')
+        if not isinstance(result,dict) or result.get('status')!=record['status']:
+            raise ValueError('Host result differs from ToolSession completion')
+        saved=json.loads(read_regular_nofollow(self.tool_session.root,'state.json',max_bytes=MAX_MESSAGE_BYTES))
+        state=saved['state']
+        if (saved.get('binding_sha256')!=self.tool_session.binding_sha
+                or saved.get('state_sha256')!=digest(state) or state.get('pending_call') or state.get('pending_tool')):
+            raise ValueError('ToolSession completion state is unbound or unsettled')
+        if result.get('candidate_sha256')!=state['candidate'] or result.get('calls')!=state['calls']:
+            raise ValueError('Host result source/call counters differ from ToolSession')
+        if record['status']=='dev_completed':
+            completed=state.get('dev_completion')
+            if (self.dev_only is not True or not isinstance(completed,dict) or state.get('submission')
+                    or any(result.get(k)!=v for k,v in completed.items())
+                    or result.get('tools')!=state['tools']
+                    or result.get('formal_submission') is not False or result.get('collection_eligible') is not False):
+                raise ValueError('DEV completion differs from actual non-submitting ToolSession result')
+        elif record['status']=='submitted':
+            if self.dev_only is not False or not state.get('submission') or result.get('submission')!=state['submission']:
+                raise ValueError('Formal result differs from original guarded submission')
+        elif state.get('submission') or state.get('dev_completion'):
+            raise ValueError('Budget result conflicts with settled completion')
+        return deepcopy(result)
+
     def _public(self,record):
         result=record.get('outcome') or {}
         value={k:result[k] for k in ('candidate_sha256','calls','tools','formal_evaluation') if k in result}
