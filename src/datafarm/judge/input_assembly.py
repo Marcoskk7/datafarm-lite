@@ -33,6 +33,52 @@ def verify_evidence_index(rows):
     return True
 
 
+def reviewer_inline_evidence(index, selected_ids, *, max_total_bytes):
+    """Host-only complete UTF-8 originals from an explicit public allowlist.
+
+    Caller owns public authorization and payload selection; this is NOT a model
+    file tool or evidence of Reviewer access/independence. No discovery, summary,
+    clipping, implicit truth rebinding or Judge-budget changes. Output records
+    retain original byte seals and complete source text in caller-selected order.
+    """
+    import hashlib
+    check(type(max_total_bytes) is int and max_total_bytes > 0, 'Explicit positive inline byte limit required')
+    check(isinstance(index,list) and bool(index), 'Explicit public evidence index required')
+    for row in index:
+        check(isinstance(row,dict) and set(row) == {'id','path','sha256','bytes'} and
+              isinstance(row['id'],str) and bool(row['id']) and
+              isinstance(row['path'],str) and bool(row['path']) and
+              isinstance(row['sha256'],str) and len(row['sha256']) == 64 and
+              all(c in '0123456789abcdef' for c in row['sha256']) and
+              type(row['bytes']) is int and row['bytes'] >= 0, 'Invalid public evidence index row')
+    ids = [row['id'] for row in index]
+    check(len(set(ids)) == len(ids), 'Duplicate public evidence index ID')
+    check(isinstance(selected_ids,list) and bool(selected_ids) and
+          all(isinstance(name,str) and bool(name) for name in selected_ids), 'Explicit inline selection required')
+    check(len(set(selected_ids)) == len(selected_ids) and set(selected_ids) <= set(ids),
+          'Unknown or duplicate inline selection ID')
+    selected = {row['id']:row for row in index}
+    check(sum(selected[name]['bytes'] for name in selected_ids) <= max_total_bytes,
+          'Complete originals exceed inline byte limit; no truncated substitution')
+    verify_evidence_index(index)
+    output, total = [], 0
+    for name in selected_ids:
+        row = selected[name]
+        with Path(row['path']).open('rb') as handle:
+            raw = handle.read(max_total_bytes-total+1)
+        check(total+len(raw) <= max_total_bytes, 'Complete originals exceed inline byte limit')
+        check(len(raw) == row['bytes'] and hashlib.sha256(raw).hexdigest() == row['sha256'],
+              'Public evidence original changed while inlining')
+        try:
+            content = raw.decode('utf-8')
+        except UnicodeDecodeError as exc:
+            raise ValueError('Complete Reviewer original must be UTF-8 text') from exc
+        output.append({**row,'content':content,'complete':True})
+        total += len(raw)
+    verify_evidence_index(index)
+    return output
+
+
 def _paths(value, parts):
     """Index present containers and leaves, not availability or force evidence.
 
