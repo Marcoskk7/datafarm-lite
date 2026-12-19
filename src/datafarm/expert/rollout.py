@@ -242,7 +242,7 @@ def build_job_script(adapter: TaskAdapter, spec: AttemptSpec, *, masked: Sequenc
             raise ConfigError('trusted bwrap scene cannot override its strong guest boundary')
     mode = isolation_override or iso.get("mode", "bwrap")
     if mode == 'proot':
-        validate_proot_rollout(adapter.raw)
+        validate_proot_rollout(adapter.raw, purpose=spec.purpose)
         if isolation_override not in (None, 'proot'):
             raise ConfigError('PRoot rollout cannot override its boundary')
     elif iso.get('mode') == 'proot':
