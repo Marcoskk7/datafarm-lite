@@ -97,6 +97,49 @@ def _primitive(store, record, reference, dependencies):
                 support_plane_local={'normal':[0,0,1],'offset_m':centre[2]+half[2]})
 
 
+def _source_records(store, scene, dependencies):
+    records = {}
+    for entry in scene['assets']:
+        record = strict_json_loads(_verified(store, entry['record'], dependencies))
+        asset_record.validate(record)
+        check(record['asset_id'] == entry['asset_id'], 'AssetRecord identity differs')
+        records[entry['asset_id']] = (record,entry['record'])
+    return records
+
+
+def source_geometry(store, scene):
+    """Narrow public source geometry, independent of Task/Judge/observations.
+
+    scene is a validated SceneGraph object or its ArtifactStore reference. Only
+    explicit referenced records and the existing exact primitive parser are read.
+    Vertices/planes are in each node's source-root local axes, in metres; neither
+    initial world pose nor dynamic/COM/force/success evidence is inferred.
+    For an in-memory graph, the caller must pin its original separately; each row
+    carries its canonical graph digest. A store reference is also indexed here.
+    """
+    dependencies = {}
+    if isinstance(scene, ArtifactRef) or isinstance(scene, dict) and set(scene) == {'kind','sha256','media_type'}:
+        reference = scene.to_dict() if isinstance(scene, ArtifactRef) else scene
+        check(reference['kind'] == 'ir.scene-graph' and reference['media_type'] == 'application/json',
+              'SceneGraph reference required')
+        scene = strict_json_loads(_verified(store, reference, dependencies))
+    scene_graph.validate(scene)
+    private_fields(scene)
+    records = _source_records(store,scene,dependencies)
+    digest = sha(scene)
+    geometry = {}
+    for node in scene['nodes']:
+        record, reference = records[node['asset_id']]
+        geometry[node['node_id']] = dict(_primitive(store,record,reference,dependencies),
+            node_id=node['node_id'], asset_id=node['asset_id'], units='m',
+            frame_id=node['node_id'], source_root_frame_id=record['frames']['root_frame_id'],
+            coordinates='source-root local axes; use measured node pose for world transform',
+            source_scene_graph_sha256=digest)
+    index = evidence_index(dependencies)
+    verify_evidence_index(index)
+    return dict(geometry=geometry,dependencies=dependencies,evidence_index=index)
+
+
 def assemble_public_input(task, scene, observations, cases, *, requirement_owners,
                           initial_state, store, runtime_config, public_paths):
     """I0 composition interface; returns existing inputs/runtime_scene/dependencies.
@@ -121,16 +164,15 @@ def assemble_public_input(task, scene, observations, cases, *, requirement_owner
     check(set(initial_state['entities']) == set(inputs['observations']['source_binding']['node_ids']),
           'Representative state scene node inventory differs')
     dependencies = {k:Path(v).resolve(strict=True) for k,v in public_paths.items()}
-    records, geometries, contact_bodies = {}, {}, {}
-    for entry in scene['assets']:
-        record = strict_json_loads(_verified(store, entry['record'], dependencies))
-        asset_record.validate(record)
-        check(record['asset_id'] == entry['asset_id'], 'AssetRecord identity differs')
-        records[entry['asset_id']] = (record,entry['record'])
+    sourced = source_geometry(store,scene)
+    dependencies.update(sourced['dependencies'])
+    geometries, contact_bodies = sourced['geometry'], {}
+    # Contact candidates need record joint declarations, not a second geometry
+    # implementation. Reverification also rejects a record changed since extraction.
+    records = _source_records(store,scene,dependencies)
     for node in scene['nodes']:
         node_id = node['node_id']; record, ref = records[node['asset_id']]
         check(initial_state['entities'][node_id]['asset_id'] == node['asset_id'], 'Observed asset identity differs')
-        geometries[node_id] = _primitive(store,record,ref,dependencies)
         # Record declared child links of gripper mimic joints. These are explicit
         # body candidates, not a claim of collision contact or bilateral grasp.
         candidates = [j['child'] for j in record['joints'] if
