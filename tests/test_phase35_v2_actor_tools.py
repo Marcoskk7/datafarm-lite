@@ -401,3 +401,42 @@ def test_no_judge_proot_gate_still_rejects_even_with_dev_outcome():
             *[v for pair in options.items() for v in pair]]},'dev_outcome':{'file':'execution.json'}},'verifier':{}}
     assert dev_outcome_file(raw['rollout'],'dev')=='execution.json'
     with pytest.raises(ConfigError,match='independently frozen structured Judge'): validate_proot_rollout(raw)
+
+
+def test_explicit_author_instruction_port_appends_and_reaches_later_call(tmp_path):
+    s,b,kw=setup(tmp_path)
+    from dataclasses import replace
+    s.config=replace(s.config,max_model_calls=2)
+    s.binding['config']['max_model_calls']=2;s.binding_sha=digest(s.binding)
+    original='PUBLIC FIRST: preserve task truth, same request, two repairs only.'
+    later='PUBLIC CONTINUE: model calls left one; inspect own development only.'
+    s.bind_author_instructions(original,session_index=1,backend_source_sha256='b'*64)
+    contexts=[];systems=[]
+    def call(request,**params):
+        contexts.append(deepcopy(request));systems.append(params['system'])
+        if len(contexts)==1:
+            s.bind_author_instructions(later,session_index=2,backend_source_sha256='b'*64)
+        return action('resume')
+    s.provider.call=call;result=s.run()
+    assert result['status']=='budget_exhausted' and result['calls']==2
+    assert contexts[0]['author_session_index']==1 and contexts[1]['author_session_index']==2
+    assert original in systems[0] and later not in systems[0]
+    assert original in systems[1] and later in systems[1]
+    assert len(s._author_snapshots())==2 and s.state['calls']==2
+    assert read_json(s.root/'calls/0001/context-binding.json')['system']==systems[0]
+    assert read_json(s.root/'calls/0002/context-binding.json')['system']==systems[1]
+    before=(s.root/'author-instructions/000001.json').read_bytes()
+    with pytest.raises(ValueError,match='changed prompt/source'):
+        s.bind_author_instructions(original+'changed',session_index=1,backend_source_sha256='b'*64)
+    assert (s.root/'author-instructions/000001.json').read_bytes()==before
+
+
+def test_author_instruction_aggregate_budget_refuses_without_truncating_history(tmp_path):
+    s,b,kw=setup(tmp_path)
+    s.bind_author_instructions('a'*60000,session_index=1,backend_source_sha256='b'*64)
+    first=(s.root/'author-instructions/000001.json').read_bytes()
+    with pytest.raises(ValueError,match='history exceeds budget'):
+        s.bind_author_instructions('b'*50000,session_index=2,backend_source_sha256='b'*64)
+    assert (s.root/'author-instructions/000001.json').read_bytes()==first
+    assert not (s.root/'author-instructions/000002.json').exists()
+    assert not (s.root/'state.json').exists()

@@ -98,6 +98,24 @@ def raw_hash(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+AUTHOR_INSTRUCTIONS_LIMIT = 100000
+
+
+def validate_author_instructions(text, *, credential_values=()):
+    # Never silently redact constraints. Prohibitions mentioning Judge are allowed;
+    # explicit private payload/credential assignments are not.
+    if (not isinstance(text, str) or not text.strip() or '\x00' in text
+            or len(text.encode('utf-8')) > AUTHOR_INSTRUCTIONS_LIMIT):
+        raise ValueError('Bounded nonempty public author instructions required')
+    private = r'(judge[-_ ]source|judge[-_ ]code|reviewtruth|hidden[-_ ]seeds|holdout[-_ ]seeds|evaluation[-_ ]seeds|api[-_ ]key|password|credentials)'
+    if (re.search(r'(?im)[\"\']?'+private+r'[\"\']?\s*[:=]', text)
+            or re.search(r'(?i)<(?:judge|holdout|reviewtruth|credentials)(?:\s|>)', text)
+            or re.search(r'(?i)\b(?:sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{12,})', text)
+            or any(value and value in text for value in credential_values)):
+        raise ValueError('Private evaluation/credential payload in author instructions; refused without redaction')
+    return text
+
+
 class ToolSession:
     """One persistent task/version. run never creates or ticks a Broker.
 
@@ -135,6 +153,74 @@ class ToolSession:
             'trace_relative':str(engine.trace_relative),'provider_config_sha256':digest(provider.config),
             'tool_source_sha256':raw_hash(Path(__file__).read_bytes())}
         self.binding_sha=digest(self.binding)
+
+    def _author_snapshots(self):
+        directory = self.root / 'author-instructions'
+        if directory.is_symlink():
+            raise ValueError('Author instruction directory must not be a symlink')
+        rows = []
+        if directory.exists():
+            for path in sorted(directory.iterdir()):
+                if not re.fullmatch(r'[0-9]{6}\.json', path.name):
+                    raise ValueError('Unexpected author instruction snapshot')
+                value = json.loads(read_regular_nofollow(directory, path.name, max_bytes=200000))
+                row = value['snapshot']
+                if (value.get('snapshot_sha256') != digest(row)
+                        or row.get('binding_sha256') != self.binding_sha
+                        or row.get('tool_source_sha256') != self.binding['tool_source_sha256']
+                        or row.get('parent_sha256') != (digest(rows[-1]) if rows else None)
+                        or type(row.get('session_index')) is not int
+                        or path.name != f'{row["session_index"]:06d}.json'
+                        or row['session_index'] <= (rows[-1]['session_index'] if rows else 0)
+                        or not re.fullmatch(r'[0-9a-f]{64}', str(row.get('backend_source_sha256', '')))
+                        or row.get('prompt_sha256') != raw_hash(row['text'].encode('utf-8'))):
+                    raise ValueError('Author instructions source/session/history binding changed')
+                validate_author_instructions(row['text'])
+                rows.append(row)
+        if sum(len(row['text'].encode('utf-8')) for row in rows) > AUTHOR_INSTRUCTIONS_LIMIT:
+            raise ValueError('Author instruction history exceeds budget; never truncate constraints')
+        return rows
+
+    def bind_author_instructions(self, text, *, session_index, backend_source_sha256,
+                                 credential_values=()):
+        # Trusted host port: same index requires identical prompt/source; later
+        # sessions append history without changing model/tool/budget counters.
+        validate_author_instructions(text, credential_values=credential_values)
+        if (type(session_index) is not int or not 1 <= session_index <= 999999
+                or not re.fullmatch(r'[0-9a-f]{64}', str(backend_source_sha256))):
+            raise ValueError('Positive session index and actual backend source digest required')
+        fd = os.open(self.root/'author-instructions.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX|fcntl.LOCK_NB)
+            rows = self._author_snapshots()
+            prior = next((row for row in rows if row['session_index']==session_index), None)
+            if prior:
+                if prior['text'] != text or prior['backend_source_sha256'] != backend_source_sha256:
+                    raise ValueError('Same author session changed prompt/source; history cannot be replaced')
+                return deepcopy(prior)
+            if rows and session_index <= rows[-1]['session_index']:
+                raise ValueError('Author session cannot rewind instruction history')
+            if sum(len(row['text'].encode('utf-8')) for row in rows)+len(text.encode('utf-8')) > AUTHOR_INSTRUCTIONS_LIMIT:
+                raise ValueError('Author instruction history exceeds budget; never truncate constraints')
+            row = {'binding_sha256':self.binding_sha,'session_index':session_index,
+                   'tool_source_sha256':self.binding['tool_source_sha256'],
+                   'backend_source_sha256':backend_source_sha256,
+                   'prompt_sha256':raw_hash(text.encode('utf-8')),'text':text,
+                   'parent_sha256':digest(rows[-1]) if rows else None}
+            path = self.root/'author-instructions'/f'{session_index:06d}.json'
+            write_json(path, {'snapshot':row,'snapshot_sha256':digest(row)})
+            path.chmod(0o600)
+            return deepcopy(row)
+        finally:
+            os.close(fd)
+
+    def _author_context(self):
+        rows = self._author_snapshots()
+        system = SYSTEM
+        if rows:
+            system += '\nORIGINAL HOST AUTHOR INSTRUCTIONS (all retained sessions, no redaction):\n'
+            system += '\n\n'.join(f'--- SESSION {row["session_index"]} / SOURCE {row["backend_source_sha256"]} ---\n'+row['text'] for row in rows)
+        return rows, system
 
     def _manifest(self,files):
         if not isinstance(files,dict) or len(files)>128:
@@ -186,8 +272,17 @@ class ToolSession:
                 'last_result':None,'read_evidence':[],'last_repair_evidence':[]}
             write_json(self.root/'binding.json',self.binding);self._save()
 
+        rows=self._author_snapshots()
+        history=self.state.get('author_snapshot_sha256s',[])
+        if [digest(row) for row in rows[:len(history)]]!=history:
+            raise ValueError('Previously consumed author instruction history missing/changed')
+
     def view(self):
         s=self.state
+        author_rows,actual_system=self._author_context()
+        history=s.get('author_snapshot_sha256s',[])
+        if [digest(row) for row in author_rows[:len(history)]]!=history:
+            raise ValueError('Previously consumed author instruction history missing/changed')
         context={'task':self.task,'skills':s['skills'],'skill_retrieval':s['retrieval'],
             'mode':'DEV_ONLY' if self.dev_only else 'formal_host_managed','candidate':s['candidate'],
             'dev_completion':s.get('dev_completion'),
@@ -200,7 +295,11 @@ class ToolSession:
                 'candidates_used':len(s['versions']),'candidates_limit':self.candidate_limit,
                 'probes_used':len(s['probes']),'probes_limit':min(2,self.config.max_probes)},
             'tool_arguments':{k:sorted(v[0]) for k,v in ARGS.items()},'public_file_ids':sorted(self.files),
-            'observation_mode':'privileged_state'}
+            'observation_mode':'privileged_state',
+            'public_author_instructions':author_rows,
+            'author_instructions_sha256':digest(author_rows),
+            'author_session_index':author_rows[-1]['session_index'] if author_rows else None,
+            'actual_system_sha256':raw_hash(actual_system.encode('utf-8'))}
         from .codex_provider import public_request
         public_request({'role':'actor','task':self.task,'skills':s['skills'],
             'observation_mode':'privileged_state','self_check':context['self_check'],
@@ -443,15 +542,24 @@ class ToolSession:
             while not s['submission'] and not s.get('dev_completion'):
                 if s['calls']>=self.config.max_model_calls or s['tools']>=self.max_tools or s['active_s']>=self.wall_s:
                     return {'status':'budget_exhausted','candidate_sha256':s['candidate'],'calls':s['calls']}
-                self.admit('model');context=self.view();context['sequence']=s['calls']+1
+                context=self.view();context['sequence']=s['calls']+1
+                author_rows,actual_system=self._author_context()
+                if context['author_instructions_sha256']!=digest(author_rows):
+                    raise ValueError('Author instructions changed while constructing actual request')
+                self.admit('model')
                 context['session_binding_sha256']=self.binding_sha
                 if len(json.dumps(context,ensure_ascii=False))>100000: raise ValueError('Actual context exceeds budget')
                 folder=self.root/'calls'/f'{s["calls"]+1:04d}';write_json(folder/'request.json',context);write_json(folder/'schema.json',SCHEMA)
-                write_json(folder/'context-binding.json',{'system':SYSTEM,'system_sha256':digest(SYSTEM),
+                write_json(folder/'context-binding.json',{'system':actual_system,'system_sha256':digest(actual_system),
+                    'actual_system_sha256':raw_hash(actual_system.encode('utf-8')),
+                    'author_instructions_sha256':digest(author_rows),
+                    'author_session_index':context['author_session_index'],
+                    'author_snapshot_sha256s':[digest(row) for row in author_rows],
                     'request_sha256':digest(context),'schema_sha256':digest(SCHEMA)})
+                s['author_snapshot_sha256s']=[digest(row) for row in author_rows]
                 s['calls']+=1;s['pending_call']=s['calls'];self._save();started=time.monotonic()
                 try:
-                    value=self.provider.call(context,config=self.provider.config,system=SYSTEM,schema=SCHEMA,
+                    value=self.provider.call(context,config=self.provider.config,system=actual_system,schema=SCHEMA,
                         validator=decision,role='actor',source_digest=self.binding['tool_source_sha256'],gateway=None)
                     decision(value,context);write_json(folder/'decision.json',value)
                     write_json(folder/'decision-binding.json',{'request_sha256':digest(context),'decision_sha256':digest(value)})

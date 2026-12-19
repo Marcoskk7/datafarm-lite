@@ -461,3 +461,149 @@ def test_actual_runner_gate_callback_refusal_before_thread(tmp_path,reason):
         with b.session(spec,tmp_path): pass
     assert b.thread is None and not calls and broker.attempts==0
     assert not (s.root/'agent-backend.json').exists()
+
+
+@pytest.mark.parametrize('formal',[False,True])
+def test_actual_round_author_prompt_consumed_in_every_request_and_system(tmp_path,formal):
+    from datafarm.instructions import build_context
+    from datafarm.expert.round import FIRST_PROMPT
+    from datafarm.kernel.io import sha256_text
+    from datafarm.cap.io import digest
+    from datafarm.cap.tool_session import SYSTEM
+    b,s,broker,spec,calls=backend_fixture(tmp_path,formal=formal)
+    c=build_context('task-expert-author')
+    brief='PUBLIC REQUEST: move home; do not alter limits. Budget: initial plus two evidence-based repairs.'
+    spec.prompt=c['messages'][0]['content']+'\n\n'+FIRST_PROMPT.format(
+        round_id='round.fixture',task_id=s.task['task_id'],workspace=spec.cwd,
+        brief=broker.root/'brief.md',brief_text=brief)
+    c['receipt']['expanded_prompt_sha256']=sha256_text(spec.prompt)
+    write_json(broker.root/'agent-instructions-001.json',c['receipt'])
+    original=s.provider.call;systems=[]
+    def capture(request,**kwargs):
+        systems.append(kwargs['system']);return original(request,**kwargs)
+    s.provider.call=capture
+    info,parsed,_=supervised(b,broker,spec,tmp_path)
+    assert info.exit_code==0 and len(calls)==len(systems)==3
+    snapshot=s._author_snapshots()[0]
+    assert snapshot['text']==spec.prompt and snapshot['prompt_sha256']==sha256_text(spec.prompt)
+    assert snapshot['session_index']==1 and snapshot['tool_source_sha256']==s.binding['tool_source_sha256']
+    assert snapshot['backend_source_sha256']==sha256_text(Path(__import__('datafarm.adapters.agent_harness.cap_session',fromlist=['__file__']).__file__).read_text())
+    assert (s.root/'author-instructions/000001.json').stat().st_mode & 0o777 == 0o600
+    for i,(request,system) in enumerate(zip(calls,systems),1):
+        assert system.startswith(SYSTEM) and spec.prompt in system and brief in system
+        assert request['public_author_instructions']==[snapshot] and request['author_session_index']==1
+        binding=read_json(s.root/f'calls/{i:04d}/context-binding.json')
+        assert binding['system']==system and binding['system_sha256']==digest(system)
+        assert binding['actual_system_sha256']==sha256_text(system)==request['actual_system_sha256']
+        assert binding['author_instructions_sha256']==digest([snapshot])
+        assert binding['author_snapshot_sha256s']==[digest(snapshot)]
+        assert read_json(s.root/f'calls/{i:04d}/request.json')==request
+    assert s.state['author_snapshot_sha256s']==[digest(snapshot)]
+    assert spec.prompt not in json.dumps(read_message(b.config_path))
+
+
+@pytest.mark.parametrize('change',['prompt','source','missing','private'])
+def test_original_round_prompt_receipt_scope_mismatch_before_provider(tmp_path,change):
+    from datafarm.instructions import build_context
+    from datafarm.kernel.io import sha256_text
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    c=build_context('task-expert-author');spec.prompt=c['messages'][0]['content']+'\n\nPUBLIC BRIEF'
+    c['receipt']['expanded_prompt_sha256']=sha256_text(spec.prompt)
+    if change=='prompt': c['receipt']['expanded_prompt_sha256']='f'*64
+    if change=='source': c['receipt']['files'][0]['sha256']='f'*64
+    if change=='private': spec.prompt+='\njudge_source: secret implementation'
+    if change!='missing': write_json(broker.root/'agent-instructions-001.json',c['receipt'])
+    with pytest.raises(ValueError):
+        with b.session(spec,tmp_path): pass
+    assert b.thread is None and not calls and broker.attempts==0
+    assert not (s.root/'author-instructions/000001.json').exists()
+
+
+@pytest.mark.parametrize('text',[
+    '<judge>secret</judge>','holdout_seeds = [101,102]',
+    'api_key: sk-abcdefghijklmnop','Use Bearer abcdefghijklmnop',
+    'reviewtruth: winner','judge-source: hidden code','holdout seeds: [201]',
+    '', 'x'*100001,
+])
+def test_private_or_oversize_author_prompt_not_silently_redacted(tmp_path,text):
+    b,s,broker,spec,calls=backend_fixture(tmp_path);spec.prompt=text
+    with pytest.raises(ValueError):
+        with b.session(spec,tmp_path): pass
+    assert b.thread is None and not calls and not (s.root/'author-instructions/000001.json').exists()
+
+
+def test_current_provider_key_never_enters_author_snapshot(tmp_path,monkeypatch):
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    monkeypatch.setenv('PRIVATE_TEST_KEY','private-key-value-not-standard-prefix')
+    spec.prompt+=' private-key-value-not-standard-prefix'
+    with pytest.raises(ValueError,match='credential'):
+        with b.session(spec,tmp_path): pass
+    assert b.thread is None and not calls
+
+
+def test_resume_appends_prompt_history_without_resetting_completed_tool_state(tmp_path):
+    from datafarm.cap.io import digest
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    supervised(b,broker,spec,tmp_path)
+    first=(s.root/'author-instructions/000001.json').read_bytes()
+    state=(s.root/'state.json').read_bytes();old_result=b.result
+    spec.index=2;spec.prompt='CONTINUE: original constraints remain; no extra model budget.'
+    spec.resume_id='cap-tools-'+b.binding_sha[:24]
+    supervised(b,broker,spec,tmp_path)
+    rows=s._author_snapshots();assert len(rows)==2 and rows[1]['parent_sha256']==digest(rows[0])
+    assert rows[0]['text'] in s._author_context()[1] and spec.prompt in s._author_context()[1]
+    assert (s.root/'author-instructions/000001.json').read_bytes()==first
+    assert (s.root/'state.json').read_bytes()==state and len(calls)==3 and broker.attempts==1
+    assert b.result==old_result
+    before=(s.root/'author-instructions/000002.json').read_bytes()
+    spec.prompt='changed same session'
+    with pytest.raises(ValueError,match='changed prompt/source'):
+        with b.session(spec,tmp_path): pass
+    assert (s.root/'author-instructions/000002.json').read_bytes()==before
+
+
+def test_author_snapshot_tamper_and_consumed_history_deletion_refused(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    supervised(b,broker,spec,tmp_path)
+    path=s.root/'author-instructions/000001.json';original=path.read_bytes()
+    saved=read_json(path);saved['snapshot']['text']='fake instruction';write_json(path,saved)
+    with pytest.raises(ValueError,match='binding changed'): s._author_context()
+    path.write_bytes(original);path.unlink()
+    with pytest.raises(ValueError,match='history missing/changed'):
+        with s.locked(): pass
+    assert len(calls)==3 and broker.attempts==1
+
+
+def test_public_author_prohibitions_and_exact_crlf_preserved(tmp_path):
+    from datafarm.kernel.io import sha256_text
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    spec.prompt='Do not read Judge/Holdout.\r\nKeep original budget and source constraints.\r\n'
+    supervised(b,broker,spec,tmp_path)
+    row=s._author_snapshots()[0]
+    assert row['text']==spec.prompt and row['prompt_sha256']==sha256_text(spec.prompt)
+    assert all(request['public_author_instructions'][0]['text']==spec.prompt for request in calls)
+    assert b.result['status']=='dev_completed'
+
+
+def test_unresolved_author_session_rejects_new_prompt_without_replacing_history(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,admit=lambda kind:(_ for _ in ()).throw(RuntimeError('denied')))
+    supervised(b,broker,spec,tmp_path)
+    first=(s.root/'author-instructions/000001.json').read_bytes()
+    spec.index=2;spec.prompt='new prompt cannot restart unknown work'
+    with pytest.raises(RuntimeError,match='unresolved'):
+        with b.session(spec,tmp_path): pass
+    assert (s.root/'author-instructions/000001.json').read_bytes()==first
+    assert not (s.root/'author-instructions/000002.json').exists() and not calls
+
+
+def test_author_snapshot_symlink_refused_before_new_provider(tmp_path):
+    from datafarm.expert.util import UnsafePathError
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    supervised(b,broker,spec,tmp_path)
+    path=s.root/'author-instructions/000001.json';data=path.read_bytes()
+    target=tmp_path/'fake-snapshot';target.write_bytes(data)
+    path.unlink();path.symlink_to(target)
+    spec.index=2;spec.prompt='CONTINUE'
+    with pytest.raises((ValueError,OSError,UnsafePathError)):
+        with b.session(spec,tmp_path): pass
+    assert len(calls)==3 and broker.attempts==1

@@ -389,6 +389,10 @@ class ToolSessionBackend(AgentBackend):
             raise ValueError('Host result differs from ToolSession completion')
         saved=json.loads(read_regular_nofollow(self.tool_session.root,'state.json',max_bytes=MAX_MESSAGE_BYTES))
         state=saved['state']
+        author_rows=self.tool_session._author_snapshots()
+        consumed=state.get('author_snapshot_sha256s',[])
+        if [digest(row) for row in author_rows[:len(consumed)]]!=consumed:
+            raise ValueError('Previously consumed author instruction history missing/changed')
         if (saved.get('binding_sha256')!=self.tool_session.binding_sha
                 or saved.get('state_sha256')!=digest(state) or state.get('pending_call') or state.get('pending_tool')):
             raise ValueError('ToolSession completion state is unbound or unsettled')
@@ -423,6 +427,28 @@ class ToolSessionBackend(AgentBackend):
     def parser(self):
         return CodexJsonParser(model=self.model)
 
+    def _bind_author_prompt(self, spec):
+        from datafarm.cap.tool_session import validate_author_instructions
+        from datafarm.expert.util import read_regular_nofollow
+        key = self.tool_session.provider.config.get('api_key_env')
+        validate_author_instructions(spec.prompt, credential_values=(os.environ.get(key, '') if key else '',))
+        # Original RoundRunner records this before backend.session(). When present,
+        # verify actual prompt and repository-selected source bundle, host-only.
+        receipt = self.tool_session.engine.round/f'agent-instructions-{spec.index:03d}.json'
+        if not os.path.lexists(receipt) and '--- PROJECT INSTRUCTION:' in spec.prompt:
+            raise ValueError('Original RoundRunner author instruction receipt missing')
+        if os.path.lexists(receipt):
+            from datafarm.instructions import build_context
+            saved = json.loads(read_regular_nofollow(receipt.parent,receipt.name,max_bytes=200000))
+            original = build_context('task-expert-author')
+            if (saved.get('expanded_prompt_sha256') != __import__('hashlib').sha256(spec.prompt.encode('utf-8')).hexdigest()
+                    or saved.get('role') != 'task-expert-author'
+                    or saved.get('files') != original['receipt']['files']
+                    or not spec.prompt.startswith(original['messages'][0]['content']+'\n\n')):
+                raise ValueError('Original RoundRunner author prompt/source receipt differs')
+        return self.tool_session.bind_author_instructions(spec.prompt,session_index=spec.index,
+            backend_source_sha256=__import__('hashlib').sha256(Path(__file__).read_bytes()).hexdigest())
+
     @contextmanager
     def session(self,spec,directory):
         import fcntl
@@ -453,6 +479,7 @@ class ToolSessionBackend(AgentBackend):
                 raise RuntimeError('Persisted unresolved host execution; inspect IDs, never restart')
             if existing and existing['status']=='budget_exhausted':
                 raise RuntimeError('Existing tool budget exhausted; cannot reset on resume')
+            author_snapshot=self._bind_author_prompt(spec)
             # PRoot has no enforced readonly. Guest receipt/config is NOT authority;
             # completion is cross-checked against host-private ToolSession state.
             nonce=uuid.uuid4().hex
@@ -467,12 +494,14 @@ class ToolSessionBackend(AgentBackend):
             if existing:
                 self.outcome=deepcopy(existing['outcome'])
                 self._persist({**existing,'session_calls':0,'session_tools':0,'receipts':[],
-                               'isolation_proof':proof,'security_boundary':False})
+                               'isolation_proof':proof,'security_boundary':False,
+                               'author_snapshot_sha256':digest(author_snapshot)})
                 self._public(self._record)
             else:
                 record={'status':'running','outcome':None,'session_index':spec.index,
                         'session_calls':0,'session_tools':0,'receipts':[],
-                        'isolation_proof':proof,'security_boundary':False}
+                        'isolation_proof':proof,'security_boundary':False,
+                        'author_snapshot_sha256':digest(author_snapshot)}
                 self._persist(record)
                 # Stop is checked at every original admission and before/after
                 # a paid response. It cannot interrupt in-flight network/physics.
