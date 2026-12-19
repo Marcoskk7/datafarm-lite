@@ -152,9 +152,10 @@ def route_responsibilities(context, proposal, *, config, output, approve_model=F
     write_once_json(root/'intent.json',{'identity':identity,'input':payload})
     # Existing Responses port verifies cached terminal evidence and refuses repeat failure/pending calls.
     port=call or responses.structured_call
+    cache_policy = {'cache_only': True} if call is None and result is not None else {}
     value=port(payload,config={**config,'work_root':str(root/'provider')},
         system=RESPONSIBILITY_SYSTEM,schema=schema,validator=validate_responsibilities,
-        role='requirement-responsibility',source_digest=identity['source_sha256'])
+        role='requirement-responsibility',source_digest=identity['source_sha256'], **cache_policy)
     expected=result_for(value)
     if result is not None and result!=expected:raise ValueError('Changed responsibility model evidence')
     write_once_json(result_path,expected)
@@ -252,6 +253,8 @@ def routed_config(config, purpose):
             raise ValueError('DEV_ONLY cannot judge, submit, use holdout or collect')
     if not required <= set(names):
         raise ValueError('Missing required Phase35 responsibilities: ' + ','.join(sorted(required-set(names))))
+    if purpose == 'develop' and set(names) & {'collect', 'evaluate', 'quality', 'export'}:
+        raise ValueError('Separate development from frozen collection')
     if purpose == 'collect' and set(names) - {'collect', 'evaluate', 'quality', 'export'}:
         raise ValueError('Frozen collection cannot call task, Expert or Judge development')
     root = Path(__file__).resolve().parents[1]
@@ -267,6 +270,8 @@ def routed_config(config, purpose):
             raise ValueError('Stage must delegate the retained exact entry: ' + stage.id)
         if any(flag in command for flag in ('--force', '--fake', '--diagnose-execution')):
             raise ValueError('No fake/force/diagnostic substitution in the Phase35 route')
+        if stage.id == 'collect' and '--require-frozen' not in command:
+            command += ('--require-frozen',)
         if stage.id == 'expert':
             if purpose == 'dev-only':
                 if '--require-dev-only' not in command:

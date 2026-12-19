@@ -149,6 +149,7 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('config','factory','output'):
         parser.add_argument('--'+name,type=Path,required=True)
+    parser.add_argument('--require-frozen', action='store_true')
     parser.add_argument('--expert', required=True, help='snapshotted file:class or function source file')
     parser.add_argument('--factory-sha256',required=True)
     parser.add_argument('--config-sha256', required=True)
@@ -164,6 +165,10 @@ def main(argv=None):
     config_value = json.loads(config_bytes)
     if not isinstance(config_value, dict):
         parser.error('trusted scene configuration must be an object')
+    if args.require_frozen and (config_value.get('dev_only', False) is not False
+            or not isinstance(config_value.get('judge_freeze'), dict)
+            or not isinstance(config_value.get('task_contract_ref'), dict)):
+        parser.error('Frozen collection requires formal deployment with Judge freeze and contract')
     if args.expert_isolation == 'bwrap' and config_value.get('expert_runtime') is not None:
         parser.error('trusted bwrap scene cannot downgrade to a weak expert runtime')
     if args.expert_isolation == 'bwrap':

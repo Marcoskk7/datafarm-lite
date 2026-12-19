@@ -252,7 +252,7 @@ def _cached(folder, identity, role, request, checker, validator, *, schema, prom
 def structured_call(request: Mapping[str, Any], *, config: Mapping[str, Any], system: str,
                     schema: Mapping[str, Any], validator: Callable[[Any, Any], Any], role: str,
                     output_tokens: int | None = None, source_digest: str | None = None,
-                    gateway: Any = None, with_folder: bool = False) -> Any:
+                    gateway: Any = None, with_folder: bool = False, cache_only: bool = False) -> Any:
     """CodexProvider/JudgeCodexProvider injection signature, but a fresh live API call.
 
     A stable exclusive directory is never automatically resent after failure/crash.
@@ -286,6 +286,8 @@ def structured_call(request: Mapping[str, Any], *, config: Mapping[str, Any], sy
         value = _cached(folder, identity, role, request, checker, validator, schema=schema, prompt=prompt,
                         system=system, config=config, output_tokens=output_tokens)
         return (value, folder) if with_folder else value
+    if cache_only:
+        raise RuntimeError("Missing cached Responses evidence; no model call authorized")
     try:
         folder.mkdir(mode=0o700)
     except FileExistsError:
