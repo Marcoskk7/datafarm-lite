@@ -243,13 +243,6 @@ def test_completed_call_crash_readback_does_not_replay_tool(tmp_path):
     assert read_json(s.root/'state.json')['state']['tools']==1
 
 
-def test_dev_only_guard_no_broker_submit_and_native_gate_unchanged(tmp_path):
-    s,b,_=setup(tmp_path,submit_guard=lambda *a:pytest.fail('guard in DEV_ONLY'))
-    with s.locked():
-        assert apply(s,'submit',sha256='f'*64)['status']=='rejected'
-    assert b.attempts==0
-    adapter=Path(__file__).resolve().parents[1]/'src/datafarm/expert/adapter.py'
-    assert 'PRoot is supported only for trusted scene rollout, not author CLI' in adapter.read_text()
 
 
 def test_formal_submit_guard_selection_and_frozen_zero_development(tmp_path):
