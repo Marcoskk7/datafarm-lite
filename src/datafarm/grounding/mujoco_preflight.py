@@ -16,15 +16,17 @@ import numpy as np
 from datafarm.adapters.sim import isaac_ik, mujoco_runtime
 from datafarm.adapters.sim.isaac_scene import penetration_summary
 from datafarm.entry import mujoco_scene_check
+from datafarm.entry import scene_rollout
+from datafarm.entry.scene_rollout import SceneActions
 from datafarm.simulation import robot_binding, robot_semantics, tcp_control
 from datafarm.simulation.robot_binding import digest
 from datafarm.simulation.tcp_control import pose_error
 
 
-def _arrays_digest(model, prefixes):
+def _arrays_digest(model, prefixes, *, exclude=()):
     h = hashlib.sha256()
     for name in sorted(model._all_fields):
-        if not name.startswith(prefixes):
+        if not name.startswith(prefixes) or name in exclude:
             continue
         value = getattr(model, name)
         if isinstance(value, np.ndarray):
@@ -50,12 +52,13 @@ def fingerprint(runtime, initial, settings):
     model = runtime.model
     physical = _arrays_digest(model, ('body_', 'jnt_', 'dof_', 'geom_', 'mesh_',
                                       'hfield_', 'eq_', 'exclude_', 'pair_', 'qpos',
-                                      'tendon_', 'wrap_', 'flex_', 'plugin_'))
+                                      'tendon_', 'wrap_', 'flex_', 'plugin_'),
+                              exclude=('geom_rgba', 'geom_matid'))
     names = {kind: [getattr(model, kind)(i).name for i in range(getattr(model, count))]
              for kind, count in (('body', 'nbody'), ('joint', 'njnt'), ('geom', 'ngeom'),
                                  ('actuator', 'nu'))}
     code = {module.__name__: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
-            for module in (mujoco_runtime, mujoco_scene_check, isaac_ik, robot_binding, robot_semantics, tcp_control)}
+            for module in (mujoco_runtime, mujoco_scene_check, scene_rollout, isaac_ik, robot_binding, robot_semantics, tcp_control)}
     code[__name__] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     from datafarm.adapters.sim import isaac_scene
     code[isaac_scene.__name__] = hashlib.sha256(Path(isaac_scene.__file__).read_bytes()).hexdigest()
@@ -73,7 +76,7 @@ def fingerprint(runtime, initial, settings):
         backend=runtime.mj.__version__, checks=digest(code), settings=digest(settings),
         reset=digest(dict(initial=initial, state=state)))
     visual = digest(dict(cameras=runtime.graph.get('cameras'),
-                         compiled=_arrays_digest(model, ('cam_', 'light_', 'mat_', 'tex_'))))
+                         compiled=_arrays_digest(model, ('cam_', 'light_', 'mat_', 'tex_', 'geom_rgba', 'geom_matid'))))
     return dict(key=digest(components), components=components, visual=visual, implementations=code)
 
 
@@ -250,7 +253,7 @@ def preflight(factory, initial, *, static_check, tolerances, settle_s, hold_step
     if tcp_delta_m is not None:
         target = deepcopy(runtime.observe()['tcp'])
         target['position_m'] = [p+d for p, d in zip(target['position_m'], tcp_delta_m, strict=True)]
-        result = runtime.move_tcp(dict(target_pose=target, mode='position'))
+        result = SceneActions(runtime, runtime, runtime).move_tcp(dict(target_pose=target, mode='position'))
         measured = runtime.observe()['tcp']
         error, _ = pose_error(measured, target)
         motion = dict(label='measured', target=target, result=result, measured=measured, error_m=error,
@@ -261,7 +264,7 @@ def preflight(factory, initial, *, static_check, tolerances, settle_s, hold_step
     if exercise_gripper and runtime.binding['semantics']['gripper'] is not None:
         responses = []
         for command in (1, 0):
-            result = runtime.move_gripper(command)
+            result = SceneActions(runtime, runtime, runtime).move_gripper(command)
             observation = runtime.observe()['gripper']
             responses.append(dict(command=command, result=result, observation=observation,
                                   collision_aperture=collision_aperture(runtime)))
