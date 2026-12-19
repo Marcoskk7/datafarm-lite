@@ -296,7 +296,13 @@ def agent_sandbox(adapter: TaskAdapter, paths: RoundPaths, *, override: str | No
                        system_ro=tuple(iso.get("system_ro") or SandboxSpec.system_ro),
                        dev="minimal", share_net=bool(iso.get("share_net", True)),
                        run_as=(int(run_as["uid"]), int(run_as["gid"])) if run_as else None,
-                       cwd=str(paths.workspace), empty_file=str(paths.harness / ".xh-empty"))
+                       cwd=str(paths.workspace), empty_file=str(paths.harness / ".xh-empty"),
+                       proot_bin=iso.get("proot_bin", ""))
+    if iso.get("mode") == "proot":
+        if override not in (None, "proot"):
+            raise HarnessError("Explicit PRoot author cannot switch to another backend")
+        # No readonly enforcement or real UID switch: retain truthful probe audit.
+        return resolve_spec(spec, fallback=None, allow_degraded=False).replace(ro_soft=True)
     if override:
         return resolve_spec(spec, fallback=None, allow_degraded=True)
     return resolve_spec(spec, fallback=iso.get("fallback"),
@@ -462,10 +468,22 @@ class RoundRunner:
         writable = [str(paths.workspace), str(paths.requests)]
         env = sandbox_env(self._base_env(), [])
         result = run_probe(self.sandbox, masked=masked, readonly_dirs=readonly, writable_dirs=writable, env=env)
+        if self.sandbox.mode == "proot":
+            # The generic parser does not require every mask to emit a line.
+            hidden = {line.split(" ", 1)[1] for line in result.lines if line.startswith("HIDDEN ")}
+            missing = set(masked) - hidden
+            if missing:
+                result.ok = False
+                result.error = "PRoot mask evidence incomplete"
         summary = {"mode": result.mode, "ok": result.ok, "degraded": result.degraded,
                    "checked_masks": len(masked), "leaks": len(result.leaks), "umounted": len(result.umounted),
                    "writable_readonly": len(result.writable_readonly),
                    "unwritable_workspace": len(result.unwritable_workspace), "error": result.error}
+        if self.sandbox.mode == "proot":
+            summary.update(acknowledge_weak_isolation=True, security_boundary=False,
+                           readonly_enforced=False, network_isolated=False,
+                           pid_isolated=False, uid_isolated=False, ro_soft=True,
+                           functional_path_probe=result.ok)
         self.state.data["isolation"]["agent"] = summary
         if not result.ok:
             self.state.violation("isolation", f"agent sandbox probe failed: {summary}", utc_now(self._now()))

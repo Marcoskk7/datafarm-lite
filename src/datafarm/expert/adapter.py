@@ -468,9 +468,10 @@ class TaskAdapter:
         for which in ("agent", "rollout"):
             iso = self.isolation(which)
             if iso.get("mode") == "proot":
-                if which != "rollout":
-                    raise ConfigError("PRoot is supported only for trusted scene rollout, not author CLI")
-                validate_proot_rollout(raw)
+                if which == "agent":
+                    validate_proot_author(iso, agent)
+                else:
+                    validate_proot_rollout(raw)
             if iso.get("mode") not in ISOLATION_MODES:
                 raise ConfigError(f"isolation.{which}.mode must be one of {ISOLATION_MODES}")
             if iso.get("fallback") == "proot":
@@ -511,6 +512,30 @@ def validate_holdout_against_dev(seeds: Sequence[HoldoutSeed], dev: SeedSet) -> 
     overlap = sorted(s.seed for s in seeds if s.seed in dev)
     if overlap:
         raise ConfigError(f"{len(overlap)} holdout seeds are also development seeds")
+
+
+def validate_proot_author(iso, agent):
+    """Explicitly authorized weak author path translation, not OS containment.
+
+    Existing workspace/AST/broker/source guards remain. Never inherit provider
+    credentials or claim readonly/network/PID/UID isolation through PRoot.
+    """
+    allowed = {'mode', 'acknowledge_weak_isolation', 'base', 'proot_bin', 'system_ro',
+               'extra_ro', 'extra_masked', 'share_net', 'run_as'}
+    if (not isinstance(iso, Mapping) or set(iso)-allowed
+            or iso.get('mode') != 'proot' or iso.get('acknowledge_weak_isolation') is not True):
+        raise ConfigError('PRoot author needs explicit weak-isolation acknowledgement and no fallback')
+    if iso.get('base', 'allowlist') != 'allowlist':
+        raise ConfigError('PRoot author requires explicit allowlist guest paths')
+    if iso.get('share_net', True) is not True or iso.get('run_as') is not None:
+        raise ConfigError('PRoot author cannot claim network or real UID isolation')
+    binary = iso.get('proot_bin')
+    if binary is not None and (not isinstance(binary, str) or not Path(binary).is_absolute()):
+        raise ConfigError('PRoot author executable must be an explicit absolute path')
+    auth = agent.get('auth', {})
+    if (not isinstance(auth, Mapping) or auth.get('env_passthrough') or auth.get('ro_bind')):
+        raise ConfigError('PRoot author provider credentials must remain on trusted host')
+    return True
 
 
 def validate_proot_rollout(raw):

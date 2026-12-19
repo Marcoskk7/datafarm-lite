@@ -159,3 +159,29 @@ PRoot still does not enforce readonly/network/PID namespaces or prevent maliciou
 escape. Bounded process-group cleanup has the previously documented limitations.
 Frozen dependency manifests include the actual package modules, not the removed
 `isolation.py`; changed runtime sources require fresh Judge generation/freezing.
+
+## Phase35 explicit PRoot author decision
+
+The user now selects PRoot as the project's execution backend, including the
+Expert author. This supersedes the historical prohibition on author PRoot and
+stops alternative isolation probing. It does not certify OS containment or
+change task success, independent Judge freezing, hidden-evaluation separation,
+source checks, AST restrictions, budget accounting or strict training admission.
+Historical non-PRoot results retain their original classification.
+
+Author adapters explicitly set `isolation.agent.mode=proot`,
+`acknowledge_weak_isolation=true`, `base=allowlist`, and an optional absolute
+`proot_bin` from deployment. No fallback is selected. Provider keys/auth binds
+remain on the trusted host. PRoot has no real readonly, network, PID or UID
+boundary; requests for those guarantees are rejected rather than silently
+claimed. The original RoundRunner builds its normal path allowlist, masks and
+workspace, runs its actual launch/mask/write probe and keeps manifest checks.
+Masked-path leaks, incomplete mask evidence and unwritable workspaces still fail.
+Writable nominal-readonly paths are recorded as a weak-runtime limitation.
+
+A passing functional probe records `security_boundary=false`,
+`readonly_enforced=false`, `network_isolated=false`, `pid_isolated=false`,
+`uid_isolated=false`. These are not relaxed-to-true for collection or training.
+PRoot author support is distinct from the existing pinned `scene_job` expert
+worker: formal scene rollout still requires the independent frozen Judge and
+contract. No model/physics success follows merely from runtime launch.

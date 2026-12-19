@@ -201,3 +201,14 @@ Source native capability factory, present-container evidence indexing, ToolSessi
 
 ## Native capability formal entry
 `python -m datafarm.entry.phase35 native-capabilities --work <prepared> --layout <layout> --check <check> --native-config <native-config> --budgets <budgets> --output <new-output> [--class-name <class>]` delegates `checked_factory` and `task.capabilities.native_from_host` against exact checked source bytes. It does not reset, step, call a model or grant qualification; initial facts are explicitly compiled/unsettled. Used output is rejected rather than replayed. Current unit/entry tests21pass1.48s. Actual retained AIRBOT source read produced a capability artifact,0control steps/step attempts,collection=false. Diagnostic read budget10actions/100steps/5s was within existing envelope and is not the full Expert run budget. Source-bound geometry/public-file resolution and full program budget mapping are still pending; this result does not change missing obligations or old planner/table.
+
+## User override: PRoot-only execution
+The latest user instruction supersedes the package's author PRoot refusal.
+I0 owns adapter/round changes; A owns ToolSessionBackend's corresponding proof
+validation. Explicit PRoot acknowledgement and real functional path evidence are
+required. No bwrap/unshare/none fallback is attempted. Keep all original
+AST/workspace/budget/Broker/Judge/hidden-data requirements and truthful weak
+isolation. This policy does not change strict training admission.
+See `docs/reference/proot-runtime.md`. Author boundary tests and original round
+regression:64passed,42subtests22.17s before the final full-adapter acceptance case.
+This is software evidence, not actual FYP author execution.
