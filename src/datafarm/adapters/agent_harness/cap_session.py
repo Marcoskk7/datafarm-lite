@@ -202,12 +202,6 @@ def worker(config_path):
         return 2
 
 
-if __name__ == '__main__':
-    if len(sys.argv) != 3 or sys.argv[1] != '--worker':
-        raise SystemExit('Use opt-in host factory, not a second standalone Actor')
-    raise SystemExit(worker(sys.argv[2]))
-
-
 def build_tool_session(*, provider, task, engine, library, config, ledger_dir,
                        public_files, policy, admit, submit_guard=None, dev_only=True,
                        native=True, max_tools=64, wall_s=600):
@@ -251,3 +245,257 @@ def build_tool_session_from_config(config, *, provider, task, engine, library,
         policy=policy, admit=admit, submit_guard=submit_guard,
         dev_only=config.get('dev_only', True), native=config.get('native', True),
         max_tools=config.get('max_tools', 64), wall_s=config.get('wall_s', 600))
+
+
+# This guest is only a stdlib receipt waiter. It imports no datafarm/provider,
+# touches no source/engine/ledger, and cannot authorize host completion.
+TOOL_RECEIPT_WAITER = r"""
+import hashlib,json,os,stat,sys,time
+path,expected=sys.argv[1:3]
+def read(path):
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    with os.fdopen(fd,'rb') as f:
+        st=os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size>8192: raise ValueError('bounded receipt required')
+        return f.read(8193)
+config_raw=read(path)
+if hashlib.sha256(config_raw).hexdigest()!=expected: raise ValueError('waiter config changed')
+c=json.loads(config_raw)
+print(json.dumps({'type':'thread.started','thread_id':c['session_id']}),flush=True)
+deadline=time.monotonic()+c['wait_s']
+while time.monotonic()<deadline:
+    if os.path.lexists(c['receipt_path']):
+        r=json.loads(read(c['receipt_path']))
+        if r.get('binding_sha256')!=c['binding_sha256']: raise ValueError('receipt binding differs')
+        status=r.get('status')
+        if status in ('dev_completed','submitted'):
+            text=json.dumps({'status':status,'candidate_sha256':r.get('candidate_sha256'),
+                'formal_evaluation':'NOT_EVALUATED','formal_submission':status=='submitted'})
+            print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':text}}),flush=True)
+            print(json.dumps({'type':'turn.completed','usage':{}}),flush=True)
+            raise SystemExit(0)
+        print(json.dumps({'type':'turn.failed','error':{'message':'ToolSession '+str(status)}}),flush=True)
+        raise SystemExit(2)
+    time.sleep(.05)
+print(json.dumps({'type':'turn.failed','error':{'message':'ToolSession receipt pending; do not repeat'}}),flush=True)
+raise SystemExit(75)
+"""
+
+
+class ToolSessionBackend(AgentBackend):
+    """Narrow existing SessionRunner bridge: ONE host loop, guest receipt waiter.
+
+    I0 injects the existing ToolSession and original round isolation preflight
+    callback. This does NOT create/tick Broker or change adapter/gates/finalize.
+    ``outcome`` is host-authenticated; entry must handle dev_completed without
+    state.stop=done or RoundRunner._auto_final. Unresolved host threads are fenced
+    persistently and never restarted, even if they eventually return.
+    """
+    name = 'cap-tools-responses'
+    call_backend = 'openai_responses_api'
+    uses_stdin_prompt = False
+
+    def __init__(self, *, tool_session, isolation_check, python=sys.executable,
+                 join_timeout_s=1, guest_wait_s=600):
+        import math
+        from datafarm.adapters.llm import responses
+        from datafarm.cap.tool_session import ToolSession
+        if not isinstance(tool_session, ToolSession) or not callable(isolation_check):
+            raise ValueError('Existing ToolSession and original isolation preflight required')
+        for value,maximum in ((join_timeout_s,30),(guest_wait_s,3600)):
+            if type(value) not in (int,float) or not math.isfinite(value) or not 0<value<=maximum:
+                raise ValueError('Bounded host join/guest wait required')
+        if not Path(python).is_absolute():
+            raise ValueError('Explicit absolute Python required')
+        cfg=responses.validate_config(tool_session.provider.config)
+        responses._tokens(cfg.get('output_tokens'))
+        if cfg['call_log'] is not True or Path(cfg['work_root']).is_relative_to(tool_session.engine.round):
+            raise ValueError('Responses evidence/key must remain on private host outside round')
+        super().__init__({'model':cfg['model']})
+        self.tool_session,self.isolation_check=tool_session,isolation_check
+        self.python,self.join_timeout_s,self.guest_wait_s=str(python),join_timeout_s,guest_wait_s
+        self.outcome=None
+        self.thread=None
+        self._active=False
+        self._record=None
+        self._mutex=threading.Lock()
+        self._stop=threading.Event()
+        self._private=tool_session.root/'agent-backend.json'
+        self.binding_sha=digest({'tool_session':tool_session.binding_sha,'python':self.python,
+                                'join_timeout_s':join_timeout_s,'guest_wait_s':guest_wait_s,
+                                'backend_source_sha256':__import__('hashlib').sha256(Path(__file__).read_bytes()).hexdigest()})
+
+    def _persist(self, record):
+        self._record=deepcopy(record)
+        write_json(self._private,{'binding_sha256':self.binding_sha,'record':record,'record_sha256':digest(record)})
+
+    def _read_record(self):
+        from datafarm.expert.util import read_regular_nofollow
+        value=json.loads(read_regular_nofollow(self.tool_session.root,self._private.name,max_bytes=MAX_MESSAGE_BYTES))
+        if value.get('binding_sha256')!=self.binding_sha or digest(value['record'])!=value.get('record_sha256'):
+            raise ValueError('Host bridge source/config/record binding changed')
+        return value['record']
+
+    def _public(self,record):
+        result=record.get('outcome') or {}
+        value={k:result[k] for k in ('candidate_sha256','calls','tools','formal_evaluation') if k in result}
+        value.update(binding_sha256=self.binding_sha,status=record['status'])
+        # No private paths, provider config, errors, raw evidence or source.
+        write_json(self.receipt_path,value)
+
+    def command(self,spec):
+        if not self._active: raise ValueError('Command requires active ToolSession backend context')
+        return [self.python,'-I','-S','-c',TOOL_RECEIPT_WAITER,str(self.config_path),self.config_sha]
+
+    def parser(self):
+        return CodexJsonParser(model=self.model)
+
+    @contextmanager
+    def session(self,spec,directory):
+        import fcntl
+        import hashlib
+        import uuid
+        if self._active or self.thread is not None and self.thread.is_alive():
+            raise RuntimeError('Host tool thread active/unresolved; never start another Actor')
+        if type(spec.index) is not int or spec.index<1:
+            raise ValueError('Original positive session index required')
+        if spec.max_budget_usd is not None:
+            raise ValueError('Unknown Responses USD cannot satisfy original hard budget')
+        workspace=self.tool_session.engine.round/'workspace'
+        if Path(spec.cwd)!=workspace or workspace.resolve()!=workspace:
+            raise ValueError('Original canonical round workspace required')
+        if spec.resume_id and spec.resume_id!='cap-tools-'+self.binding_sha[:24]:
+            raise ValueError('Resume ID differs from this original tool session')
+        # Must be the result of original TaskAdapter/agent_sandbox/_probe_isolation,
+        # not a request to downgrade a failed gate. No model or thread before this.
+        proof=self.isolation_check(spec)
+        if (not isinstance(proof,dict) or proof.get('mode') not in ('bwrap','sandbox-exec')
+                or proof.get('ok') is not True or proof.get('degraded') is not False):
+            raise ValueError('Original author isolation preflight failed/unsupported; no host loop launched')
+        self.tool_session.root.mkdir(parents=True,exist_ok=True)
+        fd=os.open(self.tool_session.root/'agent-backend.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        original_admit=self.tool_session.admit
+        original_provider=self.tool_session.provider
+        try:
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            existing=self._read_record() if self._private.exists() else None
+            if existing and existing['status'] not in ('dev_completed','submitted','budget_exhausted'):
+                raise RuntimeError('Persisted unresolved host execution; inspect IDs, never restart')
+            if existing and existing['status']=='budget_exhausted':
+                raise RuntimeError('Existing tool budget exhausted; cannot reset on resume')
+            # broker/responses is already read-only in original author sandbox.
+            # Guest-writable workspace config is hash-bound in argv, not authority.
+            nonce=uuid.uuid4().hex
+            self.receipt_path=self.tool_session.engine.round/'broker/responses'/('cap-tools-'+nonce+'.json')
+            self.config_path=workspace/('cap-tools-wait-'+nonce+'.json')
+            config={'receipt_path':str(self.receipt_path),'binding_sha256':self.binding_sha,
+                    'session_id':'cap-tools-'+self.binding_sha[:24],'wait_s':self.guest_wait_s}
+            with self.config_path.open('x',encoding='utf-8') as f:
+                json.dump(config,f);f.flush();os.fsync(f.fileno())
+            self.config_sha=hashlib.sha256(self.config_path.read_bytes()).hexdigest()
+            self._stop=threading.Event();self._active=True
+            if existing:
+                self.outcome=deepcopy(existing['outcome'])
+                self._persist({**existing,'session_calls':0,'session_tools':0,'receipts':[]})
+                self._public(self._record)
+            else:
+                record={'status':'running','outcome':None,'session_index':spec.index,
+                        'session_calls':0,'session_tools':0,'receipts':[]}
+                self._persist(record)
+                # Stop is checked at every original admission and before/after
+                # a paid response. It cannot interrupt in-flight network/physics.
+                def admit(kind):
+                    if self._stop.is_set(): raise RuntimeError('ToolSession backend stopped; pending IDs retained')
+                    return original_admit(kind)
+                backend=self
+                class HostProvider:
+                    config=original_provider.config
+                    def call(self,request,**kwargs):
+                        if backend._stop.is_set(): raise RuntimeError('Stopped before model call')
+                        value,folder=original_provider.call(request,with_folder=True,**kwargs)
+                        receipt=Path(folder)/'receipt.json'
+                        root=Path(self.config['work_root']).resolve()
+                        if not receipt.resolve().is_relative_to(root):
+                            raise ValueError('Provider receipt must be original private work_root')
+                        with backend._mutex:
+                            if backend._record['status']=='running':
+                                backend._record['receipts'].append(str(receipt));backend._persist(backend._record)
+                        if backend._stop.is_set(): raise RuntimeError('Stopped after model call; do not repeat paid response')
+                        return value
+                self.tool_session.admit=admit;self.tool_session.provider=HostProvider()
+                def host_loop():
+                    before_calls=before_tools=0
+                    state=self.tool_session.root/'state.json'
+                    if state.exists():
+                        prior=read_message(state)['state'];before_calls=prior['calls'];before_tools=prior['tools']
+                    try:
+                        result=self.tool_session.run()
+                        status=result.get('status')
+                        if status not in ('dev_completed','submitted','budget_exhausted'):
+                            raise ValueError('Unknown ToolSession completion')
+                    except BaseException as exc:
+                        result=None;status='unresolved';error=type(exc).__name__
+                    with self._mutex:
+                        if self._stop.is_set() or self._record['status']!='running': return
+                        row={**self._record,'status':status,'outcome':result}
+                        if state.exists():
+                            current=read_message(state)['state']
+                            row.update(session_calls=current['calls']-before_calls,session_tools=current['tools']-before_tools,
+                                       pending_call=current.get('pending_call'),pending_tool=current.get('pending_tool'))
+                        if result is None: row['error_type']=error
+                        self.outcome=deepcopy(result);self._persist(row);self._public(row)
+                state_path=self.tool_session.root/'state.json'
+                prior=read_message(state_path)['state'] if state_path.exists() else {}
+                self._persist({**self._record,'start_calls':prior.get('calls',0),'start_tools':prior.get('tools',0)})
+                self.thread=threading.Thread(target=host_loop,name='cap-tools-host',daemon=True)
+                self.thread.start()
+            try:
+                yield
+            finally:
+                self._stop.set()
+                if self.thread is not None: self.thread.join(timeout=self.join_timeout_s)
+                with self._mutex:
+                    if (self.thread is not None and self.thread.is_alive()) or self._record['status']=='running':
+                        state_path=self.tool_session.root/'state.json'
+                        unresolved={**self._record,'status':'unresolved',
+                            'host_thread_alive':bool(self.thread and self.thread.is_alive()),
+                            'error_type':'UnresolvedHostThread','outcome':None}
+                        if state_path.exists():
+                            prior=read_message(state_path)['state']
+                            unresolved.update(session_calls=prior['calls']-self._record.get('start_calls',0),
+                                session_tools=prior['tools']-self._record.get('start_tools',0),
+                                pending_call=prior.get('pending_call'),pending_tool=prior.get('pending_tool'))
+                        self._persist(unresolved)
+                        self.outcome=None;self._public(self._record)
+                self._active=False
+        finally:
+            if self.thread is None or not self.thread.is_alive():
+                self.tool_session.admit=original_admit;self.tool_session.provider=original_provider
+            self._active=False
+            os.close(fd)
+
+    def settle(self,parsed):
+        # Guest success/usage/text is not host evidence. Read private digest-bound
+        # result only. Unknown/missing provider usage stays None, never zero.
+        record=self._read_record()
+        parsed.cost_usd=parsed.cost_source=None
+        parsed.input_tokens=parsed.output_tokens=parsed.cache_read_tokens=parsed.cache_write_tokens=None
+        parsed.turns=record.get('session_calls',0);parsed.tool_uses=record.get('session_tools',0)
+        self.outcome=deepcopy(record.get('outcome'))
+        parsed.result_text=json.dumps(self.outcome) if self.outcome else None
+        parsed.subtype=record['status']
+        if record['status'] not in ('dev_completed','submitted'):
+            parsed.is_error=True;parsed.error_texts.append('Host ToolSession '+record['status'])
+        receipts=[read_message(path) for path in record.get('receipts',[])]
+        if receipts and len(receipts)==parsed.turns and all(r.get('status')=='complete' for r in receipts):
+            parsed.model=receipts[-1].get('actual_model') or self.model
+            for key in ('input_tokens','output_tokens'):
+                values=[(r.get('usage') or {}).get(key) for r in receipts]
+                if all(type(v) is int and v>=0 for v in values): setattr(parsed,key,sum(values))
+        return parsed
+
+
+if __name__ == '__main__':
+    if len(sys.argv)!=3 or sys.argv[1]!='--worker':
+        raise SystemExit('Use opt-in host factory, not a second standalone Actor')
+    raise SystemExit(worker(sys.argv[2]))

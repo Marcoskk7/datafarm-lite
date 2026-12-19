@@ -1,0 +1,227 @@
+"""Narrow AgentBackend: actual SessionRunner waiter process, scripted FYP/xh.
+
+No formal sandbox/physics/autonomy claim: isolation callback fixtures are explicitly
+scripted; the original TaskAdapter gates are untouched. No new Broker instance.
+"""
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import sys
+import threading
+from types import SimpleNamespace
+
+import pytest
+
+from datafarm.adapters.agent_harness.cap_session import ToolSessionBackend,read_message
+from datafarm.adapters.agent_harness.session import AgentBackend,SessionRunner,SessionSpec,ParsedSession
+from datafarm.cap.io import write_json,read_json
+from test_phase35_v2_actor_tools import setup,action,CODE
+from test_phase35_v2_actor_completion import PASS_CHECK
+
+
+def backend_fixture(tmp_path,*,formal=False,call=None,admit=None,proof=None,wait=5,join=.2):
+    session,broker,kwargs=setup(tmp_path,dev_only=not formal,
+                              submit_guard=(lambda t,h:None) if formal else None)
+    session.provider.config={'model':'scripted-model','base_url':'http://127.0.0.1:9/v1',
+        'work_root':str(tmp_path/'provider-private'),'api_key_env':'PRIVATE_TEST_KEY',
+        'timeout_s':1,'output_tokens':300,'call_log':True}
+    # Keep source/config binding coherent for this newly created fixture only.
+    session.binding['provider_config_sha256']=__import__('datafarm.cap.io',fromlist=['digest']).digest(session.provider.config)
+    session.binding_sha=__import__('datafarm.cap.io',fromlist=['digest']).digest(session.binding)
+    calls=[]
+    def scripted(context,with_folder=False,**params):
+        calls.append(deepcopy(context));last=context['last_tool_result']
+        if call is not None: value=call(context)
+        elif not last: value=action('write_candidate',code=CODE,parent_sha256=None,self_check=PASS_CHECK)
+        elif last['tool']=='write_candidate': value=action('rollout_dev',sha256=context['candidate'])
+        else: value=action('submit' if formal else 'complete_dev',sha256=context['candidate'])
+        value=params['validator'](value,context)
+        folder=Path(session.provider.config['work_root'])/str(len(calls))
+        write_json(folder/'receipt.json',{'status':'complete','actual_model':'resolved-scripted-model',
+                                        'usage':{'input_tokens':17,'output_tokens':9}})
+        assert with_folder is True
+        return value,folder
+    session.provider.call=scripted
+    if admit is not None: session.admit=admit
+    proof=proof if proof is not None else {'mode':'bwrap','ok':True,'degraded':False}
+    backend=ToolSessionBackend(tool_session=session,isolation_check=lambda spec:proof,
+                               python=sys.executable,join_timeout_s=join,guest_wait_s=wait)
+    spec=SessionSpec(index=1,prompt='Original round prompt: never copied into guest config',
+                     cwd=str(broker.root/'workspace'))
+    # XHEngine constructor does not create workspace until first source; round prep does.
+    Path(spec.cwd).mkdir(exist_ok=True)
+    return backend,session,broker,spec,calls
+
+
+def supervised(backend,broker,spec,tmp_path,wall=8):
+    directory=tmp_path/'private-sessions';directory.mkdir(exist_ok=True)
+    def tick():
+        for path in (broker.root/'broker/requests').glob('*.json'):
+            body=read_json(path)
+            if body['kind']=='submit':
+                write_json(broker.root/'broker/responses'/path.name,{'request_id':body['request_id'],
+                              'status':'accepted','submission_id':'s-0001'})
+        broker.tick(None)
+    # Original SessionRunner really supervises the only guest process.
+    with backend.session(spec,directory):
+        argv=backend.command(spec)
+        config=read_message(backend.config_path)
+        assert set(config)=={'receipt_path','binding_sha256','session_id','wait_s'}
+        assert 'PRIVATE_TEST_KEY' not in json.dumps(config) and 'provider-private' not in json.dumps(config)
+        assert 'host-ledger' not in str(argv) and spec.prompt not in str(argv)
+        parser=backend.parser()
+        info=SessionRunner(tick=tick,tick_interval_s=.02,term_grace_s=.1).run(
+            argv,env={'PATH':'/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'},cwd=spec.cwd,
+            stdin_text=None,transcript=directory/'guest.jsonl',stderr_path=directory/'guest.stderr',
+            wall_s=wall,parser=parser)
+    return info,backend.settle(parser.finish()),directory
+
+
+@pytest.mark.parametrize('formal',[False,True])
+def test_original_sessionrunner_bridge_completion_submission_and_receipts(tmp_path,formal):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,formal=formal)
+    assert isinstance(b,AgentBackend)
+    info,parsed,directory=supervised(b,broker,spec,tmp_path)
+    assert info.exit_code==0,(directory/'guest.stderr').read_text()
+    assert parsed.saw_result and not parsed.is_error
+    assert parsed.subtype==('submitted' if formal else 'dev_completed')
+    assert parsed.model=='resolved-scripted-model' and parsed.input_tokens==51 and parsed.output_tokens==27
+    assert parsed.cost_usd is None and parsed.turns==3 and parsed.tool_uses==3
+    assert len(calls)==3 and broker.attempts==(2 if formal else 1)
+    assert b.outcome['status']==parsed.subtype
+    requests=[read_json(p)['kind'] for p in (broker.root/'broker/requests').glob('*.json')]
+    assert ('submit' in requests) is formal
+    if not formal:
+        assert b.outcome['formal_submission'] is False and b.outcome['collection_eligible'] is False
+    # Host result is authoritative even when guest invents text/zero cost.
+    parsed=b.settle(ParsedSession(saw_result=True,result_text='done',cost_usd=0,input_tokens=0))
+    assert parsed.cost_usd is None and json.loads(parsed.result_text)['status']==b.outcome['status']
+
+
+def test_completed_backend_restart_no_second_model_or_rollout(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    info,parsed,_=supervised(b,broker,spec,tmp_path)
+    assert info.exit_code==0
+    before=read_json(s.root/'state.json')
+    resumed=ToolSessionBackend(tool_session=s,isolation_check=b.isolation_check,python=sys.executable,
+                               join_timeout_s=.2,guest_wait_s=5)
+    spec=SessionSpec(index=2,prompt='resume',cwd=spec.cwd,resume_id='cap-tools-'+b.binding_sha[:24])
+    info,parsed,_=supervised(resumed,broker,spec,tmp_path)
+    assert info.exit_code==0 and parsed.subtype=='dev_completed'
+    assert parsed.turns==parsed.tool_uses==0 and len(calls)==3 and broker.attempts==1
+    assert read_json(s.root/'state.json')==before
+
+
+@pytest.mark.parametrize('proof',[None,{'mode':'proot','ok':True,'degraded':False},
+ {'mode':'none','ok':True,'degraded':False},{'mode':'bwrap','ok':False,'degraded':False},
+ {'mode':'bwrap','ok':True,'degraded':True},{'mode':'fake','ok':True,'degraded':False}])
+def test_original_isolation_failure_before_thread_or_model(tmp_path,proof):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,proof=proof if proof is not None else {})
+    with pytest.raises(ValueError,match='isolation preflight'):
+        with b.session(spec,tmp_path): pass
+    assert b.thread is None and not calls and broker.attempts==0
+    assert not (s.root/'state.json').exists()
+
+
+def test_original_admission_denial_is_unresolved_and_never_restarted(tmp_path):
+    def deny(kind): raise RuntimeError('original round budget denied')
+    b,s,broker,spec,calls=backend_fixture(tmp_path,admit=deny)
+    info,parsed,_=supervised(b,broker,spec,tmp_path)
+    assert info.exit_code==2 and parsed.is_error and parsed.subtype=='unresolved'
+    assert not calls and broker.attempts==0 and read_json(s.root/'state.json')['state']['calls']==0
+    with pytest.raises(RuntimeError,match='unresolved'):
+        with b.session(spec,tmp_path): pass
+
+
+def test_host_thread_timeout_fenced_even_after_late_return(tmp_path):
+    entered,released=threading.Event(),threading.Event()
+    def hang(context):
+        entered.set();released.wait(4);return action('resume')
+    b,s,broker,spec,calls=backend_fixture(tmp_path,call=hang,wait=.1,join=.05)
+    info,parsed,_=supervised(b,broker,spec,tmp_path,wall=1)
+    assert entered.is_set() and info.exit_code==75 and parsed.is_error and b.thread.is_alive()
+    record=read_json(s.root/'agent-backend.json')['record']
+    assert record['status']=='unresolved' and record['host_thread_alive'] is True
+    assert read_json(s.root/'state.json')['state']['pending_call']==1
+    with pytest.raises(RuntimeError,match='active/unresolved'):
+        with b.session(spec,tmp_path): pass
+    released.set();b.thread.join(3)
+    assert not b.thread.is_alive()
+    assert read_json(s.root/'agent-backend.json')['record']['status']=='unresolved'
+    assert len(calls)==1 and broker.attempts==0 and not (s.root/'calls/0001/decision.json').exists()
+    other=ToolSessionBackend(tool_session=s,isolation_check=b.isolation_check,python=sys.executable,
+                             join_timeout_s=.05,guest_wait_s=.1)
+    with pytest.raises(RuntimeError,match='unresolved'):
+        with other.session(spec,tmp_path): pass
+    assert len(calls)==1
+
+
+def test_guest_config_tamper_cannot_redirect_receipt(tmp_path):
+    released=threading.Event()
+    def blocked(kind): released.wait(2);raise RuntimeError('no model')
+    b,s,broker,spec,calls=backend_fixture(tmp_path,admit=blocked,wait=.2,join=.05)
+    with b.session(spec,tmp_path):
+        argv=b.command(spec)
+        write_json(b.config_path,{'receipt_path':'/etc/passwd'})
+        parser=b.parser()
+        info=SessionRunner(tick_interval_s=.02,term_grace_s=.1).run(
+            argv,env={'PATH':'/usr/bin:/bin'},cwd=spec.cwd,stdin_text=None,
+            transcript=tmp_path/'bad.jsonl',stderr_path=tmp_path/'bad.stderr',wall_s=1,parser=parser)
+        assert info.exit_code!=0 and 'config changed' in (tmp_path/'bad.stderr').read_text()
+    released.set();b.thread.join(3)
+    assert b.settle(parser.finish()).is_error and not calls
+
+
+@pytest.mark.parametrize('change',['usd','cwd','resume'])
+def test_original_session_spec_restrictions(tmp_path,change):
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    if change=='usd': spec.max_budget_usd=1
+    elif change=='cwd': spec.cwd=str(tmp_path)
+    else: spec.resume_id='foreign'
+    with pytest.raises(ValueError):
+        with b.session(spec,tmp_path): pass
+    assert not calls and b.thread is None
+
+
+def test_original_formal_guard_denial_never_submits(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,formal=True)
+    def refuse(task,sha): raise RuntimeError('formal Judge not frozen')
+    s.submit_guard=refuse
+    info,parsed,_=supervised(b,broker,spec,tmp_path)
+    assert info.exit_code==2 and parsed.is_error and parsed.subtype=='unresolved'
+    assert broker.attempts==1 and len(calls)==3
+    assert not any(read_json(p)['kind']=='submit' for p in (broker.root/'broker/requests').glob('*.json'))
+    assert read_json(s.root/'state.json')['state']['pending_tool']==3
+
+
+def test_unresolved_thread_counts_reserved_call_not_zero(tmp_path):
+    entered,released=threading.Event(),threading.Event()
+    def hang(context): entered.set();released.wait(3);return action('resume')
+    b,s,broker,spec,calls=backend_fixture(tmp_path,call=hang,wait=.1,join=.05)
+    info,parsed,_=supervised(b,broker,spec,tmp_path,wall=1)
+    assert entered.is_set() and parsed.turns==1 and parsed.input_tokens is None
+    assert parsed.cost_usd is None and parsed.subtype=='unresolved'
+    row=read_json(s.root/'agent-backend.json')['record']
+    assert row['pending_call']==1 and row['session_calls']==1
+    released.set();b.thread.join(3)
+    assert row['status']=='unresolved' and len(calls)==1
+
+
+def test_guest_receipt_success_cannot_override_private_unresolved(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path,admit=lambda k:(_ for _ in ()).throw(RuntimeError('denied')))
+    supervised(b,broker,spec,tmp_path)
+    write_json(b.receipt_path,{'binding_sha256':b.binding_sha,'status':'submitted','candidate_sha256':'f'*64})
+    parsed=b.settle(ParsedSession(saw_result=True,result_text='submitted',cost_usd=0,input_tokens=0))
+    assert parsed.is_error and parsed.subtype=='unresolved' and b.outcome is None
+    assert parsed.cost_usd is None and not calls
+
+
+def test_private_bridge_tamper_rejected_on_resume(tmp_path):
+    b,s,broker,spec,calls=backend_fixture(tmp_path)
+    supervised(b,broker,spec,tmp_path)
+    saved=read_json(s.root/'agent-backend.json');saved['record']['status']='submitted'
+    write_json(s.root/'agent-backend.json',saved)
+    with pytest.raises(ValueError,match='binding changed'):
+        with b.session(spec,tmp_path): pass
+    assert len(calls)==3 and broker.attempts==1
