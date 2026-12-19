@@ -34,7 +34,12 @@ def verify_evidence_index(rows):
 
 
 def _paths(value, parts):
-    """Exact schema leaf paths; never turn null/empty rows into force evidence."""
+    """Index present containers and leaves, not availability or force evidence.
+
+    Empty/null values retain their original state. A representative array shape
+    is not full-trajectory coverage; only observed shared child keys are indexed.
+    """
+    yield evidence_path(parts)
     if isinstance(value, dict):
         for key, child in value.items():
             yield from _paths(child, parts+[key])
@@ -44,10 +49,6 @@ def _paths(value, parts):
             keys = set.intersection(*(set(v) for v in value if isinstance(v, dict)))
             for key in sorted(keys):
                 yield from _paths(value[0][key], parts+[key])
-        else:
-            yield evidence_path(parts)
-    else:
-        yield evidence_path(parts)
 
 
 def _verified(store, reference, dependencies):
